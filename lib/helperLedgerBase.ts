@@ -13,6 +13,8 @@
 //                     failed check (COP-380)
 //     909110          the one-take video node's take prompts said again with rows added at its stop (COP-387)
 //     909120 + n      the one-take video node's check of take n's opening, take 1 only (COP-377)
+//     909130 + n      the one-take video node's asks of the notes run's checks for take n, 1 to 6, one row a take,
+//                     an entry an ask (COP-470 part 12b)
 //     909210 + n      the one-take video node's face boxes of take n, 1 to 6 (COP-383, the post-production band)
 //     909220          the one-take storyboard node's music brief, one text call (COP-383, the post-production band)
 //     909230          the one-take storyboard node's plan of extra shots, one text call (COP-384)

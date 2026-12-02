@@ -1131,6 +1131,8 @@ export interface WorkflowRunNode {
   botSlug?: string;
   status: WorkflowNodeRunStatus;
   error?: string;
+  /** COP-295: a failed step's member sentence, and whether a retry of that step can go another way (server-provided). */
+  memberStop?: { sentence: string; retry: boolean };
   startedAt?: number;
   completedAt?: number;
   outputs: WorkflowArtifact[];
@@ -5749,6 +5751,13 @@ export async function repairFlow(
         `Carry on from where it stopped (finished steps are kept): exodus workflow repair ${runId} retry`,
       opts.json,
     );
+  }
+
+  // #5457: a step that said a retry would stop the same way is not run again (it may pay again before it stops). Any
+  // failed step counts: the server's retry re-runs every failed step a waiting step still needs, and only it knows which.
+  const noRetry = action === "retry" ? pf.run.nodes.find((n) => n.status === "failed" && n.memberStop?.retry === false) : undefined;
+  if (noRetry?.memberStop) {
+    return errLine(`${noRetry.memberStop.sentence} Run ${runId} was not retried: trying again would stop the same way.`, opts.json);
   }
 
   if (action === "kill") {

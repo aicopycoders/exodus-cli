@@ -3048,6 +3048,10 @@ export async function repairFlow(runId, action, opts, deps) {
         return errLine(`Run ${runId} has nothing to skip — its worker stopped partway. ` +
             `Carry on from where it stopped (finished steps are kept): exodus workflow repair ${runId} retry`, opts.json);
     }
+    const noRetry = action === "retry" ? pf.run.nodes.find((n) => n.status === "failed" && n.memberStop?.retry === false) : undefined;
+    if (noRetry?.memberStop) {
+        return errLine(`${noRetry.memberStop.sentence} Run ${runId} was not retried: trying again would stop the same way.`, opts.json);
+    }
     if (action === "kill") {
         const res = await deps.post(CANCEL_PATH, { runId });
         if (!res.ok)

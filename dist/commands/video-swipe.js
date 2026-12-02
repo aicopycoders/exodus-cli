@@ -13,6 +13,7 @@ export const SWIPE_UPLOAD_URL_PATH = "/api/v2/video/breakdowns/upload-url";
 export const SWIPE_TEMPLATE_PATH = "/api/v2/video/swipe-template";
 export const SWIPE_PRODUCTS_PATH = "/api/v2/video/swipe-products";
 export const SWIPES_PATH = "/api/v2/video/swipes";
+export const SWIPE_PICKS_PATH = "/api/v2/video/swipe-picks";
 export const SWIPE_RUNS_PATH = "/api/v2/video/swipe-runs";
 export const SWIPE_SHEET_PATH = "/api/v2/video/swipe-sheet";
 export const SWIPE_SHEET_PRICE_PATH = "/api/v2/video/swipe-sheet-price";
@@ -83,7 +84,21 @@ export function needsYesResult(step, json, choice = []) {
         ],
     };
 }
-const VERBS = ["status", "template", "products", "write", "show", "list", "start", "run", "find", "sheet", "new"];
+function filmWindowsOf(text) {
+    const windows = [];
+    for (const part of text.split(",").map((p) => p.trim())) {
+        const m = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(part);
+        if (!m)
+            return null;
+        const w = { startSec: Number(m[1]), endSec: Number(m[2]) };
+        const prev = windows[windows.length - 1];
+        if (w.endSec <= w.startSec || (prev && w.startSec < prev.endSec))
+            return null;
+        windows.push(w);
+    }
+    return windows.length >= 1 && windows.length <= 3 ? windows : null;
+}
+const VERBS = ["status", "template", "products", "write", "show", "list", "start", "run", "find", "sheet", "new", "picks"];
 export function parseSwipeMode(value) {
     return SWIPE_MODES.find((m) => m.flag === value.trim().toLowerCase())?.mode ?? null;
 }
@@ -149,6 +164,11 @@ export function planSwipeCommand(rest, occurrences) {
     const verbNamed = rest.find((word) => VERBS.includes(word));
     const sheetSet = verbNamed === "sheet" && rest.slice(rest.indexOf("sheet") + 1).find((word) => !ON_WORDS.has(word.toLowerCase()) && !OFF_WORDS.has(word.toLowerCase())) === "set";
     const peopleFlag = last("people-max-usd") !== undefined && !sheetSet ? "people-max-usd" : last("people")?.flag === "no-people" ? "no-people" : null;
+    const pickFlag = PICK_FLAGS.find((flag) => last(flag) !== undefined);
+    if (pickFlag && verbNamed !== "write") {
+        const who = verbNamed === undefined ? "video swipe --file, --url and --ad" : `video swipe ${verbNamed}`;
+        return usage(`${who} takes no --${pickFlag}: it is a flag of exodus video swipe write.`);
+    }
     if (peopleFlag !== null) {
         const named = verbNamed;
         if (named !== "write") {
@@ -177,6 +197,12 @@ export function planSwipeCommand(rest, occurrences) {
         return { kind: "products", opts };
     if (verb === "list")
         return { kind: "list", opts };
+    if (verb === "picks") {
+        const section = id === undefined ? null : PICKS_SECTIONS.find((name) => name === id.toLowerCase());
+        if (section === undefined)
+            return usage(`video swipe picks lists ${PICKS_SECTIONS.slice(0, -1).join(", ")} or authority, or all of them (got "${id}").`);
+        return { kind: "picks", section, opts };
+    }
     if (verb === "find") {
         const typedFlag = (names) => occurrences.find((o) => names.some((name) => o.flag === name || o.flag === `no-${name}`))?.flag;
         const paid = typedFlag(FIND_PAID_FLAGS);
@@ -245,8 +271,21 @@ export function planSwipeCommand(rest, occurrences) {
         if (most !== undefined && !/^\d+(\.\d{1,2})?$/.test(most.trim())) {
             return usage(`video swipe start --max-usd takes a dollar amount, such as 4.89 (got "${most}").`);
         }
-        const ask = most === undefined ? start.ask : { ...start.ask, maxUsd: Number(most.trim()) };
-        return { kind: "start", swipeId: id, ask, again: on("again"), opts };
+        const priced = most === undefined ? start.ask : { ...start.ask, maxUsd: Number(most.trim()) };
+        const first = value("film-first-sec");
+        if (first === null || (first !== undefined && !(/^\d+(\.\d+)?$/.test(first.trim()) && Number(first.trim()) > 0))) {
+            return usage("video swipe start --film-first-sec takes a number of seconds above 0, such as 15.");
+        }
+        const firsted = first === undefined ? priced : { ...priced, filmFirstSec: Number(first.trim()) };
+        const stretches = value("film-windows");
+        if (stretches === undefined)
+            return { kind: "start", swipeId: id, ask: firsted, again: on("again"), opts };
+        if (first !== undefined)
+            return usage("video swipe start takes --film-windows or --film-first-sec, not both.");
+        const windows = stretches === null ? null : filmWindowsOf(stretches);
+        if (!windows)
+            return usage("video swipe start --film-windows takes up to 3 stretches of their ad's seconds in order, such as 0-14,23-33.");
+        return { kind: "start", swipeId: id, ask: { ...firsted, filmWindows: windows }, again: on("again"), opts };
     }
     const product = value("product");
     if (!product)
@@ -269,7 +308,79 @@ export function planSwipeCommand(rest, occurrences) {
     if (peopleMost !== undefined && !opts.yes)
         return usage("video swipe write --people-max-usd goes with --yes, after the price.");
     const people = { ...(peopleMost !== undefined ? { peopleMaxUsd: Number(peopleMost.trim()) } : {}), ...(noPeople ? { noPeople: true } : {}) };
-    return { kind: "write", breakdownId: id, ask: { productId: product.trim(), ...write.ask, ...(kind !== undefined ? { kind: kind.trim() } : {}), ...people }, opts };
+    const picks = writePicksOf(value);
+    if ("problem" in picks)
+        return usage(picks.problem);
+    return {
+        kind: "write",
+        breakdownId: id,
+        ask: { productId: product.trim(), ...write.ask, ...(kind !== undefined ? { kind: kind.trim() } : {}), ...people, ...(picks.picks ? { picks: picks.picks } : {}) },
+        opts,
+    };
+}
+const PICK_FLAGS = ["actor", "actor-look", "pick-style", "authority", "authority-as", "authority-level"];
+export const AUTHORITY_LEVEL_WORDS = { says: "says", uniform: "wears", place: "isIn" };
+export const AUTHORITY_LEVEL_SAID = {
+    says: { name: "Says it", makes: "their line" },
+    wears: { name: "+ The uniform", makes: "their line and uniform" },
+    isIn: { name: "+ The place", makes: "their line, uniform and place" },
+};
+export const TYPED_MIN = 2;
+export const TYPED_MAX = 40;
+export const TYPED_REFUSED = "Who they should be takes 2 to 40 characters on one line, like “a nurse” or “a firefighter”.";
+export function typedWordsOf(raw) {
+    const typed = raw.trim();
+    const length = [...typed].length;
+    const fits = length >= TYPED_MIN && length <= TYPED_MAX && /^\p{L}/u.test(typed) && !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(typed);
+    return fits ? typed : null;
+}
+const PICKS_SECTIONS = ["actors", "looks", "styles", "authority"];
+function writePicksOf(value) {
+    const [actor, look, style, authority, authorityAs, authorityLevel] = PICK_FLAGS.map(value);
+    const who = "video swipe write";
+    if (actor === null)
+        return { problem: `${who} --actor needs an actor type's id. exodus video swipe picks actors lists them.` };
+    if (look === null)
+        return { problem: `${who} --actor-look needs a look's id. exodus video swipe picks looks lists them.` };
+    if (style === null)
+        return { problem: `${who} --pick-style needs a sub-style's id. exodus video swipe picks styles lists them.` };
+    if (authority === null)
+        return { problem: `${who} --authority needs an authority's id. exodus video swipe picks authority lists them.` };
+    if (actor !== undefined && look === undefined)
+        return { problem: `${who} --actor needs --actor-look <lookId>, the look the actor is drawn in.` };
+    if (look !== undefined && actor === undefined)
+        return { problem: `${who} --actor-look goes with --actor <typeId>.` };
+    const typed = typedAuthorityOf(authorityAs, authorityLevel);
+    if ("problem" in typed)
+        return typed;
+    if (authority !== undefined && typed.authority)
+        return { problem: `${who} takes --authority or --authority-as, not both.` };
+    const picks = {
+        ...(actor !== undefined && look !== undefined ? { actor: { typeId: actor.trim(), lookId: look.trim() } } : {}),
+        ...(style !== undefined ? { style: { substyleId: style.trim() } } : {}),
+        ...(authority !== undefined ? { authority: { id: authority.trim() } } : {}),
+        ...(typed.authority ? { authority: typed.authority } : {}),
+    };
+    return { picks: Object.keys(picks).length > 0 ? picks : null };
+}
+function typedAuthorityOf(words, level) {
+    const who = "video swipe write";
+    if (words === null)
+        return { problem: `${who} --authority-as needs who they should be, such as "a nurse".` };
+    if (level !== undefined && words === undefined)
+        return { problem: `${who} --authority-level goes with --authority-as "<who they should be>".` };
+    if (words === undefined)
+        return { authority: null };
+    if (level === null)
+        return { problem: `${who} --authority-level takes says, uniform or place (got nothing).` };
+    const word = (level ?? "says").trim();
+    const levelId = Object.hasOwn(AUTHORITY_LEVEL_WORDS, word) ? AUTHORITY_LEVEL_WORDS[word] : null;
+    if (levelId === null)
+        return { problem: `${who} --authority-level takes says, uniform or place (got "${word}").` };
+    const typed = typedWordsOf(words);
+    if (typed === null)
+        return { problem: TYPED_REFUSED };
+    return { authority: { typed, level: levelId } };
 }
 export const SHEET_ROW_ID = /^[A-Za-z][A-Za-z0-9-]{0,63}$/;
 const SHEET_SET_LINE = 'exodus video swipe sheet set <swipeId> <row>=<value> [<row>=<value> ...]';
@@ -901,6 +1012,17 @@ function sheetOfferedLines(template, sheet) {
         return [];
     return offeredOf(template).map((offered) => `  ${offeredLine(offered, `set "kind": "${offered.key}" in the sheet before its next run`)}`);
 }
+function layerLines(template) {
+    const layers = template.layers;
+    if (!isRecord(layers) || typeof layers.sentence !== "string")
+        return [];
+    const reason = (layer) => (isRecord(layer) && typeof layer.reason === "string" ? layer.reason : "");
+    return [
+        `Carries over with no pick: ${layers.sentence}`,
+        ...[reason(layers.who), reason(layers.look)].filter((r) => r !== "").map((r) => `  ${r}`),
+        "  An actor pick replaces who tells it, a style pick how it looks; each leaves the other layers as they are.",
+    ];
+}
 function templateLines(template) {
     return [
         `Kind of ad: ${template.kind.label} (${template.kind.key})`,
@@ -908,6 +1030,7 @@ function templateLines(template) {
         ...offeredOf(template).map((kind) => offeredLine(kind, `add --kind ${kind.key} to the write`)),
         `Look: ${template.look.label} (${template.look.slug})`,
         `  ${template.look.why}`,
+        ...layerLines(template),
         `Their ad: ${template.lines} lines, about ${Math.round(template.seconds)} s.`,
     ];
 }
@@ -990,6 +1113,45 @@ export async function swipeProductsFlow(opts, deps) {
         ],
     };
 }
+const idLines = (rows, tail = () => "") => {
+    const width = Math.max(0, ...rows.map((row) => row.id.length));
+    return rows.map((row) => `  ${row.id.padEnd(width)}  ${row.name}${tail(row)}`);
+};
+export async function swipePicksFlow(section, opts, deps) {
+    const res = await deps.get(SWIPE_PICKS_PATH);
+    if (!res.ok)
+        return swipeError(res, opts.json);
+    const picks = isRecord(res.data) && isRecord(res.data.picks) ? res.data.picks : null;
+    if (!picks)
+        return failed("The server did not answer with the picks.", opts.json);
+    if (opts.json)
+        return { code: 0, lines: [JSON.stringify({ ok: true, picks })] };
+    const shown = (name) => section === null || section === name;
+    const groups = [...new Set(picks.actors.types.map((t) => t.group))];
+    const families = [...new Set(picks.styles.map((s) => s.family))];
+    return {
+        code: 0,
+        lines: [
+            ...(shown("actors")
+                ? ["Actor types (--actor <id>, with --actor-look):", ...groups.flatMap((g) => [` ${g}`, ...idLines(picks.actors.types.filter((t) => t.group === g))]), ""]
+                : []),
+            ...(shown("looks") ? ["Actor looks (--actor-look <id>):", ...idLines(picks.actors.looks), ""] : []),
+            ...(shown("styles")
+                ? [
+                    "Styles (--pick-style <sub-style id>; the kind of look in brackets):",
+                    ...families.flatMap((f) => picks.styles
+                        .filter((s) => s.family === f)
+                        .flatMap((s) => [` ${f}: ${s.name}`, ...idLines(s.substyles, (row) => ` (${row.kind})`)])),
+                    "",
+                ]
+                : []),
+            ...(shown("authority")
+                ? ["Authority (--authority <id>):", ...idLines(picks.authority), 'Or type who they should be: --authority-as "<words>" --authority-level says|uniform|place', ""]
+                : []),
+            "Name them on exodus video swipe write <breakdownId> --product <id>.",
+        ],
+    };
+}
 export const FIND_READ = 200;
 const FIND_MAX = FIND_READ;
 const FIND_DEFAULT_LIMIT = 30;
@@ -1004,6 +1166,7 @@ export const FIND_OTHER_FLAGS = [
     "look",
     "script",
     "style",
+    "pick-style",
     "title",
     "sheet",
     "full",
@@ -1110,6 +1273,8 @@ export async function swipeFindFlow(ask, opts, deps) {
     };
 }
 const WRITE_MAX_POLLS = 180;
+const READ_RESENDS = 2;
+const READ_RESEND_PAUSE_MS = 10_000;
 function choiceLines(ask) {
     const mode = modeOf(ask.mode);
     const lines = [`Mode: ${mode.label}. ${mode.helper}`];
@@ -1121,7 +1286,23 @@ function choiceLines(ask) {
         lines.push(`New look: ${ask.look}`);
     if (ask.kind)
         lines.push(kindLine(ask.kind));
+    if (ask.picks?.actor)
+        lines.push(`Actor: ${ask.picks.actor.typeId} (requested in the ${ask.picks.actor.lookId} look; their ad's carried style may set the filmed look).`);
+    if (ask.picks?.style)
+        lines.push(`Style: ${ask.picks.style.substyleId}.`);
+    const authority = ask.picks?.authority;
+    if (authority && "typed" in authority) {
+        const said = AUTHORITY_LEVEL_SAID[authority.level];
+        lines.push(`Authority: ${authority.typed}, ${said.name} (typed: the write makes ${said.makes} from these words).`);
+    }
+    else if (authority)
+        lines.push(`Authority: ${authority.id}.`);
     return lines;
+}
+function picksDropped(swipe, asked) {
+    if (asked === undefined || swipe.picks !== undefined || swipe.outcome.kind === "refused")
+        return null;
+    return `Swipe ${swipe._id} was written without the picks: this ad's match was made before picks could be kept with it. Nothing was started.`;
 }
 const kindLine = (kind) => `Kind of ad: ${kind}, in place of the one the template picked.`;
 function kindDropped(swipe, asked) {
@@ -1210,6 +1391,40 @@ function swipeLines(swipe, after, sheet = false) {
                     : `Start the video (paid; ask first): exodus video swipe start ${swipe._id} --yes`,
     ];
 }
+async function sendWrite(body, opts, deps, onSent) {
+    const { json } = opts;
+    const res = await deps.post(SWIPES_PATH, body);
+    if (!res.ok)
+        return { stopped: swipeError(res, json) };
+    const job = isRecord(res.data) ? res.data.job : undefined;
+    if (typeof job !== "string")
+        return { stopped: failed("The server did not say which write it started.", json) };
+    opts.onJob?.(job);
+    onSent?.();
+    const ended = await poll(() => deps.get(`${SWIPES_PATH}?job=${encodeURIComponent(job)}`), (polled) => {
+        if (!polled.ok)
+            return { done: { refused: polled } };
+        const state = isRecord(polled.data) ? polled.data : {};
+        if (state.status === "done" && isRecord(state.swipe))
+            return { done: { swipe: state.swipe } };
+        if (state.status === "failed")
+            return { done: { error: typeof state.error === "string" ? state.error : "no reason was given.", readPending: state.readPending === true } };
+        return null;
+    }, WRITE_MAX_POLLS, deps);
+    const hint = "The write may still finish: exodus video swipe list";
+    if ("lost" in ended)
+        return { stopped: failed(`${LOST} ${hint}`, json) };
+    if ("timedOut" in ended) {
+        return { stopped: failed("Still writing after 15 minutes. Waiting costs nothing more. See it later: exodus video swipe list", json) };
+    }
+    const result = ended.done;
+    if ("refused" in result)
+        return { stopped: waitRefused(result.refused, hint, json) };
+    if ("error" in result) {
+        return { stopped: failed(`The write stopped: ${result.error} Nothing was started.`, json), ...(result.readPending ? { readPending: true } : {}) };
+    }
+    return { swipe: result.swipe };
+}
 export async function swipeWriteFlow(breakdownId, ask, opts, deps) {
     const { json } = opts;
     let memberScript = ask.scriptText;
@@ -1225,49 +1440,40 @@ export async function swipeWriteFlow(breakdownId, ask, opts, deps) {
         return failed(`--script ${ask.scriptFile} is empty.`, json);
     if (!opts.yes)
         return writeNeedsYes(breakdownId, ask, json, deps);
-    const res = await deps.post(SWIPES_PATH, {
+    if (ask.picks) {
+        const open = await deps.get(SWIPE_PICKS_PATH);
+        if (!open.ok)
+            return swipeError(open, json);
+    }
+    const body = {
         breakdownId,
         productId: ask.productId,
         request: requestOf(ask, memberScript),
         ...(ask.kind ? { kind: ask.kind } : {}),
         ...(ask.peopleMaxUsd !== undefined ? { peopleMostUsd: ask.peopleMaxUsd } : {}),
-    });
-    if (!res.ok)
-        return swipeError(res, json);
-    const job = isRecord(res.data) ? res.data.job : undefined;
-    if (typeof job !== "string")
-        return failed("The server did not say which write it started.", json);
-    opts.onJob?.(job);
+        ...(ask.picks ? { picks: ask.picks } : {}),
+    };
     const out = progress(opts);
-    out.say("Writing the brand's version on the member's key. It takes four to nine minutes.");
-    if (ask.peopleMaxUsd !== undefined) {
-        out.say(`Once the script is stored, the people to pick from are made, or taken from an earlier write of this ad with at most one check of their pictures paid, and the script is read for an animal it puts in the picture, whose picture is drawn when it has one; at most ${usd(ask.peopleMaxUsd)} on the member's keys for all of it.`);
+    let sent = await sendWrite(body, opts, deps, () => {
+        out.say("Writing the brand's version on the member's key. It takes four to nine minutes.");
+        if (ask.peopleMaxUsd !== undefined) {
+            out.say(`Once the script is stored, the people to pick from are made, or taken from an earlier write of this ad with at most one check of their pictures paid, and the script is read for an animal it puts in the picture, whose picture is drawn when it has one; at most ${usd(ask.peopleMaxUsd)} on the member's keys for all of it.`);
+        }
+    });
+    for (let n = 1; opts.resendWhileRead && "stopped" in sent && sent.readPending && n <= READ_RESENDS; n++) {
+        out.say(`Their ad is still being read. Nothing was written and no writer call was made. Trying again by itself (${n} of ${READ_RESENDS}).`);
+        await deps.sleep(READ_RESEND_PAUSE_MS);
+        sent = await sendWrite({ ...body, resend: true }, opts, deps);
     }
-    const ended = await poll(() => deps.get(`${SWIPES_PATH}?job=${encodeURIComponent(job)}`), (polled) => {
-        if (!polled.ok)
-            return { done: { refused: polled } };
-        const state = isRecord(polled.data) ? polled.data : {};
-        if (state.status === "done" && isRecord(state.swipe))
-            return { done: { swipe: state.swipe } };
-        if (state.status === "failed")
-            return { done: { error: typeof state.error === "string" ? state.error : "no reason was given." } };
-        return null;
-    }, WRITE_MAX_POLLS, deps);
-    const hint = "The write may still finish: exodus video swipe list";
-    if ("lost" in ended)
-        return failed(`${LOST} ${hint}`, json);
-    if ("timedOut" in ended) {
-        return failed("Still writing after 15 minutes. Waiting costs nothing more. See it later: exodus video swipe list", json);
-    }
-    const result = ended.done;
-    if ("refused" in result)
-        return waitRefused(result.refused, hint, json);
-    if ("error" in result)
-        return failed(`The write stopped: ${result.error} Nothing was started.`, json);
-    const { swipe } = result;
+    if ("stopped" in sent)
+        return sent.stopped;
+    const { swipe } = sent;
     const dropped = kindDropped(swipe, ask.kind);
     if (dropped)
         return failed(dropped, json, { kindDropped: true, swipeId: swipe._id });
+    const picksGone = picksDropped(swipe, ask.picks);
+    if (picksGone)
+        return failed(picksGone, json, { picksDropped: true, swipeId: swipe._id });
     const written = swipe.outcome.kind === "written";
     const people = ask.peopleMaxUsd !== undefined
         ? written
@@ -2404,6 +2610,8 @@ export async function swipeStartFlow(swipeId, ask, opts, deps, again = false, wa
         ...(ask.oneShot ? {} : { reviewStoryboard: true }),
         ...(again ? { again: true } : {}),
         ...(ask.maxUsd !== undefined ? { maxUsd: ask.maxUsd } : {}),
+        ...(ask.filmFirstSec !== undefined ? { filmFirstSec: ask.filmFirstSec } : {}),
+        ...(ask.filmWindows !== undefined ? { filmWindows: ask.filmWindows } : {}),
     });
     const pageOf = (runId) => customerRunPage(deps.dashboardUrl, runId);
     const held = alreadyStartedOf(res);
@@ -4208,11 +4416,13 @@ export async function runSwipePlan(plan, deps, onProgressLine) {
         case "products":
             return swipeProductsFlow(opts, deps);
         case "write":
-            return swipeWriteFlow(plan.breakdownId, plan.ask, opts, deps);
+            return swipeWriteFlow(plan.breakdownId, plan.ask, { ...opts, resendWhileRead: true }, deps);
         case "show":
             return swipeShowFlow(plan.swipeId, opts, deps);
         case "list":
             return swipeListFlow(opts, deps);
+        case "picks":
+            return swipePicksFlow(plan.section, opts, deps);
         case "find":
             return swipeFindFlow(plan.ask, opts, deps);
         case "start":

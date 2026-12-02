@@ -10328,8 +10328,11 @@ const VALUE_FLAGS = new Set([
 
 /** Value flags of `video swipe find` alone. Every other verb reads them as on dev: a switch, its next word a positional. */
 const FIND_VALUE_FLAGS = new Set(["brand", "limit"]);
-/** Value flags of `video swipe write` alone, read the same way (COP-289: the people's most the write showed). */
-const WRITE_VALUE_FLAGS = new Set(["kind", "people-max-usd"]);
+/**
+ * Value flags of `video swipe write` alone, read the same way (COP-289: the people's most the write showed; the swipe
+ * method's picks, so a pick typed before the breakdown id never has its value read as the id).
+ */
+const WRITE_VALUE_FLAGS = new Set(["kind", "people-max-usd", "actor", "actor-look", "pick-style", "authority", "authority-as", "authority-level"]);
 /** Value flags of `video swipe start` alone (COP-265: the most the price showed), read the same way. */
 const START_VALUE_FLAGS = new Set(["max-usd"]);
 /** COP-265 part 7: --count and --max-usd take a value only on `swipe sheet people`. */

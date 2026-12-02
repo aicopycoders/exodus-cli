@@ -163,7 +163,7 @@ export async function swipeSheetSamplesFlow(plan: SheetSamplesPlan, opts: SwipeR
   if (!answer.started) {
     if (opts.json) return { code: 0, lines: [JSON.stringify({ ok: true, started: false, price: answer.price, refusal: answer.refusal ?? null })] };
     const most = mostShown(answer.price.mostUsd);
-    const next = answer.refusal ? [answer.refusal] : [`Make them (paid, on your keys, at most $${most}): ${again} --yes --max-usd ${most}`];
+    const next = answer.refusal ? [answer.refusal] : [`Make them (paid, at most $${most} on your keys, plus the listens and rewording on your OpenRouter key): ${again} --yes --max-usd ${most}`];
     return { code: 0, lines: [...answer.price.lines, "Nothing was made or paid yet.", ...next] };
   }
   const ids = answer.ids ?? [];
@@ -171,7 +171,7 @@ export async function swipeSheetSamplesFlow(plan: SheetSamplesPlan, opts: SwipeR
   // numbers) and books a third pair later, only for a sound heard as another kind of music; read off the ids it sent,
   // so an older server's two takes a sound reads as before.
   const pairs = ids.length === answer.price.count * 4 ? ", four a sound in two pairs (a third pair, when one is ordered, adds two more)" : "";
-  const head = `Making samples of ${answer.price.count === 1 ? "1 sound" : `${answer.price.count} sounds`}, takes ${ids[0]} to ${ids.at(-1)}${pairs}, at most $${mostShown(answer.price.mostUsd)} on your keys.`;
+  const head = `Making samples of ${answer.price.count === 1 ? "1 sound" : `${answer.price.count} sounds`}, takes ${ids[0]} to ${ids.at(-1)}${pairs}, at most $${mostShown(answer.price.mostUsd)} on your keys, plus the listens and rewording on your OpenRouter key.`;
   if (!opts.wait) {
     if (opts.json) return { code: 0, lines: [JSON.stringify({ ok: true, started: true, ids, price: answer.price, dashboardUrl: answer.dashboardUrl ?? "" })] };
     return { code: 0, lines: [head, `Hear them as they are made: exodus video swipe sheet ${swipeId}`, pickLine(swipeId)] };

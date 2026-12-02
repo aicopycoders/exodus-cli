@@ -32,6 +32,8 @@ export const SWIPE_UPLOAD_URL_PATH = "/api/v2/video/breakdowns/upload-url";
 export const SWIPE_TEMPLATE_PATH = "/api/v2/video/swipe-template";
 export const SWIPE_PRODUCTS_PATH = "/api/v2/video/swipe-products";
 export const SWIPES_PATH = "/api/v2/video/swipes";
+/** The swipe method's picks (piece 4): GET answers { picks }, every actor, style and authority id with its name. Free. */
+export const SWIPE_PICKS_PATH = "/api/v2/video/swipe-picks";
 export const SWIPE_RUNS_PATH = "/api/v2/video/swipe-runs";
 /** A swipe's saved sheet (COP-265): GET ?id= reads it, POST { swipeId, picks } sets rows of it. */
 export const SWIPE_SHEET_PATH = "/api/v2/video/swipe-sheet";
@@ -148,6 +150,11 @@ export interface SwipeTemplateView {
   offered?: Array<{ key: string; label: string; about?: string; reason: string }>;
   /** #5069: what matching the ad cost on the member's key, every call summed; absent from older servers. */
   kindMatch?: KindMatchSpend;
+  /**
+   * The three layers that carry over into the write with no pick (told as, by, looking), in the server's words, with why
+   * each of the who and the look was read so; absent from older servers and for members without them.
+   */
+  layers?: { sentence: string; who: { read: string; reason: string }; look: { read: string; reason: string } };
 }
 
 /**
@@ -181,6 +188,8 @@ export interface SwipeView {
   request: { mode: ServerMode; closeness?: number; look?: string; memberScript?: string };
   /** The kind of ad the write was asked for in place of the template's pick; absent when none was named. */
   kind?: string;
+  /** The swipe method's picks the write was asked for; absent when none were (or on a server without them). */
+  picks?: SwipePicksAsk;
   outcome: { kind: "written"; draft: SwipeDraft } | { kind: "refused"; why: string };
   /** An admin's read only: what the checks found on a refusal. */
   checksFound?: string[];
@@ -480,6 +489,15 @@ export interface WriteAsk {
   peopleMaxUsd?: number;
   /** COP-289: --no-people: the dry print leaves the people out, and the write makes none. */
   noPeople?: boolean;
+  /** The swipe method's picks by catalog id (--actor/--actor-look, --pick-style, --authority); the server checks the ids. */
+  picks?: SwipePicksAsk;
+}
+
+/** A MIRROR of video/lib/swipePicks.ts SwipePicksInput. */
+export interface SwipePicksAsk {
+  actor?: { typeId: string; lookId: string };
+  style?: { substyleId: string };
+  authority?: { id: string } | { typed: string; level: TypedAuthorityLevel };
 }
 
 export interface StartAsk {
@@ -489,6 +507,24 @@ export interface StartAsk {
   oneShot: boolean;
   /** COP-265 part 6: the most the price before the yes showed; the server refuses a start that can now cost more. */
   maxUsd?: number;
+  /** The swipe build's test limit: a narrated swipe films only the lines in their ad's first this many seconds. */
+  filmFirstSec?: number;
+  /** The swipe build's two-stretch test limit: only the parts of the script inside these stretches of their ad. */
+  filmWindows?: { startSec: number; endSec: number }[];
+}
+
+/** `--film-windows 0-14,23-33` as typed: up to 3 stretches, in order, none overlapping; null when it is not that. */
+function filmWindowsOf(text: string): { startSec: number; endSec: number }[] | null {
+  const windows: { startSec: number; endSec: number }[] = [];
+  for (const part of text.split(",").map((p) => p.trim())) {
+    const m = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(part);
+    if (!m) return null;
+    const w = { startSec: Number(m[1]), endSec: Number(m[2]) };
+    const prev = windows[windows.length - 1];
+    if (w.endSec <= w.startSec || (prev && w.startSec < prev.endSec)) return null;
+    windows.push(w);
+  }
+  return windows.length >= 1 && windows.length <= 3 ? windows : null;
 }
 
 export interface SwipeOpts {
@@ -506,6 +542,7 @@ export type SwipePlan =
   | { kind: "write"; breakdownId: string; ask: WriteAsk; opts: SwipeOpts }
   | { kind: "show"; swipeId: string; opts: SwipeOpts }
   | { kind: "list"; opts: SwipeOpts }
+  | { kind: "picks"; section: PicksSection | null; opts: SwipeOpts }
   | { kind: "find"; ask: FindAsk; opts: SwipeOpts }
   | { kind: "start"; swipeId: string; ask: StartAsk; again: boolean; opts: SwipeOpts }
   | { kind: "sheet"; swipeId: string; opts: SwipeOpts }
@@ -521,7 +558,7 @@ export type SwipePlan =
   | { kind: "new"; ask: OwnAsk; opts: SwipeOpts }
   | { kind: "run"; sheetFile: string; retryRefused: boolean; status: boolean; persona: string | null; opts: SwipeOpts };
 
-const VERBS = ["status", "template", "products", "write", "show", "list", "start", "run", "find", "sheet", "new"];
+const VERBS = ["status", "template", "products", "write", "show", "list", "start", "run", "find", "sheet", "new", "picks"];
 
 /** --mode's word: whole-ad, hook-only, their-format or new-look. */
 export function parseSwipeMode(value: string): ServerMode | null {
@@ -603,6 +640,12 @@ export function planSwipeCommand(rest: string[], occurrences: FlagOccurrence[]):
     verbNamed === "sheet" && rest.slice(rest.indexOf("sheet") + 1).find((word) => !ON_WORDS.has(word.toLowerCase()) && !OFF_WORDS.has(word.toLowerCase())) === "set";
   const peopleFlag =
     last("people-max-usd") !== undefined && !sheetSet ? "people-max-usd" : last("people")?.flag === "no-people" ? "no-people" : null;
+  // The swipe method's picks are the write's alone (piece 4); any other verb refuses them rather than drop them.
+  const pickFlag = PICK_FLAGS.find((flag) => last(flag) !== undefined);
+  if (pickFlag && verbNamed !== "write") {
+    const who = verbNamed === undefined ? "video swipe --file, --url and --ad" : `video swipe ${verbNamed}`;
+    return usage(`${who} takes no --${pickFlag}: it is a flag of exodus video swipe write.`);
+  }
   if (peopleFlag !== null) {
     const named = verbNamed;
     if (named !== "write") {
@@ -632,6 +675,11 @@ export function planSwipeCommand(rest: string[], occurrences: FlagOccurrence[]):
   }
   if (verb === "products") return { kind: "products", opts };
   if (verb === "list") return { kind: "list", opts };
+  if (verb === "picks") {
+    const section = id === undefined ? null : PICKS_SECTIONS.find((name) => name === id.toLowerCase());
+    if (section === undefined) return usage(`video swipe picks lists ${PICKS_SECTIONS.slice(0, -1).join(", ")} or authority, or all of them (got "${id}").`);
+    return { kind: "picks", section, opts };
+  }
   if (verb === "find") {
     // A list buys nothing: a paid step's flag, another ad or another verb's choice is refused, never quietly dropped.
     const typedFlag = (names: readonly string[]) =>
@@ -692,8 +740,20 @@ export function planSwipeCommand(rest: string[], occurrences: FlagOccurrence[]):
     if (most !== undefined && !/^\d+(\.\d{1,2})?$/.test(most.trim())) {
       return usage(`video swipe start --max-usd takes a dollar amount, such as 4.89 (got "${most}").`);
     }
-    const ask = most === undefined ? start.ask : { ...start.ask, maxUsd: Number(most.trim()) };
-    return { kind: "start", swipeId: id, ask, again: on("again"), opts };
+    const priced = most === undefined ? start.ask : { ...start.ask, maxUsd: Number(most.trim()) };
+    // The swipe build's test limit, off unless asked: a narrated swipe films only its opening.
+    const first = value("film-first-sec");
+    if (first === null || (first !== undefined && !(/^\d+(\.\d+)?$/.test(first.trim()) && Number(first.trim()) > 0))) {
+      return usage("video swipe start --film-first-sec takes a number of seconds above 0, such as 15.");
+    }
+    const firsted = first === undefined ? priced : { ...priced, filmFirstSec: Number(first.trim()) };
+    // The swipe build's two-stretch test limit, off unless asked: the opening and the first product moment, say.
+    const stretches = value("film-windows");
+    if (stretches === undefined) return { kind: "start", swipeId: id, ask: firsted, again: on("again"), opts };
+    if (first !== undefined) return usage("video swipe start takes --film-windows or --film-first-sec, not both.");
+    const windows = stretches === null ? null : filmWindowsOf(stretches);
+    if (!windows) return usage("video swipe start --film-windows takes up to 3 stretches of their ad's seconds in order, such as 0-14,23-33.");
+    return { kind: "start", swipeId: id, ask: { ...firsted, filmWindows: windows }, again: on("again"), opts };
   }
 
   // write
@@ -716,7 +776,82 @@ export function planSwipeCommand(rest: string[], occurrences: FlagOccurrence[]):
   if (peopleMost !== undefined && noPeople) return usage("video swipe write takes --people-max-usd or --no-people, not both.");
   if (peopleMost !== undefined && !opts.yes) return usage("video swipe write --people-max-usd goes with --yes, after the price.");
   const people = { ...(peopleMost !== undefined ? { peopleMaxUsd: Number(peopleMost.trim()) } : {}), ...(noPeople ? { noPeople: true } : {}) };
-  return { kind: "write", breakdownId: id, ask: { productId: product.trim(), ...write.ask, ...(kind !== undefined ? { kind: kind.trim() } : {}), ...people }, opts };
+  const picks = writePicksOf(value);
+  if ("problem" in picks) return usage(picks.problem);
+  return {
+    kind: "write",
+    breakdownId: id,
+    ask: { productId: product.trim(), ...write.ask, ...(kind !== undefined ? { kind: kind.trim() } : {}), ...people, ...(picks.picks ? { picks: picks.picks } : {}) },
+    opts,
+  };
+}
+
+/** The write's pick flags (piece 4), each with its value. */
+const PICK_FLAGS = ["actor", "actor-look", "pick-style", "authority", "authority-as", "authority-level"] as const;
+
+type TypedAuthorityLevel = "says" | "wears" | "isIn";
+/** The CLI's level words, a MIRROR of video/lib/swipeTypedAuthority.ts TYPED_AUTHORITY_LEVELS (a test holds them equal). */
+export const AUTHORITY_LEVEL_WORDS = { says: "says", uniform: "wears", place: "isIn" } as const;
+/** Each level's name and what the write makes from the words, for the dry print (the names mirror the same module). */
+export const AUTHORITY_LEVEL_SAID: Readonly<Record<TypedAuthorityLevel, { name: string; makes: string }>> = {
+  says: { name: "Says it", makes: "their line" },
+  wears: { name: "+ The uniform", makes: "their line and uniform" },
+  isIn: { name: "+ The place", makes: "their line, uniform and place" },
+};
+/** MIRRORS of TYPED_AUTHORITY_MIN, TYPED_AUTHORITY_MAX and TYPED_AUTHORITY_REFUSED (held equal by a test). */
+export const TYPED_MIN = 2;
+export const TYPED_MAX = 40;
+export const TYPED_REFUSED = "Who they should be takes 2 to 40 characters on one line, like “a nurse” or “a firefighter”.";
+
+/** The typed words trimmed, or null: the server's rule (typedAuthorityWords: beginning with a letter, on one line), so a refusal costs no request. */
+export function typedWordsOf(raw: string): string | null {
+  const typed = raw.trim();
+  const length = [...typed].length;
+  const fits = length >= TYPED_MIN && length <= TYPED_MAX && /^\p{L}/u.test(typed) && !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(typed);
+  return fits ? typed : null;
+}
+/** What `swipe picks` may list on its own. */
+const PICKS_SECTIONS = ["actors", "looks", "styles", "authority"] as const;
+export type PicksSection = (typeof PICKS_SECTIONS)[number];
+
+/** The picks the write's flags name: an actor always with its look; ids are the server's to check. */
+function writePicksOf(value: (name: string) => string | undefined | null): { picks: SwipePicksAsk | null } | { problem: string } {
+  const [actor, look, style, authority, authorityAs, authorityLevel] = PICK_FLAGS.map(value);
+  const who = "video swipe write";
+  if (actor === null) return { problem: `${who} --actor needs an actor type's id. exodus video swipe picks actors lists them.` };
+  if (look === null) return { problem: `${who} --actor-look needs a look's id. exodus video swipe picks looks lists them.` };
+  if (style === null) return { problem: `${who} --pick-style needs a sub-style's id. exodus video swipe picks styles lists them.` };
+  if (authority === null) return { problem: `${who} --authority needs an authority's id. exodus video swipe picks authority lists them.` };
+  if (actor !== undefined && look === undefined) return { problem: `${who} --actor needs --actor-look <lookId>, the look the actor is drawn in.` };
+  if (look !== undefined && actor === undefined) return { problem: `${who} --actor-look goes with --actor <typeId>.` };
+  const typed = typedAuthorityOf(authorityAs, authorityLevel);
+  if ("problem" in typed) return typed;
+  if (authority !== undefined && typed.authority) return { problem: `${who} takes --authority or --authority-as, not both.` };
+  const picks: SwipePicksAsk = {
+    ...(actor !== undefined && look !== undefined ? { actor: { typeId: actor.trim(), lookId: look.trim() } } : {}),
+    ...(style !== undefined ? { style: { substyleId: style.trim() } } : {}),
+    ...(authority !== undefined ? { authority: { id: authority.trim() } } : {}),
+    ...(typed.authority ? { authority: typed.authority } : {}),
+  };
+  return { picks: Object.keys(picks).length > 0 ? picks : null };
+}
+
+/** `--authority-as "<words>" [--authority-level says|uniform|place]`: who the hero should be, typed; says when no level. */
+function typedAuthorityOf(
+  words: string | undefined | null,
+  level: string | undefined | null,
+): { authority: { typed: string; level: TypedAuthorityLevel } | null } | { problem: string } {
+  const who = "video swipe write";
+  if (words === null) return { problem: `${who} --authority-as needs who they should be, such as "a nurse".` };
+  if (level !== undefined && words === undefined) return { problem: `${who} --authority-level goes with --authority-as "<who they should be>".` };
+  if (words === undefined) return { authority: null };
+  if (level === null) return { problem: `${who} --authority-level takes says, uniform or place (got nothing).` };
+  const word = (level ?? "says").trim();
+  const levelId = Object.hasOwn(AUTHORITY_LEVEL_WORDS, word) ? AUTHORITY_LEVEL_WORDS[word as keyof typeof AUTHORITY_LEVEL_WORDS] : null;
+  if (levelId === null) return { problem: `${who} --authority-level takes says, uniform or place (got "${word}").` };
+  const typed = typedWordsOf(words);
+  if (typed === null) return { problem: TYPED_REFUSED };
+  return { authority: { typed, level: levelId } };
 }
 
 /** A row's id as the server takes it: a copy of video/lib/sheetSections.ts SHEET_ROW_ID, held equal by a test. */
@@ -953,6 +1088,8 @@ export interface SwipeRunOptions extends SwipeOpts {
   onProgressLine?: (line: string) => void;
   /** Told the job a paid template or write was scheduled as, before the wait, so a stopped CLI can find it again. */
   onJob?: (job: string) => void;
+  /** A write stopped because their ad is still being read is sent again by itself (the write command alone, never the sheet). */
+  resendWhileRead?: boolean;
   /** Called just before a file's paid breakdown is asked for, after the free upload, so it can be marked as sent. */
   beforePaidAsk?: () => void;
 }
@@ -1483,6 +1620,21 @@ function sheetOfferedLines(template: SwipeTemplateView, sheet: Pick<SwipeSheet, 
   return offeredOf(template).map((offered) => `  ${offeredLine(offered, `set "kind": "${offered.key}" in the sheet before its next run`)}`);
 }
 
+/**
+ * The three layers that carry over with no pick, as the server says them; each is replaced by the member's own pick
+ * (--actor replaces who tells it, --pick-style how it looks). Nothing when the server sent none.
+ */
+function layerLines(template: SwipeTemplateView): string[] {
+  const layers = template.layers;
+  if (!isRecord(layers) || typeof layers.sentence !== "string") return [];
+  const reason = (layer: unknown) => (isRecord(layer) && typeof layer.reason === "string" ? layer.reason : "");
+  return [
+    `Carries over with no pick: ${layers.sentence}`,
+    ...[reason(layers.who), reason(layers.look)].filter((r) => r !== "").map((r) => `  ${r}`),
+    "  An actor pick replaces who tells it, a style pick how it looks; each leaves the other layers as they are.",
+  ];
+}
+
 function templateLines(template: SwipeTemplateView): string[] {
   return [
     `Kind of ad: ${template.kind.label} (${template.kind.key})`,
@@ -1490,6 +1642,7 @@ function templateLines(template: SwipeTemplateView): string[] {
     ...offeredOf(template).map((kind) => offeredLine(kind, `add --kind ${kind.key} to the write`)),
     `Look: ${template.look.label} (${template.look.slug})`,
     `  ${template.look.why}`,
+    ...layerLines(template),
     `Their ad: ${template.lines} lines, about ${Math.round(template.seconds)} s.`,
   ];
 }
@@ -1577,6 +1730,56 @@ export async function swipeProductsFlow(opts: SwipeOpts, deps: VideoDeps): Promi
   };
 }
 
+// ── The swipe method's picks (piece 4) ───────────────────────────────────────────────────────────────────────────
+
+/** A MIRROR of video/lib/swipePicks.ts SwipePicksListing. */
+interface PicksListing {
+  actors: { looks: { id: string; name: string }[]; types: { id: string; name: string; group: string }[] };
+  styles: { id: string; name: string; family: string; substyles: { id: string; name: string; kind: string }[] }[];
+  authority: { id: string; name: string }[];
+}
+
+const idLines = (rows: { id: string; name: string }[], tail: (row: never) => string = () => "") => {
+  const width = Math.max(0, ...rows.map((row) => row.id.length));
+  return rows.map((row) => `  ${row.id.padEnd(width)}  ${row.name}${tail(row as never)}`);
+};
+
+/** `exodus video swipe picks [actors|looks|styles|authority]`: the ids a write's picks may name, from the server. */
+export async function swipePicksFlow(section: PicksSection | null, opts: SwipeOpts, deps: VideoDeps): Promise<FlowResult> {
+  const res = await deps.get(SWIPE_PICKS_PATH);
+  if (!res.ok) return swipeError(res, opts.json);
+  const picks = isRecord(res.data) && isRecord(res.data.picks) ? (res.data.picks as unknown as PicksListing) : null;
+  if (!picks) return failed("The server did not answer with the picks.", opts.json);
+  if (opts.json) return { code: 0, lines: [JSON.stringify({ ok: true, picks })] };
+  const shown = (name: PicksSection) => section === null || section === name;
+  const groups = [...new Set(picks.actors.types.map((t) => t.group))];
+  const families = [...new Set(picks.styles.map((s) => s.family))];
+  return {
+    code: 0,
+    lines: [
+      ...(shown("actors")
+        ? ["Actor types (--actor <id>, with --actor-look):", ...groups.flatMap((g) => [` ${g}`, ...idLines(picks.actors.types.filter((t) => t.group === g))]), ""]
+        : []),
+      ...(shown("looks") ? ["Actor looks (--actor-look <id>):", ...idLines(picks.actors.looks), ""] : []),
+      ...(shown("styles")
+        ? [
+            "Styles (--pick-style <sub-style id>; the kind of look in brackets):",
+            ...families.flatMap((f) =>
+              picks.styles
+                .filter((s) => s.family === f)
+                .flatMap((s) => [` ${f}: ${s.name}`, ...idLines(s.substyles, (row: { kind: string }) => ` (${row.kind})`)]),
+            ),
+            "",
+          ]
+        : []),
+      ...(shown("authority")
+        ? ["Authority (--authority <id>):", ...idLines(picks.authority), 'Or type who they should be: --authority-as "<words>" --authority-level says|uniform|place', ""]
+        : []),
+      "Name them on exodus video swipe write <breakdownId> --product <id>.",
+    ],
+  };
+}
+
 // ── Finding ads to swipe ──────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -1600,6 +1803,7 @@ export const FIND_OTHER_FLAGS = [
   "look",
   "script",
   "style",
+  "pick-style",
   "title",
   "sheet",
   "full",
@@ -1778,6 +1982,13 @@ export async function swipeFindFlow(ask: FindAsk, opts: SwipeOpts, deps: VideoDe
 
 /** The write's deadline is nine minutes (convex/lib/workflow/swipeScript.ts DEADLINE_MS); fifteen is past it. */
 const WRITE_MAX_POLLS = 180;
+/** How often a write is sent again by itself while their ad is still being read. */
+const READ_RESENDS = 2;
+/**
+ * The pause before each of them. Each send already waits over two minutes on the server for the read, so a longer pause
+ * only adds to the member's wait; ten seconds keeps a server that stops at once from getting the sends back to back.
+ */
+const READ_RESEND_PAUSE_MS = 10_000;
 
 function choiceLines(ask: WriteAsk): string[] {
   const mode = modeOf(ask.mode);
@@ -1788,7 +1999,24 @@ function choiceLines(ask: WriteAsk): string[] {
   }
   if (ask.look) lines.push(`New look: ${ask.look}`);
   if (ask.kind) lines.push(kindLine(ask.kind));
+  if (ask.picks?.actor) lines.push(`Actor: ${ask.picks.actor.typeId} (requested in the ${ask.picks.actor.lookId} look; their ad's carried style may set the filmed look).`);
+  if (ask.picks?.style) lines.push(`Style: ${ask.picks.style.substyleId}.`);
+  const authority = ask.picks?.authority;
+  if (authority && "typed" in authority) {
+    const said = AUTHORITY_LEVEL_SAID[authority.level];
+    lines.push(`Authority: ${authority.typed}, ${said.name} (typed: the write makes ${said.makes} from these words).`);
+  } else if (authority) lines.push(`Authority: ${authority.id}.`);
   return lines;
+}
+
+/**
+ * Why a write asked for picks kept none, or null. The write asked the server's free picks list first and stopped on a
+ * refusal, so the server takes picks: what drops them is a match made before picks could be kept with it. A refused
+ * swipe keeps no picks by design (a typed authority the write could not make a role of), and says its own refusal.
+ */
+function picksDropped(swipe: SwipeView, asked: SwipePicksAsk | undefined): string | null {
+  if (asked === undefined || swipe.picks !== undefined || swipe.outcome.kind === "refused") return null;
+  return `Swipe ${swipe._id} was written without the picks: this ad's match was made before picks could be kept with it. Nothing was started.`;
 }
 
 const kindLine = (kind: string) => `Kind of ad: ${kind}, in place of the one the template picked.`;
@@ -1896,6 +2124,45 @@ function swipeLines(swipe: SwipeView, after: "write" | "show", sheet = false): s
   ];
 }
 
+/** One send of a write and the wait for its answer. `readPending`: the server says it stopped before any writer call. */
+async function sendWrite(
+  body: Record<string, unknown>,
+  opts: SwipeRunOptions,
+  deps: VideoDeps,
+  onSent?: () => void,
+): Promise<{ swipe: SwipeView } | { stopped: FlowResult; readPending?: true }> {
+  const { json } = opts;
+  const res = await deps.post(SWIPES_PATH, body);
+  if (!res.ok) return { stopped: swipeError(res, json) };
+  const job = isRecord(res.data) ? res.data.job : undefined;
+  if (typeof job !== "string") return { stopped: failed("The server did not say which write it started.", json) };
+  opts.onJob?.(job);
+  onSent?.();
+  const ended = await poll<{ refused: ApiResponse<unknown> } | { swipe: SwipeView } | { error: string; readPending: boolean }>(
+    () => deps.get(`${SWIPES_PATH}?job=${encodeURIComponent(job)}`),
+    (polled) => {
+      if (!polled.ok) return { done: { refused: polled } };
+      const state = isRecord(polled.data) ? polled.data : {};
+      if (state.status === "done" && isRecord(state.swipe)) return { done: { swipe: state.swipe as unknown as SwipeView } };
+      if (state.status === "failed") return { done: { error: typeof state.error === "string" ? state.error : "no reason was given.", readPending: state.readPending === true } };
+      return null;
+    },
+    WRITE_MAX_POLLS,
+    deps,
+  );
+  const hint = "The write may still finish: exodus video swipe list";
+  if ("lost" in ended) return { stopped: failed(`${LOST} ${hint}`, json) };
+  if ("timedOut" in ended) {
+    return { stopped: failed("Still writing after 15 minutes. Waiting costs nothing more. See it later: exodus video swipe list", json) };
+  }
+  const result = ended.done;
+  if ("refused" in result) return { stopped: waitRefused(result.refused, hint, json) };
+  if ("error" in result) {
+    return { stopped: failed(`The write stopped: ${result.error} Nothing was started.`, json), ...(result.readPending ? { readPending: true as const } : {}) };
+  }
+  return { swipe: result.swipe };
+}
+
 /** `exodus video swipe write <breakdownId> --product <id>`: the brand's version, written on the member's key. */
 export async function swipeWriteFlow(breakdownId: string, ask: WriteAsk, opts: SwipeRunOptions, deps: VideoDeps): Promise<FlowResult> {
   const { json } = opts;
@@ -1909,48 +2176,43 @@ export async function swipeWriteFlow(breakdownId: string, ask: WriteAsk, opts: S
   }
   if (memberScript !== undefined && !memberScript.trim()) return failed(`--script ${ask.scriptFile} is empty.`, json);
   if (!opts.yes) return writeNeedsYes(breakdownId, ask, json, deps);
-  const res = await deps.post(SWIPES_PATH, {
+  // A server whose switch keeps this member out writes as dev does and drops the picks, after the write is paid: ask
+  // first (the free list, refused in the switch's own words) and stop before anything is paid.
+  if (ask.picks) {
+    const open = await deps.get(SWIPE_PICKS_PATH);
+    if (!open.ok) return swipeError(open, json);
+  }
+  const body = {
     breakdownId,
     productId: ask.productId,
     request: requestOf(ask, memberScript),
     ...(ask.kind ? { kind: ask.kind } : {}),
     // COP-289: the people's most the dry print showed; the server makes them only with it, and never for more.
     ...(ask.peopleMaxUsd !== undefined ? { peopleMostUsd: ask.peopleMaxUsd } : {}),
-  });
-  if (!res.ok) return swipeError(res, json);
-  const job = isRecord(res.data) ? res.data.job : undefined;
-  if (typeof job !== "string") return failed("The server did not say which write it started.", json);
-  opts.onJob?.(job);
+    ...(ask.picks ? { picks: ask.picks } : {}),
+  };
   const out = progress(opts);
-  out.say("Writing the brand's version on the member's key. It takes four to nine minutes.");
-  if (ask.peopleMaxUsd !== undefined) {
-    out.say(
-      `Once the script is stored, the people to pick from are made, or taken from an earlier write of this ad with at most one check of their pictures paid, and the script is read for an animal it puts in the picture, whose picture is drawn when it has one; at most ${usd(ask.peopleMaxUsd)} on the member's keys for all of it.`,
-    );
+  let sent = await sendWrite(body, opts, deps, () => {
+    out.say("Writing the brand's version on the member's key. It takes four to nine minutes.");
+    if (ask.peopleMaxUsd !== undefined) {
+      out.say(
+        `Once the script is stored, the people to pick from are made, or taken from an earlier write of this ad with at most one check of their pictures paid, and the script is read for an animal it puts in the picture, whose picture is drawn when it has one; at most ${usd(ask.peopleMaxUsd)} on the member's keys for all of it.`,
+      );
+    }
+  });
+  // Only on the server's own word that no writer call was made and no row stored; `resend` keeps it from paying for a
+  // match, a watch or a join again. Anything else, a lost reply included, ends the command here.
+  for (let n = 1; opts.resendWhileRead && "stopped" in sent && sent.readPending && n <= READ_RESENDS; n++) {
+    out.say(`Their ad is still being read. Nothing was written and no writer call was made. Trying again by itself (${n} of ${READ_RESENDS}).`);
+    await deps.sleep(READ_RESEND_PAUSE_MS);
+    sent = await sendWrite({ ...body, resend: true }, opts, deps);
   }
-  const ended = await poll<{ refused: ApiResponse<unknown> } | { swipe: SwipeView } | { error: string }>(
-    () => deps.get(`${SWIPES_PATH}?job=${encodeURIComponent(job)}`),
-    (polled) => {
-      if (!polled.ok) return { done: { refused: polled } };
-      const state = isRecord(polled.data) ? polled.data : {};
-      if (state.status === "done" && isRecord(state.swipe)) return { done: { swipe: state.swipe as unknown as SwipeView } };
-      if (state.status === "failed") return { done: { error: typeof state.error === "string" ? state.error : "no reason was given." } };
-      return null;
-    },
-    WRITE_MAX_POLLS,
-    deps,
-  );
-  const hint = "The write may still finish: exodus video swipe list";
-  if ("lost" in ended) return failed(`${LOST} ${hint}`, json);
-  if ("timedOut" in ended) {
-    return failed("Still writing after 15 minutes. Waiting costs nothing more. See it later: exodus video swipe list", json);
-  }
-  const result = ended.done;
-  if ("refused" in result) return waitRefused(result.refused, hint, json);
-  if ("error" in result) return failed(`The write stopped: ${result.error} Nothing was started.`, json);
-  const { swipe } = result;
+  if ("stopped" in sent) return sent.stopped;
+  const { swipe } = sent;
   const dropped = kindDropped(swipe, ask.kind);
   if (dropped) return failed(dropped, json, { kindDropped: true, swipeId: swipe._id });
+  const picksGone = picksDropped(swipe, ask.picks);
+  if (picksGone) return failed(picksGone, json, { picksDropped: true, swipeId: swipe._id });
   const written = swipe.outcome.kind === "written";
   // COP-289: a write that carried the people's most waits for them (a few minutes at most) and shows them. A plain
   // --yes write never ends in silence: when its kind makes people, it says none were made and where their price is.
@@ -3592,6 +3854,8 @@ export async function swipeStartFlow(
     ...(ask.oneShot ? {} : { reviewStoryboard: true }),
     ...(again ? { again: true } : {}),
     ...(ask.maxUsd !== undefined ? { maxUsd: ask.maxUsd } : {}),
+    ...(ask.filmFirstSec !== undefined ? { filmFirstSec: ask.filmFirstSec } : {}),
+    ...(ask.filmWindows !== undefined ? { filmWindows: ask.filmWindows } : {}),
   });
   // COP-319: a swiped run's link is its video page on the dashboard this CLI talks to. The server's own link carries the
   // host its deployment was told (a sandbox without DASHBOARD_URL says localhost:3000) and, for an admin, the workflow page.
@@ -5837,11 +6101,13 @@ export async function runSwipePlan(
     case "products":
       return swipeProductsFlow(opts, deps);
     case "write":
-      return swipeWriteFlow(plan.breakdownId, plan.ask, opts, deps);
+      return swipeWriteFlow(plan.breakdownId, plan.ask, { ...opts, resendWhileRead: true }, deps);
     case "show":
       return swipeShowFlow(plan.swipeId, opts, deps);
     case "list":
       return swipeListFlow(opts, deps);
+    case "picks":
+      return swipePicksFlow(plan.section, opts, deps);
     case "find":
       return swipeFindFlow(plan.ask, opts, deps);
     case "start":

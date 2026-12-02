@@ -576,7 +576,7 @@ figures or "no printed price" in its label, not only in its description:
 | The song's first part (an admin) | `Make the first part · about $…, at most $…` | The song, the pictures and the clips of its first <s> s; the rest after a second yes (at most $…, priced again at that stop). The video in all never costs more than the whole video's at most. Exodus's checks, said apart. |
 | The song's roads | `Their song, your words · no printed price`, `Your own lines · no printed price` | 1 script now, on your model key; the video after your yes on its saved sheet, on your Kie and ElevenLabs keys. |
 | The song's lyric | `Write the lyric · about $…, at most $…` | Your lines written as a song, on your model key. It is sung only once you pick it. Nothing is filmed. |
-| The song's samples | `Hear <k> samples · about $…, at most $…` | The song's opening in <k> sounds, four takes a sound in two pairs (two more for a sound when all its takes but at most one were heard as another kind of music), its opening reworded for that kind of music, on your Kie key (one text call on your model key when the sounds are chosen for you); the listens and the rewording on Exodus's key, said apart. Nothing is filmed. |
+| The song's samples | `Hear <k> samples · about $…, at most $…` | The song's opening in <k> sounds, four takes a sound in two pairs (two more for a sound when all its takes but at most one were heard as another kind of music), its opening reworded for that kind of music, on your Kie key (one text call on your model key when the sounds are chosen for you); the listens and the rewording on your OpenRouter key, said apart. Nothing is filmed. |
 | The song's characters | `Draw the characters · about $…, at most $…` | One to three main characters, ten pictures each, on your Kie key and one text call on your model key. Nothing is filmed. |
 | The first part's stop | `Make the rest · about $…, at most $…`, `Redo clip <n> · no printed price` | The rest of the video, held to the at most the stop printed; the video in all never costs more than the whole video's at most. A clip's redo is paid on its own, outside the price (none on a video filmed in calls). |
 | A song's stop | `New video · about $…, at most $…` | The whole ad again from the same swipe, at its own price; what was paid stays paid. |
@@ -1943,8 +1943,8 @@ read the sheet again later.
    each sound's opening reworded the way its kind of music sings it, the same
    things in the same order; on the member's Kie key, with one text call on
    their model key when the sounds are chosen for them; the listens are on
-   Exodus's key. The rewording's text calls are on Exodus's key too, said
-   apart in the price. The price's lines are the server's: read them, never
+   their OpenRouter key. The rewording's text calls are on their OpenRouter
+   key too, said apart in the price. The price's lines are the server's: read them, never
    say them another way. When the samples are made, their sentence says any
    sound whose opening was sung as written, and any takes the listener could
    not check (hear those yourself): say it. Free: `exodus video swipe sheet samples <swipeId> --count 4` (four
@@ -2286,7 +2286,7 @@ exodus video swipe sheet samples <swipeId> [--sounds <code,...> | --count <n>] [
                                                           four takes a sound in two pairs
                                                           (paid, the price first, on their Kie key, a text call
                                                           on their model key when chosen for them; the listens
-                                                          on Exodus's key); songSample=<n> picks a take
+                                                          on their OpenRouter key); songSample=<n> picks a take
 exodus video swipe sheet cast <swipeId> [--yes --max-usd <n>]
                                                           a sung video: its main characters, ten pictures each
                                                           (paid, the price first, on their Kie key and a text

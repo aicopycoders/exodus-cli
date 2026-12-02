@@ -372,6 +372,10 @@ export interface WorkflowRunNode {
     botSlug?: string;
     status: WorkflowNodeRunStatus;
     error?: string;
+    memberStop?: {
+        sentence: string;
+        retry: boolean;
+    };
     startedAt?: number;
     completedAt?: number;
     outputs: WorkflowArtifact[];

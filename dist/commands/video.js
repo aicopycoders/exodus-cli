@@ -7336,7 +7336,7 @@ const VALUE_FLAGS = new Set([
     "items",
 ]);
 const FIND_VALUE_FLAGS = new Set(["brand", "limit"]);
-const WRITE_VALUE_FLAGS = new Set(["kind", "people-max-usd"]);
+const WRITE_VALUE_FLAGS = new Set(["kind", "people-max-usd", "actor", "actor-look", "pick-style", "authority", "authority-as", "authority-level"]);
 const START_VALUE_FLAGS = new Set(["max-usd"]);
 const SHEET_PEOPLE_VALUE_FLAGS = new Set(["count", "max-usd"]);
 const SHEET_SAMPLES_VALUE_FLAGS = new Set(["sounds", "count", "max-usd"]);

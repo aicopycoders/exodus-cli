@@ -120,6 +120,11 @@ export const END_CARD_AFTER_VOICE_SEC: number;
 export const ENDING: Readonly<{ linkWithinSec: number; lastSentenceSec: number; runOnSec: number; popSec: number; pop: readonly number[]; y: number; captionsClearSec: number }>;
 /** COP-353: the worker's silence probe numbers (media-probe.ts SILENCE_NOISE, SILENCE_MIN_DURATION_SEC), at which the cut reads the voice's silences. */
 export const GUARD_SILENCE: { noise: string; minSec: number };
+/** The air a join keeps after a take's last word, and before its first word from the same speaker. */
+export const JOIN_TAIL_SEC: number;
+export const SWIPE_JOIN_TAIL_SEC: number;
+export const SWIPE_JOIN_LEAD_SEC: number;
+export const JOIN_LEAD_SAME_SPEAKER_SEC: number;
 
 /** #4585: the end card on the cut, holding the last scene's picture under it; throws VoiceUnderEndCardRefusal when it would cover a word. */
 export function placeEndCard(
@@ -848,6 +853,18 @@ export function songLitScreens<T extends { text: string; s: number; e: number; l
 export type CutFaceBox = { top: number; bottom: number; left: number; right: number };
 /** COP-383: the bands captions sit in, top and bottom as shares of the frame's height. */
 export const CAPTION_BANDS: { bottom: [number, number]; middle: [number, number]; top: [number, number] };
+/** Swipe build: a take punched in to their face size, centred on its face. */
+export function framingCropFilter(z: { zoom: number; cx: number; cy: number }, W?: number, H?: number): string;
+/** Swipe build: a scene's stored punch-in, or null. */
+export function framingZoomOf(value: unknown): { zoom: number; cx: number; cy: number } | null;
+/** Swipe build: the low band captions move down to over a swiped cut-in or pack shot. */
+export const SWIPE_LOW_CAPTION_BAND: [number, number];
+/** Swipe build (finish `captionsLow`): every caption screen in the low band. */
+export function captionsLowAll<C extends object>(screens: readonly C[]): (C & { band: [number, number] })[];
+/** Swipe build: the band above a pack shot's pack. */
+export const SWIPE_ABOVE_PACK_BAND: [number, number];
+/** A caption screen shown while an `ending` shot (the pack shot) is on sits above the pack; every other as it came. */
+export function captionsOverPackShot<C extends { s: number; e: number }>(screens: readonly C[], placed: readonly { start: number; end: number; ending?: boolean }[], speed?: number): C[];
 /** COP-383: the room kept between a caption's drawn block and the face, as a share of the frame's height. */
 export const FACE_CLEAR_SHARE: number;
 /** COP-383: a take's face box as the pull wrote it on its scene, or null for anything else. */
@@ -919,7 +936,7 @@ export const EXTRA_SHOTS: {
   whoosh: { leadSec: number; underDb: number };
 };
 /** COP-384: one extra shot as the manifest names it. */
-export type CutExtraShot = { n: number; file: string; word: string; nth: number; label: string; layout: "full" | "split" };
+export type CutExtraShot = { n: number; file: string; word: string; nth: number; label: string; layout: "full" | "split"; ending?: true; captionsTop?: true; screenSec?: number; firstLineOk?: true; atShare?: number; lenShare?: number };
 /** COP-384: a word as the shots match it: lower case, its ends' punctuation off. */
 export function shotWord(word: unknown): string;
 /** COP-384: the manifest's extra shots that read. */
@@ -970,3 +987,6 @@ export function captionsOverSplits<S extends { s: number; e: number }>(
 ): (S & { band?: [number, number] })[];
 /** COP-384: a placed shot on the film's 24 fps frames: its first frame and how many it covers. */
 export function shotFrames(shot: { start: number; end: number }): { first: number; frames: number };
+
+/** Swipe build: sets the added cut's zoom for one cut; a value it does not take resets it to ADDED_CUT.zoom. */
+export function setAddedCutZoom(zoom: unknown): void;

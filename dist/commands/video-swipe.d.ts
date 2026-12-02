@@ -9,6 +9,7 @@ export declare const SWIPE_UPLOAD_URL_PATH = "/api/v2/video/breakdowns/upload-ur
 export declare const SWIPE_TEMPLATE_PATH = "/api/v2/video/swipe-template";
 export declare const SWIPE_PRODUCTS_PATH = "/api/v2/video/swipe-products";
 export declare const SWIPES_PATH = "/api/v2/video/swipes";
+export declare const SWIPE_PICKS_PATH = "/api/v2/video/swipe-picks";
 export declare const SWIPE_RUNS_PATH = "/api/v2/video/swipe-runs";
 export declare const SWIPE_SHEET_PATH = "/api/v2/video/swipe-sheet";
 export declare const SWIPE_SHEET_PRICE_PATH = "/api/v2/video/swipe-sheet-price";
@@ -160,6 +161,17 @@ export interface SwipeTemplateView {
         reason: string;
     }>;
     kindMatch?: KindMatchSpend;
+    layers?: {
+        sentence: string;
+        who: {
+            read: string;
+            reason: string;
+        };
+        look: {
+            read: string;
+            reason: string;
+        };
+    };
 }
 export interface KindMatchSpend {
     costUsd: number;
@@ -197,6 +209,7 @@ export interface SwipeView {
         memberScript?: string;
     };
     kind?: string;
+    picks?: SwipePicksAsk;
     outcome: {
         kind: "written";
         draft: SwipeDraft;
@@ -449,6 +462,22 @@ export interface WriteAsk {
     kind?: string;
     peopleMaxUsd?: number;
     noPeople?: boolean;
+    picks?: SwipePicksAsk;
+}
+export interface SwipePicksAsk {
+    actor?: {
+        typeId: string;
+        lookId: string;
+    };
+    style?: {
+        substyleId: string;
+    };
+    authority?: {
+        id: string;
+    } | {
+        typed: string;
+        level: TypedAuthorityLevel;
+    };
 }
 export interface StartAsk {
     style?: string;
@@ -456,6 +485,11 @@ export interface StartAsk {
     music: boolean;
     oneShot: boolean;
     maxUsd?: number;
+    filmFirstSec?: number;
+    filmWindows?: {
+        startSec: number;
+        endSec: number;
+    }[];
 }
 export interface SwipeOpts {
     json: boolean;
@@ -492,6 +526,10 @@ export type SwipePlan = {
     opts: SwipeOpts;
 } | {
     kind: "list";
+    opts: SwipeOpts;
+} | {
+    kind: "picks";
+    section: PicksSection | null;
     opts: SwipeOpts;
 } | {
     kind: "find";
@@ -547,6 +585,22 @@ export type SwipePlan = {
 export declare function parseSwipeMode(value: string): ServerMode | null;
 export declare function parseCloseness(value: string): number | null;
 export declare function planSwipeCommand(rest: string[], occurrences: FlagOccurrence[]): SwipePlan;
+type TypedAuthorityLevel = "says" | "wears" | "isIn";
+export declare const AUTHORITY_LEVEL_WORDS: {
+    readonly says: "says";
+    readonly uniform: "wears";
+    readonly place: "isIn";
+};
+export declare const AUTHORITY_LEVEL_SAID: Readonly<Record<TypedAuthorityLevel, {
+    name: string;
+    makes: string;
+}>>;
+export declare const TYPED_MIN = 2;
+export declare const TYPED_MAX = 40;
+export declare const TYPED_REFUSED = "Who they should be takes 2 to 40 characters on one line, like \u201Ca nurse\u201D or \u201Ca firefighter\u201D.";
+export declare function typedWordsOf(raw: string): string | null;
+declare const PICKS_SECTIONS: readonly ["actors", "looks", "styles", "authority"];
+export type PicksSection = (typeof PICKS_SECTIONS)[number];
 export declare const SHEET_ROW_ID: RegExp;
 export declare const SHEET_PEOPLE_MOST = 8;
 export interface ChoiceWords {
@@ -578,6 +632,7 @@ export declare function startChoicesOf(given: {
 export interface SwipeRunOptions extends SwipeOpts {
     onProgressLine?: (line: string) => void;
     onJob?: (job: string) => void;
+    resendWhileRead?: boolean;
     beforePaidAsk?: () => void;
 }
 export declare function breakdownPage(dashboardUrl: string, breakdownId: string): string;
@@ -590,9 +645,10 @@ export declare function fullLines(data: Record<string, unknown>): string[];
 export declare function filmingLines(filming: SwipeFilming | undefined, version?: string): string[];
 export declare function swipeTemplateFlow(breakdownId: string, opts: SwipeRunOptions, deps: VideoDeps): Promise<FlowResult>;
 export declare function swipeProductsFlow(opts: SwipeOpts, deps: VideoDeps): Promise<FlowResult>;
+export declare function swipePicksFlow(section: PicksSection | null, opts: SwipeOpts, deps: VideoDeps): Promise<FlowResult>;
 export declare const FIND_READ = 200;
 export declare const FIND_PAID_FLAGS: readonly ["yes", "wait", "file", "url", "ad", "again"];
-export declare const FIND_OTHER_FLAGS: readonly ["one-shot", "music", "mode", "closeness", "product", "look", "script", "style", "title", "sheet", "full", "status", "persona", "retry-refused", "kind", "max-usd"];
+export declare const FIND_OTHER_FLAGS: readonly ["one-shot", "music", "mode", "closeness", "product", "look", "script", "style", "pick-style", "title", "sheet", "full", "status", "persona", "retry-refused", "kind", "max-usd"];
 export declare const FIND_KIND_LINE = "The kind of an ad is known only after it is read.";
 export declare const FIND_EMPTY_LIBRARY = "The swipe library has no ads yet for this brand.";
 export interface FindAsk {

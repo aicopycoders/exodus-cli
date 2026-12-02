@@ -168,6 +168,13 @@ export const REACTION_MIN_BEAT_SEC = 1.0;
  */
 export const JOIN_TAIL_SEC = 0.15;
 export const JOIN_LEAD_SAME_SPEAKER_SEC = 0.1;
+/**
+ * Swipe build (finish `swipeJoinAir`, N2 the gua sha: "Three things I'd tell my 30-year-old self" cut to the next take
+ * 0.22 s after its last word, the next opening 0.07 s before its first, and Max: "it cuts really quick, and it's kind
+ * of awkward"): a swiped one-person film's take keeps this long after its last word and before its first.
+ */
+export const SWIPE_JOIN_TAIL_SEC = 0.4;
+export const SWIPE_JOIN_LEAD_SEC = 0.2;
 export const JOIN_LEAD_NEW_SPEAKER_SEC = 0.25;
 /** The gap a cut keeps from an extra heard sound it leaves out (#2541). */
 const EXTRA_CLEARANCE_SEC = 0.05;
@@ -611,6 +618,12 @@ export function finishingOf(manifest) {
     ...(f.pacePass === true && paceSpeedOk(f.paceSpeed) ? { paceSpeed: f.paceSpeed } : {}),
     ...(f.captionCheck === true ? { captionCheck: true } : {}),
     ...(f.keepPauses === true ? { keepPauses: true } : {}),
+    // Swipe build: beside keepPauses, a pause between two lines over this is closed to SENTENCE_GAP_KEEP_SEC.
+    ...(f.keepPauses === true && Number.isFinite(f.pauseCloseSec) && f.pauseCloseSec > SENTENCE_GAP_KEEP_SEC ? { pauseCloseSec: f.pauseCloseSec } : {}),
+    // Swipe build: every caption screen in the low band (a swiped one-person film: never over the head or the pack).
+    ...(on.captions && f.captionsLow === true ? { captionsLow: true } : {}),
+    // Swipe build (N2): a swiped one-person film's takes keep a beat of air at every join (SWIPE_JOIN_TAIL_SEC, _LEAD_SEC).
+    ...(f.swipeJoinAir === true ? { swipeJoinAir: true } : {}),
     // COP-353: a name of the cut's own chains only, and only beside the chain it stands in place of.
     ...(f.cleanVoice === true && typeof f.voiceSound === "string" && Object.hasOwn(VOICE_SOUNDS, f.voiceSound)
       ? { voiceSound: f.voiceSound } : {}),
@@ -619,6 +632,8 @@ export function finishingOf(manifest) {
     // COP-355: a saved sheet's pause level and cuts added, each by its name; the lines no added cut falls inside with it.
     ...(nameIn(PAUSE_TRIMS, f.pauseTrim) ? { pauseTrim: f.pauseTrim } : {}),
     ...(nameIn(ADDED_CUTS, f.addedCuts) ? { addedCuts: f.addedCuts, ...wholeLinesOf(f.wholeLines) } : {}),
+    // Swipe build: an added cut's zoom other than ADDED_CUT.zoom (a swiped one-person film punches in at 1.4).
+    ...(nameIn(ADDED_CUTS, f.addedCuts) && typeof f.addedCutZoom === "number" && f.addedCutZoom > 1 && f.addedCutZoom <= 1.6 ? { addedCutZoom: f.addedCutZoom } : {}),
     ...(f.fps30 === true ? { fps30: true } : {}),
     ...(f.lensSmudge === true ? { lensSmudge: true } : {}),
     ...(f.phonePass === true ? { phonePass: true } : {}),
@@ -2372,7 +2387,7 @@ export function openingAirFrames(startSec, wasSec) {
  * talkTrim: no talking clip keeps more than TALK_TRIM_SEC of air after its last
  * word, the ad's last one included; a scene's actionTailSec still holds.
  */
-function trimJoins(spine, reactionCues, scriptLines, gapMax = null, talkTrim = false, readLevels = () => null, notes = []) {
+function trimJoins(spine, reactionCues, scriptLines, gapMax = null, talkTrim = false, readLevels = () => null, notes = [], keepTails = new Set(), swipeAir = false) {
   // cutPace: the beat before someone new answers shrinks so the join holds at most gapMax of air.
   const newSpeakerLead = gapMax === null
     ? JOIN_LEAD_NEW_SPEAKER_SEC
@@ -2381,7 +2396,7 @@ function trimJoins(spine, reactionCues, scriptLines, gapMax = null, talkTrim = f
     if (seg.source !== "clip" || seg.audio !== "clip" || !seg.words?.length || seg.fixedLength) return;
     const prev = spine[k - 1];
     const sameSpeaker = Boolean(prev?.lastSpeaker) && prev.lastSpeaker === seg.firstSpeaker;
-    const lead = seg.templateSpeech ? TEMPLATE_SPEECH_LEAD_SEC : sameSpeaker || !prev ? JOIN_LEAD_SAME_SPEAKER_SEC : newSpeakerLead;
+    const lead = seg.templateSpeech ? TEMPLATE_SPEECH_LEAD_SEC : swipeAir && prev ? SWIPE_JOIN_LEAD_SEC : sameSpeaker || !prev ? JOIN_LEAD_SAME_SPEAKER_SEC : newSpeakerLead;
     const span = scriptedSpan(seg.words, seg.lineIds.map((id) => scriptLines.get(id)?.text));
     const line = span ? seg.words.slice(span.first, span.last + 1) : seg.words;
     const before = span ? seg.words.slice(0, span.first) : [];
@@ -2400,7 +2415,7 @@ function trimJoins(spine, reactionCues, scriptLines, gapMax = null, talkTrim = f
       inSec = Math.max(inSec, Math.min(clear, floorFrame(firstWord)));
     }
     const endsAd = k === spine.length - 1 && !reactionCues.has(seg.lineIds.at(-1));
-    const airSec = endsAd ? END_AIR_SEC : JOIN_TAIL_SEC;
+    const airSec = endsAd ? END_AIR_SEC : swipeAir ? SWIPE_JOIN_TAIL_SEC : JOIN_TAIL_SEC;
     const tailSec = Math.max(seg.templateSpeech ? TEMPLATE_SPEECH_TAIL_SEC : talkTrim ? Math.min(airSec, TALK_TRIM_SEC) : airSec, seg.actionTailSec ?? 0);
     let outSec = ceilFrame(lastWord + tailSec);
     if (seg.templateSpeech) outSec = Math.max(outSec, seg.templateSpeech.tailSec);
@@ -2408,7 +2423,7 @@ function trimJoins(spine, reactionCues, scriptLines, gapMax = null, talkTrim = f
       const clear = floorFrame(Math.min(...after.map((w) => w.s)) - EXTRA_CLEARANCE_SEC);
       outSec = Math.min(outSec, Math.max(clear, ceilFrame(lastWord)));
     }
-    outSec = Math.min(seg.seconds, outSec);
+    outSec = keepTails.has(seg.sceneIndex) && after.length === 0 ? seg.seconds : Math.min(seg.seconds, outSec);
     if (Number.isFinite(seg.actionClockSec)) outSec = Math.min(outSec, Math.max(ceilFrame(lastWord), seg.actionClockSec));
     // Translate across already-removed interior time before consulting source
     // PCM. Recovery never crosses a later unapproved utterance.
@@ -2824,13 +2839,40 @@ function placeAddedCuts(spine, scriptLines, everySec, wholeLines, readJumps = ()
     `the longest stretch left with no cut is ${longest.toFixed(1)}s`;
 }
 
+/**
+ * Swipe build (framing made certain in the cut): a take punched in to their face size, `zoom` times, its face centre
+ * (`cx`, `cy`, parts of the frame) brought to the middle across and 0.4 down, never past the picture's edges.
+ */
+export function framingCropFilter({ zoom, cx, cy }, W = WIDTH, H = HEIGHT) {
+  const w = even(W * zoom), h = even(H * zoom);
+  const x = Math.round(Math.min(w - W, Math.max(0, cx * w - W / 2)));
+  const y = Math.round(Math.min(h - H, Math.max(0, cy * h - 0.4 * H)));
+  return `scale=${w}:${h},crop=${W}:${H}:${x}:${y},setsar=1`;
+}
+
+/** A scene's stored punch-in (the swipe's framing zoom), or null when it does not read. */
+export function framingZoomOf(value) {
+  return isObject(value) && Number.isFinite(value.zoom) && value.zoom > 1 && value.zoom <= 1.6 && Number.isFinite(value.cx) && Number.isFinite(value.cy)
+    ? { zoom: value.zoom, cx: Math.min(1, Math.max(0, value.cx)), cy: Math.min(1, Math.max(0, value.cy)) } : null;
+}
+
 /** A segment's own zoom: plain, the pace pass's step or the punch-in. */
 const ownZoomOf = (seg) => (seg.punchIn ? PUNCH_IN_SCALE : seg.paceZoom ? PACE_PASS.zoom : 1);
 
 /** addedCuts: the zoom of a segment's other framing, against its own (plain, the pace pass's step or the punch-in). */
 export function alternateZoom(seg) {
   const own = ownZoomOf(seg);
-  return own > ADDED_CUT.tightPast ? own / ADDED_CUT.zoom : own * ADDED_CUT.zoom;
+  const zoom = addedCutZoomNow;
+  // Never under the frame: a bigger zoom (a swipe's 1.4) from a take already a little tight (1.15) would scale the
+  // picture under the frame and the crop fails. With the cut's own 1.08 a tight take's other framing is at least 1.02.
+  return own > ADDED_CUT.tightPast ? Math.max(1, own / zoom) : own * zoom;
+}
+
+/** The added cut's zoom for the cut being made: the finish's `addedCutZoom` (set by firstCut), else ADDED_CUT.zoom. */
+let addedCutZoomNow = ADDED_CUT.zoom;
+/** Sets the added cut's zoom for one cut (firstCut, from its finish); a value it doesn't take resets it. */
+export function setAddedCutZoom(zoom) {
+  addedCutZoomNow = typeof zoom === "number" && zoom > 1 && zoom <= 1.6 ? zoom : ADDED_CUT.zoom;
 }
 
 /**
@@ -4901,13 +4943,19 @@ function assembleTimeline({
   const keepPauses = finish?.keepPauses === true && !template;
   if (keepPauses) notes.push("keepPauses: no pause inside a clip is shortened; a sound in one that is no heard word is still cut");
   else if (trim) notes.push(`pauseTrim ${finish.pauseTrim}: a pause over ${trim.maxGap}s inside a clip is cut to about ${trim.keepAfter + trim.keepBefore}s`);
+  // Swipe build (pauseCloseSec): a pause between two lines over it is closed to about half a second, the rest kept.
+  const pauseClose = keepPauses && Number.isFinite(finish?.pauseCloseSec) ? finish.pauseCloseSec : Infinity;
+  if (Number.isFinite(pauseClose)) notes.push(`pauseCloseSec: a pause between two lines over ${pauseClose}s is closed to ${SENTENCE_GAP_KEEP_SEC}s`);
   tightenSentenceGaps(spine, reactionCues, scriptLines, readLevels, keepPauses ? null : lineGap, keepPauses ? null : jump,
     template ? storyboard : null, template ? manifest.templateMotion.editingTreatment : null, notes,
-    keepPauses ? Infinity : SENTENCE_GAP_MAX_SEC);
+    keepPauses ? pauseClose : SENTENCE_GAP_MAX_SEC);
   // pauseTrim: each join inside a take fades its sound (PAUSE_JOIN_FADE_SEC); a level cuts close to the words.
   if (trim && !keepPauses) for (const seg of spine) if (seg.cuts?.length) seg.joinFadeSec = PAUSE_JOIN_FADE_SEC;
+  // Swipe build: a take whose next shot of theirs is still her keeps its tail (the scene's `keepTail`).
+  const keepTails = new Set((manifest?.scenes ?? []).filter((scene) => scene?.keepTail === true).map((scene) => scene.sceneIndex));
+  if (keepTails.size > 0) notes.push(`keepTail: take ${[...keepTails].join(", ")} keeps its tail (their next shot is still her)`);
   trimJoins(spine, reactionCues, scriptLines, pace ? PACE_GAP_MAX_SEC : null, finish?.talkTrim === true,
-    template || keepClipAudio ? readLevels : undefined, notes);
+    template || keepClipAudio ? readLevels : undefined, notes, keepTails, finish?.swipeJoinAir === true);
   if (pace) {
     // The pieces of one take alternate between the plain frame and the
     // punch-in, and a jump-cut run's alternation carries on across them.
@@ -5694,9 +5742,13 @@ export function buildFfmpegArgs(timeline, { resolve, music, out, finish = null, 
     }
     if (seg.holdSec > 0.01) fit.push(`tpad=stop_mode=clone:stop_duration=${sec(seg.holdSec)}`);
     // addedCuts (COP-355): a segment with framing changes is split by frame into pieces, every other one in its other framing.
-    const own = seg.zoomTop
-      ? [...(seg.punchIn ? [zoomedAtTop(PUNCH_IN_SCALE)] : []), ...(seg.paceZoom ? [zoomedAtTop(PACE_PASS.zoom)] : [])]
-      : [...(seg.punchIn ? [PUNCH_IN] : []), ...(seg.paceZoom ? [PACE_ZOOM] : [])];
+    const own = [
+      // Swipe build: the take punched in to their framing first, then any zoom of the cut's own on top.
+      ...(seg.framingZoom ? [framingCropFilter(seg.framingZoom)] : []),
+      ...(seg.zoomTop
+        ? [...(seg.punchIn ? [zoomedAtTop(PUNCH_IN_SCALE)] : []), ...(seg.paceZoom ? [zoomedAtTop(PACE_PASS.zoom)] : [])]
+        : [...(seg.punchIn ? [PUNCH_IN] : []), ...(seg.paceZoom ? [PACE_ZOOM] : [])]),
+    ];
     // voiceOnly (COP-353): the voice-alone pass draws no picture.
     if (!voiceOnly) {
       if (seg.framing?.length > 0 || (seg.framing && seg.otherFirst)) filters.push(...framedPicture(`${norm(`${i}:v`)}${fit.length ? `,${fit.join(",")}` : ""}`, i, seg, own));
@@ -7305,6 +7357,27 @@ function lookDialogues(c, W, H, y, from, to, startCs) {
  * (video/lib/sheetFinish.ts PLACE_BAND): the cut centres a screen in its band.
  */
 export const CAPTION_BANDS = { bottom: [0.66, 0.74], middle: [0.46, 0.54], top: [0.12, 0.18] };
+/**
+ * Swipe build (coordinator 11/29, every path): over a swiped cut-in or pack shot the captions move DOWN, clear of the
+ * pack held in the middle, never to the top band (round 13 kept captions low; Max's note on run 10 was text at the top).
+ */
+export const SWIPE_LOW_CAPTION_BAND = [0.84, 0.9];
+
+/** Swipe build (finish `captionsLow`): every caption screen in the low band, takes and shots alike. */
+export const captionsLowAll = (screens) => screens.map((c) => ({ ...c, band: SWIPE_LOW_CAPTION_BAND }));
+
+/** Swipe build: the band above a pack shot's pack (the pack stands in the middle and low part of the frame). */
+export const SWIPE_ABOVE_PACK_BAND = [0.1, 0.16];
+
+/**
+ * N66/N58 (captions over the pack in the pack shot, despite its mark): a caption screen shown while an `ending` shot
+ * (the pack shot) is on sits above the pack, never over it or its label; every other screen as it came.
+ */
+export function captionsOverPackShot(screens, placed, speed = 1) {
+  const packs = placed.filter((s) => s.ending === true);
+  if (packs.length === 0) return screens;
+  return screens.map((c) => (packs.some((s) => c.s / speed < s.end && c.e / speed > s.start) ? { ...c, band: SWIPE_ABOVE_PACK_BAND } : c));
+}
 /** COP-383: the room kept between a caption's drawn block and the face, as a share of the frame's height (19 px of 1920). */
 export const FACE_CLEAR_SHARE = 0.01;
 
@@ -9281,7 +9354,7 @@ function lightMusicBed(file, timeline, { resolve, out, clean, levelSegments }) {
  * - a whoosh `whoosh.leadSec` before each, `whoosh.underDb` under the voice, the one sound the worker made for them.
  */
 export const EXTRA_SHOTS = {
-  most: 6, seconds: 1.7, leadSec: 0.1, notBeforeSec: 0.6, gapSec: 0.7, minSec: 1.0, lastLineClearSec: 0.05, endClearSec: 0.3,
+  most: 6, endingMostSec: 2.4, seconds: 1.7, leadSec: 0.1, notBeforeSec: 0.6, gapSec: 0.7, minSec: 1.0, lastLineClearSec: 0.05, endClearSec: 0.3,
   clipFromSec: 0.3, playSpeed: 1.5, zoomFrom: 1.16, zoomFrames: 6,
   splitShare: 0.46, captionsAt: 0.76, captionsHalf: 0.04, captionsLowest: 0.86, faceAt: [0.5, 0.4],
   crop: { widthShare: 0.72, marginShare: 0.3, faceTop: 0.12, faceBottom: 0.46 },
@@ -9297,7 +9370,7 @@ export function extraShotsOf(manifest) {
   const list = Array.isArray(manifest?.extraShots) ? manifest.extraShots : [];
   return list.flatMap((s) => (isObject(s) && Number.isInteger(s.n) && hasText(s.file) && hasText(s.word) && Number.isInteger(s.nth) && s.nth >= 1 &&
     (s.layout === "full" || s.layout === "split")
-    ? [{ n: s.n, file: s.file, word: s.word, nth: s.nth, label: hasText(s.label) ? s.label : `shot ${s.n}`, layout: s.layout }]
+    ? [{ n: s.n, file: s.file, word: s.word, nth: s.nth, label: hasText(s.label) ? s.label : `shot ${s.n}`, layout: s.layout, ...(s.ending === true ? { ending: true } : {}), ...(s.captionsTop === true ? { captionsTop: true } : {}), ...(Number.isFinite(s.screenSec) && s.screenSec > 0 && s.screenSec <= 6 ? { screenSec: s.screenSec } : {}), ...(s.firstLineOk === true ? { firstLineOk: true } : {}), ...(Number.isFinite(s.atShare) && s.atShare >= 0 && s.atShare <= 1 ? { atShare: s.atShare } : {}), ...(Number.isFinite(s.lenShare) && s.lenShare > 0 && s.lenShare <= 1 ? { lenShare: s.lenShare } : {}) }]
     : []));
 }
 
@@ -9346,15 +9419,34 @@ export function placeExtraShots(shots, rows, { filmSec, stopAt = null, notBefore
   let limit = lastLine > 0 ? Math.min(filmSec - E.endClearSec, lastStart - E.lastLineClearSec) : filmSec - E.endClearSec;
   if (Number.isFinite(stopAt)) limit = Math.min(limit, stopAt - E.lastLineClearSec);
   let last = 0;
-  for (const shot of shots.slice(0, E.most)) {
+  for (const shot of [...shots.filter((s) => s.ending !== true).slice(0, E.most), ...shots.filter((s) => s.ending === true)]) {
     const left = (why) => notes.push(`extraShots: shot ${shot.n} (${shot.label}) was left out: ${why}`);
+    // Swipe build (the plan is their shot list): a shot with its share of the film comes in at their place, for their
+    // length (an ending one to the film's end), whatever line it falls on.
+    if (Number.isFinite(shot.atShare)) {
+      const from = roundMs(shot.atShare * filmSec);
+      const to = roundMs(Math.min(filmSec - E.endClearSec, shot.ending === true ? filmSec : from + (Number.isFinite(shot.lenShare) ? shot.lenShare : E.seconds / filmSec) * filmSec));
+      if (to - from < E.minSec) left("there is no room for it at its place");
+      else placed.push({ ...shot, start: from, end: shot.ending === true ? roundMs(filmSec) : to, at: from });
+      continue;
+    }
     const hits = rows.flatMap((r, i) => (shotWord(r.text) === shotWord(shot.word) ? [i] : []));
     const i = hits[shot.nth - 1];
     if (i === undefined) {
       left(hits.length === 0 ? `"${shot.word}" is not heard in the film` : `"${shot.word}" is heard ${hits.length} time${hits.length === 1 ? "" : "s"}, not ${shot.nth}`);
       continue;
     }
-    if (lines[i] === 0 || lines[i] === lastLine) {
+    // Swipe build: a shot marked `ending` (the pack shot a swiped one-person film ends on) comes in on its word, last
+    // line or not, and runs to the film's end, as long as its clip lasts at playSpeed.
+    if (shot.ending === true) {
+      const from = Math.max(rows[i].start - E.leadSec, last + E.gapSec, E.notBeforeSec);
+      const to = Math.min(filmSec, from + (E.endingMostSec ?? 2.4));
+      if (to - from < E.minSec) left("there is no room for it at the end");
+      else placed.push({ ...shot, start: roundMs(from), end: roundMs(to), at: rows[i].start });
+      continue;
+    }
+    // Swipe build: a shot marked firstLineOk (their ad opens on a cut-in) may come in on the first line.
+    if ((lines[i] === 0 && shot.firstLineOk !== true) || lines[i] === lastLine) {
       left(`"${shot.word}" is said on the ${lines[i] === 0 ? "first" : "last"} line`);
       continue;
     }
@@ -9366,7 +9458,8 @@ export function placeExtraShots(shots, rows, { filmSec, stopAt = null, notBefore
     const snap = FLASH_BARS.maxSec;
     const cutBefore = joins.filter((j) => j < start - 1e-6 && start - j < snap).at(-1);
     if (cutBefore !== undefined) start = cutBefore >= floor - 1e-6 ? cutBefore : cutBefore + snap;
-    let end = Math.min(start + E.seconds, limit);
+    // Swipe build: a product moment opening on its still close is on screen its own `screenSec` (the label policy).
+    let end = Math.min(start + (Number.isFinite(shot.screenSec) ? shot.screenSec : E.seconds), limit);
     const cutAfter = joins.find((j) => j > end + 1e-6 && j - end < snap);
     if (cutAfter !== undefined) end = cutAfter <= limit + 1e-6 ? cutAfter : cutAfter - snap;
     if (end - start < E.minSec) {
@@ -9576,12 +9669,15 @@ export function splitCaptionsNote(shot) {
  * splitCaptionPlace), else at EXTRA_SHOTS.captionsAt of the height.
  */
 export function captionsOverSplits(screens, placed, speed = 1) {
-  const splits = placed.filter((s) => s.layout === "split");
+  // Swipe build: a shot marked `captionsTop` (a swiped one-person film's cut-ins and pack shot, whose hands and product
+  // fill the middle) moves the captions shown over it down to the low band (the mark's old name: it once moved them up).
+  const splits = placed.filter((s) => s.layout === "split" || s.captionsTop === true);
   if (splits.length === 0) return screens;
   const at = [EXTRA_SHOTS.captionsAt - EXTRA_SHOTS.captionsHalf, EXTRA_SHOTS.captionsAt + EXTRA_SHOTS.captionsHalf];
   return screens.map((c) => {
     const shot = splits.find((s) => c.s / speed < s.end && c.e / speed > s.start);
-    return shot ? { ...c, band: shot.captionBand ?? at } : c;
+    if (!shot) return c;
+    return { ...c, band: shot.layout === "split" ? shot.captionBand ?? at : SWIPE_LOW_CAPTION_BAND };
   });
 }
 
@@ -10773,6 +10869,7 @@ export function firstCut({ dir, out: outOpt, skip = new Set(), music: musicOn = 
     console.error(`Warning: ${manifest.storyboard ?? "storyboard.json"} is missing or unreadable, so every scene is cut as A-roll and no cutaway is placed.`);
   }
   const finish = finishingOf(manifest);
+  setAddedCutZoom(finish?.addedCutZoom);
   const sourceAd = sourceAdOf(manifest);
   const wholeVoice = wholeVoiceOf(manifest, readJson, exists);
   // A template song retains its decoded musical release. Audio container
@@ -11438,10 +11535,20 @@ export function firstCut({ dir, out: outOpt, skip = new Set(), music: musicOn = 
           }
         }
       }
+      if (finish.captions && finish.captionsLow === true) {
+        screens = captionsLowAll(screens);
+        burned = screens;
+      }
       if (shotsUsable.length > 0) {
         shotsPlaced = layShots(placeShots(drawn && finish.cardPlace === "top" ? drawn.out / speed : 0), finish.captions ? shareOver : undefined);
         if (drawn && finish.cardPlace === "top-film" && shotsPlaced.length > 0) notes.push("extraShots: the headline at the top for the whole video stays over the shots");
-        if (finish.captions && shotsPlaced.some((shot) => shot.layout === "split")) {
+        // Swipe build (structural pass 7): a full shot marked captionsTop moves its captions too (13's and 04's captions sat
+        // on the pack: the move ran only when a split shot was placed).
+        if (finish.captions && finish.captionsLow === true) {
+          // N66/N58: the pack shot's own screens go above the pack (the box filled the low band: style 29 to 33 s).
+          screens = captionsOverPackShot(screens, shotsPlaced, speed);
+          burned = screens;
+        } else if (finish.captions && shotsPlaced.some((shot) => shot.layout === "split" || shot.captionsTop === true)) {
           screens = captionsOverSplits(screens, shotsPlaced, speed);
           burned = screens;
           for (const shot of shotsPlaced.filter((s) => s.captionsHow)) notes.push(splitCaptionsNote(shot));
@@ -11831,6 +11938,10 @@ export function firstCut({ dir, out: outOpt, skip = new Set(), music: musicOn = 
   }
   // B-roll, inserts and overlays: the stickers laid, as pictures under the burned words.
   const drawnPictures = (drawnPlaced ?? []).filter((d) => d.layout.picture).map((d) => ({ file: d.layout.picture, in: d.in, out: d.out, x: d.place.box[0], y: d.place.box[1] }));
+  // Swipe build: each take's punch-in to their framing (the scene's `framingZoom`), on every piece of it.
+  const framing = new Map((manifest.scenes ?? []).flatMap((scene) => (framingZoomOf(scene.framingZoom) ? [[scene.sceneIndex, framingZoomOf(scene.framingZoom)]] : [])));
+  for (const seg of timeline.spine) if (framing.has(seg.sceneIndex)) seg.framingZoom = framing.get(seg.sceneIndex);
+  if (framing.size > 0) notes.push(`framingZoom: ${[...framing].map(([n, z]) => `take ${n} punched in ${z.zoom}x to their framing`).join("; ")}`);
   const argsWith = (withMusic) => buildFfmpegArgs(timeline, {
     resolve: at,
     music: music && !sheetMusic ? at(music) : null,

@@ -1,6 +1,5 @@
 import { apiGet, getDashboardUrl } from "../lib/client.js";
 import { formatGeneration, formatGenesisRun, formatError, displayRunStatus } from "../lib/format.js";
-import { formatIntelResult as formatIntelResultRich } from "../lib/intel-format.js";
 export const helpText = `
 exodus status — Check the status of a pipeline run
 
@@ -11,46 +10,11 @@ Required:
   --id <runId>           The generation or run ID returned by a prior exodus command
 
 Options:
-  --type <pipeline>      Pipeline type: generation (default) | genesis | intel | pulse
-                         | creative | template
+  --type <pipeline>      Pipeline type: generation (default) | genesis | creative | template
                          Spark, Viral, Mirror, Remix runs use --type generation (default).
-                         Intel, Pulse require --type intel|pulse.
                          Creative-suite (native/copy-derived/ref-match/meme)
                          use --type creative; Template uses --type template.
 `.trim();
-export function formatIntelResult(data) {
-    return formatIntelResultRich(data).replace("## Intel Analysis Result", "## Intel Status");
-}
-export function formatPulseResult(data) {
-    const lines = [];
-    lines.push("## Pulse Status");
-    lines.push(`**Status:** ${displayRunStatus(data["status"])}`);
-    if (data["accountId"])
-        lines.push(`**Account ID:** ${data["accountId"]}`);
-    if (data["commentsAnalyzed"] !== undefined)
-        lines.push(`**Comments Analyzed:** ${data["commentsAnalyzed"]}`);
-    if (data["summary"])
-        lines.push(`**Summary:** ${data["summary"]}`);
-    if (data["phase1DocUrl"])
-        lines.push(`**Phase 1 Doc:** ${data["phase1DocUrl"]}`);
-    if (data["phase2DocUrl"])
-        lines.push(`**Phase 2 Doc:** ${data["phase2DocUrl"]}`);
-    if (data["reportUrl"])
-        lines.push(`**Report URL:** ${data["reportUrl"]}`);
-    if (data["error"])
-        lines.push(`**Error:** ${data["error"]}`);
-    const ideas = data["ideas"];
-    if (Array.isArray(ideas) && ideas.length > 0) {
-        lines.push(`\n**Ideas (${ideas.length}):**`);
-        for (const idea of ideas) {
-            if (typeof idea === "object" && idea !== null) {
-                const i = idea;
-                lines.push(`  ${i["id"] ?? "?"} — ${i["name"] ?? i["title"] ?? i["idea"] ?? "(untitled)"}`);
-            }
-        }
-    }
-    return lines.join("\n");
-}
 export function formatScoutResult(data) {
     const lines = [];
     lines.push("## Scout Status");
@@ -157,14 +121,12 @@ export async function run(flags) {
     const pathMap = {
         generation: `/api/v2/generations?id=${id}`,
         genesis: `/api/v2/genesis?id=${id}`,
-        intel: `/api/v2/intel?id=${id}`,
-        pulse: `/api/v2/pulse?id=${id}`,
         creative: `/api/v2/creative?runId=${id}`,
         template: `/api/v2/template?runId=${id}`,
     };
     const path = pathMap[type];
     if (!path) {
-        console.error(`Unknown type: "${type}". Valid types: generation, genesis, intel, pulse, creative, template`);
+        console.error(`Unknown type: "${type}". Valid types: generation, genesis, creative, template`);
         process.exit(1);
     }
     const res = await apiGet(path);
@@ -178,12 +140,6 @@ export async function run(flags) {
             break;
         case "genesis":
             console.log(formatGenesisRun(res.data));
-            break;
-        case "intel":
-            console.log(formatIntelResult(res.data));
-            break;
-        case "pulse":
-            console.log(formatPulseResult(res.data));
             break;
         case "creative":
             console.log(formatCreativeSuiteStatus("Creative Suite Status", res.data));

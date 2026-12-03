@@ -369,6 +369,7 @@ export type SwipePrice = {
             blackVideo?: boolean;
         };
     };
+    swipeFilmPath?: string;
     part?: {
         part: "first";
         firstSec: number;
@@ -703,6 +704,7 @@ export declare function personSectionPage(dashboardUrl: string, section?: string
 export declare function sheetLines(sheet: SavedSheet, dashboardUrl: string): string[];
 export declare function swipeSheetReadFlow(swipeId: string, opts: SwipeOpts, deps: VideoDeps): Promise<FlowResult>;
 export declare function swipeSheetSetFlow(swipeId: string, picks: Record<string, string | null>, opts: SwipeOpts, deps: VideoDeps, peopleMaxUsd?: number): Promise<FlowResult>;
+export declare const CAST_AT_MOST = "At most: this video's cap, which the run never spends past. It counts every picture at the most it is drawn, a look at each picture, scene call and the finished film, the writing of the film's plan, the voice samples, the music bed, the product's label cut, and retakes of what the reviewer fails, worst first: up to 40% of the scene calls, rounded up (at least 1), and at most 2 for any one scene.";
 export declare function songStopCommand(why: string, swipeId: string): string | null;
 export declare function priceLines(price: SwipePrice, dashboardUrl: string): string[];
 export declare function swipeSheetPriceFlow(swipeId: string, opts: SwipeOpts, deps: VideoDeps): Promise<FlowResult>;

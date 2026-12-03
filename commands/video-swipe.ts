@@ -355,6 +355,8 @@ export type SwipePrice =
         /** P7 stage 3 fix (M2): on Luke's flow only, the video calls the price counts, in place of one clip a scene. */
         calls?: { about: number; most: number; aboutPassSec?: number; mostPassSec?: number; blackVideo?: boolean };
       };
+      /** #5496: the swiped film's path (video/lib/swipeFilmPath.ts); "several-people" has no size or takes to set. */
+      swipeFilmPath?: string;
       /**
        * COP-273 P3: the sheet picks the first part only. The price is the first part's (convex/lib/workflow/songRunPrice.ts
        * songPartPrice); `whole` is the whole video's, and the rest is priced again at the stop after the first part.
@@ -2692,7 +2694,30 @@ export async function swipeSheetReadFlow(swipeId: string, opts: SwipeOpts, deps:
   const read = sheetOf(res.data, deps.dashboardUrl);
   if (!read) return failed("The server's answer about this sheet could not be read.", opts.json);
   if (opts.json) return { code: 0, lines: [JSON.stringify({ ok: true, sheet: sheetForJson(read.sheet), dashboardUrl: read.dashboardUrl })] };
-  return { code: 0, lines: sheetLines(read.sheet, read.dashboardUrl) };
+  const lines = sheetLines(read.sheet, read.dashboardUrl);
+  if (read.sheet.sections.length > 0 || read.sheet.startRefusal || !read.sheet.kind) return { code: 0, lines };
+  // #5496: a kind with no sheet can still have a price (a swiped film of several people): said under "has no sheet".
+  const priced = await noSheetPriceLines(swipeId, deps);
+  return { code: 0, lines: [lines[0], ...priced, ...lines.slice(1)] };
+}
+
+/** The price of a swipe whose kind has no sheet, and the start to run on the yes; nothing when it has none or the read fails. */
+async function noSheetPriceLines(swipeId: string, deps: VideoDeps): Promise<string[]> {
+  try {
+    const res = await deps.get(`${SWIPE_SHEET_PRICE_PATH}?id=${encodeURIComponent(swipeId)}`);
+    const price = res.ok ? priceOf(res.data)?.price : undefined;
+    if (!price?.priced) return [];
+    // As the start says it: a start the price says is refused asks for no yes, and a second video needs --again.
+    const start = `exodus video swipe start ${swipeId}${price.heldBy ? " --again" : ""}`;
+    return [
+      `The whole video's price: ${pickedPriceLine(price)}.`,
+      ...(price.picked.startRefusal ? [`The start refuses it: ${price.picked.startRefusal}`] : []),
+      ...refusalLines(price),
+      ...(startRefused(price) ? [] : [`${start} says what it buys; on the member's yes, run it with --yes --max-usd ${price.picked.maxUsd.toFixed(2)}.`]),
+    ];
+  } catch {
+    return [];
+  }
 }
 
 /** `exodus video swipe sheet set <swipeId> <row>=<value> ...`: sets rows of the saved sheet, all or none. Free. */
@@ -2794,8 +2819,11 @@ function cheaperOption(price: PricedSwipe): boolean {
   return price.options.some((row) => !("why" in row) && !row.startRefusal && row.costUsd < price.picked.costUsd);
 }
 
+const isCastFilm = (price: PricedSwipe) => price.swipeFilmPath === "several-people";
+
 /** The price at the sheet's rows, as the start's paid-step text and `sheet price` both say it. */
 function pickedPriceLine(price: PricedSwipe): string {
+  if (isCastFilm(price)) return `about ${usd(price.picked.costUsd)}, at most ${usd(price.picked.maxUsd)} (a film of several people at ${price.picked.size}, its checks and the film reviewer's looks included)`;
   if (price.part && price.song && !filmsCalls(price.song)) {
     const each = price.song.takesPerClip === 2 ? "twice" : `${price.song.takesPerClip} times`;
     return `about ${usd(price.picked.costUsd)}, at most ${usd(price.picked.maxUsd)} (${price.picked.size}, the first part only: about ${price.part.aboutScenes} of ${price.scriptTakes} clips, up to ${price.part.mostScenes}, each filmed at most ${each}, as the swipe's sheet stands)`;
@@ -2886,6 +2914,15 @@ function changeLine(price: PricedSwipe): string {
 const AT_MOST =
   "At most: every take and every picture ordered twice, and a picture checked before the stop ordered a third time and checked twice, the most the run orders for one storyboard. A change asked for after the takes are filmed, such as a new voice or the storyboard made again, films them again and is paid on top.";
 
+/** #5496: a several-people film's "at most" is the cap its run freezes (convex/lib/workflow/swipeCastPrice.ts). */
+export const CAST_AT_MOST =
+  "At most: this video's cap, which the run never spends past. It counts every picture at the most it is drawn, a look at each picture, scene call and the finished film, the writing of the film's plan, the voice samples, the music bed, the product's label cut, and retakes of what the reviewer fails, worst first: up to 40% of the scene calls, rounded up (at least 1), and at most 2 for any one scene.";
+
+function atMostLine(price: PricedSwipe): string {
+  if (price.song) return songAtMost(price.song);
+  return isCastFilm(price) ? CAST_AT_MOST : AT_MOST;
+}
+
 /**
  * What "at most" means for a sung video (COP-273 S6): the budget its run is held to without a press. P7 stage 3 fix (M2):
  * said of the road the price is on (the server's `song.calls`, `drawsScenePictures`, `sceneRedo`): the calls road films
@@ -2923,6 +2960,9 @@ const startRefusalLines = (price: PricedSwipe): string[] =>
     const command = songStopCommand(why, price.swipeId);
     return [`The start would be refused now: ${why}`, ...(command ? [command] : [])];
   });
+
+/** Whether the start would be refused now, whatever the member says: a refusal the price lists, or the picked size's own. */
+const startRefused = (price: PricedSwipe): boolean => price.startRefusals.length > 0 || !!price.picked.startRefusal;
 
 /** Why the start would be refused whatever the size, and the video the swipe already has (a fact, said once). */
 function refusalLines(price: PricedSwipe): string[] {
@@ -2991,9 +3031,9 @@ export function priceLines(price: SwipePrice, dashboardUrl: string): string[] {
     ...sizeLines(price),
     ...price.notes,
     price.leavesOut,
-    price.song ? songAtMost(price.song) : AT_MOST,
+    atMostLine(price),
     ...refusalLines(price),
-    changeLine(price),
+    ...(isCastFilm(price) ? [] : [changeLine(price)]),
     ...page,
   ];
   return lines.filter((line, i) => !(line === "" && lines[i - 1] === ""));
@@ -3163,7 +3203,9 @@ async function startNeedsYes(
   const before = price.picked.lines.filter((line) => line.beforeStop === true);
   const when = step === "start-one-shot"
     ? "paid from the start: the whole video is made with no stop"
-    : before.length > 0
+    : isCastFilm(price)
+      ? "the writing of the film's plan and its pictures paid before the run stops at the storyboard, the rest once the storyboard is approved"
+      : before.length > 0
       ? `paid once the storyboard is approved, but for ${listedWords(before.map((line) => `${line.what.charAt(0).toLowerCase()}${line.what.slice(1)} (${lineUsd(line.usd)})`))}, made before the run stops there`
       : "paid once the storyboard is approved: the run stops there first";
   return {
@@ -3177,12 +3219,12 @@ async function startNeedsYes(
       ...(price.picked.startRefusal ? [`The start refuses it: ${price.picked.startRefusal}`] : []),
       // A sung video's who-pays line says what the price leaves out; every other kind says it here.
       ...(price.song ? [] : [price.leavesOut]),
-      price.song ? songAtMost(price.song) : AT_MOST,
+      atMostLine(price),
       ...startRefusalLines(price),
       // With --again the second video is what was asked for, and the choice line above says so.
       ...(price.heldBy && !again ? [`This swipe already has a video, run ${price.heldBy}: this start is refused, and a second, paid video needs --again.`] : []),
       ...(cheaperOption(price) ? [`For less, set the sheet first (free): exodus video swipe sheet price ${swipeId} lists each size.`] : []),
-      `Ask the member. On their yes, run the same command with --yes --max-usd ${price.picked.maxUsd.toFixed(2)}: the start is refused if it can now cost more.`,
+      ...(startRefused(price) ? [] : [`Ask the member. On their yes, run the same command with --yes --max-usd ${price.picked.maxUsd.toFixed(2)}: the start is refused if it can now cost more.`]),
     ],
   };
 }

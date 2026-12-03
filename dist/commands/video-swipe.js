@@ -1815,7 +1815,29 @@ export async function swipeSheetReadFlow(swipeId, opts, deps) {
         return failed("The server's answer about this sheet could not be read.", opts.json);
     if (opts.json)
         return { code: 0, lines: [JSON.stringify({ ok: true, sheet: sheetForJson(read.sheet), dashboardUrl: read.dashboardUrl })] };
-    return { code: 0, lines: sheetLines(read.sheet, read.dashboardUrl) };
+    const lines = sheetLines(read.sheet, read.dashboardUrl);
+    if (read.sheet.sections.length > 0 || read.sheet.startRefusal || !read.sheet.kind)
+        return { code: 0, lines };
+    const priced = await noSheetPriceLines(swipeId, deps);
+    return { code: 0, lines: [lines[0], ...priced, ...lines.slice(1)] };
+}
+async function noSheetPriceLines(swipeId, deps) {
+    try {
+        const res = await deps.get(`${SWIPE_SHEET_PRICE_PATH}?id=${encodeURIComponent(swipeId)}`);
+        const price = res.ok ? priceOf(res.data)?.price : undefined;
+        if (!price?.priced)
+            return [];
+        const start = `exodus video swipe start ${swipeId}${price.heldBy ? " --again" : ""}`;
+        return [
+            `The whole video's price: ${pickedPriceLine(price)}.`,
+            ...(price.picked.startRefusal ? [`The start refuses it: ${price.picked.startRefusal}`] : []),
+            ...refusalLines(price),
+            ...(startRefused(price) ? [] : [`${start} says what it buys; on the member's yes, run it with --yes --max-usd ${price.picked.maxUsd.toFixed(2)}.`]),
+        ];
+    }
+    catch {
+        return [];
+    }
 }
 export async function swipeSheetSetFlow(swipeId, picks, opts, deps, peopleMaxUsd) {
     const readAgain = `Whether it was saved is not known. Read the sheet again: exodus video swipe sheet ${swipeId}`;
@@ -1898,7 +1920,10 @@ function distinctOptions(price) {
 function cheaperOption(price) {
     return price.options.some((row) => !("why" in row) && !row.startRefusal && row.costUsd < price.picked.costUsd);
 }
+const isCastFilm = (price) => price.swipeFilmPath === "several-people";
 function pickedPriceLine(price) {
+    if (isCastFilm(price))
+        return `about ${usd(price.picked.costUsd)}, at most ${usd(price.picked.maxUsd)} (a film of several people at ${price.picked.size}, its checks and the film reviewer's looks included)`;
     if (price.part && price.song && !filmsCalls(price.song)) {
         const each = price.song.takesPerClip === 2 ? "twice" : `${price.song.takesPerClip} times`;
         return `about ${usd(price.picked.costUsd)}, at most ${usd(price.picked.maxUsd)} (${price.picked.size}, the first part only: about ${price.part.aboutScenes} of ${price.scriptTakes} clips, up to ${price.part.mostScenes}, each filmed at most ${each}, as the swipe's sheet stands)`;
@@ -1955,6 +1980,12 @@ function changeLine(price) {
     return `Change it (free): exodus video swipe sheet set ${price.swipeId} ${parts.join(" ")}. The start films what the sheet says then.`;
 }
 const AT_MOST = "At most: every take and every picture ordered twice, and a picture checked before the stop ordered a third time and checked twice, the most the run orders for one storyboard. A change asked for after the takes are filmed, such as a new voice or the storyboard made again, films them again and is paid on top.";
+export const CAST_AT_MOST = "At most: this video's cap, which the run never spends past. It counts every picture at the most it is drawn, a look at each picture, scene call and the finished film, the writing of the film's plan, the voice samples, the music bed, the product's label cut, and retakes of what the reviewer fails, worst first: up to 40% of the scene calls, rounded up (at least 1), and at most 2 for any one scene.";
+function atMostLine(price) {
+    if (price.song)
+        return songAtMost(price.song);
+    return isCastFilm(price) ? CAST_AT_MOST : AT_MOST;
+}
 function songAtMost(song) {
     const filmed = filmsCalls(song) ? "every video call" : "every clip";
     const pictures = drawsScenePictures(song) ? ", every scene's picture redrawn once" : ", every picture drawn at most as its line says";
@@ -1982,6 +2013,7 @@ const startRefusalLines = (price) => price.startRefusals.flatMap((why) => {
     const command = songStopCommand(why, price.swipeId);
     return [`The start would be refused now: ${why}`, ...(command ? [command] : [])];
 });
+const startRefused = (price) => price.startRefusals.length > 0 || !!price.picked.startRefusal;
 function refusalLines(price) {
     return [
         ...startRefusalLines(price),
@@ -2033,9 +2065,9 @@ export function priceLines(price, dashboardUrl) {
         ...sizeLines(price),
         ...price.notes,
         price.leavesOut,
-        price.song ? songAtMost(price.song) : AT_MOST,
+        atMostLine(price),
         ...refusalLines(price),
-        changeLine(price),
+        ...(isCastFilm(price) ? [] : [changeLine(price)]),
         ...page,
     ];
     return lines.filter((line, i) => !(line === "" && lines[i - 1] === ""));
@@ -2138,9 +2170,11 @@ async function startNeedsYes(swipeId, step, json, again, choice, deps) {
     const before = price.picked.lines.filter((line) => line.beforeStop === true);
     const when = step === "start-one-shot"
         ? "paid from the start: the whole video is made with no stop"
-        : before.length > 0
-            ? `paid once the storyboard is approved, but for ${listedWords(before.map((line) => `${line.what.charAt(0).toLowerCase()}${line.what.slice(1)} (${lineUsd(line.usd)})`))}, made before the run stops there`
-            : "paid once the storyboard is approved: the run stops there first";
+        : isCastFilm(price)
+            ? "the writing of the film's plan and its pictures paid before the run stops at the storyboard, the rest once the storyboard is approved"
+            : before.length > 0
+                ? `paid once the storyboard is approved, but for ${listedWords(before.map((line) => `${line.what.charAt(0).toLowerCase()}${line.what.slice(1)} (${lineUsd(line.usd)})`))}, made before the run stops there`
+                : "paid once the storyboard is approved: the run stops there first";
     return {
         code: 0,
         lines: [
@@ -2151,11 +2185,11 @@ async function startNeedsYes(swipeId, step, json, again, choice, deps) {
                 : [`It buys: ${buys}`, `Who pays: ${paidBy}`, `The whole video's price: ${pickedPriceLine(price)}, ${when}.`]),
             ...(price.picked.startRefusal ? [`The start refuses it: ${price.picked.startRefusal}`] : []),
             ...(price.song ? [] : [price.leavesOut]),
-            price.song ? songAtMost(price.song) : AT_MOST,
+            atMostLine(price),
             ...startRefusalLines(price),
             ...(price.heldBy && !again ? [`This swipe already has a video, run ${price.heldBy}: this start is refused, and a second, paid video needs --again.`] : []),
             ...(cheaperOption(price) ? [`For less, set the sheet first (free): exodus video swipe sheet price ${swipeId} lists each size.`] : []),
-            `Ask the member. On their yes, run the same command with --yes --max-usd ${price.picked.maxUsd.toFixed(2)}: the start is refused if it can now cost more.`,
+            ...(startRefused(price) ? [] : [`Ask the member. On their yes, run the same command with --yes --max-usd ${price.picked.maxUsd.toFixed(2)}: the start is refused if it can now cost more.`]),
         ],
     };
 }

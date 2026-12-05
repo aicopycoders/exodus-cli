@@ -15,7 +15,7 @@ import { getChannel, type Channel } from "./channel.js";
 
 /**
  * True when a 404 body is the v2 API's SEMANTIC not-found shape. The apiError
- * helper (convex/http.ts) serializes as `{ error: { code, message } }` — the
+ * helper (convex/http/shared.ts) serializes as `{ error: { code, message } }` — the
  * code is NESTED under `error`, so that's the primary check; a top-level string
  * `code` is tolerated too in case a future route flattens it. A missing-route
  * 404 (wrapped non-JSON) carries neither, so this is false for it.

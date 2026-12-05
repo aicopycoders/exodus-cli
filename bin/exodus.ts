@@ -109,8 +109,9 @@ async function buildHelp(): Promise<string> {
   const pipeline: Array<[string, string]> = [];
   const other: Array<[string, string]> = [];
   for (const name of names) {
-    // Hidden commands stay runnable but are omitted from the help listing.
-    if (HIDDEN_COMMANDS.has(name)) continue;
+    // Hidden commands stay runnable but are omitted from the help listing, and so are their part files
+    // (`video-job`, `video-swipe`, ...), which are modules of `video`, not commands of their own.
+    if (HIDDEN_COMMANDS.has(name) || HIDDEN_COMMANDS.has(name.split("-")[0])) continue;
     let summary = "";
     try {
       const mod = await import(`../commands/${name}.js`);

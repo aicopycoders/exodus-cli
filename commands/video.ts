@@ -84,6 +84,7 @@ import { planSwipeCommand, runSwipePlan } from "./video-swipe.js";
 import { runTemplateCommand } from "./video-template.js";
 import { runTemplateReviewCommand } from "./video-template-review.js";
 import { checksFlow } from "./video-checks.js";
+import { isJobVerb, runJobCommand } from "./video-job.js";
 
 const VOICE_MODES = ["native", "voice-first"] as const;
 type VoiceMode = (typeof VOICE_MODES)[number];
@@ -10443,6 +10444,7 @@ export async function run(
   }
 
   if (sub === "shows") return printResult(await showsFlow(json, defaultDeps));
+  if (sub === "job" && process.argv[3] === "job" && isJobVerb(process.argv[4])) return runJobCommand(process.argv.slice(4), defaultDeps);
 
   if (sub === "start") {
     if (occurrences.some(({ flag }) => flag === "input-options")) {

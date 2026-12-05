@@ -17,7 +17,7 @@
 // - --ref-image is NOT supported in V1 because the Convex HTTP kickoff route
 //   doesn't accept referenceImageIds. The dashboard Clerk-proxy route does,
 //   but the CLI auths via Bearer only. Follow-up: add ref-image plumbing
-//   to convex/http.ts:6972.
+//   to convex/http/creativeSuiteTemplate.ts.
 import { apiGet, apiPost, apiPostDashboard, getDashboardUrl } from "../lib/client.js";
 import { displayRunStatus, formatError } from "../lib/format.js";
 import {

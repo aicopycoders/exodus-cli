@@ -77,7 +77,7 @@ async function buildHelp() {
     const pipeline = [];
     const other = [];
     for (const name of names) {
-        if (HIDDEN_COMMANDS.has(name))
+        if (HIDDEN_COMMANDS.has(name) || HIDDEN_COMMANDS.has(name.split("-")[0]))
             continue;
         let summary = "";
         try {

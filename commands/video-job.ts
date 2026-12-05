@@ -1,71 +1,47 @@
 /**
- * COP-539, the video engine's first commands: `exodus video job <verb>` (copy-coders ENGINE-PLAN.md 11; ruling Q98, CLI
- * only). Each verb is one route of convex/http/videoJobs.ts:
+ * `exodus video job <verb>`: the new video engine's commands (copy-coders ENGINE-PLAN.md 11; Q98, CLI only; Q110 C4,
+ * shown in `exodus video --help` and in the exodus-video skill). Each verb is one route of convex/http/videoJobs.ts.
+ * Admins only: the server's hidden feature flag "video-engine" answers any other key as a backend without the route,
+ * and this file says so (`missingRouteLine`).
  *
- *   exodus video job prep --name <n> --product <p> (--format <slug> | --ad-link <url> | --ad-library <id> | --upload <ref>) [--one-shot]
- *   exodus video job get <jobId>
- *   exodus video job edit <jobId> --version <n> [--product <p>] [--layer <card>=<slug>]... [--captions on|off] [--music on|off]
- *                                   [--speed <x>] [--ending end-card|none] [--script-file <file.json>]
- *   exodus video job shoot <jobId> --version <n>
- *   exodus video job cancel <jobId>
- *   exodus video job redo <jobId> (--shots <id,id> | --step <prep step> | --plan)
- *   exodus video job recut <jobId>
- *
- * Every verb takes --json. A press (prep, shoot, redo, recut) sends a request id: `--request <id>` to send a press
- * again safely, a new one otherwise; the answer prints it. The server prices every press and sends the price; this
- * file prints what it gets, and never holds or prints a prompt (ruling Q95: prompts stay on the server).
- *
- * Off on every deployment today (VIDEO_ENGINE not set), and for admins' keys only when on: every other key gets the
- * answer of a route the backend does not have, so the command says the backend is not updated. The answer's types are
- * copied from convex/lib/videoJobs/view.ts, as video-checks.ts does: this package ships on its own schedule.
- *
- * Hidden: `exodus/commands/video.ts` sends `video job <verb>` here only for one of the seven verbs, in one line (review
- * F15, `C8.no-grow`); `exodus video job` with no verb or another word gets the video command's "Unknown subcommand"
- * and its help, as before this command existed (review F18).
+ * A paid press is two commands (Q109 B14): without --quote the command prints the "at most" price and a quote id; the
+ * same command with --quote <id> presses. The cancel is two commands the same way, with --confirm <id>: every cancel
+ * deletes the job's work for good, and a done job's film with it. A press sends a request id (--request, or a new one,
+ * printed), so the same press sent again is one press. The server prices every press; this file prints what it gets
+ * and never holds or prints a prompt (ruling Q95). The answer's types are copied from convex/lib/videoJobs/view.ts, as
+ * video-checks.ts does: this package ships on its own schedule.
  */
 import { randomUUID } from "node:crypto";
 import type { ApiResponse } from "../lib/client.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine } from "../lib/route-support.js";
+import { jobLines, jobListLines, type JobListRow, type JobView } from "./video-job-lines.js";
 import type { FlowResult, VideoDeps } from "./video.js";
 
 export const JOB_PATH = "/api/v2/video/job";
 
-/** The job as the server sends it (convex/lib/videoJobs/view.ts JobView). */
-export interface JobView {
-  jobId: string;
-  name: string;
-  mode: string;
-  state: string;
-  wait: { reason: string; item?: string } | null;
-  blocker: { code: string; why: string } | null;
-  version: number;
-  lockedVersion: number | null;
-  outOfDate: boolean;
-  sheet: {
-    product: string;
-    layers: Record<string, string | undefined>;
-    edit: { captions: boolean; music: boolean; speed: number; ending: string };
-    script: Array<{ lineId: string; speaker: string; text: string }>;
-    shots: Array<{ itemId: string; kind: string; seconds: number }>;
-  } | null;
-  next: { kind: string; line: string; maxCents: number; fake: boolean } | null;
-  presses: Array<{ pressId: string; kind: string; line: string; maxCents: number; usedCents: number; fake: boolean }>;
-  steps: Array<{ press: string; step: string; item: string; attempt: number; state: string; costCents: number | null; kept: boolean }>;
-  notes: string[];
-  film: { file: string; seconds: number | null } | null;
-  pricesFake: boolean;
-}
+/** The lines `exodus video --help` shows in its Usage block (video.ts helpText), and `exodus video job --help`. */
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+    The new video engine, admins only. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost and a quote id; the same command with --quote <id> presses it.
+  exodus video job get [<jobId>] [--json]
+    Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film.
+  exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
+    A new version of the sheet. Edit settings mark nothing; any other edit puts the plan out of date until redo --plan.
+  exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
+    "Shoot it": a quote, then --quote <id>. --first-take films the first shot alone. A press prints its request id; sent again with --request <id>, it is one press.
+  exodus video job cancel <jobId> [--confirm <id>] [--json]
+    Deletes the job's work for good, a done job's film too. Without --confirm it says what goes and prints the confirm id.
+  exodus video job redo <jobId> (--shots <id,id> | --step <prep step> | --plan | --cut-without | --check-again) [--quote <id>] [--json]
+    Shots again, a prep step again, "Update the plan", or the cut without a missing shot: a quote, then --quote <id>. --check-again is free and presses at once.
+  exodus video job recut <jobId> [--quote <id>] [--json]
+    The kept takes cut again with the newest edit settings: a quote, then --quote <id>.`;
 
 export const JOB_VERBS = ["prep", "get", "edit", "shoot", "cancel", "redo", "recut"] as const;
+type Verb = (typeof JOB_VERBS)[number];
+const isVerb = (word: string | undefined): word is Verb => word !== undefined && (JOB_VERBS as readonly string[]).includes(word);
 
-/** Whether a word is one of the job verbs: only then does `exodus video job` reach this file. */
-export function isJobVerb(word: string | undefined): word is (typeof JOB_VERBS)[number] {
-  return word !== undefined && (JOB_VERBS as readonly string[]).includes(word);
-}
 const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations"];
-const LAYER_CARDS = ["actor", "conceit", "setup", "skeleton", "style", "terrain"];
-const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan"]);
+const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes"]);
 
 interface Parsed {
   positional: string[];
@@ -73,7 +49,7 @@ interface Parsed {
   bools: Set<string>;
 }
 
-/** `--name value`, `--name=value`, a flag given twice keeps both; the flags in BOOLEAN_FLAGS take no value. */
+/** `--name value`, `--name=value`; a flag given twice keeps both; the flags in BOOLEAN_FLAGS take no value. */
 export function parseJobArgs(args: readonly string[]): Parsed | string {
   const parsed: Parsed = { positional: [], flags: new Map(), bools: new Set() };
   for (let i = 0; i < args.length; i++) {
@@ -84,6 +60,7 @@ export function parseJobArgs(args: readonly string[]): Parsed | string {
     }
     const [name, inline] = arg.slice(2).split(/=(.*)/s, 2);
     if (BOOLEAN_FLAGS.has(name)) {
+      if (inline !== undefined) return `--${name} takes no value.`;
       parsed.bools.add(name);
       continue;
     }
@@ -95,10 +72,10 @@ export function parseJobArgs(args: readonly string[]): Parsed | string {
 }
 
 const one = (p: Parsed, name: string): string | undefined => p.flags.get(name)?.at(-1);
-
 const usageResult = (line: string): FlowResult => ({ code: 1, lines: [line], usage: true });
+const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
-/** The server's own sentence for a refused call, the backend-not-updated line for a route it does not have. */
+/** The server's own sentence for a refused call, or the backend-not-updated line for a route it does not have. */
 export function jobApiError(res: ApiResponse<unknown>): string {
   const behind = missingRouteLine(res, "exodus video job");
   if (behind) return behind;
@@ -106,118 +83,164 @@ export function jobApiError(res: ApiResponse<unknown>): string {
   return typeof err?.message === "string" ? err.message : formatApiError(res);
 }
 
-const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
+interface Quote {
+  kind: string;
+  line: string;
+  maxCents: number;
+  fake: boolean;
+  quoteId: string;
+}
 
-/** The job in plain lines. */
-export function jobLines(job: JobView, requestId?: string): string[] {
-  const lines = [`Job ${job.jobId}: ${job.name} (${job.mode}). It is ${job.state}.`];
-  if (job.wait) lines.push(`It waits: ${job.wait.reason}${job.wait.item ? ` (${job.wait.item})` : ""}.`);
-  if (job.blocker) lines.push(`It is blocked: ${job.blocker.why}`);
-  lines.push(`Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.`);
-  if (job.outOfDate) lines.push(`The plan is out of date. Update it first: exodus video job redo ${job.jobId} --plan`);
-  if (job.sheet) {
-    lines.push(`Product: ${job.sheet.product}.`);
-    const e = job.sheet.edit;
-    lines.push(`Edit: captions ${e.captions ? "on" : "off"}, music ${e.music ? "on" : "off"}, speed ${e.speed}, ending ${e.ending}.`);
-    for (const line of job.sheet.script) lines.push(`  ${line.lineId} ${line.speaker}: ${line.text}`);
-    for (const shot of job.sheet.shots) lines.push(`  shot ${shot.itemId}: ${shot.kind}, ${shot.seconds} s`);
+interface Answer {
+  job?: JobView;
+  jobs?: JobListRow[];
+  quote?: Quote;
+  pressed?: { pressId: string; maxCents: number; again: boolean };
+  cancel?: { state: string; film: boolean; cancelled: boolean; confirmId: string };
+  cancelled?: { deleted: boolean; again: boolean };
+  checkedAgain?: { to: string; closed: number };
+  versionNumber?: number;
+}
+
+/** The lines of an answer. `again` is the command to run with the quote's or the confirm's id. */
+function answerLines(body: Answer, again: (flag: string, id: string) => string, requestId?: string): string[] {
+  const lines: string[] = [];
+  if (body.quote) {
+    lines.push(`${body.quote.line}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`);
+    lines.push(`To press it: ${again("--quote", body.quote.quoteId)}`);
+    return lines;
   }
-  for (const press of job.presses) lines.push(`Press ${press.pressId}: ${press.line}. Used ${money(press.usedCents)}.`);
-  const paid = job.steps.filter((step) => step.costCents !== null).length;
-  if (job.steps.length > 0) lines.push(`Steps: ${job.steps.length}, ${paid} with their cost written.`);
-  for (const note of job.notes) lines.push(`Note: ${note}`);
-  if (job.film) lines.push(`Film: ${job.film.file}${job.film.seconds ? ` (${job.film.seconds} s)` : ""}.`);
-  if (job.next) lines.push(`Next: ${job.next.line}. Press it: exodus video job shoot ${job.jobId} --version ${job.version}`);
-  if (job.pricesFake) lines.push("These prices are fake (engine build step 1). No real call is paid.");
-  if (requestId) lines.push(`Request id: ${requestId}. Send it again with --request ${requestId}.`);
+  if (body.cancel) {
+    if (body.cancel.cancelled) lines.push("The job is cancelled already. Confirming changes nothing.");
+    else if (body.cancel.film) lines.push("Cancelling deletes this job's film for good, with its versions and pictures. Only the money rows stay.");
+    else lines.push("Cancelling stops the job and deletes its work for good, its versions and pictures. Only the money rows stay.");
+    lines.push(`To confirm: ${again("--confirm", body.cancel.confirmId)}`);
+    return lines;
+  }
+  if (body.cancelled) {
+    lines.push(body.cancelled.again ? "The job was cancelled before. Nothing new happened." : "The job is cancelled.");
+    lines.push(body.cancelled.deleted ? "Its work is deleted for good." : "Its work is deleted once its open paid calls end.");
+    return lines;
+  }
+  if (body.jobs) return jobListLines(body.jobs);
+  if (body.pressed) {
+    lines.push(body.pressed.again ? "The server already had this press. Nothing new was started." : `Pressed: at most ${money(body.pressed.maxCents)}.`);
+  }
+  if (body.checkedAgain) lines.push(`Checked again: the job went back to ${body.checkedAgain.to}; ${body.checkedAgain.closed} lost call(s) count at their hold.`);
+  if (body.versionNumber !== undefined) lines.push(`Saved as version ${body.versionNumber}.`);
+  if (body.job) lines.push(...jobLines(body.job));
+  if (requestId && body.pressed) lines.push(`Request id: ${requestId}. Sent again with --request ${requestId}, it is one press.`);
   return lines;
 }
 
-async function answer(res: ApiResponse<unknown>, json: boolean, requestId?: string): Promise<FlowResult> {
+async function answer(res: ApiResponse<unknown>, json: boolean, again: (flag: string, id: string) => string, requestId?: string): Promise<FlowResult> {
   if (!res.ok) {
     const line = jobApiError(res);
     return { code: 1, lines: json ? [JSON.stringify({ ok: false, status: res.status, error: line })] : [line] };
   }
-  const body = res.data as { job?: JobView; again?: boolean } | null;
-  if (!body?.job || typeof body.job.jobId !== "string") {
-    const line = "The server's answer had no job. Try again in a minute.";
-    return { code: 1, lines: json ? [JSON.stringify({ ok: false, error: line })] : [line] };
-  }
-  if (json) return { code: 0, lines: [JSON.stringify({ ok: true, job: body.job, ...(body.again ? { again: true } : {}), ...(requestId ? { requestId } : {}) })] };
-  const lines = jobLines(body.job, requestId);
-  if (body.again) lines.unshift("The server already had this press. Nothing new was started.");
+  const body = (res.data ?? {}) as Answer;
+  if (json) return { code: 0, lines: [JSON.stringify({ ok: true, ...body, ...(requestId && body.pressed ? { requestId } : {}) })] };
+  const lines = answerLines(body, again, requestId);
+  if (lines.length === 0) return { code: 1, lines: ["The server's answer was empty. Try again in a minute."] };
   return { code: 0, lines };
 }
 
-function startOf(p: Parsed): Record<string, string> | string {
-  const starts = [
-    ["format", { from: "format", formatId: one(p, "format") }],
-    ["ad-link", { from: "ad", source: "link", ref: one(p, "ad-link") }],
-    ["ad-library", { from: "ad", source: "ad-library", ref: one(p, "ad-library") }],
-    ["upload", { from: "ad", source: "upload", ref: one(p, "upload") }],
-  ] as const;
-  const given = starts.filter(([name]) => p.flags.has(name));
-  if (given.length !== 1) return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <ref>.";
-  const start = given[0][1];
-  return Object.fromEntries(Object.entries(start).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+/** The command line as typed, with `flag id` added: the second of the two commands. */
+function againLine(args: readonly string[]): (flag: string, id: string) => string {
+  const kept = args.filter((arg) => arg !== "--json");
+  return (flag, id) => ["exodus video job", ...kept.map((arg) => (/[\s"']/.test(arg) ? JSON.stringify(arg) : arg)), flag, id].join(" ");
 }
+
+/** A paid press's body part: nothing (the quote), or the quote's id with a request id. */
+function pressPart(p: Parsed, newId: () => string): { body: Record<string, string>; requestId?: string } {
+  const quoteId = one(p, "quote");
+  if (!quoteId) return { body: {} };
+  const requestId = one(p, "request") ?? newId();
+  return { body: { quoteId, requestId }, requestId };
+}
+
+function startOf(p: Parsed, readFile: (path: string) => string): Record<string, unknown> | string {
+  const ads = (["ad-link", "ad-library", "upload"] as const).filter((name) => p.flags.has(name));
+  const format = one(p, "format");
+  if (ads.length + (format ? 1 : 0) !== 1) return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <ref>.";
+  const notes = one(p, "notes");
+  const picks = notes ? { notes } : {};
+  if (format) return { start: { from: "format" }, format: { id: format }, picks };
+  const source = ads[0] === "ad-link" ? "link" : ads[0];
+  const swipeFile = one(p, "swipe-file");
+  if (!swipeFile) return "A swipe needs its choices: --swipe-file <choices.json> (audience, mechanism, closeness, and actor, style, authority if picked).";
+  let swipe: unknown;
+  try {
+    swipe = JSON.parse(readFile(swipeFile));
+  } catch (err) {
+    return `--swipe-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  return { start: { from: "ad", source, ref: one(p, ads[0]) }, swipe, picks };
+}
+
+/** How the edit treats the pauses inside a take, by today's cut's names (the engine's `EDIT_PAUSES`, copied: the CLI ships on its own). */
+const EDIT_PAUSES: readonly string[] = ["keep", "trim", "light", "medium", "hard"];
 
 function onOff(p: Parsed, name: string): boolean | undefined | string {
   const value = one(p, name);
   if (value === undefined) return undefined;
-  if (value === "on" || value === "off") return value === "on";
-  return `--${name} takes on or off.`;
+  return value === "on" || value === "off" ? value === "on" : `--${name} takes on or off.`;
 }
 
-type EditBody = { kind: "body"; body: Record<string, unknown> } | { kind: "usage"; line: string } | { kind: "refused"; res: ApiResponse<unknown> };
+/** `--face <castId>=<faceId>` and `--voice <castId>=<voiceId>`: the pairs, or a usage line. */
+function pairs(p: Parsed, name: string, right: string): Array<[string, string]> | string {
+  const out: Array<[string, string]> = [];
+  for (const flag of p.flags.get(name) ?? []) {
+    const [castId, value] = flag.split("=", 2);
+    if (!castId || !value) return `--${name} takes <castId>=<${right}>.`;
+    out.push([castId, value]);
+  }
+  return out;
+}
 
-async function editBody(p: Parsed, jobId: string, version: number, deps: Pick<VideoDeps, "get" | "readFile">): Promise<EditBody> {
+type EditBody = { kind: "body"; edit: Record<string, unknown> } | { kind: "usage"; line: string } | { kind: "refused"; res: ApiResponse<unknown> };
+
+async function editOf(p: Parsed, jobId: string, version: number, deps: Pick<VideoDeps, "get" | "readFile">): Promise<EditBody> {
   const usage = (line: string): EditBody => ({ kind: "usage", line });
-  const body: Record<string, unknown> = { jobId, expectedVersion: version };
-  const product = one(p, "product");
-  if (product) body.product = { name: product };
-  const editFlags = ["captions", "music", "speed", "ending"].filter((name) => p.flags.has(name));
-  const layerFlags = p.flags.get("layer") ?? [];
-  if (editFlags.length > 0 || layerFlags.length > 0) {
-    // The sheet holds the whole edit settings and layer cards: the ones not named keep their value.
+  const edit: Record<string, unknown> = { version };
+  const settings = ["captions", "music", "speed", "pauses", "ending"].filter((name) => p.flags.has(name));
+  if (settings.length > 0) {
+    // The sheet holds the whole edit settings: the ones not named keep the sheet's value.
     const res = await deps.get(`${JOB_PATH}?jobId=${encodeURIComponent(jobId)}`);
     if (!res.ok) return { kind: "refused", res };
-    const sheet = (res.data as { job?: JobView } | null)?.job?.sheet;
-    if (!sheet) return usage("The job has no sheet yet.");
-    if (editFlags.length > 0) {
-      const captions = onOff(p, "captions");
-      const music = onOff(p, "music");
-      if (typeof captions === "string") return usage(captions);
-      if (typeof music === "string") return usage(music);
-      const speed = one(p, "speed") === undefined ? sheet.edit.speed : Number(one(p, "speed"));
-      if (!Number.isFinite(speed)) return usage("--speed must be a number.");
-      body.edit = { captions: captions ?? sheet.edit.captions, music: music ?? sheet.edit.music, speed, ending: one(p, "ending") ?? sheet.edit.ending };
-    }
-    if (layerFlags.length > 0) {
-      const layers: Record<string, string> = Object.fromEntries(Object.entries(sheet.layers).filter((entry): entry is [string, string] => entry[1] !== undefined));
-      for (const flag of layerFlags) {
-        const [card, slug] = flag.split("=", 2);
-        if (!LAYER_CARDS.includes(card) || !slug) return usage(`--layer takes <card>=<slug>; a card is one of ${LAYER_CARDS.join(", ")}.`);
-        layers[card] = slug;
-      }
-      body.layers = layers;
-    }
+    const now = (res.data as { job?: JobView } | null)?.job?.sheet?.edit;
+    if (!now) return usage("The job has no sheet yet.");
+    const [captions, music] = [onOff(p, "captions"), onOff(p, "music")];
+    for (const value of [captions, music]) if (typeof value === "string") return usage(value);
+    const pauses = one(p, "pauses");
+    if (pauses !== undefined && !EDIT_PAUSES.includes(pauses)) return usage(`--pauses is one of ${EDIT_PAUSES.join(", ")}.`);
+    const speed = one(p, "speed") === undefined ? now.speed : Number(one(p, "speed"));
+    if (!Number.isFinite(speed)) return usage("--speed must be a number.");
+    edit.edit = { captions: captions ?? now.captions, music: music ?? now.music, speed, pauses: pauses ?? now.pauses, ending: one(p, "ending") ?? now.ending };
   }
+  if (p.bools.has("clear-notes")) edit.notes = null;
+  else if (one(p, "notes") !== undefined) edit.notes = one(p, "notes");
+  const faces = pairs(p, "face", "faceId");
+  const voices = pairs(p, "voice", "voiceId");
+  if (typeof faces === "string") return usage(faces);
+  if (typeof voices === "string") return usage(voices);
+  if (faces.length > 0) edit.faces = faces.map(([castId, faceId]) => ({ castId, faceId }));
+  if (voices.length > 0) edit.voices = voices.map(([castId, voiceId]) => ({ castId, voice: { voiceId } }));
   const scriptFile = one(p, "script-file");
   if (scriptFile) {
     try {
-      body.script = JSON.parse(deps.readFile(scriptFile)) as unknown;
+      edit.script = JSON.parse(deps.readFile(scriptFile)) as unknown;
     } catch (err) {
       return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  if (Object.keys(body).length === 2) return usage("video job edit needs something to change: --product, --layer, --captions, --music, --speed, --ending or --script-file.");
-  return { kind: "body", body };
+  if (Object.keys(edit).length === 1) return usage("video job edit needs something to change: an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
+  return { kind: "body", edit };
 }
 
-/** Runs `exodus video job <verb> ...` and prints it as the video command's other verbs do: a usage error on stderr. */
+/** Runs `exodus video job ...` as the video command's other verbs do: a usage error on stderr. `args` start at "job". */
 export async function runJobCommand(args: readonly string[], deps: Pick<VideoDeps, "get" | "post" | "readFile">): Promise<void> {
-  const result = await jobCommand(args, deps);
+  const result = args[0] === "job" ? await jobCommand(args.slice(1), deps) : usageResult(`video job takes one of: ${JOB_VERBS.join(", ")}.`);
   if (result.usage) {
     console.error(`Error: ${result.lines[0] ?? ""}`);
     process.exit(1);
@@ -229,43 +252,59 @@ export async function runJobCommand(args: readonly string[], deps: Pick<VideoDep
 /** `exodus video job <verb> ...`: `args` are the words after `job`. */
 export async function jobCommand(args: readonly string[], deps: Pick<VideoDeps, "get" | "post" | "readFile">, newId: () => string = () => `cli-${randomUUID()}`): Promise<FlowResult> {
   const [verb, ...rest] = args;
-  if (!isJobVerb(verb)) return usageResult(`video job takes one of: ${JOB_VERBS.join(", ")}.`);
+  if (!isVerb(verb)) return usageResult(`video job takes one of: ${JOB_VERBS.join(", ")}. See: exodus video job --help`);
   const p = parseJobArgs(rest);
   if (typeof p === "string") return usageResult(p);
   const json = p.bools.has("json");
-  const requestId = one(p, "request") ?? newId();
+  const again = againLine(args);
 
   if (verb === "prep") {
     const name = one(p, "name");
-    const product = one(p, "product");
-    if (!name || !product) return usageResult("video job prep needs --name <name> and --product <product>.");
-    const start = startOf(p);
-    if (typeof start === "string") return usageResult(start);
-    const body = { requestId, name, product, mode: p.bools.has("one-shot") ? "one-shot" : "guided", start };
-    return answer(await deps.post(`${JOB_PATH}/prep`, body), json, requestId);
+    const productId = one(p, "product");
+    if (!name || !productId) return usageResult("video job prep needs --name <name> and --product <productId>.");
+    const choices = startOf(p, deps.readFile);
+    if (typeof choices === "string") return usageResult(choices);
+    const press = pressPart(p, newId);
+    const body = { name, mode: p.bools.has("one-shot") ? "one-shot" : "guided", productId, choices, ...press.body };
+    return answer(await deps.post(`${JOB_PATH}/prep`, body), json, again, press.requestId);
   }
 
   const jobId = p.positional[0];
+  if (verb === "get") return answer(await deps.get(jobId ? `${JOB_PATH}?jobId=${encodeURIComponent(jobId)}` : JOB_PATH), json, again);
   if (!jobId) return usageResult(`video job ${verb} needs a job id: exodus video job ${verb} <jobId>`);
-  if (verb === "get") return answer(await deps.get(`${JOB_PATH}?jobId=${encodeURIComponent(jobId)}`), json);
-  if (verb === "cancel") return answer(await deps.post(`${JOB_PATH}/cancel`, { jobId }), json);
-  if (verb === "recut") return answer(await deps.post(`${JOB_PATH}/recut`, { jobId, requestId }), json, requestId);
-
+  if (verb === "cancel") {
+    const confirmId = one(p, "confirm");
+    return answer(await deps.post(`${JOB_PATH}/cancel`, { jobId, ...(confirmId ? { confirmId } : {}) }), json, again);
+  }
+  if (verb === "recut") {
+    const press = pressPart(p, newId);
+    return answer(await deps.post(`${JOB_PATH}/recut`, { jobId, ...press.body }), json, again, press.requestId);
+  }
   if (verb === "redo") {
     const shots = one(p, "shots");
     const step = one(p, "step");
-    const targets = [shots ? { shots: shots.split(",").map((s) => s.trim()).filter(Boolean) } : null, step ? { step } : null, p.bools.has("plan") ? { plan: true } : null].filter(Boolean);
-    if (targets.length !== 1) return usageResult("video job redo needs one of --shots <id,id>, --step <prep step>, --plan.");
+    const targets = [
+      shots ? { shots: shots.split(",").map((s) => s.trim()).filter(Boolean) } : null,
+      step ? { step } : null,
+      p.bools.has("plan") ? { plan: true } : null,
+      p.bools.has("cut-without") ? { cutWithout: true } : null,
+      p.bools.has("check-again") ? { checkAgain: true } : null,
+    ].filter((target) => target !== null);
+    if (targets.length !== 1) return usageResult("video job redo needs one of --shots <id,id>, --step <prep step>, --plan, --cut-without, --check-again.");
     if (step && !PREP_STEPS.includes(step)) return usageResult(`--step is one of ${PREP_STEPS.join(", ")}.`);
-    return answer(await deps.post(`${JOB_PATH}/redo`, { jobId, requestId, target: targets[0] }), json, requestId);
+    const press = p.bools.has("check-again") ? { body: {} } : pressPart(p, newId);
+    return answer(await deps.post(`${JOB_PATH}/redo`, { jobId, target: targets[0], ...press.body }), json, again, "requestId" in press ? press.requestId : undefined);
   }
 
   const version = Number(one(p, "version"));
   if (!Number.isInteger(version) || version < 1) return usageResult(`video job ${verb} needs --version <n>, the version the sheet showed.`);
-  if (verb === "shoot") return answer(await deps.post(`${JOB_PATH}/shoot`, { jobId, version, requestId }), json, requestId);
-
-  const edit = await editBody(p, jobId, version, deps);
+  if (verb === "shoot") {
+    const press = pressPart(p, newId);
+    const body = { jobId, version, ...(p.bools.has("first-take") ? { firstTakeOnly: true } : {}), ...press.body };
+    return answer(await deps.post(`${JOB_PATH}/shoot`, body), json, again, press.requestId);
+  }
+  const edit = await editOf(p, jobId, version, deps);
   if (edit.kind === "usage") return usageResult(edit.line);
-  if (edit.kind === "refused") return answer(edit.res, json);
-  return answer(await deps.post(`${JOB_PATH}/edit`, edit.body), json);
+  if (edit.kind === "refused") return answer(edit.res, json, again);
+  return answer(await deps.post(`${JOB_PATH}/edit`, { jobId, edit: edit.edit }), json, again);
 }

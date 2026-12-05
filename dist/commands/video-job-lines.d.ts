@@ -1,0 +1,89 @@
+export interface JobView {
+    jobId: string;
+    name: string;
+    mode: string;
+    state: string;
+    wait: {
+        reason: string;
+        item: string;
+    } | null;
+    blocker: {
+        code: string;
+        why: string;
+    } | null;
+    version: number;
+    lockedVersion: number | null;
+    outOfDate: boolean;
+    sheet: {
+        rows: Array<{
+            row: string;
+            value: string;
+            from: string;
+        }>;
+        edit: {
+            captions: boolean;
+            music: boolean;
+            speed: number;
+            pauses: string;
+            ending: string;
+        };
+        script: Array<{
+            lineId: string;
+            speaker: string;
+            text: string;
+        }>;
+        shots: Array<{
+            itemId: string;
+            kind: string;
+            seconds: number;
+            people: string[];
+            place: string | null;
+        }>;
+        broll: Array<{
+            itemId: string;
+            seconds: number;
+            on: string;
+        }>;
+        needs: Array<{
+            kind: string;
+            id: string;
+        }>;
+    } | null;
+    presses: Array<{
+        pressId: string;
+        kind: string;
+        line: string;
+        maxCents: number;
+        usedCents: number;
+        fake: boolean;
+    }>;
+    steps: Array<{
+        press: string;
+        step: string;
+        item: string;
+        attempt: number;
+        state: string;
+        costCents: number | null;
+        costUnknown: boolean;
+        kept: boolean;
+    }>;
+    notes: Array<{
+        code: string;
+        item: string;
+    }>;
+    film: {
+        file: string;
+        seconds: number | null;
+    } | null;
+    can: string[];
+    pricesFake: boolean;
+}
+export interface JobListRow {
+    jobId: string;
+    name: string;
+    mode: string;
+    state: string;
+    updatedAt: number;
+}
+export declare function jobLines(job: JobView): string[];
+export declare function jobListLines(jobs: readonly JobListRow[]): string[];

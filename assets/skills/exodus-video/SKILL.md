@@ -2294,6 +2294,44 @@ exodus video swipe sheet cast <swipeId> [--yes --max-usd <n>]
 exodus video swipe run --sheet <file> [--status] [--persona <name>] [--yes] [--retry-refused] [--wait]   every video of a sheet saved as a JSON file
 ```
 
+## The new video engine (admins): `exodus video job`
+
+The new engine makes a video in three presses: Prep it, the pre-production
+sheet, Shoot it. For now only admins reach it; any other key gets "this server
+does not support exodus video job yet". No screen yet: the CLI is the way in.
+
+- Every paid press is two commands. The first prints "at most $X" and a quote
+  id; nothing is paid. The same command with `--quote <id>` presses it. A price
+  that changed since is refused: ask for the quote again. Show the member the
+  price and wait for their yes before the second command.
+- Prep it is not ready on the server yet: it answers that its price needs the
+  format file or their ad. Say so; do not retry.
+- `get` shows the sheet. Each row says where its value came from: "your call",
+  "matched to their ad", "set by the format", "the default" or "picked by the
+  prep". Its `Next:` lines are the commands the job takes now.
+- An edit of the edit settings (captions, music, speed, pauses, ending) marks
+  nothing. Any other edit puts the plan out of date: `redo <jobId> --plan`
+  first (a press with its own price), then Shoot it.
+- A cancel deletes the job's work for good, and a done job's film with it.
+  The first command says what goes and prints a confirm id; confirm only after
+  the member says yes. Only the money rows stay.
+- `redo --check-again` is free: a paid call whose result was lost is looked up
+  again.
+
+```operator-guide
+exodus video job prep --name "<name>" --product <productId> (--format <slug> | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>]
+                                                          Prep it (Swipe it from their ad): a quote, then --quote <id>
+exodus video job get [<jobId>]                            the brand's jobs, or one job: sheet rows with their source, presses, steps, notes, film
+exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>]
+                                                          a new version of the sheet (free)
+exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>]
+                                                          Shoot it: a quote, then --quote <id>; --first-take films the first shot alone
+exodus video job cancel <jobId> [--confirm <id>]          what is deleted for good, then --confirm <id>
+exodus video job redo <jobId> (--shots <id,id> | --step <prep step> | --plan | --cut-without | --check-again) [--quote <id>]
+                                                          shots again, a step again, Update the plan, the cut without a missing shot; --check-again is free
+exodus video job recut <jobId> [--quote <id>]             the kept takes cut again with the newest edit settings: a quote, then --quote <id>
+```
+
 ## Before anything
 
 - `npx @aicopycoders/exodus video --help` and `workflow --help` are the

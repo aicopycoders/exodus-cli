@@ -19,7 +19,7 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
     The kept takes cut again with the newest edit settings: a quote, then --quote <id>.`;
 export const JOB_VERBS = ["prep", "get", "edit", "shoot", "cancel", "redo", "recut"];
 const isVerb = (word) => word !== undefined && JOB_VERBS.includes(word);
-const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations"];
+const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations", "direct"];
 const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes"]);
 export function parseJobArgs(args) {
     const parsed = { positional: [], flags: new Map(), bools: new Set() };

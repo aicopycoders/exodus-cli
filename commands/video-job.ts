@@ -40,7 +40,7 @@ export const JOB_VERBS = ["prep", "get", "edit", "shoot", "cancel", "redo", "rec
 type Verb = (typeof JOB_VERBS)[number];
 const isVerb = (word: string | undefined): word is Verb => word !== undefined && (JOB_VERBS as readonly string[]).includes(word);
 
-const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations"];
+const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations", "direct"];
 const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes"]);
 
 interface Parsed {

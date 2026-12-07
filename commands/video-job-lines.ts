@@ -1,7 +1,8 @@
 /**
  * How `exodus video job` prints a job and the list of jobs (video-job.ts). The job's shape is copied from
  * convex/lib/videoJobs/view.ts (JobView): this package ships on its own schedule. Each sheet row says where its value
- * came from (Q108 A15); the server sends no card layer (Q109 B18) and no prompt text (ruling Q95).
+ * came from (Q108 A15), and a row the job's format locks says so (COP-583); the server sends no card layer (Q109 B18)
+ * and no prompt text (ruling Q95).
  */
 
 /** The job as the server sends it (convex/lib/videoJobs/view.ts JobView). */
@@ -16,7 +17,7 @@ export interface JobView {
   lockedVersion: number | null;
   outOfDate: boolean;
   sheet: {
-    rows: Array<{ row: string; value: string; from: string }>;
+    rows: Array<{ row: string; value: string; from: string; locked?: boolean }>;
     edit: { captions: boolean; music: boolean; speed: number; pauses: string; ending: string };
     script: Array<{ lineId: string; speaker: string; text: string }>;
     shots: Array<{ itemId: string; kind: string; seconds: number; people: string[]; place: string | null }>;
@@ -79,7 +80,7 @@ export function jobLines(job: JobView): string[] {
   if (job.outOfDate) lines.push("The plan is out of date: update it before Shoot it.");
   if (job.sheet) {
     lines.push("The sheet:");
-    for (const row of job.sheet.rows) lines.push(`  ${row.row}: ${row.value} (${FROM_WORDS[row.from] ?? row.from})`);
+    for (const row of job.sheet.rows) lines.push(`  ${row.row}: ${row.value} (${FROM_WORDS[row.from] ?? row.from}${row.locked ? ", locked" : ""})`);
     for (const line of job.sheet.script) lines.push(`  line ${line.lineId}, ${line.speaker}: ${line.text}`);
     for (const shot of job.sheet.shots) {
       const who = shot.people.length > 0 ? `, ${shot.people.join(" and ")}` : "";

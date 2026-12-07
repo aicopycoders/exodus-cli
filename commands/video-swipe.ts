@@ -54,7 +54,7 @@ export const SWIPE_WRITE_PEOPLE_PATH = "/api/v2/video/swipe-write-people";
 export const SWIPE_SHEET_LYRIC_PATH = "/api/v2/video/swipe-sheet/lyric";
 /** COP-273 P1c: POST { kind, productId, script, yes? } writes a swipe of the member's own words with no ad (free). */
 export const SWIPES_OWN_PATH = "/api/v2/video/swipes/own";
-/** The brand's swipe library (convex/http.ts), the same free read `exodus genesis --list-swipes` makes. */
+/** The brand's swipe library (convex/http/swipeAdsLibrary.ts), the same free read `exodus genesis --list-swipes` makes. */
 export const SWIPE_LIBRARY_PATH = "/api/v2/swipe-library";
 
 // ── What the routes answer (MIRRORS of convex/videoBreakdown.ts, videoSwipes.ts and http.ts) ─────────────────────

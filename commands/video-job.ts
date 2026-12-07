@@ -8,8 +8,9 @@
  * same command with --quote <id> presses. The cancel is two commands the same way, with --confirm <id>: every cancel
  * deletes the job's work for good, and a done job's film with it. A press sends a request id (--request, or a new one,
  * printed), so the same press sent again is one press. The server prices every press; this file prints what it gets
- * and never holds or prints a prompt (ruling Q95). The answer's types are copied from convex/lib/videoJobs/view.ts, as
- * video-checks.ts does: this package ships on its own schedule.
+ * and never holds or prints a prompt (ruling Q95). A format start may send its own choices (--choices-file, COP-583);
+ * the server says what the format sets, and refuses a locked choice in its own sentence (LOCKED_CHOICE). The answer's
+ * types are copied from convex/lib/videoJobs/view.ts, as video-checks.ts does: this package ships on its own schedule.
  */
 import { randomUUID } from "node:crypto";
 import type { ApiResponse } from "../lib/client.js";
@@ -21,8 +22,8 @@ import type { FlowResult, VideoDeps } from "./video.js";
 export const JOB_PATH = "/api/v2/video/job";
 
 /** The lines `exodus video --help` shows in its Usage block (video.ts helpText), and `exodus video job --help`. */
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
-    The new video engine, admins only. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost and a quote id; the same command with --quote <id> presses it.
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+    The new video engine, admins only. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place; a locked one cannot change.
   exodus video job get [<jobId>] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film.
   exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
@@ -88,6 +89,8 @@ interface Quote {
   line: string;
   maxCents: number;
   fake: boolean;
+  /** "Prep it" only: what the format sets, each locked or yours to change (COP-583). */
+  formatSets?: string[];
   quoteId: string;
 }
 
@@ -107,6 +110,7 @@ function answerLines(body: Answer, again: (flag: string, id: string) => string, 
   const lines: string[] = [];
   if (body.quote) {
     lines.push(`${body.quote.line}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`);
+    if (body.quote.formatSets && body.quote.formatSets.length > 0) lines.push("The format sets:", ...body.quote.formatSets.map((line) => `  ${line}`));
     lines.push(`To press it: ${again("--quote", body.quote.quoteId)}`);
     return lines;
   }
@@ -159,13 +163,30 @@ function pressPart(p: Parsed, newId: () => string): { body: Record<string, strin
   return { body: { quoteId, requestId }, requestId };
 }
 
+/** A JSON file the command sends as it is; the server reads it with its own schema. */
+function jsonFile(p: Parsed, name: string, readFile: (path: string) => string): { value: unknown } | string | undefined {
+  const path = one(p, name);
+  if (!path) return undefined;
+  try {
+    return { value: JSON.parse(readFile(path)) as unknown };
+  } catch (err) {
+    return `--${name} could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
 function startOf(p: Parsed, readFile: (path: string) => string): Record<string, unknown> | string {
   const ads = (["ad-link", "ad-library", "upload"] as const).filter((name) => p.flags.has(name));
   const format = one(p, "format");
+  // One start: a format beside their ad is a later item (the main session, Dec 6: U4).
   if (ads.length + (format ? 1 : 0) !== 1) return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <ref>.";
   const notes = one(p, "notes");
   const picks = notes ? { notes } : {};
-  if (format) return { start: { from: "format" }, format: { id: format }, picks };
+  if (format) {
+    const choices = jsonFile(p, "choices-file", readFile);
+    if (typeof choices === "string") return choices;
+    return { start: { from: "format" }, format: { id: format }, ...(choices ? { formatChoices: choices.value } : {}), picks };
+  }
+  if (p.flags.has("choices-file")) return "--choices-file is for a format start: a swipe's choices go in its --swipe-file.";
   const source = ads[0] === "ad-link" ? "link" : ads[0];
   const swipeFile = one(p, "swipe-file");
   if (!swipeFile) return "A swipe needs its choices: --swipe-file <choices.json> (audience, mechanism, closeness, and actor, style, authority if picked).";

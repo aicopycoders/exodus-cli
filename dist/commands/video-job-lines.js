@@ -35,7 +35,7 @@ export function jobLines(job) {
     if (job.sheet) {
         lines.push("The sheet:");
         for (const row of job.sheet.rows)
-            lines.push(`  ${row.row}: ${row.value} (${FROM_WORDS[row.from] ?? row.from})`);
+            lines.push(`  ${row.row}: ${row.value} (${FROM_WORDS[row.from] ?? row.from}${row.locked ? ", locked" : ""})`);
         for (const line of job.sheet.script)
             lines.push(`  line ${line.lineId}, ${line.speaker}: ${line.text}`);
         for (const shot of job.sheet.shots) {

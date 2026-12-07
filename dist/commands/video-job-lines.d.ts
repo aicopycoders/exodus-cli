@@ -19,6 +19,7 @@ export interface JobView {
             row: string;
             value: string;
             from: string;
+            locked?: boolean;
         }>;
         edit: {
             captions: boolean;

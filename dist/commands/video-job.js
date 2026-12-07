@@ -3,8 +3,8 @@ import { formatApiError } from "../lib/format.js";
 import { missingRouteLine } from "../lib/route-support.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
 export const JOB_PATH = "/api/v2/video/job";
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
-    The new video engine, admins only. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost and a quote id; the same command with --quote <id> presses it.
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+    The new video engine, admins only. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place; a locked one cannot change.
   exodus video job get [<jobId>] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film.
   exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
@@ -57,6 +57,8 @@ function answerLines(body, again, requestId) {
     const lines = [];
     if (body.quote) {
         lines.push(`${body.quote.line}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`);
+        if (body.quote.formatSets && body.quote.formatSets.length > 0)
+            lines.push("The format sets:", ...body.quote.formatSets.map((line) => `  ${line}`));
         lines.push(`To press it: ${again("--quote", body.quote.quoteId)}`);
         return lines;
     }
@@ -114,6 +116,17 @@ function pressPart(p, newId) {
     const requestId = one(p, "request") ?? newId();
     return { body: { quoteId, requestId }, requestId };
 }
+function jsonFile(p, name, readFile) {
+    const path = one(p, name);
+    if (!path)
+        return undefined;
+    try {
+        return { value: JSON.parse(readFile(path)) };
+    }
+    catch (err) {
+        return `--${name} could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;
+    }
+}
 function startOf(p, readFile) {
     const ads = ["ad-link", "ad-library", "upload"].filter((name) => p.flags.has(name));
     const format = one(p, "format");
@@ -121,8 +134,14 @@ function startOf(p, readFile) {
         return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <ref>.";
     const notes = one(p, "notes");
     const picks = notes ? { notes } : {};
-    if (format)
-        return { start: { from: "format" }, format: { id: format }, picks };
+    if (format) {
+        const choices = jsonFile(p, "choices-file", readFile);
+        if (typeof choices === "string")
+            return choices;
+        return { start: { from: "format" }, format: { id: format }, ...(choices ? { formatChoices: choices.value } : {}), picks };
+    }
+    if (p.flags.has("choices-file"))
+        return "--choices-file is for a format start: a swipe's choices go in its --swipe-file.";
     const source = ads[0] === "ad-link" ? "link" : ads[0];
     const swipeFile = one(p, "swipe-file");
     if (!swipeFile)

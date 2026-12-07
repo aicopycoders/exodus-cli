@@ -2317,10 +2317,16 @@ does not support exodus video job yet". No screen yet: the CLI is the way in.
   the member says yes. Only the money rows stay.
 - `redo --check-again` is free: a paid call whose result was lost is looked up
   again.
+- A format may set some choices (style, actor, authority, closeness, place)
+  and lock some edit settings. The prep's quote lists them under "The format
+  sets:", each "(locked)" or "(you can change it)". A format start's own
+  choices go in `--choices-file`. A locked one cannot change: the server
+  answers `LOCKED_CHOICE` with one sentence. Do not retry with another value;
+  take the choice out, or start from another format.
 
 ```operator-guide
-exodus video job prep --name "<name>" --product <productId> (--format <slug> | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>]
-                                                          Prep it (Swipe it from their ad): a quote, then --quote <id>
+exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>]
+                                                          Prep it (Swipe it from their ad): a quote with what the format sets, then --quote <id>
 exodus video job get [<jobId>]                            the brand's jobs, or one job: sheet rows with their source, presses, steps, notes, film
 exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>]
                                                           a new version of the sheet (free)

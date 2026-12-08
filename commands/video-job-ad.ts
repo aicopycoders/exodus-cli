@@ -87,7 +87,7 @@ export function swipeFileFault(swipe: unknown): string | null {
   return text(mechanism, 800) ? null : '--swipe-file needs "mechanism": how our product works, in words, at most 800 characters.';
 }
 
-type BreakdownRow = { status: string; error: string | null; steps: Array<{ id: string; label: string; status: string }> };
+type BreakdownRow = { status: string; error: string | null; steps: Array<{ id: string; label: string; status: string }>; spentUsd: number | null; reused: boolean; costIsEstimate: boolean };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
@@ -97,13 +97,30 @@ function rowOf(data: unknown): BreakdownRow | null {
   const steps = Array.isArray(row.steps)
     ? row.steps.flatMap((step) => (isRecord(step) && typeof step.id === "string" ? [{ id: step.id, label: typeof step.label === "string" && step.label.trim() ? step.label : step.id, status: String(step.status) }] : []))
     : [];
-  return { status: row.status, error: typeof row.error === "string" ? row.error : null, steps };
+  const spentUsd = typeof row.spentUsd === "number" && Number.isFinite(row.spentUsd) && row.spentUsd >= 0 ? row.spentUsd : null;
+  return { status: row.status, error: typeof row.error === "string" ? row.error : null, steps, spentUsd, reused: row.reused === true, costIsEstimate: row.costIsEstimate === true };
+}
+
+/** Dollars as the CLI says them: a spend under half a cent is "less than $0.01", never "$0.00" (a second opinion). */
+const dollars = (usd: number) => (usd > 0 && usd < 0.005 ? "less than $0.01" : `$${usd.toFixed(2)}`);
+
+/**
+ * COP-614 (P611): what the breakdown this command waited for cost, said plainly: $0.00 when it reused earlier answers
+ * and spent nothing; a reused one that still spent says what it spent (a second opinion).
+ */
+export function breakdownPriceLine(row: Pick<BreakdownRow, "spentUsd" | "reused" | "costIsEstimate">): string {
+  if (row.reused && !row.spentUsd) return "The breakdown cost $0.00: it reused the answers of an earlier breakdown of the same video.";
+  if (row.spentUsd === null) return "The breakdown's cost was not reported.";
+  return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on the team's keys.`;
 }
 
 const resumeLine = (id: string) => `Their ad is still being read (breakdown ${id}). It goes on without you: run the same command again to pick it up, at no new cost.`;
 
-/** Waits for one breakdown to end: its id once done (said nothing of when it was done already), else why not. */
-async function waitFor(id: string, deps: AdLinkDeps, errorLine: (res: ApiResponse<unknown>) => string): Promise<AdRef> {
+/**
+ * Waits for one breakdown to end: its id once done, else why not. One done already, not `made` here, is said nothing of;
+ * one this command made or watched being read ends with its price line (COP-614).
+ */
+async function waitFor(id: string, deps: AdLinkDeps, errorLine: (res: ApiResponse<unknown>) => string, made = false): Promise<AdRef> {
   const said = new Set<string>();
   const until = deps.now() + BREAKDOWN_WAIT_MS;
   let told = false;
@@ -123,8 +140,15 @@ async function waitFor(id: string, deps: AdLinkDeps, errorLine: (res: ApiRespons
         said.add(step.id);
         deps.say(`  ${step.label}`);
       }
-      if (row.status === "done") return { kind: "ref", ref: id };
-      if (row.status === "failed") return { kind: "stop", lines: [`The breakdown failed: ${row.error ?? "no reason was given."}`, "Nothing was quoted. To read it again: the same command with --make-breakdown."] };
+      if (row.status === "done") {
+        if (told || made) deps.say(breakdownPriceLine(row));
+        return { kind: "ref", ref: id };
+      }
+      if (row.status === "failed") {
+        // A second opinion: what it spent on the team's keys before it failed is said too.
+        const spent = (told || made) && row.spentUsd ? [`It had cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on the team's keys before it failed.`] : [];
+        return { kind: "stop", lines: [`The breakdown failed: ${row.error ?? "no reason was given."}`, ...spent, "Nothing was quoted. To read it again: the same command with --make-breakdown."] };
+      }
       if (deps.now() >= until) return { kind: "stop", lines: [`Still reading after ${BREAKDOWN_WAIT_MS / 60_000} minutes.`, resumeLine(id)] };
       await deps.sleep(BREAKDOWN_POLL_MS);
     }
@@ -156,5 +180,6 @@ export async function adLinkRef(link: string, make: boolean, withMake: string, d
   if (!made.ok) return { kind: "stop", lines: [errorLine(made)] };
   const id = isRecord(made.data) ? made.data.breakdownId : undefined;
   if (typeof id !== "string" || !id) return { kind: "stop", lines: ["The server did not say which breakdown it started. Run the same command again: it finds it, at no new cost."] };
-  return waitFor(id, deps, errorLine);
+  // A breakdown the POST found already there (`existing`) was not made here: its price is said only if it is still read.
+  return waitFor(id, deps, errorLine, !(isRecord(made.data) && made.data.existing === true));
 }

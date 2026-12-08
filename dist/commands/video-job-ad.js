@@ -52,10 +52,19 @@ function rowOf(data) {
     const steps = Array.isArray(row.steps)
         ? row.steps.flatMap((step) => (isRecord(step) && typeof step.id === "string" ? [{ id: step.id, label: typeof step.label === "string" && step.label.trim() ? step.label : step.id, status: String(step.status) }] : []))
         : [];
-    return { status: row.status, error: typeof row.error === "string" ? row.error : null, steps };
+    const spentUsd = typeof row.spentUsd === "number" && Number.isFinite(row.spentUsd) && row.spentUsd >= 0 ? row.spentUsd : null;
+    return { status: row.status, error: typeof row.error === "string" ? row.error : null, steps, spentUsd, reused: row.reused === true, costIsEstimate: row.costIsEstimate === true };
+}
+const dollars = (usd) => (usd > 0 && usd < 0.005 ? "less than $0.01" : `$${usd.toFixed(2)}`);
+export function breakdownPriceLine(row) {
+    if (row.reused && !row.spentUsd)
+        return "The breakdown cost $0.00: it reused the answers of an earlier breakdown of the same video.";
+    if (row.spentUsd === null)
+        return "The breakdown's cost was not reported.";
+    return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on the team's keys.`;
 }
 const resumeLine = (id) => `Their ad is still being read (breakdown ${id}). It goes on without you: run the same command again to pick it up, at no new cost.`;
-async function waitFor(id, deps, errorLine) {
+async function waitFor(id, deps, errorLine, made = false) {
     const said = new Set();
     const until = deps.now() + BREAKDOWN_WAIT_MS;
     let told = false;
@@ -78,10 +87,15 @@ async function waitFor(id, deps, errorLine) {
                 said.add(step.id);
                 deps.say(`  ${step.label}`);
             }
-            if (row.status === "done")
+            if (row.status === "done") {
+                if (told || made)
+                    deps.say(breakdownPriceLine(row));
                 return { kind: "ref", ref: id };
-            if (row.status === "failed")
-                return { kind: "stop", lines: [`The breakdown failed: ${row.error ?? "no reason was given."}`, "Nothing was quoted. To read it again: the same command with --make-breakdown."] };
+            }
+            if (row.status === "failed") {
+                const spent = (told || made) && row.spentUsd ? [`It had cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on the team's keys before it failed.`] : [];
+                return { kind: "stop", lines: [`The breakdown failed: ${row.error ?? "no reason was given."}`, ...spent, "Nothing was quoted. To read it again: the same command with --make-breakdown."] };
+            }
             if (deps.now() >= until)
                 return { kind: "stop", lines: [`Still reading after ${BREAKDOWN_WAIT_MS / 60_000} minutes.`, resumeLine(id)] };
             await deps.sleep(BREAKDOWN_POLL_MS);
@@ -115,5 +129,5 @@ export async function adLinkRef(link, make, withMake, deps, errorLine) {
     const id = isRecord(made.data) ? made.data.breakdownId : undefined;
     if (typeof id !== "string" || !id)
         return { kind: "stop", lines: ["The server did not say which breakdown it started. Run the same command again: it finds it, at no new cost."] };
-    return waitFor(id, deps, errorLine);
+    return waitFor(id, deps, errorLine, !(isRecord(made.data) && made.data.existing === true));
 }

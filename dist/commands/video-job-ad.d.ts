@@ -29,4 +29,18 @@ export declare function adLinkOf(value: string): {
 export declare function adLinkDeps(deps: Pick<AdLinkDeps, "get" | "post"> & Partial<Pick<AdLinkDeps, "sleep" | "now" | "say" | "onStop">>): AdLinkDeps;
 export declare function shellWord(word: string): string;
 export declare function swipeFileFault(swipe: unknown): string | null;
+type BreakdownRow = {
+    status: string;
+    error: string | null;
+    steps: Array<{
+        id: string;
+        label: string;
+        status: string;
+    }>;
+    spentUsd: number | null;
+    reused: boolean;
+    costIsEstimate: boolean;
+};
+export declare function breakdownPriceLine(row: Pick<BreakdownRow, "spentUsd" | "reused" | "costIsEstimate">): string;
 export declare function adLinkRef(link: string, make: boolean, withMake: string, deps: AdLinkDeps, errorLine: (res: ApiResponse<unknown>) => string): Promise<AdRef>;
+export {};

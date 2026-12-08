@@ -56,6 +56,7 @@ export interface JobView {
         line: string;
         maxCents: number;
         usedCents: number;
+        usedIsMost?: boolean;
         fake: boolean;
     }>;
     steps: Array<{
@@ -66,6 +67,7 @@ export interface JobView {
         state: string;
         costCents: number | null;
         costUnknown: boolean;
+        costIsMost?: boolean;
         kept: boolean;
     }>;
     notes: Array<{

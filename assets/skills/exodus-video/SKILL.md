@@ -2323,9 +2323,21 @@ does not support exodus video job yet". No screen yet: the CLI is the way in.
   choices go in `--choices-file`. A locked one cannot change: the server
   answers `LOCKED_CHOICE` with one sentence. Do not retry with another value;
   take the choice out, or start from another format.
+- A UGC format start's choices file may also give `"language": "Spanish"`
+  (absent: English) and `"audience": {"kind": "persona", "words": "..."}`
+  (or `"segment"`). The script is written in that language, for that person.
+- A song (`--format suno-song`) is written from the member's own lines:
+  `--lines-file <lines.json>`, as `{"lines":[{"speaker":"SINGER","text":"..."}]}`
+  (1 to 60 lines, 300 characters each). Without them the server refuses the
+  song. Only a song takes lines; a swipe takes none.
+- `--ad-link <url>` takes their ad's whole link (with https://). Its breakdown
+  in this brand is used (a done one without a word); one still being read is
+  waited for, free. With none, nothing is paid: the command says so.
+  `--make-breakdown` breaks it down first (a few minutes; nothing is charged to
+  the member's keys), then quotes: ask first. Stopped, it picks up at no cost.
 
 ```operator-guide
-exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>]
+exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>]
                                                           Prep it (Swipe it from their ad): a quote with what the format sets, then --quote <id>
 exodus video job get [<jobId>]                            the brand's jobs, or one job: sheet rows with their source, presses, steps, notes, film
 exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>]

@@ -24,8 +24,9 @@ export interface JobView {
     broll: Array<{ itemId: string; seconds: number; on: string }>;
     needs: Array<{ kind: string; id: string }>;
   } | null;
-  presses: Array<{ pressId: string; kind: string; line: string; maxCents: number; usedCents: number; fake: boolean }>;
-  steps: Array<{ press: string; step: string; item: string; attempt: number; state: string; costCents: number | null; costUnknown: boolean; kept: boolean }>;
+  /** `usedIsMost`: `usedCents` counts a cost at its most, a ceiling (COP-610 item 12). Absent from an older server. */
+  presses: Array<{ pressId: string; kind: string; line: string; maxCents: number; usedCents: number; usedIsMost?: boolean; fake: boolean }>;
+  steps: Array<{ press: string; step: string; item: string; attempt: number; state: string; costCents: number | null; costUnknown: boolean; costIsMost?: boolean; kept: boolean }>;
   notes: Array<{ code: string; item: string }>;
   film: { file: string; seconds: number | null } | null;
   can: string[];
@@ -89,7 +90,7 @@ export function jobLines(job: JobView): string[] {
     for (const broll of job.sheet.broll) lines.push(`  b-roll ${broll.itemId}: ${broll.seconds} s, on ${broll.on}`);
     for (const need of job.sheet.needs) lines.push(`  still needs: a ${need.kind} for ${need.id}`);
   }
-  for (const press of job.presses) lines.push(`Press ${press.pressId}: ${press.line}. Used ${money(press.usedCents)}.`);
+  for (const press of job.presses) lines.push(`Press ${press.pressId}: ${press.line}. Used ${press.usedIsMost ? "up to " : ""}${money(press.usedCents)}.`);
   const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
   if (job.steps.length > 0) lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);
   for (const note of job.notes) lines.push(`Note: ${note.code} (${note.item}).`);

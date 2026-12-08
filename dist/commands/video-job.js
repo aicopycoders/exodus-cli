@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine } from "../lib/route-support.js";
+import { adLinkDeps, adLinkOf, adLinkRef, shellWord, swipeFileFault } from "./video-job-ad.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
 export const JOB_PATH = "/api/v2/video/job";
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] | --ad-link <url> | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
-    The new video engine, admins only. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place; a locked one cannot change.
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --lines-file gives a song's own lines (only a song takes them), as:
+    {"lines": [
+      {"speaker": "SINGER", "text": "My dog sleeps all night now"}
+    ]}
   exodus video job get [<jobId>] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film.
   exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
@@ -20,7 +24,7 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
 export const JOB_VERBS = ["prep", "get", "edit", "shoot", "cancel", "redo", "recut"];
 const isVerb = (word) => word !== undefined && JOB_VERBS.includes(word);
 const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations", "direct"];
-const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes"]);
+const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes", "make-breakdown"]);
 export function parseJobArgs(args) {
     const parsed = { positional: [], flags: new Map(), bools: new Set() };
     for (let i = 0; i < args.length; i++) {
@@ -106,8 +110,8 @@ async function answer(res, json, again, requestId) {
     return { code: 0, lines };
 }
 function againLine(args) {
-    const kept = args.filter((arg) => arg !== "--json");
-    return (flag, id) => ["exodus video job", ...kept.map((arg) => (/[\s"']/.test(arg) ? JSON.stringify(arg) : arg)), flag, id].join(" ");
+    const kept = args.filter((arg) => arg !== "--json" && arg !== "--make-breakdown");
+    return (flag, id) => ["exodus video job", ...kept.map(shellWord), flag, id].join(" ");
 }
 function pressPart(p, newId) {
     const quoteId = one(p, "quote");
@@ -127,6 +131,28 @@ function jsonFile(p, name, readFile) {
         return `--${name} could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;
     }
 }
+const LINES_SHAPE = 'a song\'s lines are {"lines":[{"speaker":"SINGER","text":"..."}]}, 1 to 60 lines of at most 300 characters';
+const isLine = (line) => {
+    const { speaker, text } = (typeof line === "object" && line !== null ? line : {});
+    return typeof speaker === "string" && speaker.trim().length > 0 && speaker.length <= 60 && typeof text === "string" && text.trim().length > 0 && text.length <= 300;
+};
+function scriptOf(p, choices, readFile) {
+    const file = jsonFile(p, "lines-file", readFile);
+    if (typeof file === "string")
+        return file;
+    const inChoices = typeof choices === "object" && choices !== null && "script" in choices ? choices.script : undefined;
+    if (file && inChoices !== undefined)
+        return "Your lines are both in --lines-file and in the choices file's script: keep one.";
+    const rest = inChoices === undefined ? choices : Object.fromEntries(Object.entries(choices).filter(([key]) => key !== "script"));
+    const formatChoices = rest && Object.keys(rest).length === 0 ? undefined : rest;
+    const lines = file ? file.value : inChoices;
+    if (lines === undefined)
+        return { formatChoices };
+    const list = typeof lines === "object" && lines !== null ? lines.lines : undefined;
+    if (!Array.isArray(list) || list.length < 1 || list.length > 60 || !list.every(isLine))
+        return `${file ? "--lines-file" : "The choices file's script"} does not read: ${LINES_SHAPE}.`;
+    return { lines, formatChoices };
+}
 function startOf(p, readFile) {
     const ads = ["ad-link", "ad-library", "upload"].filter((name) => p.flags.has(name));
     const format = one(p, "format");
@@ -138,10 +164,16 @@ function startOf(p, readFile) {
         const choices = jsonFile(p, "choices-file", readFile);
         if (typeof choices === "string")
             return choices;
-        return { start: { from: "format" }, format: { id: format }, ...(choices ? { formatChoices: choices.value } : {}), picks };
+        const script = scriptOf(p, choices?.value, readFile);
+        if (typeof script === "string")
+            return script;
+        const formatChoices = choices && script.formatChoices;
+        return { start: { from: "format" }, format: { id: format }, ...(formatChoices ? { formatChoices } : {}), ...(script.lines ? { script: script.lines } : {}), picks };
     }
     if (p.flags.has("choices-file"))
         return "--choices-file is for a format start: a swipe's choices go in its --swipe-file.";
+    if (p.flags.has("lines-file"))
+        return "--lines-file is for a song's format start: a swipe takes no lines of yours.";
     const source = ads[0] === "ad-link" ? "link" : ads[0];
     const swipeFile = one(p, "swipe-file");
     if (!swipeFile)
@@ -153,7 +185,7 @@ function startOf(p, readFile) {
     catch (err) {
         return `--swipe-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;
     }
-    return { start: { from: "ad", source, ref: one(p, ads[0]) }, swipe, picks };
+    return swipeFileFault(swipe) ?? { start: { from: "ad", source, ref: one(p, ads[0]) }, swipe, picks };
 }
 const EDIT_PAUSES = ["keep", "trim", "light", "medium", "hard"];
 function onOff(p, name) {
@@ -223,7 +255,21 @@ async function editOf(p, jobId, version, deps) {
     return { kind: "body", edit };
 }
 export async function runJobCommand(args, deps) {
-    const result = args[0] === "job" ? await jobCommand(args.slice(1), deps) : usageResult(`video job takes one of: ${JOB_VERBS.join(", ")}.`);
+    let stopLine = null;
+    const stopped = () => {
+        if (stopLine)
+            console.error(stopLine);
+        process.exit(130);
+    };
+    process.once("SIGINT", stopped);
+    const live = { ...deps, say: (line) => console.error(line), onStop: (line) => (stopLine = line) };
+    let result;
+    try {
+        result = args[0] === "job" ? await jobCommand(args.slice(1), live) : usageResult(`video job takes one of: ${JOB_VERBS.join(", ")}.`);
+    }
+    finally {
+        process.off("SIGINT", stopped);
+    }
     if (result.usage) {
         console.error(`Error: ${result.lines[0] ?? ""}`);
         process.exit(1);
@@ -251,8 +297,30 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
         if (typeof choices === "string")
             return usageResult(choices);
         const press = pressPart(p, newId);
-        const body = { name, mode: p.bools.has("one-shot") ? "one-shot" : "guided", productId, choices, ...press.body };
-        return answer(await deps.post(`${JOB_PATH}/prep`, body), json, again, press.requestId);
+        if (p.bools.has("make-breakdown") && !p.flags.has("ad-link"))
+            return usageResult("--make-breakdown is for --ad-link <url>.");
+        if (p.bools.has("make-breakdown") && press.requestId)
+            return usageResult("--make-breakdown goes with the first command, the quote: leave it out with --quote.");
+        const typed = one(p, "ad-link");
+        if (typed !== undefined) {
+            const value = adLinkOf(typed);
+            if ("bad" in value)
+                return usageResult(value.bad);
+            const start = choices.start;
+            start.ref = "id" in value ? value.id : typed;
+            if ("link" in value) {
+                const withMake = again("--make-breakdown", "").trimEnd();
+                const ref = await adLinkRef(value.link, p.bools.has("make-breakdown"), withMake, adLinkDeps(deps), jobApiError);
+                if (ref.kind === "stop")
+                    return { code: 1, lines: json ? [JSON.stringify({ ok: false, error: ref.lines.join(" ") })] : ref.lines };
+                start.ref = ref.ref;
+            }
+        }
+        const res = await deps.post(`${JOB_PATH}/prep`, { name, mode: p.bools.has("one-shot") ? "one-shot" : "guided", productId, choices, ...press.body });
+        const done = await answer(res, json, again, press.requestId);
+        if (!res.ok && !json && /^Only a song takes your own lines/.test(done.lines[0] ?? ""))
+            done.lines.push(p.flags.has("lines-file") ? "Leave --lines-file out." : "Leave the choices file's script out.");
+        return done;
     }
     const jobId = p.positional[0];
     if (verb === "get")

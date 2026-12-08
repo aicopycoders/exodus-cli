@@ -1,6 +1,6 @@
 /**
  * COP-470, the checks engine: `exodus video checks <runId>`. It reads GET /api/v2/video/checks, which answers by the
- * key's tier (convex/videoChecksHttp.ts):
+ * key's tier (convex/http/videoChecks.ts):
  * - a member's key gets the summary (part 13, Dani's rule of Nov 25: a member learns how many checks ran and what is
  *   wrong, never which checks we run or how we check): the count line, then what needs a look, was kept, fixed or
  *   noted, in the server's plain words (convex/lib/video/checks/summary.ts), then how many others passed;

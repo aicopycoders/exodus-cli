@@ -4,7 +4,7 @@
  * brand's product, and started as a video run, exactly as the dashboard's script door starts one: on the kind the
  * swipe wrote, launched via "swipe", Guided unless --one-shot.
  *
- * Four steps cost money: the breakdown (the team's keys), the template and the write (the member's own Anthropic or
+ * Four steps cost money: the breakdown (the member's own OpenRouter and ElevenLabs keys, #5704), the template and the write (the member's own Anthropic or
  * OpenRouter key) and the start (the run's storyboard and pictures, and with --one-shot the rest of the video). The
  * CLI knows no price for any of them, so each one asks for --yes and, without it, sends nothing and says what the
  * step buys and who pays; the start also says its price for a kind whose saved sheet has one (`swipe sheet price`,
@@ -436,7 +436,7 @@ const MEMBER_LLM_KEY = "The member's own Anthropic or OpenRouter key.";
 export const PAID: Record<PaidStep, { buys: string; paidBy: string }> = {
   breakdown: {
     buys: "A breakdown of the ad: its video read shot by shot, every word written down, and a picture of each shot.",
-    paidBy: "The team's keys. Nothing is charged to the member's keys.",
+    paidBy: "The member's own OpenRouter and ElevenLabs keys.",
   },
   template: {
     buys: "One model call that matches the ad to the closest kind of ad and look we make.",
@@ -1269,7 +1269,7 @@ export async function swipeBreakdownFlow(source: SwipeSource, opts: SwipeRunOpti
   const head = [
     existing
       ? `This ad already has a breakdown: ${breakdownId}. It cost nothing.`
-      : `Breakdown ${breakdownId} started. It reads the ad on the team's keys, in a few minutes.`,
+      : `Breakdown ${breakdownId} started. It reads the ad on your own OpenRouter and ElevenLabs keys, in a few minutes.`,
     // COP-345: the page, as soon as the breakdown has an id.
     pageLine(deps.dashboardUrl, breakdownId),
   ];
@@ -1375,7 +1375,7 @@ function breakdownEndLines({ breakdown, template, kindMatch }: BreakdownRead, da
 function spentLines(breakdown: SwipeBreakdown): string[] {
   if (breakdown.reused) return ["It reused answers bought before, so it cost nothing."];
   if (breakdown.spentUsd === null || breakdown.spentUsd <= 0) return [];
-  return [`It cost ${usd(breakdown.spentUsd)}${breakdown.costIsEstimate ? " (partly an estimate)" : ""}, on the team's keys.`];
+  return [`It cost ${usd(breakdown.spentUsd)}${breakdown.costIsEstimate ? " (partly an estimate)" : ""}, on the keys of the member who started it.`];
 }
 
 function nextAfterBreakdown(breakdownId: string, template: SwipeTemplateView | null): string[] {
@@ -1973,7 +1973,7 @@ export async function swipeFindFlow(ask: FindAsk, opts: SwipeOpts, deps: VideoDe
         return `${String(c.n).padStart(4)}  ${c.id.padEnd(width)}  ${c.advertiser ?? "(advertiser unknown)"}: ${said ? `${said}  ${tail}` : tail}`;
       }),
       ...(candidates.length < videos ? [`Showing the first ${candidates.length}; --limit <n> shows up to ${FIND_MAX}.`] : []),
-      "Read one (paid, on the team's keys; ask first): exodus video swipe --ad <id> --yes --wait",
+      "Read one (paid, on your own OpenRouter and ElevenLabs keys; ask first): exodus video swipe --ad <id> --yes --wait",
       "An ad read before costs nothing to read again, unless that read failed: then reading it again is paid.",
       `${FIND_KIND_LINE} This list holds no results, so it does not rank by them.`,
     ],
@@ -5151,7 +5151,7 @@ async function runSheetSource(item: SheetSource, videos: SheetVideo[], ctx: Shee
         say(
           started.existing === true
             ? `  This ad already has a breakdown: ${src.breakdownId}. It cost nothing.`
-            : `  Breakdown ${src.breakdownId} started. It reads the ad on the team's keys, in a few minutes.`,
+            : `  Breakdown ${src.breakdownId} started. It reads the ad on your own OpenRouter and ElevenLabs keys, in a few minutes.`,
         );
         say(`  ${pageLine(deps.dashboardUrl, src.breakdownId)}`); // COP-345
       } else {

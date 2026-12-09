@@ -562,12 +562,12 @@ Options:
 Swiping a competitor's video ad (swipe), as the dashboard's Swipe a video does:
 break the ad down, match it to a kind of ad and a look (the template), write
 the brand's version, then start the video on the kind the swipe wrote. Four
-steps cost money: swipe (the breakdown, on the team's keys), swipe template
-and swipe write (on your own Anthropic or OpenRouter key) and swipe start (the
-run's storyboard and pictures). Without --yes each one sends nothing and says
-what it buys and who pays. The CLI prints no price for any of them, but for
-the people swipe write makes and swipe start of a kind whose saved sheet has
-one.
+steps cost money: swipe (the breakdown, on your own OpenRouter and ElevenLabs
+keys), swipe template and swipe write (on your own Anthropic or OpenRouter
+key) and swipe start (the run's storyboard and pictures). Without --yes each
+one sends nothing and says what it buys and who pays. The CLI prints no price
+for any of them, but for the people swipe write makes and swipe start of a
+kind whose saved sheet has one.
   --file <ad.mp4>      The ad as a video file: MP4, MOV, M4V or WebM, up to
                        300 MB (swipe)
   --url <link>         A link to the ad: Meta Ad Library, TikTok, Instagram or

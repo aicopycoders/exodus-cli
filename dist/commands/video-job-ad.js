@@ -56,12 +56,13 @@ function rowOf(data) {
     return { status: row.status, error: typeof row.error === "string" ? row.error : null, steps, spentUsd, reused: row.reused === true, costIsEstimate: row.costIsEstimate === true };
 }
 const dollars = (usd) => (usd > 0 && usd < 0.005 ? "less than $0.01" : `$${usd.toFixed(2)}`);
-export function breakdownPriceLine(row) {
+const whoseKeys = (made) => (made ? "your own OpenRouter and ElevenLabs keys" : "the keys of the member who started it");
+export function breakdownPriceLine(row, made) {
     if (row.reused && !row.spentUsd)
         return "The breakdown cost $0.00: it reused the answers of an earlier breakdown of the same video.";
     if (row.spentUsd === null)
         return "The breakdown's cost was not reported.";
-    return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on the team's keys.`;
+    return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on ${whoseKeys(made)}.`;
 }
 const resumeLine = (id) => `Their ad is still being read (breakdown ${id}). It goes on without you: run the same command again to pick it up, at no new cost.`;
 async function waitFor(id, deps, errorLine, made = false) {
@@ -89,11 +90,11 @@ async function waitFor(id, deps, errorLine, made = false) {
             }
             if (row.status === "done") {
                 if (told || made)
-                    deps.say(breakdownPriceLine(row));
+                    deps.say(breakdownPriceLine(row, made));
                 return { kind: "ref", ref: id };
             }
             if (row.status === "failed") {
-                const spent = (told || made) && row.spentUsd ? [`It had cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on the team's keys before it failed.`] : [];
+                const spent = (told || made) && row.spentUsd ? [`It had cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on ${whoseKeys(made)} before it failed.`] : [];
                 return { kind: "stop", lines: [`The breakdown failed: ${row.error ?? "no reason was given."}`, ...spent, "Nothing was quoted. To read it again: the same command with --make-breakdown."] };
             }
             if (deps.now() >= until)
@@ -118,7 +119,7 @@ export async function adLinkRef(link, make, withMake, deps, errorLine) {
             kind: "stop",
             lines: [
                 "Their ad has no breakdown in this brand yet, so it has no price yet. Nothing was sent and nothing was paid.",
-                "A breakdown reads their ad shot by shot, writes down every word and takes a picture of each shot, in a few minutes. Nothing is charged to your keys.",
+                "A breakdown reads their ad shot by shot, writes down every word and takes a picture of each shot, in a few minutes, on your own OpenRouter and ElevenLabs keys.",
                 `To break it down first, then quote: ${withMake}`,
             ],
         };

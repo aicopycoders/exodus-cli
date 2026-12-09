@@ -520,9 +520,9 @@ question's text, options and money line as written; the message in your words).
    in full. Never a figure you worked out, never a formula.
 5. **One money line**, in each paid step's question's text, right before the
    question, and at the end: `Spent so far: $<X>`, each cost line the CLI
-   printed counted once, with whose money it was (never the team's and the
-   member's added up), and in brackets what printed no cost: `Spent so far:
-   $<X> on the team's keys for reading their ad (the template, on your model
+   printed counted once, with whose keys paid it (each figure said apart,
+   never added up), and in brackets what printed no cost: `Spent so far:
+   $<X> on your OpenRouter and ElevenLabs keys for reading their ad (the template, on your model
    key: not printed)`. On a run whose `status` prints "Cost so far:" or "Cost:"
    (an admin key), of a kind whose price the member said yes to: `Spent $<X> of
    about $<Y>`, X that line's figure, Y that price's "about". With no such
@@ -569,7 +569,7 @@ figures or "no printed price" in its label, not only in its description:
 | A hold | `Film every take again · about $…, at most $…` | A new video from the same swipe. One take cannot be filmed alone. |
 | A refused write | `Write again · no printed price` (with people: `Write again · people about $…, at most $…`) | The same write again, on your model key. A refused write is paid too. |
 | Your own script | `Use my own script · no printed price` | Your lines word for word, made the way their ad is made, on your model key; people only when the script keeps their speaker's type. |
-| Step by step; the read past its limit or again (step 1); a start on its own (a refused start, step 5's check) | `Read the ad · no printed price`, `Read the rest · <what is left> · no printed price`, `Read it again · no printed price`, `Make the template · no printed price`, `Write it · no printed price`, `Start it · no printed price` | What the line without its yes printed that it buys, and who pays: each breakdown on the team's keys, each template and write on your model key. A write with people is the sheet's "Write it" row; a start of a kind with a saved sheet, the "Film it?" row. |
+| Step by step; the read past its limit or again (step 1); a start on its own (a refused start, step 5's check) | `Read the ad · no printed price`, `Read the rest · <what is left> · no printed price`, `Read it again · no printed price`, `Make the template · no printed price`, `Write it · no printed price`, `Start it · no printed price` | What the line without its yes printed that it buys, and who pays: each breakdown on your OpenRouter and ElevenLabs keys, each template and write on your model key. A write with people is the sheet's "Write it" row; a start of a kind with a saved sheet, the "Film it?" row. |
 | Mining (step 0) | `Mine them · no printed price` | Every active competitor on the watchlist, up to 50 in one run, on your Scrape Creators key. It starts at once. |
 | The text swipe again (step 5) | `Swipe it again · no printed price` | One more text swipe, on your OpenRouter and Genesis keys. |
 | The song's price | `Make it · about $…, at most $…` | <size>, what it films as the price's head counts it (<n> clips, or about <a>, up to <m> video calls), each filmed at most twice: the song and the pictures before the storyboard stop, the filming after its yes. The at most is what the run is held to without a press. … Not in the price: text calls on your model key, and Exodus's checks, said apart. |
@@ -642,8 +642,8 @@ step when the member named a file, a link or an id.
 > 2. **<Advertiser>**: post text "<first line>" (no transcript yet).
 > <V − k> more found. Say "more" for the next six, or name a competitor.
 > Pick by number, or say "all" for these <k>. Your pick is your yes to read
-> every ad you pick, one after another: each read costs a little, on the
-> team's keys and on your model key. Nothing is written or started before
+> every ad you pick, one after another: each read costs a little, on your OpenRouter and ElevenLabs
+> keys and on your model key. Nothing is written or started before
 > your yes to the sheet.
 
 The rules of the options:
@@ -690,7 +690,7 @@ options first. A reply that picks nothing (a question, "tell me more about
 
 **A pick is the yes to read every ad picked.** Say in one line what you are
 about to read and who pays, in words like: "I'll read these 2 ads now, one
-after another: each breakdown on the team's keys, each template on your own
+after another: each breakdown on your OpenRouter and ElevenLabs keys, each template on your own
 model key." Then step 1 reads them in number order, by the ids the find
 printed (`--ad <id>`), each breakdown then its template, without asking
 again between them. Only what the member did not pick still gets the one
@@ -747,9 +747,9 @@ and the template below (a template made before costs nothing, and says so).
 
 **Reading the ad, without asking.** Read each ad the member named before the
 sheet, and only those. Say so in one line, in words like: "I read the ad
-first; that costs a little, on the team's keys and on your model key." Then:
+first; that costs a little, on your OpenRouter and ElevenLabs keys and on your model key." Then:
 `exodus video swipe --file <ad.mp4> | --url <link> | --ad <swipeAdId> --yes --wait`
-(the breakdown, on the team's keys), `exodus video swipe status <breakdownId>
+(the breakdown, on your OpenRouter and ElevenLabs keys), `exodus video swipe status <breakdownId>
 --full` (what it read: each shot, the script with who says each line, the
 cast; free), and `exodus video swipe template <breakdownId> --yes` (the kind
 of ad and look it matched; one model call on the member's own Anthropic or
@@ -765,8 +765,9 @@ the lines it ends with: those of the `exodus video swipe --file | --url |
 --ad … --wait` command, or, when that wait was cut off, those of `exodus
 video swipe status <breakdownId>` once it says the breakdown is done:
 
-- "It cost $…, on the team's keys." is that breakdown's cost. Part of it may
-  be an estimate: "It cost $… (partly an estimate), on the team's keys."
+- "It cost $…, on the keys of the member who started it." is that breakdown's
+  cost. Part of it may be an estimate: "It cost $… (partly an estimate), on the
+  keys of the member who started it."
 - A first line "This ad already has a breakdown: <id>. It cost nothing." is
   zero, even when a later line repeats what it cost the first time. "It
   reused answers bought before, so it cost nothing." is zero too.
@@ -812,7 +813,7 @@ Its question (`AskUserQuestion`, header "Make it?"), its text:
 
 > <the kind the swipe makes> for <product> · Script <how close, in words> · Stop <at the storyboard, before the paid clips | at the end, with no final approve> · Music <off | on, on your ElevenLabs key>
 > Videos <n> = <a> ads × <p> personas: 1 <ad> × <persona>, 2 … (only when more than one) · Persona and mechanism: <the picks>, <written in by the text swipe | noted only: the videos differ only as two writes do> (only when picked)
-> Spent so far: $<X> on the team's keys for reading their ad (the template, on your model key: not printed). Make it?
+> Spent so far: $<X> on your OpenRouter and ElevenLabs keys for reading their ad (the template, on your model key: not printed). Make it?
 
 Its options: 1. the spending option (the table) 2. another way, only when
 there is one, such as One-take UGC when the template offered it 3. Change
@@ -1022,7 +1023,7 @@ Its question (`AskUserQuestion`, header "Film it?"), its text:
 
 > It opens: "<its first line>". (several videos: one line for all, each video's number, first words and person, and no Person line)
 > Person: <name>, the recommended one of <k> | a new person cast from their speaker's type (or the words the write names), none of the <k> made · Voice: <name><, not <accent> like their speaker: "Change something" picks another> (Person only when the sheet has people, Voice only with a `voice` row; "not <accent>" only when `status --full`'s Cast names their speaker's accent and the voice row's reason, or the voice's name as `sheet voices` prints it, shows another or none)
-> Spent so far: $<X> on the team's keys for reading their ad, $<W> on yours (the template, on your model key: not printed). Film it?
+> Spent so far: $<X> on your OpenRouter and ElevenLabs keys for reading their ad, $<W> on your other keys (the template, on your model key: not printed). Film it?
 
 Its options: 1. Film it (the table), its figures from the price's "Price:"
 line 2. Show me the script and the <k> people 3. Change something: person,
@@ -1694,7 +1695,7 @@ swipe writes the kind the template read. Never make a song they did not ask
 for.
 
 **The read hears a song.** When the song choices are open, the read of a song
-ad also listens to it, on the team's keys. The saved sheet can then give their
+ad also listens to it, on your OpenRouter and ElevenLabs keys. The saved sheet can then give their
 song's kind of music and who sings it, and on a swipe of their lines its shape
 and its parts, each marked "from their ad". The template can still match a
 sung ad to another kind, such as Custom. When the member said song, write it
@@ -2005,13 +2006,13 @@ Its question is step 4's "Film it?" (the same header), its text:
 
 > It opens: "<the first sung line>". Music: <kind of music>, <sound>, sung by a <man | woman> · Size <size> · <the whole song | the first part first> (the part only to an admin)
 > Also: <each other ask worth it, or the first part to an admin, by name with its label's price> (only when there is one)
-> Spent so far: $<X> on the team's keys for reading their ad, $<W> on yours (the write and each ask, as printed; the text calls on your model key: not printed). Film it?
+> Spent so far: $<X> on your OpenRouter and ElevenLabs keys for reading their ad, $<W> on your other keys (the write and each ask, as printed; the text calls on your model key: not printed). Film it?
 
 Its options: 1. the video, as the table's "The song's price" row (with the first part set, "The song's first part") 2. the ask most worth it now, as its table row, or "Show me the lyric and the sheet" when none is 3. Change something: the kind of music, the sound, the singer, the size, the look 4. Stop.
 
 A song of the member's own lines with no ad (`swipe new`) had no read of an
-ad: its money line leaves out "on the team's keys for reading their ad" and
-starts "Spent so far: $<W> on yours".
+ad: its money line leaves out "on your OpenRouter and ElevenLabs keys for reading their ad" and
+starts "Spent so far: $<W> on your keys".
 
 The asks go in the order of the list above, one an option. On the member's
 own lines the start would be refused for (item 6 above), the sung words come
@@ -2254,7 +2255,7 @@ row), and run the same line with `--yes` only after their yes.
 
 ```operator-guide
 exodus video swipe --file <ad.mp4> | --url <link> | --ad <swipeAdId> [--yes] [--wait]
-                                                          break the ad down (team's keys); one read before costs nothing
+                                                          break the ad down (member's OpenRouter + ElevenLabs keys); one read before costs nothing
 exodus video swipe status <breakdownId> [--wait] [--full] where the breakdown stands; --full: shots, script, cast, filming
 exodus video swipe template <breakdownId> [--yes]         the kind of ad and look it matched (member's key)
 exodus video swipe products                               the brand's products and their ids
@@ -2333,8 +2334,8 @@ does not support exodus video job yet". No screen yet: the CLI is the way in.
 - `--ad-link <url>` takes their ad's whole link (with https://). Its breakdown
   in this brand is used (a done one without a word); one still being read is
   waited for, free. With none, nothing is paid: the command says so.
-  `--make-breakdown` breaks it down first (a few minutes; nothing is charged to
-  the member's keys), then quotes: ask first. Stopped, it picks up at no cost.
+  `--make-breakdown` breaks it down first (a few minutes, on the member's own
+  OpenRouter and ElevenLabs keys), then quotes: ask first. Stopped, it picks up at no cost.
 
 ```operator-guide
 exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>]

@@ -6,7 +6,8 @@
  *
  * - The free lookup comes first, always (GET ?url=: this brand's newest breakdown of the link that has not failed).
  * - Done: its id is the press's ref, said nothing of. Still being read: it is waited for, free; never a second breakdown.
- * - None: nothing is paid without --make-breakdown. With it: one POST { url } (the team pays it), then the wait.
+ * - None: nothing is paid without --make-breakdown. With it: one POST { url } (on the member's own OpenRouter and
+ *   ElevenLabs keys, #5704; the server refuses it without them), then the wait.
  * - The wait says each step once, stops after `BREAKDOWN_WAIT_MS`, and while it runs `onStop` holds the line that says the
  *   breakdown's id and that the same command picks it up again at no new cost (printed on Ctrl-C and on a time-out).
  * - A value with no scheme is a breakdown's id, sent as typed (as before), unless it reads as a link without https://.
@@ -105,13 +106,19 @@ function rowOf(data: unknown): BreakdownRow | null {
 const dollars = (usd: number) => (usd > 0 && usd < 0.005 ? "less than $0.01" : `$${usd.toFixed(2)}`);
 
 /**
+ * #5704: whose keys a breakdown spent: the own keys of the member who started it. `made`: this command started it, so
+ * they are the caller's own; else another start's (this member's earlier one, or a teammate's).
+ */
+const whoseKeys = (made: boolean) => (made ? "your own OpenRouter and ElevenLabs keys" : "the keys of the member who started it");
+
+/**
  * COP-614 (P611): what the breakdown this command waited for cost, said plainly: $0.00 when it reused earlier answers
  * and spent nothing; a reused one that still spent says what it spent (a second opinion).
  */
-export function breakdownPriceLine(row: Pick<BreakdownRow, "spentUsd" | "reused" | "costIsEstimate">): string {
+export function breakdownPriceLine(row: Pick<BreakdownRow, "spentUsd" | "reused" | "costIsEstimate">, made: boolean): string {
   if (row.reused && !row.spentUsd) return "The breakdown cost $0.00: it reused the answers of an earlier breakdown of the same video.";
   if (row.spentUsd === null) return "The breakdown's cost was not reported.";
-  return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on the team's keys.`;
+  return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on ${whoseKeys(made)}.`;
 }
 
 const resumeLine = (id: string) => `Their ad is still being read (breakdown ${id}). It goes on without you: run the same command again to pick it up, at no new cost.`;
@@ -141,12 +148,12 @@ async function waitFor(id: string, deps: AdLinkDeps, errorLine: (res: ApiRespons
         deps.say(`  ${step.label}`);
       }
       if (row.status === "done") {
-        if (told || made) deps.say(breakdownPriceLine(row));
+        if (told || made) deps.say(breakdownPriceLine(row, made));
         return { kind: "ref", ref: id };
       }
       if (row.status === "failed") {
-        // A second opinion: what it spent on the team's keys before it failed is said too.
-        const spent = (told || made) && row.spentUsd ? [`It had cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on the team's keys before it failed.`] : [];
+        // A second opinion: what it spent before it failed, and on whose keys, is said too.
+        const spent = (told || made) && row.spentUsd ? [`It had cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on ${whoseKeys(made)} before it failed.`] : [];
         return { kind: "stop", lines: [`The breakdown failed: ${row.error ?? "no reason was given."}`, ...spent, "Nothing was quoted. To read it again: the same command with --make-breakdown."] };
       }
       if (deps.now() >= until) return { kind: "stop", lines: [`Still reading after ${BREAKDOWN_WAIT_MS / 60_000} minutes.`, resumeLine(id)] };
@@ -171,7 +178,7 @@ export async function adLinkRef(link: string, make: boolean, withMake: string, d
       kind: "stop",
       lines: [
         "Their ad has no breakdown in this brand yet, so it has no price yet. Nothing was sent and nothing was paid.",
-        "A breakdown reads their ad shot by shot, writes down every word and takes a picture of each shot, in a few minutes. Nothing is charged to your keys.",
+        "A breakdown reads their ad shot by shot, writes down every word and takes a picture of each shot, in a few minutes, on your own OpenRouter and ElevenLabs keys.",
         `To break it down first, then quote: ${withMake}`,
       ],
     };

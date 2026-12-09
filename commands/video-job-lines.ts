@@ -4,6 +4,7 @@
  * came from (Q108 A15), and a row the job's format locks says so (COP-583); the server sends no card layer (Q109 B18)
  * and no prompt text (ruling Q95).
  */
+import { consoleDot } from "../lib/console-dot.js";
 
 /** The job as the server sends it (convex/lib/videoJobs/view.ts JobView). */
 export interface JobView {
@@ -90,7 +91,7 @@ export function jobLines(job: JobView): string[] {
     for (const broll of job.sheet.broll) lines.push(`  b-roll ${broll.itemId}: ${broll.seconds} s, on ${broll.on}`);
     for (const need of job.sheet.needs) lines.push(`  still needs: a ${need.kind} for ${need.id}`);
   }
-  for (const press of job.presses) lines.push(`Press ${press.pressId}: ${press.line}. Used ${press.usedIsMost ? "up to " : ""}${money(press.usedCents)}.`);
+  for (const press of job.presses) lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${press.usedIsMost ? "up to " : ""}${money(press.usedCents)}.`);
   const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
   if (job.steps.length > 0) lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);
   for (const note of job.notes) lines.push(`Note: ${note.code} (${note.item}).`);

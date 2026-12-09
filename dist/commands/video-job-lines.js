@@ -1,3 +1,4 @@
+import { consoleDot } from "../lib/console-dot.js";
 const FROM_WORDS = {
     member: "your call",
     "their-ad": "matched to their ad",
@@ -48,7 +49,7 @@ export function jobLines(job) {
             lines.push(`  still needs: a ${need.kind} for ${need.id}`);
     }
     for (const press of job.presses)
-        lines.push(`Press ${press.pressId}: ${press.line}. Used ${press.usedIsMost ? "up to " : ""}${money(press.usedCents)}.`);
+        lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${press.usedIsMost ? "up to " : ""}${money(press.usedCents)}.`);
     const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
     if (job.steps.length > 0)
         lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);

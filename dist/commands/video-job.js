@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine } from "../lib/route-support.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord, swipeFileFault } from "./video-job-ad.js";
@@ -60,7 +61,7 @@ export function jobApiError(res) {
 function answerLines(body, again, requestId) {
     const lines = [];
     if (body.quote) {
-        lines.push(`${body.quote.line}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`);
+        lines.push(`${consoleDot(body.quote.line)}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`);
         if (body.quote.formatSets && body.quote.formatSets.length > 0)
             lines.push("The format sets:", ...body.quote.formatSets.map((line) => `  ${line}`));
         lines.push(`To press it: ${again("--quote", body.quote.quoteId)}`);

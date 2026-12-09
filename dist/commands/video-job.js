@@ -13,7 +13,7 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
   exodus video job get [<jobId>] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film.
   exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
-    A new version of the sheet. Edit settings mark nothing; any other edit puts the plan out of date until redo --plan.
+    A new version of the sheet. Edit settings mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
   exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
     "Shoot it": a quote, then --quote <id>. --first-take films the first shot alone. A press prints its request id; sent again with --request <id>, it is one press.
   exodus video job cancel <jobId> [--confirm <id>] [--json]
@@ -241,7 +241,7 @@ async function editOf(p, jobId, version, deps) {
     if (faces.length > 0)
         edit.faces = faces.map(([castId, faceId]) => ({ castId, faceId }));
     if (voices.length > 0)
-        edit.voices = voices.map(([castId, voiceId]) => ({ castId, voice: { voiceId } }));
+        edit.voices = voices.map(([castId, voiceId]) => ({ castId, voiceId }));
     const scriptFile = one(p, "script-file");
     if (scriptFile) {
         try {

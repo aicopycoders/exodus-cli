@@ -51,24 +51,14 @@ Flag notes that add agent-level guidance (everything else is in --help):
                        earlier upload is relayed as-is. Accepted: image PNG/JPEG/
                        WebP/GIF ≤15MB, video MP4/MOV/WebM ≤200MB, audio MP3/M4A/
                        WAV/OGG ≤50MB, document PDF/TXT/MD/DOC/DOCX ≤25MB.
-  --voices <v>         (run, video workflows) Give each speaker in the script an
-                       ElevenLabs voice from the moment the run starts, instead
-                       of at the storyboard review. A JSON object keyed by the
-                       names the SCRIPT uses ("HOST 1"), or @path to a file
-                       holding one — the same voices.json "exodus video voices
-                       <run> --from" reads, so a brand keeps one file for both.
-  --voice-treatment <v>  (run, video workflows) Say HOW the run makes its voices.
-                       A name on its own picks a way of working that plays a
-                       voice you already have (and still takes --voices); a JSON
-                       object, or @path to one, shaped {"path": "...",
-                       "describe": {"HOST 1": "..."}} has the video model speak
-                       the lines itself in a voice you WROTE, one description per
-                       speaker. Written voices and --voices are refused together:
-                       the ElevenLabs voices would be paid for and never heard.
-                       Chosen at launch only — the storyboard review can show a
-                       written voice but cannot change it. Anything the run could
-                       not do stops the launch before the run exists. The full
-                       flow is in the exodus-video skill.
+  --voices <v>         (run, legacy video workflows) Give each speaker an
+                       ElevenLabs voice at launch as a JSON object keyed by
+                       speaker name ("HOST 1"), or @path to a JSON file. For
+                       new video ads and swipes, load `exodus-video`
+                       (`exodus video job`).
+  --voice-treatment <v>  (run, legacy video workflows) Specify how voices are
+                       made. For new video ads and swipes, load `exodus-video`
+                       (`exodus video job`).
   --auto-approve       (run) Send this ONE run off unattended: every Checkpoint it
                        reaches is approved for you, exactly as it stands, and the
                        run records that nobody looked. Without it a Checkpoint
@@ -128,7 +118,7 @@ The end-to-end narrative, every step naming its verb. You rarely walk all of it 
 3. **Import** — `workflow import <file>` to create, or `import <file> --update <id>` to edit in place.
 4. **Describe** — `workflow describe` to confirm inputs, prerequisites (✓/✗ primers), and outputs before spending a run.
 5. **Run** — `workflow run … --wait` (streams progress, prints outputs) or omit `--wait` and poll `workflow status --id <runId>`. Inputs come from `--input key=value` flags, from `--fill <name>` (a saved fill — a named, reusable set of launch answers saved from the app's Run dialog; flags win per key when you pass both), or a mix. Launches that don't satisfy the workflow's entry contract are rejected at the door with the gap named — `describe` shows each input's type, required/optional, and accepted values. Add `--auto-approve` only when the run is meant to go start-to-finish with nobody watching: it approves every Checkpoint the run hits, unchanged, instead of stopping for a verdict. It's a per-launch choice, not a setting on the workflow, and the run keeps a record of each stop it waved through — so confirm with the user before you pass it.
-6. **Notice the park** — a run can stop and wait on you. There are no webhooks in v1; you notice a park one of three ways: `run --wait` prints a pause notice naming the verb to use (the command keeps waiting — resolve from another shell, or Ctrl-C and pick it up via `inbox`), `workflow inbox` lists it, or `workflow status --id <runId>` prints `status: Awaiting approval`. One exception: a **video** workflow's storyboard gate and final watch END the wait (exit 0) and print the same `Parked: …` block `exodus video status` prints, with the next command under it — resolve with the `exodus video` verbs it names (see the `exodus-video` skill).
+6. **Notice the park** — a run can stop and wait on you. There are no webhooks in v1; you notice a park one of three ways: `run --wait` prints a pause notice naming the verb to use (the command keeps waiting — resolve from another shell, or Ctrl-C and pick it up via `inbox`), `workflow inbox` lists it, or `workflow status --id <runId>` prints `status: Awaiting approval`. (For video ads and video swipes, load `exodus-video` and use `exodus video job` instead of saved workflows.)
 7. **Resolve** — `workflow checkpoint <runId> …` (the run reached a Checkpoint box), `workflow repair <runId> …` (a stalled collector), or `workflow answer <runId> …` (a nested workflow's slots).
 8. **Harvest** — read deliverables with `workflow status --id <runId> --json`; read banked deposits with `bank show <key>`; keep thinking with a bot via `session chat`.
 9. **Promote** — `bank promote <key>` lands the winner **and** emits the `winner-promoted` event, so any workflow with an **enabled** matching trigger starts a background run. To find out whether one actually started, run `workflow status` with **no** `--id` — the recent-run list. Don't send the user to `inbox` for this: `inbox` only holds runs waiting on a person, and a flywheel run with no approval step will never appear there (§5).
@@ -161,7 +151,7 @@ Accepts a workflow id **or** a name. It reports three things:
 
 Fill every required input. For a free-text brief you can compose a **bespoke brief from in-session research** — the winning angle you just worked out, the swipe you analyzed — and pass it inline (`--input brief="..."`) or, if it's long, write it to a project file and pass it with `@file` (see Chain, below). For URL/swipe sources, pass the value the source expects.
 
-**A brief wired straight into a Storyboard is a script, not a prompt.** On a video workflow whose Storyboard takes its `script` port from a Brief node, the text you pass for that brief boards VERBATIM, the same way a Show ad's pasted script does: one speaker per scene, every line rendered once in order, long lines split across clips, narrated lines rendered silent under the voice track. So it must be in the script form the `exodus-video` skill documents (an optional `DIRECTION:` block with no colon in its prose, then an optional `CAST:` block of `NAME — description` lines, then `NAME:` turns, then a `CTA:` block; `NARRATOR:` lines only for Narrated Story and Explainer). A brief that is not a script, or one that does not fit the wired rig's family, is refused at launch with the parser's own message and nothing is spent. Write the script to a file and pass it with `--input script=@script.txt`. A Storyboard fed by a bot is unaffected. This path does not tidy: if the user hands you a plain transcript, a rough draft or a description, start it with `exodus video start --script <file> --conceit …` instead, which takes the text as it is and lays it out on the server (see the `exodus-video` skill's "The script file"), or run that with `--stop-at-script` first to get the script in the format for the Brief.
+**Video ads run on the new video engine (`exodus-video`).** To swipe a competitor's ad into a video or start a video from a format or song, load `exodus-video` and run `exodus video job prep` instead of building a saved video workflow.
 
 **A saved rig can bring a rulebook with it.** Some saved rigs carry saved format rules: how many speakers the script may have, which checks run on the clips, how the cast is built. Point a Rig box at one of those rigs and the run follows its rules — an ensemble rig seats more speakers than the usual three, a talking-head rig seats one. The start receipt says which rulebook ran:
 
@@ -169,7 +159,7 @@ Fill every required input. For a free-text brief you can compose a **bespoke bri
 Format rules: Ensemble Talking Head, version ensemble-e1-provisional-2026-07 (from the "rig_1" Rig box).
 ```
 
-`workflow status` says the same line later, and `video pull` writes the same facts into `manifest.json` under `provenance`. Nothing prints the rules themselves — they are the house's, not the brand's — only whose they were and which version ran.
+`workflow status` says the same line later. Nothing prints the rules themselves — they are the house's, not the brand's — only whose they were and which version ran.
 
 Three things to know before you wire one:
 
@@ -224,7 +214,7 @@ A run doesn't always finish on its own — it can **park** and wait for a human 
 - **repair** — a require-all collector stalled on a dead input and needs a decision.
 - **slots** — a nested sub-workflow is waiting on inputs (slot answers).
 
-**No webhooks in v1 — nothing parks silently, but nothing pings you either.** You find parks three ways: `run --wait` prints a pause notice naming the verb to use (a builder park is not terminal — the command keeps polling so it can resume after you resolve; resolve from another shell, or Ctrl-C and pick it up via `inbox`. A **video** workflow's storyboard gate and final watch are the exception: they end the wait with exit 0 and the `Parked: …` block `exodus video status` prints, next command included); `workflow inbox` lists every parked run badged by kind (`checkpoint`/`repair`/`slots`; the badge `gate` shows up only on a pre-2.0 run parked at the retired Gate node — those can't be resumed, cancel and run the workflow again) and how it started (`bg`, `trig:<event>`); or `workflow status --id <runId>` prints `status: Awaiting approval`.
+**No webhooks in v1 — nothing parks silently, but nothing pings you either.** You find parks three ways: `run --wait` prints a pause notice naming the verb to use (a builder park is not terminal — the command keeps polling so it can resume after you resolve; resolve from another shell, or Ctrl-C and pick it up via `inbox`); `workflow inbox` lists every parked run badged by kind (`checkpoint`/`repair`/`slots`; the badge `gate` shows up only on a pre-2.0 run parked at the retired Gate node — those can't be resumed, cancel and run the workflow again) and how it started (`bg`, `trig:<event>`); or `workflow status --id <runId>` prints `status: Awaiting approval`.
 
 ### `inbox` vs the run list — two different questions
 

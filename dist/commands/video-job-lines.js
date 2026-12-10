@@ -24,8 +24,10 @@ function nextLine(job, press) {
     };
     return lines[press] ?? null;
 }
-export function jobLines(job) {
+export function jobLines(job, sheetUrl) {
     const lines = [`Job ${job.jobId}: ${job.name} (${job.mode}). It is ${job.state}.`];
+    if (sheetUrl && job.state !== "cancelled")
+        lines.push(`Open the sheet: ${sheetUrl}`);
     if (job.wait)
         lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`);
     if (job.blocker)
@@ -55,8 +57,14 @@ export function jobLines(job) {
         lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);
     for (const note of job.notes)
         lines.push(`Note: ${note.code} (${note.item}).`);
-    if (job.film)
-        lines.push(`Film: ${job.film.file}${job.film.seconds ? ` (${job.film.seconds} s)` : ""}.`);
+    if (job.film) {
+        const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
+        lines.push(job.film.url
+            ? job.film.seconds
+                ? `Film: ${job.film.url} (${job.film.seconds} s).`
+                : `Film: ${job.film.url}`
+            : `Film: made${secs}. This server sends no link for it yet.`);
+    }
     for (const press of job.can) {
         const line = nextLine(job, press);
         if (line)
@@ -66,8 +74,11 @@ export function jobLines(job) {
         lines.push("These prices are fake: no real call is paid.");
     return lines;
 }
-export function jobListLines(jobs) {
+export function jobListLines(jobs, dashboardUrl) {
     if (jobs.length === 0)
         return ["No video jobs on this brand yet."];
-    return jobs.map((job) => `${job.jobId}  ${job.state.padEnd(9)} ${job.mode.padEnd(8)} ${job.name}`);
+    const lines = jobs.map((job) => `${job.jobId}  ${job.state.padEnd(9)} ${job.mode.padEnd(8)} ${job.name}`);
+    if (dashboardUrl)
+        lines.push(`Open one on the web: ${dashboardUrl.replace(/\/+$/, "")}/make/<jobId>`);
+    return lines;
 }

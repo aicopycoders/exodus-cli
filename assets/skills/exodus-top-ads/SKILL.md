@@ -23,7 +23,7 @@ Swipe a Top ad's words or its picture for the brand (the dashboard's swipe, L1�
 
 Swipe a Top ad (or a template's example ad) into a video:
   npx @aicopycoders/exodus top-ads show <id>                  → prints its Meta Ad Library link
-  npx @aicopycoders/exodus video swipe --url "<that link>"    → see exodus-video
+  Load exodus-video (exodus video job prep --ad-link "<that link>")
 
 Facts baked into the CLI:
   • One shared chart for every member, updated once a week. No brand needs to be picked.
@@ -66,15 +66,14 @@ When you're going to analyze rather than skim (comparing hooks across 20 ads, gr
 
 ## Swiping a Top ad into a video
 
-There's no separate command for this, and none is needed:
+Get its Meta Ad Library link from `top-ads show`, then load `exodus-video` to run `exodus video job prep`:
 
 ```bash
 npx @aicopycoders/exodus top-ads show 120210000000000
 # … Meta Ad Library: https://www.facebook.com/ads/library/?id=120210000000000
-npx @aicopycoders/exodus video swipe --url "https://www.facebook.com/ads/library/?id=120210000000000"
 ```
 
-Keep the link in quotes: the `?` in it trips some shells. The second command is the same swipe the dashboard's Swipe a video starts. Hand over to `exodus-video` for it (prices, approvals, what happens next). A template's example ads print their links the same way in `ad-templates show`.
+Keep the link in quotes when passing `--ad-link "<url>"`: the `?` in it trips some shells. Hand over to `exodus-video` for product lookup, choices, breakdown and prep quotes, approvals, and shooting. A template's example ads print their links the same way in `ad-templates show`.
 
 ## Reading a template's scripts
 
@@ -110,6 +109,6 @@ Tell the member that plainly, in your own words: Top ads, Top brands and Ad temp
 - **The member's own live Meta ads and their numbers**: `exodus-ads`.
 - **Importing the member's own winning ads**: `exodus-winners`.
 - **Swiping its words or picture for the brand**: `swipe` (`exodus swipe text` or `exodus swipe image` with `--top-ad <id>`).
-- **Making the video**: `exodus-video` (`video swipe --url "<link>"`).
-- **Static image templates** (`exodus template`) and **video formats** (`exodus video --input-options`): different things that happen to share the word "template".
+- **Making the video**: `exodus-video` (`exodus video job prep --ad-link "<link>"`).
+- **Static image templates** (`exodus template`) and **video formats** (`exodus video job prep --format <slug>`): different things that happen to share the word "template".
 - **Following, hiding, or copying a template**: done on the dashboard page.

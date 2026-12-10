@@ -17,9 +17,9 @@ In Claude Code you don't click buttons. You say **"exodus"** plus what you want 
 | exodus-workflow | Run/build saved multi-node workflows, resolve inbox gate/repair parks, continue sessions, fire triggers, read banks + promote winners |
 | exodus-hooks | Read the Scout library of hook cards — composable filters, one-card detail, pattern matches, CSV export (read-only) |
 | swipe | Swipe one ad's words, its picture, or both for the brand at L1 (near-clone) to L5 (idea only): exodus swipe text / image / whole, the same swipe as the dashboard's Swipe pop-up, on your own keys. The ad is an id in Exodus, a Top ad (--top-ad), or pasted words and a picture file |
-| exodus-video | Swipe their ad into a video: their ad as a video file or a video link, or a video asked for, goes to exodus video swipe, for admins and beta testers with Video switched on. Or make a video ad from a script by running a saved video workflow (admin-only) — storyboard gate, pull every piece + manifest, cut it in whatever editor you use, upload, approve |
-| ugc-ads | UGC talking-to-camera ad scripts, no video ("write me a UGC script", "swipe this UGC ad's script") — the front door to ugc-swipe, ugc-template and ugc-write; calls the UGC bots on Genesis with your own GENESIS_API_KEY plus a provider key. A UGC video, and their ad given as a video to swipe, is exodus-video (exodus video swipe); ugc-preproduction runs the separate UGC video kit's sheet |
-| timeline-ad-factory | Animated timeline video ads ("Day 1... Week 2...") made on your own Kie.ai key, not on Exodus ("make me a timeline ad", "turn this winning ad into timeline ads"); a yes before each stage and a price before the video, but re-rendering a failed clip and the music spend without another yes. "exodus, make a skeleton timeline video" is exodus-video |
+| exodus-video | Swipe a competitor's ad from a link, Ad Library id, or video file, or start a video from a format or song (`exodus video products`, `exodus video job prep|get|edit|shoot|cancel|redo|recut`). Prep -> web sheet (`/make/<jobId>`) -> edit -> shoot. Admins only for now. |
+| ugc-ads | UGC talking-to-camera ad scripts, no video ("write me a UGC script", "swipe this UGC ad's script") — the front door to ugc-swipe, ugc-template and ugc-write; calls the UGC bots on Genesis with your own GENESIS_API_KEY plus a provider key. A UGC video, and their ad given as a video or ad link to swipe, is exodus-video (`exodus video job prep`); ugc-preproduction runs the separate UGC video kit's sheet |
+| timeline-ad-factory | Animated timeline video ads ("Day 1... Week 2...") made on your own Kie.ai key, not on Exodus ("make me a timeline ad", "turn this winning ad into timeline ads"); a yes before each stage and a price before the video, but re-rendering a failed clip and the music spend without another yes. The new video engine has no skeleton timeline format, so this kit is the way to make them |
 | exodus-browse | View History and Surface the Right Run |
 | exodus-drive | Google Drive, Docs, Sheets via the Dashboard's OAuth |
 | exodus-winners | Mine your own Meta ad account for winners (needs the Meta Ads MCP) and import them into Exodus |
@@ -222,10 +222,9 @@ Every workflow/session/bank verb takes --json — that output is the machine API
 
 A video workflow whose Rig box points at a rig with saved format rules follows
 them — how many speakers the script may have, which checks run, how the cast is
-built. The start receipt and `workflow status` name the rulebook and its version;
-`video pull` writes the same facts into manifest.json. Every Rig box in the
-workflow has to point at the same saved rig, or the launch refuses and nothing
-is spent.
+built. The start receipt and `workflow status` name the rulebook and its
+version. Every Rig box in the workflow has to point at the same saved rig, or
+the launch refuses and nothing is spent.
 ```
 
 ---
@@ -256,30 +255,31 @@ Returns: a table, --json data, or an exported CSV/JSON file
 
 ## exodus-video
 
-**What it does:** Makes a video ad from a script, in pieces. You run a saved video workflow (`exodus workflow run <name> --input <field>=@script.txt`). The run stops for your cut only if its video node sets `finalWatch: true` (defaults to off — check with `exodus workflow export`, not `describe`), and video gates are approved with `exodus video approve`, not `workflow checkpoint approve`. The run writes the storyboard, draws a picture per scene, records the voice, renders a clip per scene and generates a music bed, then parks for a cut. The CLI pulls the pieces to a folder with a `manifest.json`; you cut them in whatever editor you use; the upload attaches the cut for approval. Admin-only.
-
-**Voices.** Two separate choices, both made when the run starts and both refused before the run is created if anything is wrong, so a mistake costs nothing. `--voices @voices.json` says WHICH ElevenLabs voice each speaker gets, keyed by the names the script uses (`HOST 1`) — the same file `exodus video voices <run> --from` reads at the review, so one file per brand serves both moments. `--voice-treatment` says HOW the voices are made: a name on its own for a way of working that plays a voice you picked, or a `voice-treatment.json` shaped `{"path": "...", "describe": {"HOST 1": "Dry, tired baritone."}}` for the ways where the video model speaks the CAST's lines itself in voices you WROTE. A written voice needs one description per speaker, and it cannot be changed at the storyboard review — that is what the `--voice-treatment` flag at launch is for. The two never combine: written voices plus `--voices` is refused, because those ElevenLabs voices would be paid for and never heard. A written voice covers the CAST's lines only: a narrated scene is still recorded by ElevenLabs on the member's own key, so a script with `NARRATOR:` turns still needs the key and still costs ElevenLabs money. Ways of working beyond the two shipped ones are switched on only on the test stack while they are being tried out.
+**What it does:** Swipes a competitor's ad (link, Ad Library id, or video file) or starts a video from a format or song on the new video engine. Every paid press is two steps: run without `--quote` for the free maximum cost and quote id, then rerun with `--quote <id>` after confirming. Every job also opens on the web at `/make/<jobId>`. Admins only for now.
 
 ```operator-guide
-Start:
-  exodus workflow list / describe <name>                               find it and see what it needs
-  exodus workflow run <workflowId|name> --input <field>=@script.txt [--wait]   start it; --wait stops at the storyboard gate
-  exodus workflow run <workflowId|name> --input <field>=@script.txt --voices @voices.json   ... and give each speaker an ElevenLabs voice up front
-  exodus workflow run <workflowId|name> --input <field>=@script.txt --voice-treatment @voice-treatment.json   ... or have the video model speak voices you WROTE
-Then:
-  exodus video storyboard <runId> [--json]                             the scene cards
-  exodus video voices <runId> [--set <who>=<voiceId>] [--clear <who>] [--from <f>] [--json]  who speaks, with whose voice
-  exodus video approve <runId> [--json]                                approve the storyboard, or the uploaded cut
-  exodus video retry-frame <runId> --node <nodeId> --scene <n> [--note "<t>"] [--json]  redo one still at the pixel gate
-  exodus video broll <runId> [add --line <id> | move --scene <n> --line <id> | remove --scene <n>] [--note "<t>"] [--json]  direct a B-roll run's shots at the storyboard
-  exodus video status <runId> [--json]                                 the park and each scene's clip/voice/picture
-  exodus video pull <runId> --out <dir> [--json]                       every piece + manifest.json
-  exodus video retry-clip <runId> --scene <n> [--node <nodeId>] [--note "<t>"] [--json]  redo one clip at the final watch
-  exodus video revoice <runId> (--scene <n> | --all) [--node <nodeId>] [--json]  redo only the voice on finished clips; no new video
-  exodus video upload <runId> --file <cut.mp4> [--duration <s>] [--json]   attach the cut (MP4/MOV/WebM, 200 MB)
-Cut: your choice of tool — Exodus does not stitch or mix. One option ships with the skill:
-  node .claude/skills/exodus-video/scripts/first-cut.mjs <dir> [--skip n,m] [--no-music] [--out f]
-Returns: park lines with the exact next command (--wait ends on either video park, exit 0); pull writes files + manifest.json
+Products (free):
+  exodus video products                                                list the brand's products (id, name, pack photo)
+Swipe or start a job (free quote first, then run the printed "To press it:" command after yes):
+  exodus video job prep --name "<name>" --product <productId> \
+    (--ad-link "<url>" [--make-breakdown] | --ad-library <id> | --upload <ref>) \
+    (--audience "<who>" --mechanism "<how it works>" [--closeness mirror|close|retold|same-bones|same-idea] [--swipe-file <overrides.json>] | --swipe-file <choices.json>) \
+    [--one-shot] [--notes "..."] [--quote <id>] [--json]
+  exodus video job prep --name "<name>" --product <productId> \
+    --format <ugc-one-take|suno-song> [--choices-file <choices.json>] [--lines-file <lines.json>] [--quote <id>] [--json]
+Read, wait, edit (free):
+  exodus video job get [<jobId>] [--json]                              list jobs, or read one job (prints /make/<jobId>)
+  exodus video job get <jobId> --wait [--json]                         wait for one job to leave prepping/shooting/editing
+  exodus video job edit <jobId> --version <n> [--captions on|off] [--caption-look bubble|yellow|purple-box] \
+    [--caption-words 1-8] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] \
+    [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] \
+    [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
+Shoot, redo, recut, cancel:
+  exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
+  exodus video job redo <jobId> (--shots <id,id> | --step <step> | --plan | --cut-without | --check-again) [--quote <id>] [--json]
+  exodus video job recut <jobId> [--quote <id>] [--json]
+  exodus video job cancel <jobId> [--confirm <id>] [--json]            two-step confirm; deletes work and film for good
+Returns: web sheet link (/make/<jobId>), sheet rows with sources, and Next: commands.
 ```
 
 ---

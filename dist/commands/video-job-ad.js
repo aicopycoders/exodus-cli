@@ -1,3 +1,15 @@
+export const CLOSENESS_LEVELS = ["mirror", "close", "retold", "same-bones", "same-idea"];
+export const CLOSENESS_FAULT = 'closeness is one of mirror, close, retold, same-bones, same-idea. In --swipe-file it is {"levelId": "close"}; or pass --closeness close.';
+export function closenessFault(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+        return CLOSENESS_FAULT;
+    const keys = Object.keys(value);
+    const levelId = value.levelId;
+    if (keys.length !== 1 || keys[0] !== "levelId" || typeof levelId !== "string" || !CLOSENESS_LEVELS.includes(levelId)) {
+        return CLOSENESS_FAULT;
+    }
+    return null;
+}
 export const BREAKDOWNS_PATH = "/api/v2/video/breakdowns";
 export const BREAKDOWN_POLL_MS = 10_000;
 export const BREAKDOWN_WAIT_MS = 25 * 60_000;
@@ -38,11 +50,13 @@ export function swipeFileFault(swipe) {
     const extra = Object.keys(swipe).find((key) => !SWIPE_FIELDS.includes(key));
     if (extra)
         return `--swipe-file has "${extra}", which a swipe's choices do not take (they are ${SWIPE_FIELDS.join(", ")}).`;
-    const { audience, mechanism } = swipe;
+    const { audience, mechanism, closeness } = swipe;
     if (!audience || !["segment", "persona"].includes(audience.kind) || !text(audience.words, 400)) {
         return '--swipe-file needs "audience": {"kind": "segment" or "persona", "words": "..."}, at most 400 characters.';
     }
-    return text(mechanism, 800) ? null : '--swipe-file needs "mechanism": how our product works, in words, at most 800 characters.';
+    if (!text(mechanism, 800))
+        return '--swipe-file needs "mechanism": how our product works, in words, at most 800 characters.';
+    return closeness === undefined ? null : closenessFault(closeness);
 }
 const isRecord = (value) => typeof value === "object" && value !== null;
 function rowOf(data) {

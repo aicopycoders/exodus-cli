@@ -78,6 +78,7 @@ export interface JobView {
     }>;
     film: {
         file: string;
+        url?: string | null;
         seconds: number | null;
     } | null;
     can: string[];
@@ -90,5 +91,5 @@ export interface JobListRow {
     state: string;
     updatedAt: number;
 }
-export declare function jobLines(job: JobView): string[];
-export declare function jobListLines(jobs: readonly JobListRow[]): string[];
+export declare function jobLines(job: JobView, sheetUrl?: string): string[];
+export declare function jobListLines(jobs: readonly JobListRow[], dashboardUrl?: string): string[];

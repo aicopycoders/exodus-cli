@@ -3,7 +3,7 @@ export const RETIRED_VIDEO_COMMANDS = {
     template: { use: `${PREP} --format <template format slug>` },
     shows: { use: null, note: "Shows were removed. Saved films are on the Video page." },
     start: { use: `${PREP} --format <slug>, then exodus video job edit <jobId> --version <n> --script-file <script.json>` },
-    swipe: { use: `${PREP} --ad-link <url> --swipe-file <choices.json>` },
+    swipe: { use: `${PREP} --ad-link <url> --audience "<who>" --mechanism "<how>"` },
     broll: { use: "exodus video job redo <jobId> --shots <shotId,shotId>" },
     voices: { use: "exodus video job edit <jobId> --version <n> --voice <castId>=<voiceId>" },
     status: { use: "exodus video job get <jobId>" },

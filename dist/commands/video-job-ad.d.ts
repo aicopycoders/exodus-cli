@@ -1,4 +1,7 @@
 import type { ApiResponse } from "../lib/client.js";
+export declare const CLOSENESS_LEVELS: readonly ["mirror", "close", "retold", "same-bones", "same-idea"];
+export declare const CLOSENESS_FAULT = "closeness is one of mirror, close, retold, same-bones, same-idea. In --swipe-file it is {\"levelId\": \"close\"}; or pass --closeness close.";
+export declare function closenessFault(value: unknown): string | null;
 export declare const BREAKDOWNS_PATH = "/api/v2/video/breakdowns";
 export declare const BREAKDOWN_POLL_MS = 10000;
 export declare const BREAKDOWN_WAIT_MS: number;

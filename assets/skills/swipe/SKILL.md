@@ -1,6 +1,6 @@
 ---
 name: swipe
-description: Swipe a winning ad (its words, its picture, or both; spoken or sung: micro-dramas, Suno song ads, jingles, static image ads) for the active brand at a chosen closeness, L1 to L5, with the dashboard's own swipe, run on the member's own keys (`exodus swipe text`, `image` or `whole`, the same swipe as the dashboard's Swipe pop-up). Only invoke when the member has explicitly invoked Exodus: they said "exodus" in the request ("exodus, swipe this ad", "exodus, swipe this", "exodus, swipe this song ad", "exodus, swipe this image ad for my brand", "exodus, L3 of this one", "exodus, make this ours"), named this skill or /swipe, ran an `npx @aicopycoders/exodus swipe text|image|whole` command, or the `exodus` hub, `exodus-top-ads` or `exodus-video` skill handed the swipe here. Never claim a generic "swipe this", "rip this ad" or "remake this picture" without Exodus context: in shared folders those belong to the user's other tools, and a swipe here spends on the member's keys. Takes an ad already in Exodus (mined, in the swipe library, or in Top ads), a paste, a picture, or a link for copy (Atria, Facebook Ad Library, TikTok, YouTube); a video ad's file or link with a video wanted is exodus-video. Asks five quick questions with a recommendation, then runs the command once. A Genesis bot the member names ("use my Genesis bot X", "run swipe-narrative-agent") is genesis-bots, not this. Not for writing from scratch (exodus-write), not for why an ad works (anatomy-of-ads), not for the competitor watch list (`exodus swipe brands|run|mine`), not for a swipe straight into a video ("swipe this ad as a microdrama", "swipe this ad as a UGC video like theirs", their ad as a video file with "make it at 720p": exodus-video, which runs `exodus video swipe`), not for a UGC talking-to-camera script with no video ("write me a UGC script", "swipe this UGC ad's script"): ugc-ads, not for anything that asks how the swipe works inside.
+description: Swipe pasted ad copy, a transcript, or a static image ad (words, picture, or both) for the active brand at a chosen closeness, L1 to L5, with the dashboard's own swipe on the member's own keys (`exodus swipe text`, `image` or `whole`). Only invoke when the member has explicitly invoked Exodus ("exodus, swipe this copy", "exodus, swipe this image ad for my brand", "exodus, L3 of this one", "exodus, make this ours"), named this skill or /swipe, ran an `npx @aicopycoders/exodus swipe text|image|whole` command, or the `exodus`, `exodus-top-ads`, or `exodus-video` skill handed a copy or static-image swipe here. Never claim a bare ad link ("swipe this ad <link> for my brand"), an Ad Library id, or a video file: those go to `exodus-video` (`exodus video job prep`), unless the member explicitly asked for copy only or a static image. Takes an ad already in Exodus (mined, in the swipe library, or in Top ads), pasted text, a picture file, or a link explicitly wanted as copy. Asks five quick questions with a recommendation, then runs the command once. A Genesis bot the member names ("use my Genesis bot X", "run swipe-narrative-agent") is `genesis-bots`, not this. Not for writing from scratch (`exodus-write`), not for why an ad works (`anatomy-of-ads`), not for the competitor watch list (`exodus swipe brands|run|mine`), not for video swipes (`exodus-video`), not for UGC talking-to-camera scripts (`ugc-ads`), not for anything that asks how the swipe works inside.
 ---
 
 # Swipe
@@ -9,7 +9,7 @@ The dashboard's swipe does the swiping: `exodus swipe text` (the words), `exodus
 
 The member's own Genesis bots are a separate thing: "use my Genesis bot X" or a bot named by its slug goes to the `genesis-bots` skill, never here.
 
-A video ad to swipe as it is made, from its file, its link or its id in Exodus, skips this skill: it goes to the `exodus-video` skill's "Swiping a video ad": it reads the ad, shows a short plan with one question (every row on "show sheet"), and makes the videos on the member's yes. With a persona or a mechanism, it runs this skill's text swipe as section 4 says, then makes the video from those lines.
+An ad given as a link, Ad Library id, or video file to swipe into a video skips this skill: load `exodus-video` (`exodus video job prep`).
 
 ## 1. Get the ad (two doors)
 
@@ -33,7 +33,7 @@ The swipe takes that `id:` as it is (section 4: `exodus swipe text <id>`). If it
 - An image ad: its picture file goes in `--image <file>` (PNG, JPEG or WebP, up to 15 MB), with its words beside it when you have them. That's what `exodus swipe image` remakes.
 - A Meta Ad Library link to a Top ads ad goes straight in: `--top-ad "<link>"`. Any other link goes through the transcript path: pull the video, transcribe, clean obvious errors, show the transcript once so they can catch a misheard brand name, then paste it as above.
 
-No ad in mind yet? Top ads (the weekly chart of top brands' ads) is a place to find one: `npx @aicopycoders/exodus top-ads search "<words>"`, then `npx @aicopycoders/exodus top-ads show <id>` to read it. Swipe it with `--top-ad <id>` (its words, its picture, or both, section 4); for a video of it instead, `npx @aicopycoders/exodus video swipe --url "<its Meta Ad Library link>"`. See the `exodus-top-ads` skill.
+No ad in mind yet? Top ads (the weekly chart of top brands' ads) is a place to find one: `npx @aicopycoders/exodus top-ads search "<words>"`, then `npx @aicopycoders/exodus top-ads show <id>` to read it. Swipe it with `--top-ad <id>` (its words, its picture, or both, section 4); to make a video of it instead, load `exodus-video` (`npx @aicopycoders/exodus video job prep --ad-link "<its Meta Ad Library link>"`). See the `exodus-top-ads` skill.
 
 Either way, say in one line what you've got: brand, words or picture or both, length, sung or spoken.
 
@@ -93,12 +93,7 @@ If it refuses (a missing key, no primer, an ad with no words for the piece asked
 
 ## 7. Make it a video
 
-On "make this a video", hand over to the `exodus-video` skill's "From one sentence to a film". Copy only the spoken or sung lines of the chosen `swipes/<slug>/<case>/swipe.md` into `source.txt`, with no headings or notes, and show the user that file. Ask one question first: keep the swiped lines exactly, or let the template fit them to its structure.
-
-- Keep them: the stop 1 lines take `--script source.txt --adapt "Keep the swiped lines as written." --keep-original`.
-- Fit them: `--script source.txt --adapt "<what may change, in the user's words>"`.
-
-From there the walkthrough runs as written: a yes before each paid step, with its price where the CLI prints one, and the user's own picks at each stop.
+On "make this a video", load `exodus-video`. If you started from a competitor's ad link, pass that link to `exodus video job prep --ad-link "<url>"`. If you want to film the swiped lines from a format start, run `exodus video job prep --format <slug>`, then replace the script on the sheet with `exodus video job edit <jobId> --version <n> --script-file <script.json>` before shooting. Follow `exodus-video` for product lookup, quotes, approvals, and shooting.
 
 ## Security
 

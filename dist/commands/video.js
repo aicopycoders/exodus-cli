@@ -1,6 +1,7 @@
 import { HELPER_LEDGER_BASE, SET_OPTION_LEDGER_BASE } from "../lib/helperLedgerBase.js";
 import { faceBoxOf } from "../lib/faceBox.js";
 import { JOB_USAGE, runJobCommand } from "./video-job.js";
+import { PRODUCTS_USAGE, runProductsCommand } from "./video-products.js";
 import { retiredVideoCommand } from "./video-retired.js";
 import { defaultDeps } from "./video-job-deps.js";
 import { appCutOutdates, customerRunPage, isPullSceneIndex, reviewUrl, scenePrefix, } from "./workflow-video-read.js";
@@ -8,6 +9,7 @@ export const helpText = `
 exodus video — make a video ad with the new video engine (admins)
 
 Usage:
+${PRODUCTS_USAGE}
 ${JOB_USAGE}
 
 The old video commands were removed with the old video engine. For one release
@@ -829,6 +831,8 @@ export async function run(_flags, _occurrences) {
         console.log(helpText);
         return;
     }
+    if (sub === "products")
+        return runProductsCommand(process.argv.slice(3), defaultDeps);
     if (sub === "job")
         return runJobCommand(process.argv.slice(3), defaultDeps);
     if (sub === "template")

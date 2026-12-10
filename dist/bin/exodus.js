@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { getVersion } from "../lib/version.js";
 import { parseArgs } from "../lib/args.js";
+import { helpRows } from "../lib/help-summary.js";
 const OTHER_COMMANDS = new Set([
     "browse",
     "status",
@@ -64,28 +65,13 @@ function installedCommands() {
         return [];
     }
 }
-function summaryOf(helpText) {
-    if (!helpText)
-        return "";
-    const firstLine = helpText.split("\n").map((s) => s.trim()).find(Boolean) ?? "";
-    const m = firstLine.match(/—\s*(.+)$/);
-    return m ? m[1].trim() : "";
-}
 async function buildHelp() {
     const names = installedCommands().sort();
     const present = new Set(names);
     const pipeline = [];
     const other = [];
-    for (const name of names) {
-        if (HIDDEN_COMMANDS.has(name) || HIDDEN_COMMANDS.has(name.split("-")[0]))
-            continue;
-        let summary = "";
-        try {
-            const mod = await import(`../commands/${name}.js`);
-            summary = summaryOf(mod.helpText);
-        }
-        catch {
-        }
+    const shown = names.filter((name) => !HIDDEN_COMMANDS.has(name) && !HIDDEN_COMMANDS.has(name.split("-")[0]));
+    for (const [name, summary] of await helpRows(shown, (name) => import(`../commands/${name}.js`))) {
         (OTHER_COMMANDS.has(name) ? other : pipeline).push([name, summary]);
     }
     other.push(["help", "Show this help message"]);

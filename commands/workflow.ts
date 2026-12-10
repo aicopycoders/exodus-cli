@@ -29,21 +29,20 @@ import { workflowToYaml, parseWorkflowText } from "../lib/workflowText.js";
 import { missingRouteLine } from "../lib/route-support.js";
 import { getChannel, type Channel } from "../lib/channel.js";
 // #1788: the video park classifier and its next-step lines, so `--wait` stops
-// at a storyboard gate / final watch with the SAME words `exodus video status`
-// prints. video.ts imports ASSET_UPLOAD_POLICY from this module in return; both
-// sides only touch the other's exports inside function bodies, so the ESM
-// cycle never reads a binding before it is initialised.
+// at a storyboard gate / final watch with the SAME words the old `exodus video
+// status` printed. COP-590 moved them out of video.ts with the old commands;
+// workflow-video-read.ts imports only types from this module in return.
 import {
   asVideoRun,
   classifyRun,
+  customerRunPage,
   resolveStopAtPark,
   reviewUrl,
   scenePrefix,
   stopLines,
   type RunStop,
   type VoiceMap,
-} from "./video.js";
-import { customerRunPage } from "./video-customer.js";
+} from "./workflow-video-read.js";
 
 export const helpText = `
 exodus workflow — List, describe, run, inspect, import, and export saved workflows

@@ -20,7 +20,7 @@ import { missingRouteLine } from "../lib/route-support.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord, swipeFileFault, type AdLinkDeps } from "./video-job-ad.js";
 import { editOf, one, type Parsed } from "./video-job-edit.js";
 import { jobLines, jobListLines, type JobListRow, type JobView } from "./video-job-lines.js";
-import type { FlowResult, VideoDeps } from "./video.js";
+import type { FlowResult, VideoDeps } from "./video-job-deps.js";
 
 export const JOB_PATH = "/api/v2/video/job";
 

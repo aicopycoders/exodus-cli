@@ -1,5 +1,5 @@
 import type { ApiResponse } from "../lib/client.js";
-import type { VideoDeps } from "./video.js";
+import type { VideoDeps } from "./video-job-deps.js";
 export interface Parsed {
     positional: string[];
     flags: Map<string, string[]>;

@@ -10,8 +10,7 @@ import { runDisplayName, runHeadingWord, runTypeWord } from "../lib/runNames.js"
 import { workflowToYaml, parseWorkflowText } from "../lib/workflowText.js";
 import { missingRouteLine } from "../lib/route-support.js";
 import { getChannel } from "../lib/channel.js";
-import { asVideoRun, classifyRun, resolveStopAtPark, reviewUrl, scenePrefix, stopLines, } from "./video.js";
-import { customerRunPage } from "./video-customer.js";
+import { asVideoRun, classifyRun, customerRunPage, resolveStopAtPark, reviewUrl, scenePrefix, stopLines, } from "./workflow-video-read.js";
 export const helpText = `
 exodus workflow — List, describe, run, inspect, import, and export saved workflows
 

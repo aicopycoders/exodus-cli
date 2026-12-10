@@ -25,11 +25,11 @@ Show:
   product's details; "fills with" says what goes in each.
 
 To make a video from an example ad:
-  exodus video swipe --url "<its Meta Ad Library link>"
+  exodus video job prep --name "<name>" --product <productId> --ad-link "<its Meta Ad Library link>" --swipe-file <choices.json>
 
 Notes:
   • These are not the same as \`exodus template\` (static image templates) or
-    the video formats in \`exodus video --input-options\`.
+    the video formats of \`exodus video job prep --format <slug>\`.
   • Making your own copy of a template is done on the page.
   • If Top ads isn't turned on for your account, this says so.
 
@@ -88,7 +88,7 @@ export function formatShow(data) {
             lines.push("   Blanks:", ...fills);
     });
     if (refs.some((ref) => safeText(ref.adLibraryUrl)))
-        lines.push("", 'To make a video from an example ad:  exodus video swipe --url "<its Meta Ad Library link>"');
+        lines.push("", 'To make a video from an example ad:  exodus video job prep --name "<name>" --product <productId> --ad-link "<its Meta Ad Library link>" --swipe-file <choices.json>');
     return lines;
 }
 const BASE = "/api/v2/ad-templates";

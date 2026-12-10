@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { getVersion } from "../lib/version.js";
 import { parseArgs, type FlagOccurrence } from "../lib/args.js";
+import { helpRows } from "../lib/help-summary.js";
 
 // Commands that are utilities rather than generative pipelines. Everything else
 // present on disk is grouped under "Pipeline Commands".
@@ -93,32 +94,16 @@ function installedCommands(): string[] {
   }
 }
 
-// Derive a one-line summary from a command's own helpText first line, which is
-// consistently formatted as "exodus <cmd> — <description>".
-function summaryOf(helpText: string | undefined): string {
-  if (!helpText) return "";
-  const firstLine = helpText.split("\n").map((s) => s.trim()).find(Boolean) ?? "";
-  const m = firstLine.match(/—\s*(.+)$/);
-  return m ? m[1].trim() : "";
-}
-
 async function buildHelp(): Promise<string> {
   const names = installedCommands().sort();
   const present = new Set(names);
 
   const pipeline: Array<[string, string]> = [];
   const other: Array<[string, string]> = [];
-  for (const name of names) {
-    // Hidden commands stay runnable but are omitted from the help listing, and so are their part files
-    // (`video-job`, `video-swipe`, ...), which are modules of `video`, not commands of their own.
-    if (HIDDEN_COMMANDS.has(name) || HIDDEN_COMMANDS.has(name.split("-")[0])) continue;
-    let summary = "";
-    try {
-      const mod = await import(`../commands/${name}.js`);
-      summary = summaryOf(mod.helpText);
-    } catch {
-      /* skip a command that fails to load rather than breaking help */
-    }
+  // Hidden commands stay runnable but are omitted from the help listing, and so are their part files
+  // (`video-job`, `video-swipe`, ...), which are modules of `video`, not commands of their own.
+  const shown = names.filter((name) => !HIDDEN_COMMANDS.has(name) && !HIDDEN_COMMANDS.has(name.split("-")[0]));
+  for (const [name, summary] of await helpRows(shown, (name) => import(`../commands/${name}.js`))) {
     (OTHER_COMMANDS.has(name) ? other : pipeline).push([name, summary]);
   }
   other.push(["help", "Show this help message"]);

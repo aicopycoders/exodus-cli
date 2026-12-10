@@ -72,6 +72,9 @@ function buildHeaders(apiKey, ccCommand, opts) {
     if (apiKey) {
         headers["Authorization"] = `Bearer ${apiKey}`;
     }
+    if (opts?.ifNoneMatch) {
+        headers["If-None-Match"] = opts.ifNoneMatch;
+    }
     if (!opts?.skipActiveBrand) {
         const activeBrand = opts?.activeBrandOverride ?? resolveActiveBrand().slug;
         if (activeBrand) {
@@ -95,6 +98,16 @@ export async function apiGet(path, opts) {
         method: "GET",
         headers: buildHeaders(apiKey, undefined, opts),
     });
+    const etag = res.headers?.get("etag") ?? undefined;
+    if (res.status === 304 && opts?.ifNoneMatch) {
+        return {
+            ok: true,
+            status: 304,
+            data: undefined,
+            notModified: true,
+            ...(etag ? { etag } : {}),
+        };
+    }
     const text = await res.text();
     let data;
     try {
@@ -107,7 +120,12 @@ export async function apiGet(path, opts) {
             httpStatus: res.status,
         };
     }
-    return { ok: res.ok, status: res.status, data: data };
+    return {
+        ok: res.ok,
+        status: res.status,
+        data: data,
+        ...(etag ? { etag } : {}),
+    };
 }
 export async function apiGetText(path, opts) {
     const { apiUrl, apiKey } = getConfig();

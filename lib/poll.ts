@@ -47,18 +47,27 @@ export async function pollUntilDone(opts: PollOptions): Promise<PollResult> {
   const extraTerminal = new Set(terminalStatuses ?? []);
   const deadline = Date.now() + timeoutMs;
 
+  // The last answer and its ETag. A server that tags its answers sends an empty
+  // 304 when nothing changed, and that tick reuses this answer.
+  let last: { etag: string; data: Record<string, unknown> } | undefined;
+
   while (true) {
-    const res = await apiGet<Record<string, unknown>>(path);
+    const res = last
+      ? await apiGet<Record<string, unknown>>(path, { ifNoneMatch: last.etag })
+      : await apiGet<Record<string, unknown>>(path);
+    const notModified = last !== undefined && res.status === 304;
+    const data = notModified && last ? last.data : res.data;
+    if (!notModified) last = res.etag ? { etag: res.etag, data: res.data } : undefined;
 
     if (onProgress) {
-      onProgress(res.data);
+      onProgress(data);
     }
 
     const status =
-      typeof res.data["status"] === "string" ? res.data["status"] : undefined;
+      typeof data["status"] === "string" ? data["status"] : undefined;
 
-    if (!res.ok) {
-      return { ok: false, data: res.data, timedOut: false };
+    if (!res.ok && !notModified) {
+      return { ok: false, data, timedOut: false };
     }
 
     // A dead run always terminates, whatever isDone says — an isDone that waits
@@ -67,7 +76,7 @@ export async function pollUntilDone(opts: PollOptions): Promise<PollResult> {
     // (failed/error/stalled, cancelled/canceled/superseded).
     const canonical = status ? normalizeRunStatus(status) : undefined;
     if (canonical === "failed" || canonical === "cancelled") {
-      return { ok: false, data: res.data, timedOut: false };
+      return { ok: false, data, timedOut: false };
     }
 
     // Otherwise both checks must agree: the status-based terminator (canonical
@@ -75,13 +84,13 @@ export async function pollUntilDone(opts: PollOptions): Promise<PollResult> {
     const statusTerminal = status
       ? isTerminalRunStatus(status) || extraTerminal.has(status)
       : false;
-    const customDone = isDone ? isDone(res.data) : true;
+    const customDone = isDone ? isDone(data) : true;
     if (statusTerminal && customDone) {
-      return { ok: true, data: res.data, timedOut: false };
+      return { ok: true, data, timedOut: false };
     }
 
     if (Date.now() + intervalMs > deadline) {
-      return { ok: false, data: res.data, timedOut: true };
+      return { ok: false, data, timedOut: true };
     }
 
     await delay(intervalMs);

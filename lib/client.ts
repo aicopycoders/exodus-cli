@@ -6,6 +6,8 @@ export interface ApiResponse<T> {
   ok: boolean;
   status: number;
   data: T;
+  etag?: string;
+  notModified?: boolean;
 }
 
 interface Config {
@@ -97,7 +99,7 @@ export function getApiUrl(): string {
 function buildHeaders(
   apiKey: string,
   ccCommand?: string,
-  opts?: { skipActiveBrand?: boolean; activeBrandOverride?: string },
+  opts?: { skipActiveBrand?: boolean; activeBrandOverride?: string; ifNoneMatch?: string },
 ): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -107,6 +109,9 @@ function buildHeaders(
   };
   if (apiKey) {
     headers["Authorization"] = `Bearer ${apiKey}`;
+  }
+  if (opts?.ifNoneMatch) {
+    headers["If-None-Match"] = opts.ifNoneMatch;
   }
   // Active brand: one key + folder/pointer routing (lib/layout.ts) — the
   // brand subfolder you run from wins, else the `brand use` pointer.
@@ -138,7 +143,7 @@ function buildHeaders(
 
 export async function apiGet<T>(
   path: string,
-  opts?: { skipActiveBrand?: boolean; activeBrandOverride?: string },
+  opts?: { skipActiveBrand?: boolean; activeBrandOverride?: string; ifNoneMatch?: string },
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey } = getConfig();
   const url = `${apiUrl}${path}`;
@@ -146,6 +151,17 @@ export async function apiGet<T>(
     method: "GET",
     headers: buildHeaders(apiKey, undefined, opts),
   });
+
+  const etag = res.headers?.get("etag") ?? undefined;
+  if (res.status === 304 && opts?.ifNoneMatch) {
+    return {
+      ok: true,
+      status: 304,
+      data: undefined as unknown as T,
+      notModified: true,
+      ...(etag ? { etag } : {}),
+    };
+  }
 
   const text = await res.text();
   let data: unknown;
@@ -158,7 +174,12 @@ export async function apiGet<T>(
       httpStatus: res.status,
     };
   }
-  return { ok: res.ok, status: res.status, data: data as T };
+  return {
+    ok: res.ok,
+    status: res.status,
+    data: data as T,
+    ...(etag ? { etag } : {}),
+  };
 }
 
 /**

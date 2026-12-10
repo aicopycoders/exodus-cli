@@ -2,11 +2,14 @@ export interface ApiResponse<T> {
     ok: boolean;
     status: number;
     data: T;
+    etag?: string;
+    notModified?: boolean;
 }
 export declare function getApiUrl(): string;
 export declare function apiGet<T>(path: string, opts?: {
     skipActiveBrand?: boolean;
     activeBrandOverride?: string;
+    ifNoneMatch?: string;
 }): Promise<ApiResponse<T>>;
 export declare function apiGetText(path: string, opts?: {
     skipActiveBrand?: boolean;

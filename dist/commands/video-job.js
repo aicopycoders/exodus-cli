@@ -3,6 +3,7 @@ import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine } from "../lib/route-support.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord, swipeFileFault } from "./video-job-ad.js";
+import { editOf, one } from "./video-job-edit.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
 export const JOB_PATH = "/api/v2/video/job";
 export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <ref>) [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
@@ -12,7 +13,7 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
     ]}
   exodus video job get [<jobId>] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film.
-  exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
+  exodus video job edit <jobId> --version <n> [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
     A new version of the sheet. Edit settings mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
   exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
     "Shoot it": a quote, then --quote <id>. --first-take films the first shot alone. A press prints its request id; sent again with --request <id>, it is one press.
@@ -48,7 +49,6 @@ export function parseJobArgs(args) {
     }
     return parsed;
 }
-const one = (p, name) => p.flags.get(name)?.at(-1);
 const usageResult = (line) => ({ code: 1, lines: [line], usage: true });
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
 export function jobApiError(res) {
@@ -188,73 +188,6 @@ function startOf(p, readFile) {
     }
     return swipeFileFault(swipe) ?? { start: { from: "ad", source, ref: one(p, ads[0]) }, swipe, picks };
 }
-const EDIT_PAUSES = ["keep", "trim", "light", "medium", "hard"];
-function onOff(p, name) {
-    const value = one(p, name);
-    if (value === undefined)
-        return undefined;
-    return value === "on" || value === "off" ? value === "on" : `--${name} takes on or off.`;
-}
-function pairs(p, name, right) {
-    const out = [];
-    for (const flag of p.flags.get(name) ?? []) {
-        const [castId, value] = flag.split("=", 2);
-        if (!castId || !value)
-            return `--${name} takes <castId>=<${right}>.`;
-        out.push([castId, value]);
-    }
-    return out;
-}
-async function editOf(p, jobId, version, deps) {
-    const usage = (line) => ({ kind: "usage", line });
-    const edit = { version };
-    const settings = ["captions", "music", "speed", "pauses", "ending"].filter((name) => p.flags.has(name));
-    if (settings.length > 0) {
-        const res = await deps.get(`${JOB_PATH}?jobId=${encodeURIComponent(jobId)}`);
-        if (!res.ok)
-            return { kind: "refused", res };
-        const now = res.data?.job?.sheet?.edit;
-        if (!now)
-            return usage("The job has no sheet yet.");
-        const [captions, music] = [onOff(p, "captions"), onOff(p, "music")];
-        for (const value of [captions, music])
-            if (typeof value === "string")
-                return usage(value);
-        const pauses = one(p, "pauses");
-        if (pauses !== undefined && !EDIT_PAUSES.includes(pauses))
-            return usage(`--pauses is one of ${EDIT_PAUSES.join(", ")}.`);
-        const speed = one(p, "speed") === undefined ? now.speed : Number(one(p, "speed"));
-        if (!Number.isFinite(speed))
-            return usage("--speed must be a number.");
-        edit.edit = { captions: captions ?? now.captions, music: music ?? now.music, speed, pauses: pauses ?? now.pauses, ending: one(p, "ending") ?? now.ending };
-    }
-    if (p.bools.has("clear-notes"))
-        edit.notes = null;
-    else if (one(p, "notes") !== undefined)
-        edit.notes = one(p, "notes");
-    const faces = pairs(p, "face", "faceId");
-    const voices = pairs(p, "voice", "voiceId");
-    if (typeof faces === "string")
-        return usage(faces);
-    if (typeof voices === "string")
-        return usage(voices);
-    if (faces.length > 0)
-        edit.faces = faces.map(([castId, faceId]) => ({ castId, faceId }));
-    if (voices.length > 0)
-        edit.voices = voices.map(([castId, voiceId]) => ({ castId, voiceId }));
-    const scriptFile = one(p, "script-file");
-    if (scriptFile) {
-        try {
-            edit.script = JSON.parse(deps.readFile(scriptFile));
-        }
-        catch (err) {
-            return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
-        }
-    }
-    if (Object.keys(edit).length === 1)
-        return usage("video job edit needs something to change: an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
-    return { kind: "body", edit };
-}
 export async function runJobCommand(args, deps) {
     let stopLine = null;
     const stopped = () => {
@@ -361,7 +294,7 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
         const body = { jobId, version, ...(p.bools.has("first-take") ? { firstTakeOnly: true } : {}), ...press.body };
         return answer(await deps.post(`${JOB_PATH}/shoot`, body), json, again, press.requestId);
     }
-    const edit = await editOf(p, jobId, version, deps);
+    const edit = await editOf(p, jobId, version, deps, JOB_PATH);
     if (edit.kind === "usage")
         return usageResult(edit.line);
     if (edit.kind === "refused")

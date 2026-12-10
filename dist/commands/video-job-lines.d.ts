@@ -23,6 +23,8 @@ export interface JobView {
         }>;
         edit: {
             captions: boolean;
+            captionLook?: string;
+            captionWords?: number;
             music: boolean;
             speed: number;
             pauses: string;

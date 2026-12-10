@@ -1,0 +1,88 @@
+export const one = (p, name) => p.flags.get(name)?.at(-1);
+const EDIT_PAUSES = ["keep", "trim", "light", "medium", "hard"];
+const EDIT_CAPTION_LOOKS = ["bubble", "yellow", "purple-box"];
+const EDIT_CAPTION_WORDS_MOST = 8;
+function onOff(p, name) {
+    const value = one(p, name);
+    if (value === undefined)
+        return undefined;
+    return value === "on" || value === "off" ? value === "on" : `--${name} takes on or off.`;
+}
+function pairs(p, name, right) {
+    const out = [];
+    for (const flag of p.flags.get(name) ?? []) {
+        const [castId, value] = flag.split("=", 2);
+        if (!castId || !value)
+            return `--${name} takes <castId>=<${right}>.`;
+        out.push([castId, value]);
+    }
+    return out;
+}
+export async function editOf(p, jobId, version, deps, jobPath) {
+    const usage = (line) => ({ kind: "usage", line });
+    const edit = { version };
+    const settings = ["captions", "caption-look", "caption-words", "music", "speed", "pauses", "ending"].filter((name) => p.flags.has(name));
+    if (settings.length > 0) {
+        const res = await deps.get(`${jobPath}?jobId=${encodeURIComponent(jobId)}`);
+        if (!res.ok)
+            return { kind: "refused", res };
+        const now = res.data?.job?.sheet?.edit;
+        if (!now)
+            return usage("The job has no sheet yet.");
+        const [captions, music] = [onOff(p, "captions"), onOff(p, "music")];
+        for (const value of [captions, music])
+            if (typeof value === "string")
+                return usage(value);
+        const captionLookFlag = one(p, "caption-look");
+        if (captionLookFlag !== undefined && !EDIT_CAPTION_LOOKS.includes(captionLookFlag))
+            return usage(`--caption-look is one of ${EDIT_CAPTION_LOOKS.join(", ")}.`);
+        const captionWordsRaw = one(p, "caption-words");
+        const captionWordsFlag = captionWordsRaw === undefined ? undefined : Number(captionWordsRaw);
+        if (captionWordsRaw !== undefined && (captionWordsRaw.trim() === "" || !Number.isInteger(captionWordsFlag) || captionWordsFlag < 1 || captionWordsFlag > EDIT_CAPTION_WORDS_MOST)) {
+            return usage(`--caption-words must be a whole number from 1 to ${EDIT_CAPTION_WORDS_MOST}.`);
+        }
+        const pauses = one(p, "pauses");
+        if (pauses !== undefined && !EDIT_PAUSES.includes(pauses))
+            return usage(`--pauses is one of ${EDIT_PAUSES.join(", ")}.`);
+        const speed = one(p, "speed") === undefined ? now.speed : Number(one(p, "speed"));
+        if (!Number.isFinite(speed))
+            return usage("--speed must be a number.");
+        const captionLook = captionLookFlag ?? now.captionLook;
+        const captionWords = captionWordsFlag ?? now.captionWords;
+        edit.edit = {
+            captions: captions ?? now.captions,
+            ...(captionLook !== undefined ? { captionLook } : {}),
+            ...(captionWords !== undefined ? { captionWords } : {}),
+            music: music ?? now.music,
+            speed,
+            pauses: pauses ?? now.pauses,
+            ending: one(p, "ending") ?? now.ending,
+        };
+    }
+    if (p.bools.has("clear-notes"))
+        edit.notes = null;
+    else if (one(p, "notes") !== undefined)
+        edit.notes = one(p, "notes");
+    const faces = pairs(p, "face", "faceId");
+    const voices = pairs(p, "voice", "voiceId");
+    if (typeof faces === "string")
+        return usage(faces);
+    if (typeof voices === "string")
+        return usage(voices);
+    if (faces.length > 0)
+        edit.faces = faces.map(([castId, faceId]) => ({ castId, faceId }));
+    if (voices.length > 0)
+        edit.voices = voices.map(([castId, voiceId]) => ({ castId, voiceId }));
+    const scriptFile = one(p, "script-file");
+    if (scriptFile) {
+        try {
+            edit.script = JSON.parse(deps.readFile(scriptFile));
+        }
+        catch (err) {
+            return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
+    if (Object.keys(edit).length === 1)
+        return usage("video job edit needs something to change: an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
+    return { kind: "body", edit };
+}

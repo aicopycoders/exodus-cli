@@ -18,6 +18,7 @@ import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine } from "../lib/route-support.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord, swipeFileFault, type AdLinkDeps } from "./video-job-ad.js";
+import { editOf, one, type Parsed } from "./video-job-edit.js";
 import { jobLines, jobListLines, type JobListRow, type JobView } from "./video-job-lines.js";
 import type { FlowResult, VideoDeps } from "./video.js";
 
@@ -31,7 +32,7 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
     ]}
   exodus video job get [<jobId>] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film.
-  exodus video job edit <jobId> --version <n> [--captions on|off] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
+  exodus video job edit <jobId> --version <n> [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
     A new version of the sheet. Edit settings mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
   exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
     "Shoot it": a quote, then --quote <id>. --first-take films the first shot alone. A press prints its request id; sent again with --request <id>, it is one press.
@@ -51,12 +52,6 @@ const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-wi
 
 /** What the commands use: the routes, the files, and for --ad-link's wait (COP-611) a clock and two printers. */
 export type JobDeps = Pick<VideoDeps, "get" | "post" | "readFile"> & Partial<Pick<AdLinkDeps, "sleep" | "now" | "say" | "onStop">>;
-
-interface Parsed {
-  positional: string[];
-  flags: Map<string, string[]>;
-  bools: Set<string>;
-}
 
 /** `--name value`, `--name=value`; a flag given twice keeps both; the flags in BOOLEAN_FLAGS take no value. */
 export function parseJobArgs(args: readonly string[]): Parsed | string {
@@ -80,7 +75,6 @@ export function parseJobArgs(args: readonly string[]): Parsed | string {
   return parsed;
 }
 
-const one = (p: Parsed, name: string): string | undefined => p.flags.get(name)?.at(-1);
 const usageResult = (line: string): FlowResult => ({ code: 1, lines: [line], usage: true });
 const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
@@ -233,66 +227,6 @@ function startOf(p: Parsed, readFile: (path: string) => string): Record<string, 
   return swipeFileFault(swipe) ?? { start: { from: "ad", source, ref: one(p, ads[0]) }, swipe, picks };
 }
 
-/** How the edit treats the pauses inside a take, by today's cut's names (the engine's `EDIT_PAUSES`, copied: the CLI ships on its own). */
-const EDIT_PAUSES: readonly string[] = ["keep", "trim", "light", "medium", "hard"];
-
-function onOff(p: Parsed, name: string): boolean | undefined | string {
-  const value = one(p, name);
-  if (value === undefined) return undefined;
-  return value === "on" || value === "off" ? value === "on" : `--${name} takes on or off.`;
-}
-
-/** `--face <castId>=<faceId>` and `--voice <castId>=<voiceId>`: the pairs, or a usage line. */
-function pairs(p: Parsed, name: string, right: string): Array<[string, string]> | string {
-  const out: Array<[string, string]> = [];
-  for (const flag of p.flags.get(name) ?? []) {
-    const [castId, value] = flag.split("=", 2);
-    if (!castId || !value) return `--${name} takes <castId>=<${right}>.`;
-    out.push([castId, value]);
-  }
-  return out;
-}
-
-type EditBody = { kind: "body"; edit: Record<string, unknown> } | { kind: "usage"; line: string } | { kind: "refused"; res: ApiResponse<unknown> };
-
-async function editOf(p: Parsed, jobId: string, version: number, deps: Pick<VideoDeps, "get" | "readFile">): Promise<EditBody> {
-  const usage = (line: string): EditBody => ({ kind: "usage", line });
-  const edit: Record<string, unknown> = { version };
-  const settings = ["captions", "music", "speed", "pauses", "ending"].filter((name) => p.flags.has(name));
-  if (settings.length > 0) {
-    // The sheet holds the whole edit settings: the ones not named keep the sheet's value.
-    const res = await deps.get(`${JOB_PATH}?jobId=${encodeURIComponent(jobId)}`);
-    if (!res.ok) return { kind: "refused", res };
-    const now = (res.data as { job?: JobView } | null)?.job?.sheet?.edit;
-    if (!now) return usage("The job has no sheet yet.");
-    const [captions, music] = [onOff(p, "captions"), onOff(p, "music")];
-    for (const value of [captions, music]) if (typeof value === "string") return usage(value);
-    const pauses = one(p, "pauses");
-    if (pauses !== undefined && !EDIT_PAUSES.includes(pauses)) return usage(`--pauses is one of ${EDIT_PAUSES.join(", ")}.`);
-    const speed = one(p, "speed") === undefined ? now.speed : Number(one(p, "speed"));
-    if (!Number.isFinite(speed)) return usage("--speed must be a number.");
-    edit.edit = { captions: captions ?? now.captions, music: music ?? now.music, speed, pauses: pauses ?? now.pauses, ending: one(p, "ending") ?? now.ending };
-  }
-  if (p.bools.has("clear-notes")) edit.notes = null;
-  else if (one(p, "notes") !== undefined) edit.notes = one(p, "notes");
-  const faces = pairs(p, "face", "faceId");
-  const voices = pairs(p, "voice", "voiceId");
-  if (typeof faces === "string") return usage(faces);
-  if (typeof voices === "string") return usage(voices);
-  if (faces.length > 0) edit.faces = faces.map(([castId, faceId]) => ({ castId, faceId }));
-  if (voices.length > 0) edit.voices = voices.map(([castId, voiceId]) => ({ castId, voiceId }));
-  const scriptFile = one(p, "script-file");
-  if (scriptFile) {
-    try {
-      edit.script = JSON.parse(deps.readFile(scriptFile)) as unknown;
-    } catch (err) {
-      return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-  if (Object.keys(edit).length === 1) return usage("video job edit needs something to change: an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
-  return { kind: "body", edit };
-}
-
 /** Runs `exodus video job ...` as the video command's other verbs do: a usage error on stderr. `args` start at "job". */
 export async function runJobCommand(args: readonly string[], deps: Pick<VideoDeps, "get" | "post" | "readFile" | "sleep" | "now">): Promise<void> {
   // COP-611: stopped while their ad's breakdown is read, the command says its id and that a run again picks it up.
@@ -390,7 +324,7 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
     const body = { jobId, version, ...(p.bools.has("first-take") ? { firstTakeOnly: true } : {}), ...press.body };
     return answer(await deps.post(`${JOB_PATH}/shoot`, body), json, again, press.requestId);
   }
-  const edit = await editOf(p, jobId, version, deps);
+  const edit = await editOf(p, jobId, version, deps, JOB_PATH);
   if (edit.kind === "usage") return usageResult(edit.line);
   if (edit.kind === "refused") return answer(edit.res, json, again);
   return answer(await deps.post(`${JOB_PATH}/edit`, { jobId, edit: edit.edit }), json, again);

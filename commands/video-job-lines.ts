@@ -19,7 +19,7 @@ export interface JobView {
   outOfDate: boolean;
   sheet: {
     rows: Array<{ row: string; value: string; from: string; locked?: boolean }>;
-    edit: { captions: boolean; music: boolean; speed: number; pauses: string; ending: string };
+    edit: { captions: boolean; captionLook?: string; captionWords?: number; music: boolean; speed: number; pauses: string; ending: string };
     script: Array<{ lineId: string; speaker: string; text: string }>;
     shots: Array<{ itemId: string; kind: string; seconds: number; people: string[]; place: string | null }>;
     broll: Array<{ itemId: string; seconds: number; on: string }>;

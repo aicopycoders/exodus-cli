@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { resolveActiveBrand } from "./layout.js";
+import { getCliTelemetryHeaders } from "./telemetry.js";
 let cachedConfig = null;
 function parseEnvFile(content) {
     const result = {};
@@ -68,6 +69,7 @@ function buildHeaders(apiKey, ccCommand, opts) {
     const headers = {
         "Content-Type": "application/json",
         "X-Exodus-Cli-Features": "price-first",
+        ...getCliTelemetryHeaders(opts?.poll),
     };
     if (apiKey) {
         headers["Authorization"] = `Bearer ${apiKey}`;
@@ -198,6 +200,7 @@ export async function apiGetDashboard(path, opts) {
     const url = `${getDashboardUrl()}${path}`;
     const headers = buildHeaders(apiKey, undefined, {
         activeBrandOverride: opts?.activeBrandOverride,
+        poll: opts?.poll,
     });
     const controller = opts?.timeoutMs ? new AbortController() : undefined;
     const timer = controller

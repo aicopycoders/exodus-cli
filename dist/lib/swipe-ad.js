@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { apiGetDashboard, apiPostDashboard, getDashboardUrl } from "./client.js";
+import { runInCliPollScope } from "./telemetry.js";
 import { formatApiError } from "./format.js";
 export const TEXT_PATH = "/api/v2/swipe/text";
 export const IMAGE_PATH = "/api/v2/swipe/image";
@@ -307,7 +308,7 @@ async function waitForRun(runId, deps, until) {
     let misses = 0;
     let said = -1;
     for (;;) {
-        const res = await deps.get(`${RUNS_PATH}/${encodeURIComponent(runId)}`).catch(() => null);
+        const res = await runInCliPollScope(() => deps.get(`${RUNS_PATH}/${encodeURIComponent(runId)}`)).catch(() => null);
         if (!res || res.status >= 500 || res.status === 429) {
             if (++misses >= 3)
                 return { lost: `The dashboard didn't answer three times in a row. The swipe goes on; read it later with: exodus swipe result ${runId}` };

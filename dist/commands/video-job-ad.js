@@ -1,3 +1,4 @@
+import { runInCliPollScope } from "../lib/telemetry.js";
 export const CLOSENESS_LEVELS = ["mirror", "close", "retold", "same-bones", "same-idea"];
 export const CLOSENESS_FAULT = 'closeness is one of mirror, close, retold, same-bones, same-idea. In --swipe-file it is {"levelId": "close"}; or pass --closeness close.';
 export function closenessFault(value) {
@@ -85,7 +86,7 @@ async function waitFor(id, deps, errorLine, made = false) {
     let told = false;
     try {
         for (;;) {
-            const res = await deps.get(`${BREAKDOWNS_PATH}?id=${encodeURIComponent(id)}`);
+            const res = await runInCliPollScope(() => deps.get(`${BREAKDOWNS_PATH}?id=${encodeURIComponent(id)}`));
             if (!res.ok)
                 return { kind: "stop", lines: [errorLine(res), resumeLine(id)] };
             const row = rowOf(res.data);

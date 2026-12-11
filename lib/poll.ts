@@ -1,5 +1,6 @@
 import { apiGet } from "./client.js";
 import { isTerminalRunStatus, normalizeRunStatus } from "./runStatus.js";
+import { runInCliPollScope } from "./telemetry.js";
 
 export interface PollOptions {
   path: string;
@@ -52,9 +53,11 @@ export async function pollUntilDone(opts: PollOptions): Promise<PollResult> {
   let last: { etag: string; data: Record<string, unknown> } | undefined;
 
   while (true) {
-    const res = last
-      ? await apiGet<Record<string, unknown>>(path, { ifNoneMatch: last.etag })
-      : await apiGet<Record<string, unknown>>(path);
+    const res = await runInCliPollScope(() =>
+      last
+        ? apiGet<Record<string, unknown>>(path, { ifNoneMatch: last.etag })
+        : apiGet<Record<string, unknown>>(path),
+    );
     const notModified = last !== undefined && res.status === 304;
     const data = notModified && last ? last.data : res.data;
     if (!notModified) last = res.etag ? { etag: res.etag, data: res.data } : undefined;

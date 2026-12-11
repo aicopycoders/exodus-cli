@@ -1,5 +1,6 @@
 import { apiGet, apiPost } from "./client.js";
 import { formatError } from "./format.js";
+import { runInCliPollScope } from "./telemetry.js";
 
 // Reel → Idea Bank → Genesis, the single source-of-truth flow for writing ads
 // from a pasted Instagram/TikTok reel. It deliberately reuses the SAME path the
@@ -85,7 +86,7 @@ export async function captureReelAndWrite(
   while (found.size < wantedNorm.size && Date.now() - start < TIMEOUT_MS) {
     await sleep(INTERVAL_MS);
     process.stdout.write(".");
-    for (const row of await listOrganic()) {
+    for (const row of await runInCliPollScope(() => listOrganic())) {
       if (!row.key || before.has(row.key) || found.has(normalizeUrl(row.sourceRef ?? ""))) continue;
       const ref = row.sourceRef ? normalizeUrl(row.sourceRef) : "";
       if (ref && wantedNorm.has(ref)) found.set(ref, row.key);

@@ -7,6 +7,163 @@ const FROM_WORDS = {
     ai: "picked by the prep",
 };
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
+const PREP_TITLES = {
+    "study-ad": "Study their ad",
+    write: "Write your script",
+    "record-voice": "Record the voice",
+    "plan-shots": "Plan the shots",
+    "cast-and-locations": "Faces and places",
+    direct: "Direction",
+};
+export function askOfStep(step) {
+    if (step.step !== "prep")
+        return null;
+    if (step.item === "direct" && step.attempt >= 1)
+        return { group: "Direction", askNumber: step.attempt };
+    const planAsk = /^plan-shots:ask-(\d+)$/.exec(step.item);
+    if (planAsk)
+        return { group: "Plan the shots", askNumber: Number(planAsk[1]) };
+    const placeWrite = /^cast-and-locations:place-write-(\d+)$/.exec(step.item);
+    if (placeWrite)
+        return { group: "Faces and places", askNumber: Number(placeWrite[1]) + 1 };
+    return null;
+}
+function castSubLabel(sub, attempt) {
+    const person = /^person-(\d+)$/.exec(sub);
+    if (person) {
+        const i = Number(person[1]);
+        return i === 0 ? "Faces and places: person" : `Faces and places: person ${i + 1}`;
+    }
+    const face = /^face-(\d+)-(\d+)$/.exec(sub);
+    if (face) {
+        const [i, n] = [Number(face[1]), Number(face[2])];
+        return i === 0 ? `Faces and places: face ${n + 1}` : `Faces and places: person ${i + 1}, face ${n + 1}`;
+    }
+    const pick = /^pick-(\d+)$/.exec(sub);
+    if (pick) {
+        const i = Number(pick[1]);
+        return i === 0 ? "Faces and places: pick face" : `Faces and places: person ${i + 1}, pick face`;
+    }
+    const layout = /^layout-(\d+)$/.exec(sub);
+    if (layout) {
+        const q = Number(layout[1]);
+        return q === 0 ? "Faces and places: place layout" : `Faces and places: place ${q + 1} layout`;
+    }
+    const establishing = /^establishing-(\d+)$/.exec(sub);
+    if (establishing) {
+        const q = Number(establishing[1]);
+        const base = q === 0 ? "Faces and places: place picture" : `Faces and places: place ${q + 1} picture`;
+        return attempt === 2 ? `${base} (redraw)` : base;
+    }
+    const look = /^place-look-(\d+)-(\d+)$/.exec(sub);
+    if (look) {
+        const q = Number(look[1]);
+        return q === 0 ? "Faces and places: check place picture" : `Faces and places: check place ${q + 1} picture`;
+    }
+    if (sub.startsWith("soften-"))
+        return "Faces and places: adjust picture wording";
+    if (sub === "faces-done")
+        return "Faces and places: faces ready";
+    if (sub === "places-done")
+        return "Faces and places: places ready";
+    return `Faces and places (${sub})`;
+}
+export function stepLabel(step) {
+    const ask = askOfStep(step);
+    if (ask)
+        return `${ask.group}: ask ${ask.askNumber}`;
+    if (step.step === "prep") {
+        if (step.item in PREP_TITLES)
+            return PREP_TITLES[step.item];
+        if (step.item.startsWith("cast-and-locations:")) {
+            const base = castSubLabel(step.item.slice("cast-and-locations:".length), step.attempt);
+            const isRedraw = /^cast-and-locations:establishing-\d+$/.test(step.item) && step.attempt === 2;
+            return step.attempt > 0 && !isRedraw ? `${base}, try ${step.attempt + 1}` : base;
+        }
+        if (step.item.startsWith("record-voice:"))
+            return `Record the voice (${step.item.slice("record-voice:".length)})`;
+    }
+    const named = step.item && step.item !== step.step ? `${step.step} (${step.item})` : step.step;
+    return step.attempt > 0 ? `${named}, try ${step.attempt + 1}` : named;
+}
+export function calmRetryLine(step) {
+    if (/^cast-and-locations:(?:establishing|layout)-\d+$/.test(step.item)) {
+        return "One place picture failed. Exodus is drawing it again. Nothing more to do.";
+    }
+    if (/^cast-and-locations:face-/.test(step.item) || /face/i.test(step.item)) {
+        return "One face picture failed. Exodus is drawing it again. Nothing more to do.";
+    }
+    if (step.step === "take" || step.step === "shoot") {
+        return "One shot failed. Exodus is making it again. Nothing more to do.";
+    }
+    return "One step failed. Exodus is trying it again. Nothing more to do.";
+}
+export function retriedFailures(steps) {
+    const byItem = new Map();
+    for (const step of steps) {
+        const id = `${step.press}:${step.step}:${step.item}`;
+        const list = byItem.get(id);
+        if (list)
+            list.push(step);
+        else
+            byItem.set(id, [step]);
+    }
+    const found = [];
+    for (const list of byItem.values()) {
+        const ordered = [...list].sort((a, b) => a.attempt - b.attempt);
+        for (let i = 0; i < ordered.length; i++) {
+            const failed = ordered[i];
+            if (failed.state !== "failed")
+                continue;
+            const next = ordered.slice(i + 1).find((row) => row.attempt > failed.attempt);
+            if (next)
+                found.push({ key: `${failed.press}:${failed.step}:${failed.item}:${failed.attempt}`, failed, next });
+        }
+    }
+    return found;
+}
+function stepDetailLines(job) {
+    if (job.steps.length === 0)
+        return [];
+    const pressId = job.presses.at(-1)?.pressId ?? job.steps.at(-1)?.press;
+    const rows = pressId ? job.steps.filter((row) => row.press === pressId) : job.steps;
+    const lines = [];
+    const askGroups = [
+        {
+            label: "Plan the shots",
+            asks: rows.filter((row) => row.step === "prep" && /^plan-shots:ask-\d+$/.test(row.item)),
+            done: rows.some((row) => row.step === "prep" && row.item === "plan-shots" && row.state === "paid"),
+        },
+        {
+            label: "Direction",
+            asks: rows.filter((row) => row.step === "prep" && row.item === "direct" && row.attempt >= 1),
+            done: rows.some((row) => row.step === "prep" && row.item === "direct" && row.attempt === 0 && row.state === "paid"),
+        },
+    ];
+    for (const group of askGroups) {
+        if (group.asks.length === 0)
+            continue;
+        const active = group.asks.some((row) => row.state === "held" || row.state === "ordered");
+        const count = group.asks.length;
+        const word = count === 1 ? "ask" : "asks";
+        const status = group.done && !active ? `${count} ${word}` : `${count} ${word} so far`;
+        const priced = group.asks.filter((row) => row.costCents !== null);
+        const total = priced.reduce((sum, row) => sum + (row.costCents ?? 0), 0);
+        const costPart = priced.length > 0 ? `, ${money(total)}` : "";
+        lines.push(`  ${group.label}: ${status}${costPart}.`);
+    }
+    const seenRetry = new Set();
+    for (const { failed, next } of retriedFailures(rows)) {
+        if (next.state !== "held" && next.state !== "ordered")
+            continue;
+        const line = calmRetryLine(failed);
+        if (seenRetry.has(line))
+            continue;
+        seenRetry.add(line);
+        lines.push(`  ${line}`);
+    }
+    return lines;
+}
 function nextLine(job, press) {
     const id = job.jobId;
     const v = job.version;
@@ -53,8 +210,10 @@ export function jobLines(job, sheetUrl) {
     for (const press of job.presses)
         lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${press.usedIsMost ? "up to " : ""}${money(press.usedCents)}.`);
     const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
-    if (job.steps.length > 0)
+    if (job.steps.length > 0) {
         lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);
+        lines.push(...stepDetailLines(job));
+    }
     for (const note of job.notes)
         lines.push(`Note: ${note.code} (${note.item}).`);
     if (job.film) {

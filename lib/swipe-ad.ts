@@ -10,6 +10,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { FlagOccurrence } from "./args.js";
 import { apiGetDashboard, apiPostDashboard, getDashboardUrl, type ApiResponse } from "./client.js";
+import { runInCliPollScope } from "./telemetry.js";
 import { formatApiError } from "./format.js";
 
 export const TEXT_PATH = "/api/v2/swipe/text";
@@ -393,7 +394,9 @@ async function waitForRun(runId: string, deps: SwipeAdDeps, until: number): Prom
   let misses = 0;
   let said = -1;
   for (;;) {
-    const res = await deps.get(`${RUNS_PATH}/${encodeURIComponent(runId)}`).catch(() => null);
+    const res = await runInCliPollScope(() =>
+      deps.get(`${RUNS_PATH}/${encodeURIComponent(runId)}`),
+    ).catch(() => null);
     if (!res || res.status >= 500 || res.status === 429) {
       if (++misses >= 3) return { lost: `The dashboard didn't answer three times in a row. The swipe goes on; read it later with: exodus swipe result ${runId}` };
     } else if (!res.ok || !isRecord(res.data)) {

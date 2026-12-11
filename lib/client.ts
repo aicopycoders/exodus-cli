@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { resolveActiveBrand } from "./layout.js";
+import { getCliTelemetryHeaders } from "./telemetry.js";
 
 export interface ApiResponse<T> {
   ok: boolean;
@@ -99,13 +100,19 @@ export function getApiUrl(): string {
 function buildHeaders(
   apiKey: string,
   ccCommand?: string,
-  opts?: { skipActiveBrand?: boolean; activeBrandOverride?: string; ifNoneMatch?: string },
+  opts?: {
+    skipActiveBrand?: boolean;
+    activeBrandOverride?: string;
+    ifNoneMatch?: string;
+    poll?: boolean;
+  },
 ): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     // #4736: what this CLI knows how to do. "price-first": a beta tester's `video start` without --yes gets the price
     // and nothing starts; --yes sends their yes. The server asks for the yes only from a CLI that says this.
     "X-Exodus-Cli-Features": "price-first",
+    ...getCliTelemetryHeaders(opts?.poll),
   };
   if (apiKey) {
     headers["Authorization"] = `Bearer ${apiKey}`;
@@ -143,7 +150,12 @@ function buildHeaders(
 
 export async function apiGet<T>(
   path: string,
-  opts?: { skipActiveBrand?: boolean; activeBrandOverride?: string; ifNoneMatch?: string },
+  opts?: {
+    skipActiveBrand?: boolean;
+    activeBrandOverride?: string;
+    ifNoneMatch?: string;
+    poll?: boolean;
+  },
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey } = getConfig();
   const url = `${apiUrl}${path}`;
@@ -284,12 +296,13 @@ async function readDashboardJson<T>(res: Response, path: string): Promise<T> {
 
 export async function apiGetDashboard<T>(
   path: string,
-  opts?: { timeoutMs?: number; activeBrandOverride?: string },
+  opts?: { timeoutMs?: number; activeBrandOverride?: string; poll?: boolean },
 ): Promise<ApiResponse<T>> {
   const { apiKey } = getConfig();
   const url = `${getDashboardUrl()}${path}`;
   const headers = buildHeaders(apiKey, undefined, {
     activeBrandOverride: opts?.activeBrandOverride,
+    poll: opts?.poll,
   });
   // Optional abort timeout so callers (e.g. `update`'s brand lookups) can't hang
   // indefinitely on a slow/unreachable dashboard. Omitted elsewhere = unchanged.

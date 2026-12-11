@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { getVersion } from "../lib/version.js";
 import { parseArgs } from "../lib/args.js";
 import { helpRows } from "../lib/help-summary.js";
+import { setActiveCliCommand } from "../lib/telemetry.js";
 const OTHER_COMMANDS = new Set([
     "browse",
     "status",
@@ -137,6 +138,7 @@ async function main() {
         console.error(`Command "${command}" does not export a run() function.`);
         process.exit(1);
     }
+    setActiveCliCommand(command);
     await commandModule.run(flags, occurrences);
 }
 main().catch((err) => {

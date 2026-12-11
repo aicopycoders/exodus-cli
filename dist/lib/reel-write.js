@@ -1,5 +1,6 @@
 import { apiGet, apiPost } from "./client.js";
 import { formatError } from "./format.js";
+import { runInCliPollScope } from "./telemetry.js";
 function normalizeUrl(u) {
     return u.trim().replace(/\/+$/, "").toLowerCase();
 }
@@ -29,7 +30,7 @@ export async function captureReelAndWrite(urls, opts, rt = {}) {
     while (found.size < wantedNorm.size && Date.now() - start < TIMEOUT_MS) {
         await sleep(INTERVAL_MS);
         process.stdout.write(".");
-        for (const row of await listOrganic()) {
+        for (const row of await runInCliPollScope(() => listOrganic())) {
             if (!row.key || before.has(row.key) || found.has(normalizeUrl(row.sourceRef ?? "")))
                 continue;
             const ref = row.sourceRef ? normalizeUrl(row.sourceRef) : "";

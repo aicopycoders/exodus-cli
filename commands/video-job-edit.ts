@@ -19,6 +19,8 @@ const EDIT_PAUSES: readonly string[] = ["keep", "trim", "light", "medium", "hard
 /** Luke's three caption looks (the engine's `CAPTION_LOOKS`, copied: the CLI ships on its own). */
 const EDIT_CAPTION_LOOKS: readonly string[] = ["bubble", "yellow", "purple-box"];
 const EDIT_CAPTION_WORDS_MOST = 8;
+/** Supported film qualities (matches `video/engine/videoModels.ts` VIDEO_QUALITIES; CLI ships on its own). */
+const EDIT_QUALITIES: readonly string[] = ["480p", "720p", "1080p"];
 
 function onOff(p: Parsed, name: string): boolean | undefined | string {
   const value = one(p, name);
@@ -90,6 +92,11 @@ export async function editOf(p: Parsed, jobId: string, version: number, deps: Pi
       return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  if (Object.keys(edit).length === 1) return usage("video job edit needs something to change: an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
+  const quality = one(p, "quality");
+  if (quality !== undefined) {
+    if (!EDIT_QUALITIES.includes(quality)) return usage(`--quality is one of ${EDIT_QUALITIES.join(", ")}.`);
+    edit.quality = quality;
+  }
+  if (Object.keys(edit).length === 1) return usage("video job edit needs something to change: --quality, an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
   return { kind: "body", edit };
 }

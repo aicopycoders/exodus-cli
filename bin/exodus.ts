@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { getVersion } from "../lib/version.js";
 import { parseArgs, type FlagOccurrence } from "../lib/args.js";
 import { helpRows } from "../lib/help-summary.js";
+import { setActiveCliCommand } from "../lib/telemetry.js";
 
 // Commands that are utilities rather than generative pipelines. Everything else
 // present on disk is grouped under "Pipeline Commands".
@@ -196,6 +197,7 @@ async function main() {
     process.exit(1);
   }
 
+  setActiveCliCommand(command);
   await commandModule.run(flags, occurrences);
 }
 

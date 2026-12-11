@@ -1,5 +1,6 @@
 import { apiGet } from "./client.js";
 import { isTerminalRunStatus, normalizeRunStatus } from "./runStatus.js";
+import { runInCliPollScope } from "./telemetry.js";
 function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -9,9 +10,9 @@ export async function pollUntilDone(opts) {
     const deadline = Date.now() + timeoutMs;
     let last;
     while (true) {
-        const res = last
-            ? await apiGet(path, { ifNoneMatch: last.etag })
-            : await apiGet(path);
+        const res = await runInCliPollScope(() => last
+            ? apiGet(path, { ifNoneMatch: last.etag })
+            : apiGet(path));
         const notModified = last !== undefined && res.status === 304;
         const data = notModified && last ? last.data : res.data;
         if (!notModified)

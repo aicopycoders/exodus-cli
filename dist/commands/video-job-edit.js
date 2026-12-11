@@ -2,6 +2,7 @@ export const one = (p, name) => p.flags.get(name)?.at(-1);
 const EDIT_PAUSES = ["keep", "trim", "light", "medium", "hard"];
 const EDIT_CAPTION_LOOKS = ["bubble", "yellow", "purple-box"];
 const EDIT_CAPTION_WORDS_MOST = 8;
+const EDIT_QUALITIES = ["480p", "720p", "1080p"];
 function onOff(p, name) {
     const value = one(p, name);
     if (value === undefined)
@@ -82,7 +83,13 @@ export async function editOf(p, jobId, version, deps, jobPath) {
             return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
         }
     }
+    const quality = one(p, "quality");
+    if (quality !== undefined) {
+        if (!EDIT_QUALITIES.includes(quality))
+            return usage(`--quality is one of ${EDIT_QUALITIES.join(", ")}.`);
+        edit.quality = quality;
+    }
     if (Object.keys(edit).length === 1)
-        return usage("video job edit needs something to change: an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
+        return usage("video job edit needs something to change: --quality, an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
     return { kind: "body", edit };
 }

@@ -1,3 +1,16 @@
+export interface JobStepRow {
+    press: string;
+    step: string;
+    item: string;
+    attempt: number;
+    state: string;
+    costCents: number | null;
+    costUnknown: boolean;
+    costIsMost?: boolean;
+    kept: boolean;
+    heldAt?: number;
+    paidAt?: number;
+}
 export interface JobView {
     jobId: string;
     name: string;
@@ -61,17 +74,7 @@ export interface JobView {
         usedIsMost?: boolean;
         fake: boolean;
     }>;
-    steps: Array<{
-        press: string;
-        step: string;
-        item: string;
-        attempt: number;
-        state: string;
-        costCents: number | null;
-        costUnknown: boolean;
-        costIsMost?: boolean;
-        kept: boolean;
-    }>;
+    steps: JobStepRow[];
     notes: Array<{
         code: string;
         item: string;
@@ -91,5 +94,17 @@ export interface JobListRow {
     state: string;
     updatedAt: number;
 }
+export declare function askOfStep(step: Pick<JobStepRow, "step" | "item" | "attempt">): {
+    group: string;
+    askNumber: number;
+} | null;
+export declare function stepLabel(step: Pick<JobStepRow, "step" | "item" | "attempt">): string;
+export declare function calmRetryLine(step: Pick<JobStepRow, "step" | "item">): string;
+export interface RetriedFailure {
+    key: string;
+    failed: JobStepRow;
+    next: JobStepRow;
+}
+export declare function retriedFailures(steps: readonly JobStepRow[]): RetriedFailure[];
 export declare function jobLines(job: JobView, sheetUrl?: string): string[];
 export declare function jobListLines(jobs: readonly JobListRow[], dashboardUrl?: string): string[];

@@ -15,6 +15,7 @@
  * The caller checks every other flag and file first, so no breakdown is bought for a press that cannot be quoted.
  */
 import type { ApiResponse } from "../lib/client.js";
+import { runInCliPollScope } from "../lib/telemetry.js";
 
 /** Copied from `video/engine/closeness/levels.json` (the CLI ships on its own; held equal by video-job.test.ts). */
 export const CLOSENESS_LEVELS = ["mirror", "close", "retold", "same-bones", "same-idea"] as const;
@@ -151,7 +152,9 @@ async function waitFor(id: string, deps: AdLinkDeps, errorLine: (res: ApiRespons
   let told = false;
   try {
     for (;;) {
-      const res = await deps.get(`${BREAKDOWNS_PATH}?id=${encodeURIComponent(id)}`);
+      const res = await runInCliPollScope(() =>
+        deps.get(`${BREAKDOWNS_PATH}?id=${encodeURIComponent(id)}`),
+      );
       if (!res.ok) return { kind: "stop", lines: [errorLine(res), resumeLine(id)] };
       const row = rowOf(res.data);
       if (!row) return { kind: "stop", lines: ["The server's answer on their ad's breakdown did not read.", resumeLine(id)] };

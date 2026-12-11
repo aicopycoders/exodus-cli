@@ -10,6 +10,7 @@ export declare function apiGet<T>(path: string, opts?: {
     skipActiveBrand?: boolean;
     activeBrandOverride?: string;
     ifNoneMatch?: string;
+    poll?: boolean;
 }): Promise<ApiResponse<T>>;
 export declare function apiGetText(path: string, opts?: {
     skipActiveBrand?: boolean;
@@ -26,6 +27,7 @@ export declare function getDashboardUrl(): string;
 export declare function apiGetDashboard<T>(path: string, opts?: {
     timeoutMs?: number;
     activeBrandOverride?: string;
+    poll?: boolean;
 }): Promise<ApiResponse<T>>;
 export declare function apiPostDashboard<T>(path: string, body: unknown, opts?: {
     timeoutMs?: number;

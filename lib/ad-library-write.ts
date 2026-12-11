@@ -1,5 +1,6 @@
 import { apiGet, apiPost } from "./client.js";
 import { formatError } from "./format.js";
+import { runInCliPollScope } from "./telemetry.js";
 
 // Basic swipe — Facebook Ad Library URL → Idea Bank → Genesis. The single
 // source-of-truth flow for writing ads from a pasted competitor ad. It reuses
@@ -85,7 +86,7 @@ export async function captureSwipeAndWrite(
   while (found.size < wantedNorm.size && Date.now() - start < TIMEOUT_MS) {
     await sleep(INTERVAL_MS);
     process.stdout.write(".");
-    for (const row of await listAdLibrary()) {
+    for (const row of await runInCliPollScope(() => listAdLibrary())) {
       if (!row.key || before.has(row.key) || found.has(normalizeUrl(row.sourceRef ?? ""))) continue;
       const ref = row.sourceRef ? normalizeUrl(row.sourceRef) : "";
       if (ref && wantedNorm.has(ref)) found.set(ref, row.key);

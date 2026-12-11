@@ -23,22 +23,22 @@ import { editOf, one, type Parsed } from "./video-job-edit.js";
 import { jobLines, jobListLines, type JobListRow, type JobView } from "./video-job-lines.js";
 import { startOf } from "./video-job-start.js";
 import { SWIPE_USAGE } from "./video-job-swipe.js";
-import { waitForJob } from "./video-job-wait.js";
+import { JOB_WAIT_MAX_MINUTES, waitForJob } from "./video-job-wait.js";
 import type { FlowResult, VideoDeps } from "./video-job-deps.js";
 
 export const JOB_PATH = "/api/v2/video/job";
 
 /** The lines `exodus video --help` shows in its Usage block (video.ts helpText), and `exodus video job --help`. */
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <ref>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <ref>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--one-shot] [--notes "..."] [--quote <id>] [--json]
     The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --lines-file gives a song's own lines (only a song takes them), as:
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
     ]}
 ${SWIPE_USAGE}
-  exodus video job get [<jobId>] [--wait] [--json]
-    Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film. --wait polls every 10 s until the job stops prepping, shooting or editing.
-  exodus video job edit <jobId> --version <n> [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
-    A new version of the sheet. Edit settings mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
+  exodus video job get [<jobId>] [--wait [--timeout <minutes>]] [--json]
+    Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film. --wait polls every 10 s until the job stops prepping, shooting or editing (default timeout 30 minutes).
+  exodus video job edit <jobId> --version <n> [--quality 480p|720p|1080p] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
+    A new version of the sheet. Edit settings and --quality (before Shoot it) mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
   exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
     "Shoot it": a quote, then --quote <id>. --first-take films the first shot alone. A press prints its request id; sent again with --request <id>, it is one press.
   exodus video job cancel <jobId> [--confirm <id>] [--json]
@@ -233,6 +233,9 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
   const json = p.bools.has("json");
   const again = againLine(args);
   if (verb !== "get" && p.bools.has("wait")) return usageResult("--wait goes with get: exodus video job get <jobId> --wait");
+  if (p.flags.has("timeout") && (verb !== "get" || !p.bools.has("wait"))) {
+    return usageResult("--timeout goes with get --wait: exodus video job get <jobId> --wait --timeout <minutes>");
+  }
 
   if (verb === "prep") {
     const name = one(p, "name");
@@ -240,6 +243,13 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
     if (!name || !productId) return usageResult("video job prep needs --name <name> and --product <productId>.");
     const choices = startOf(p, deps.readFile);
     if (typeof choices === "string") return usageResult(choices);
+    const quality = one(p, "quality");
+    if (quality !== undefined) {
+      if (quality !== "480p" && quality !== "720p" && quality !== "1080p") {
+        return usageResult("--quality is one of 480p, 720p, 1080p.");
+      }
+      choices.quality = quality;
+    }
     const press = pressPart(p, newId);
     // COP-611: their ad's link is read into its done breakdown, after every other flag and file was checked.
     if (p.bools.has("make-breakdown") && !p.flags.has("ad-link")) return usageResult("--make-breakdown is for --ad-link <url>.");
@@ -272,7 +282,17 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
   if (verb === "get") {
     if (p.bools.has("wait")) {
       if (!jobId) return usageResult("video job get --wait needs a job id: exodus video job get <jobId> --wait");
-      const waited = await waitForJob(JOB_PATH, jobId, adLinkDeps(deps), jobApiError);
+      const timeoutRaw = one(p, "timeout");
+      let timeoutMinutes: number | undefined;
+      if (timeoutRaw !== undefined) {
+        const trimmed = timeoutRaw.trim();
+        const parsedTimeout = Number(trimmed);
+        if (!/^\d+$/.test(trimmed) || !Number.isSafeInteger(parsedTimeout) || parsedTimeout < 1 || parsedTimeout > JOB_WAIT_MAX_MINUTES) {
+          return usageResult(`--timeout must be a whole number of minutes from 1 to ${JOB_WAIT_MAX_MINUTES}.`);
+        }
+        timeoutMinutes = parsedTimeout;
+      }
+      const waited = await waitForJob(JOB_PATH, jobId, adLinkDeps(deps), jobApiError, timeoutMinutes === undefined ? undefined : { timeoutMinutes });
       if (waited.kind === "done" || waited.kind === "error") return answer(waited.res, json, again, undefined, deps.dashboardUrl);
       const sheetUrl = sheetUrlOf(waited.job ?? undefined, deps.dashboardUrl);
       if (json) {

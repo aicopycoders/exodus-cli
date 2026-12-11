@@ -41,9 +41,9 @@ The strategist has a product and knows nothing about the market.
 
 1. **Load and say back.** Product, outcome sold today, star ingredient, the segment grid if one exists, focus order if agreed. One paragraph.
 2. **Build the query grid.** Outcome × mechanism × ingredient words, 25 to 40 lanes, written to a text file. Show the lanes as a list the user can cut before spending.
-3. **Plan-back.** "Sweep N lanes at 150 results each through Apify, about $X, then score the top 30 advertisers on Atria, a few minutes. Go?"
-4. **Sweep.** `adlib_sweep.py` writes one JSON per lane and `advertisers.md`, ranked by lanes hit and ads seen. Read the aggregate the way the reference describes (mechanism brands, single-angle brands, advertorial fronts, retailers).
-5. **Score.** `competitor_signals.py` on the top 30 advertisers, plus any brand the Amazon door added. Writes the sheet.
+3. **Plan-back and dry-run.** Run `adlib_sweep.py` without `--yes` first (free; prints the exact lane count and plan without spending). Show the member the plan, which keys get billed (`APIFY_API_TOKEN` for the sweep, `ATRIA_API_KEY` for scoring), and the rough cost ceiling (no live quote; provider rates apply, roughly ~$0.15 to $0.25 per 150-result Apify lane plus 4 to 7 Atria API calls per scored brand, or ~6 to 8 with rate-limit retries). Wait for an explicit **yes** before running with `--yes` or running `competitor_signals.py`.
+4. **Sweep (only after yes).** `adlib_sweep.py --yes` writes one JSON per lane and `advertisers.md`, ranked by lanes hit and ads seen. Read the aggregate the way the reference describes (mechanism brands, single-angle brands, advertorial fronts, retailers).
+5. **Score (only after yes on Atria spend).** Confirm the brand count and `ATRIA_API_KEY` usage before calling `competitor_signals.py` on the top 30 advertisers (plus any brand the Amazon door added). Writes the sheet.
 6. **Fill the hand columns** for every FOLLOW: UMP, offer, persona pages, why it matters, what to steal. Two lines each, from the longest-running ads the script printed.
 7. **Hand back** the sheet in think-mode form: top ten as a list, verdicts, one line each. The user cuts. Then the watch list.
 
@@ -54,9 +54,9 @@ Stop rule: 20 to 30 scored brands. More does not change the top ten.
 The list is grouped by UMP and each brand has a note ("spends 2M a month", "mostly gut, but they call out weed smokers", "not sure how well it performs").
 
 1. **Keep the notes verbatim** as the brief. They say what to look for, what to discount, and which segments to keep in mind.
-2. **Score every brand** with the script. No sweep needed yet.
+2. **Confirm Atria spend and score every brand.** Tell the member how many brands will be scored on their `ATRIA_API_KEY` (no live quote; provider rates apply, 4 to 7 Atria API calls per brand, ~6 to 8 with retries) and wait for an explicit **yes** before running `competitor_signals.py`. No Apify sweep needed yet.
 3. **Compare the numbers to the read.** Where the signals disagree with the note ("thought they hit cortisol harder" but the longest-running ads are gut), say so in one line per brand. That is the whole value of this pass.
-4. **Find the blind spots.** Two or three neighbours per UMP group: the same Atria lane, brands named in the comments under the listed brands' ads, the domains behind any advertorial page in the list. Score them.
+4. **Find the blind spots.** Two or three neighbours per UMP group: the same Atria lane, brands named in the comments under the listed brands' ads, the domains behind any advertorial page in the list. **STOP before scoring them:** state how many neighbour brands will be scored on `ATRIA_API_KEY` (no live quote; provider rates apply, 4 to 7 Atria API calls per brand, ~6 to 8 with retries) and wait for an explicit **yes** before running `competitor_signals.py`.
 5. **Segments seen.** Any segment a listed brand calls out (a demographic, a state, an occasion) goes on the running segments-seen list for the `odf` skill.
 6. **Hand back:** the list confirmed and extended, ranked by UMP group, then straight into the rip. Do not rebuild what the user already knows.
 
@@ -65,14 +65,14 @@ The list is grouped by UMP and each brand has a note ("spends 2M a month", "most
 A brand with winners wants new segments and needs to know who already sells to those people.
 
 1. **Take the grid** and the empty cells from the `odf` skill.
-2. **Search per cell, by the facet's self-ID words**, not the outcome word. "On HRT and still wake at 3am" finds different advertisers than "sleep supplement". Two to four lanes per cell.
-3. **Score** whoever appears in two or more of a cell's lanes.
+2. **Search per cell, by the facet's self-ID words**, not the outcome word. "On HRT and still wake at 3am" finds different advertisers than "sleep supplement". Two to four lanes per cell. Run `adlib_sweep.py` without `--yes` first (free dry-run prints the exact lane count and plan), then **STOP**: show the lane count, `APIFY_API_TOKEN` billing, and rough cost ceiling (no live quote; provider rates apply, roughly ~$0.15 to $0.25 per 150-result Apify lane) and wait for an explicit **yes** before running `adlib_sweep.py --yes`.
+3. **Confirm Atria spend and score** whoever appears in two or more of a cell's lanes: state how many brands will be scored on `ATRIA_API_KEY` (no live quote; provider rates apply, 4 to 7 Atria API calls per brand, ~6 to 8 with retries) and wait for an explicit **yes** before running `competitor_signals.py`.
 4. **Write a competitor column** onto the gap ranking: who is in the cell, how strong, on which UMP, and whether the cell is empty because nobody has found it or because someone tried and left (an inactive brand with a long past run is a warning).
 5. **Hand back** to the gaps ranking. This entry does not produce a general sheet.
 
 ## The tools and their quirks
 
-Carry these into every run. They were learned the hard way. Both tools are the member's own paid accounts: get the keys from Atria and Apify, add them to `.env` by hand (`keys pull` leaves lines it does not own alone), and expect the scripts to stop with a clear message when a key is missing.
+Carry these into every run. Both tools are the member's own paid accounts: add `ATRIA_API_KEY` and `APIFY_API_TOKEN` to `.env` by hand (`exodus keys pull` does not sync Atria or Apify keys, and leaves lines it does not own untouched). Never print `.env` or ask for keys in chat; the scripts stop with a clear message when a key is missing.
 
 **Atria** (`https://api.tryatria.com/open/v1`, header `X-API-Key`, key in `.env` as `ATRIA_API_KEY`).
 - Brand search: `/brand-library/search?keyword=` (the parameter is `keyword`, not `q`). Do not take the first result blindly; match the name or report the candidates.
@@ -96,8 +96,14 @@ Carry these into every run. They were learned the hard way. Both tools are the m
 
 Run from the workspace root so `.env` is found. Write outputs into the brand's `inputs/research-raw/competitors/` folder.
 
-```
+```bash
+# 1. Dry-run plan (free — prints the lane count and exits without spending):
 python3 .claude/skills/find-competitors/scripts/adlib_sweep.py --keywords lanes.txt --outdir <brand>/inputs/research-raw/competitors/adlib --limit 150
+
+# 2. Run the Apify sweep (paid on APIFY_API_TOKEN — only after explicit yes to the cost ceiling):
+python3 .claude/skills/find-competitors/scripts/adlib_sweep.py --keywords lanes.txt --outdir <brand>/inputs/research-raw/competitors/adlib --limit 150 --yes
+
+# 3. Score advertisers on Atria (paid on ATRIA_API_KEY — only after explicit yes):
 python3 .claude/skills/find-competitors/scripts/competitor_signals.py --file <brand>/inputs/research-raw/competitors/adlib/advertisers.txt --out <brand>/inputs/research-raw/competitors/competitor-sheet.md --json signals.json
 ```
 
@@ -128,7 +134,7 @@ Thresholds used: <…>. Verdict: FOLLOW 3+ · WATCH 2 · SKIP 0–1.
 
 The sheet lives in the folder. The FOLLOW rows become the watch list: an Ad Library page link per brand (the shape above) saved as a links file the rip can consume, and the brands added to Atria's followed list by hand in the app. When the brand is set up in Exodus, the Scout feed covers the Instagram side.
 
-**Push the watch list into Exodus (the Mining page).** The CLI verb is `npx @aicopycoders/exodus swipe brands`, not `competitors`. Write the FOLLOW rows as a CSV (`name,igHandle,fbPageId,category[,website][,youtubeHandle]`; the Ad Library `view_all_page_id` is the `fbPageId`) and run `npx @aicopycoders/exodus swipe brands bulk-import <file.csv>`: it checks each brand's page on the member's own Scrape Creators key and starts collecting its ads. `swipe brands add "<Name>" --fb <pageId>` adds one brand and starts the same check on it; the CSV route is only for lists. `swipe brands list` shows what is on the page.
+**Push the watch list into Exodus (the Mining page).** Run `npx @aicopycoders/exodus swipe brands` directly (`swipe brands add "<Name>" --fb <pageId>` or `swipe brands bulk-import <file.csv>` with header `name,igHandle,fbPageId,category[,website][,youtubeHandle]`). Both commands do more than a page lookup: they also start background research and initial ad mining on the member's Scrape Creators key. Show the brand count and explain that background research and initial ad mining will bill their Scrape Creators key (a few credits per brand for the page lookup and one mining pass, roughly at most ~$0.05 per brand; no live quote from the CLI; provider rates apply), and wait for an explicit **yes** before pushing. `npx @aicopycoders/exodus swipe brands list` is free.
 
 ## Hand-offs
 

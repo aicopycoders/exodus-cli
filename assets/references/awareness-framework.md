@@ -4,7 +4,7 @@ This is the awareness-level framework for the Genesis writing process. Every bri
 
 **The Critical Rule:** The job is ALWAYS the same — install the mechanism → create desire → bridge to product. The ONLY difference between awareness levels is the starting place. Don't treat them as different jobs. Same job, different entry point.
 
-> **Exodus note on primers.** In this workspace, primers are **foundation fields**, not files. The cold primer is `primerUnawareProblemAware` (unaware + problem-aware winning ads); the warm primer is `primerSolutionProductAware` (solution + product-aware winning ads). Set them with the `exodus-foundation` skill. `--awareness <level>` on a Genesis run selects which primer the bots receive.
+> **Exodus note on primers.** In this workspace, primers live on the Exodus dashboard (not in local files). Build and manage them with the `exodus-primer` skill (which builds the single modular primer from winning ads, supports per-lane steering, and includes the legacy cold/warm `foundation` fallback when a brand has no winning ads). `--awareness <level>` on a Genesis run selects which awareness track the bots receive.
 
 ---
 

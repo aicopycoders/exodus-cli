@@ -35,14 +35,17 @@ know the internals just want their ads — your job is to get them into the righ
   bots directly, or run an Exodus pipeline?"* — rather than guessing, because the two go down
   completely different paths.
 
-## Setup (one time, ~1 minute)
+## Setup (one time)
 
-You need two keys. Get them from the member portal — it walks you through it:
+**Inside an Exodus workspace** (when `exodus-*` skills are present): `.env` is already scaffolded by `exodus init`. Save your keys on the dashboard under **Settings -> API Keys** (`/settings?tab=pipeline-keys`) and sync `GENESIS_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENROUTER_API_KEY` into `.env` with:
 
-- **Portal:** https://genesis.copycoders.ai/portal — your Genesis key (`gen_...`) is already there
-- **Setup Guide:** https://genesis.copycoders.ai/setup — how to get your Anthropic key (`sk-ant-...`)
+```bash
+npx @aicopycoders/exodus keys pull
+```
 
-Then put both keys in a local `.env` file — never paste them into code or chat:
+Check coverage without printing values using `npx @aicopycoders/exodus keys status`. Never print `.env` or ask for keys in chat.
+
+**Standalone folder (no Exodus installed):** get your keys from the member portal (`https://genesis.copycoders.ai/portal`) and Setup Guide (`https://genesis.copycoders.ai/setup`), then copy the example file and paste your keys into `.env` yourself:
 
 ```bash
 cp .env.example .env      # 1. make your private copy
@@ -80,19 +83,13 @@ For the raw `curl` commands below (optional), load the file into your shell firs
 
 ## Updating this skill
 
-Genesis adds features to this skill over time (the version is at the top of this file).
-Updating an existing install needs **no portal login**:
-
-- **Easiest — ask your agent:** *"update the genesis-bots skill."* It downloads the latest
-  bundle and replaces this `SKILL.md` and the helper script in place, leaving your `.env`
-  untouched.
-- **By hand (docs only, one line)** — overwrites just `SKILL.md`, never your `.env`:
+- **Inside an Exodus workspace** (when `exodus-*` skills are present): always update with `npx @aicopycoders/exodus@latest update`. Do not run the standalone `curl` download below, because `exodus update` manages `.claude/skills/genesis-bots/` and overwrites manual edits on the next refresh.
+- **Standalone install (no Exodus):** update `SKILL.md` (leaving `.env` untouched) with:
   ```bash
   curl -fsSL https://genesis.copycoders.ai/downloads/genesis-bots-SKILL.md \
     -o .claude/skills/genesis-bots/SKILL.md
   ```
-  For a full update including the helper script, re-download
-  `https://genesis.copycoders.ai/downloads/genesis-bots-skill.zip` instead.
+  For a full standalone update including the helper script, re-download `https://genesis.copycoders.ai/downloads/genesis-bots-skill.zip`.
 
 Either way, **start a new session** afterward (skills load only at session start; `/clear` works).
 
@@ -110,12 +107,15 @@ curl -s -H "Authorization: Bearer $GENESIS_API_KEY" \
 Filter by category: append `?category=Copywriting`. Each entry's `id` is the slug you pass as
 `model`; `_genesis` holds `{name, description, category, provider, model}`.
 
-## Call a bot (streaming helper)
+## Call a bot (confirm cost first, then stream)
 
-The bundled helper streams the response, accumulates it, and writes it to a file. Use the Node
-helper (`genesis-stream.mjs`) — Claude Code always has Node, and it needs nothing installed. It
-lives inside this skill folder — call it with its full path from your project root (the relative
-`scripts/...` form only works if you've `cd`'d into the skill folder first):
+**Always confirm cost before calling any bot or bot chain.** Every call through `genesis-stream.mjs` (or `/chat/completions`) bills the member's `ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`. Before running a single call or multi-bot chain:
+
+1. Name the bot slug(s), model override (if any), and which provider key it bills.
+2. State the rough cost ceiling (no live quote; provider rates apply, roughly at most ~$0.25 to $0.50 per bot call; multiply by the number of steps in a chain, and Opus overrides can run up to ~$1.00 per long call).
+3. Wait for an explicit **yes** before running.
+
+Only after yes, run the bundled helper (Node — works everywhere, no Python needed; `genesis-stream.py` is bundled as a fallback). Call it with its full path from your project root:
 
 ```bash
 # 1. write the prompt

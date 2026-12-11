@@ -1,6 +1,6 @@
 ---
 name: exodus-browse
-description: View past Exodus pipeline runs and pull outputs from previous sessions. This skill should not just dump the run table back at the user — it should filter, name the most relevant entry, and offer the next move (open the doc, re-run with a sharper brief, rerun with tweaks). Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("exodus, what did we run today", "show me my exodus runs", "did the exodus genesis run from earlier finish"), named this skill or /exodus-browse, ran an `npx exodus` command, or the `exodus` hub skill routed here. Never claim generic history questions ("what did we run today", "show me past runs") — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them.
+description: View past Exodus pipeline runs and pull outputs from previous sessions. This skill should not just dump the run table back at the user — it should filter, name the most relevant entry, and offer the next move (open the doc, re-run with a sharper brief, rerun with tweaks). Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("exodus, what did we run today", "show me my exodus runs", "did the exodus genesis run from earlier finish"), named this skill or /exodus-browse, ran an `npx @aicopycoders/exodus` command, or the `exodus` hub skill routed here. Never claim generic history questions ("what did we run today", "show me past runs") — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them.
 ---
 
 ```operator-guide
@@ -73,7 +73,7 @@ Use `status` directly with the run ID — it's faster than re-listing:
 npx @aicopycoders/exodus status --id <runId> --type genesis
 ```
 
-`--type` is required and pipeline-specific. Get it wrong and you get a 400. For standalone Genesis runs, use `--type genesis`. Creative-suite runs (native / copy-derived / ref-match / meme) use `--type creative`; Template runs use `--type template`.
+`--type` is required and pipeline-specific. Get it wrong and you get a 400. For standalone Genesis runs, use `--type genesis`. Creative-suite runs (native / copy-derived / ref-match) use `--type creative`; Template runs use `--type template`. Meme runs render on the Image Rig as workflow runs, so poll them with `npx @aicopycoders/exodus workflow status --id <runId>` (not `status --type creative`).
 
 ## Reading a Run's Doc
 
@@ -89,8 +89,9 @@ Falls back to the Drive MCP only if `read-doc` exits with code 2 (`unavailable`)
 
 | Type | Used For |
 |------|----------|
-| `genesis` | Standalone Genesis runs |
-| `creative` | Creative-suite runs — native, copy-derived, ref-match, and meme |
-| `template` | Template (ad-type format) runs |
+| `genesis` | Standalone Genesis runs (`exodus status --id <runId> --type genesis`) |
+| `creative` | Creative-suite runs: native, copy-derived, ref-match (`exodus status --id <runId> --type creative`) |
+| `template` | Template (ad-type format) runs (`exodus status --id <runId> --type template` or `exodus template status --id <runId>`) |
+| `meme` | Meme batches run as workflow runs; poll with `exodus workflow status --id <runId>` |
 
 All of them also render live in the creative-suite library / dashboard if you'd rather watch there.

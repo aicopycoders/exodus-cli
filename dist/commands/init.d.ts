@@ -3,6 +3,9 @@ export interface InitResult {
     existing: boolean;
     envCreated: boolean;
     skills: string[];
+    prunedSkills: string[];
+    skippedLinkedSkills: string[];
+    retiredNotMoved: string[];
     docs: string[];
     standardsCreated: boolean;
 }

@@ -96,7 +96,7 @@ The dashboard map is Plan → Map. The CLI is the edit surface and the JSON cont
 npx @aicopycoders/exodus brand current                       # right brand first
 npx @aicopycoders/exodus segment export --out segments.json   # pull the current map (empty is fine)
 # edit segments.json
-npx @aicopycoders/exodus segment import segments.json          # dry-runs, prints changes
+npx @aicopycoders/exodus segment import segments.json          # previews, then applies unless it would delete or archive
 npx @aicopycoders/exodus segment import segments.json --yes    # only if it would delete or archive
 npx @aicopycoders/exodus segment show                          # verify
 npx @aicopycoders/exodus segment personas --json               # saved personas
@@ -108,7 +108,31 @@ Rules of the contract, learned the hard way:
 - The dashboard keeps exactly five demographic rows: Buyer, Gender, Age, Race / Ethnicity, Identity. Extra rows are dropped silently. Fold life stage into Age values, occupation into Identity, medical into the State facet family.
 - Facet families in Exodus are Belief, Identity, State, Value, Occasion. Send the Identity axis to both the Identity demo row and the Identity facet family.
 - There is no ingredient-story slot. Mechanisms stay in the folder grid.
-- The persona object shape is not documented in `segment --help` and exports empty on a fresh map. Before the first persona push, export, look for an existing persona object, and if there is none, write one persona with `name`, the coordinate slugs (`outcome`, `sub`, `demos`, `facets`), and a `notes` field holding the self-ID line and first transplant, then let the dry-run tell you what the server accepts. Log the shape in tool feedback once known.
+- Each entry in the top-level `personas` array uses this exact JSON shape (from the segment import/export contract):
+  ```json
+  {
+    "name": "3AM Waking Nurse",
+    "type": "Persona",
+    "description": "One-second self-ID line, symptoms, failed tries, and first transplant notes",
+    "code": "P1",
+    "coordinates": {
+      "outcomes": [{ "outcomeSlug": "sleep", "subSlug": "3am" }],
+      "demoValues": [
+        { "groupName": "Gender", "valueSlug": "female" },
+        { "groupName": "Identity", "valueSlug": "nurse" }
+      ],
+      "facetValues": [
+        { "groupName": "State", "valueSlug": "night-shift" }
+      ]
+    },
+    "hookDrafts": {
+      "problem-aware": "Why your 3AM wakeup starts three hours after dinner"
+    },
+    "sortOrder": 0,
+    "archived": false
+  }
+  ```
+  `type` is `"Persona"` or `"Cross segment"`; `subSlug` is optional; `hookDrafts` is a map from awareness level to draft hook text. `npx @aicopycoders/exodus segment import segments.json` previews the change on the server and then applies it at once, unless something would be deleted or archived (then it stops and needs `--yes`). It is not a dry-run on its own: read the preview it prints and check every slug resolved.
 
 ## Grid template (folder copy)
 

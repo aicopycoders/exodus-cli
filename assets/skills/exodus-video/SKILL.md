@@ -1,6 +1,6 @@
 ---
 name: exodus-video
-description: Swipe a competitor's ad into a video or make a video ad in Exodus with `exodus video job` and `exodus video products`. Load this skill first whenever the user wants to swipe, copy, or remake an ad given as a link (Meta Ad Library, TikTok, Instagram, YouTube), an Ad Library id, or a video file, including bare asks like "swipe this ad <link> for my brand", with or without the word "exodus". Also handles checking, waiting on, editing, shooting, redoing, recutting, or cancelling an Exodus video job, and format or song starts (`--format`). Not for pasted ad copy or static image swipes (`swipe`), UGC talking-head scripts with no video (`ugc-ads`), the local UGC kit sheet (`ugc-preproduction`), or animated timeline ads (`timeline-ad-factory`).
+description: Swipe a competitor's ad into a video or make a video ad in Exodus with `exodus video job` and `exodus video products`. Load this skill first whenever the user wants to swipe, copy, or remake an ad given as a link (Meta Ad Library, TikTok, Instagram, YouTube), an Ad Library id, or a video file, including bare asks like "swipe this ad <link> for my brand", with or without the word "exodus". Also handles checking, waiting on, editing, shooting, redoing, recutting, or cancelling an Exodus video job, and format or song starts (`--format`). Not for pasted ad copy or static image swipes (`swipe`), UGC talking-head scripts with no video (`ugc-ads`), or animated timeline ads (`timeline-ad-factory`).
 ---
 
 # Exodus video: swipe an ad or run a video job
@@ -66,6 +66,22 @@ npx @aicopycoders/exodus video job recut <jobId> [--quote <id>] [--request <id>]
 # Cancel (two-step confirm): deletes work, versions, pictures, and any finished film for good.
 npx @aicopycoders/exodus video job cancel <jobId> [--confirm <id>] [--json]
 ```
+
+### Quick actions on an existing job
+
+When a member returns to a job already in progress or finished, jump straight to the matching command:
+
+| What the member wants | Command | Paid? |
+|---|---|---|
+| List jobs or read a sheet | `exodus video job get [<jobId>] [--wait]` | Free |
+| Edit captions, music, speed, pauses, ending, notes, face, voice, or script | `exodus video job edit <jobId> --version <n> ...` | Free |
+| Update the plan after a script or voice edit (or engine bump) | `exodus video job redo <jobId> --plan` | Quote first, ask yes |
+| Film shot 1 only (first-take test) or shoot the whole film | `exodus video job shoot <jobId> --version <n> [--first-take]` | Quote first, ask yes |
+| Redo one or more bad shots, or a failed prep step | `exodus video job redo <jobId> --shots <id,id>` or `--step <step>` | Quote first, ask yes |
+| Cut the film without a missing shot | `exodus video job redo <jobId> --cut-without` | Quote first, ask yes |
+| Recover a lost receipt when `get` shows `check-bill` | `exodus video job redo <jobId> --check-again` | Free |
+| Recut kept takes after changing captions, music, speed, pauses, or ending | `exodus video job recut <jobId>` | Quote first, ask yes |
+| Cancel and delete the job | `exodus video job cancel <jobId>` | Free (two-step confirm) |
 
 ## Swipe recipe
 
@@ -145,6 +161,17 @@ Always pass `--version <n>` from the latest `get`.
 | Member notes (any job) | `--notes "..."` or `--clear-notes` | Marks a song's plan out of date; on other jobs, marks nothing |
 | Script or voice (`v1` to `v6`) | `--script-file <script.json>`, `--voice <castId>=<voiceId>` | Yes: run `redo <jobId> --plan` first |
 
+#### CLI vs web sheet (`/make/<jobId>`)
+
+Some sheet edits only exist in the browser. Tell the member directly when an edit needs `/make/<jobId>` instead of hunting for a CLI flag that does not exist:
+
+| Edit | Where it happens |
+|---|---|
+| Captions, music, speed, pauses, ending, notes | CLI (`exodus video job edit`) or web sheet |
+| Pick a drawn face (`--face`), pick voice (`--voice`), edit script (`--script-file`) | CLI (`exodus video job edit`) or web sheet |
+| Swap a place, upload a custom face or place photo, draw more faces | Web sheet (`/make/<jobId>`) only |
+| Pick preset actor or style cards when starting a swipe | Dashboard set-up (`/make/pick`) only |
+
 When `get` prints `The plan is out of date: update it before Shoot it.`, run `npx @aicopycoders/exodus video job redo <jobId> --plan` (quote first, show the price, wait for yes, then run `To press it:` and wait with `get <jobId> --wait`).
 
 `--script-file <script.json>` format (keep the `lineId` and `speaker` from `get`):
@@ -181,7 +208,7 @@ Never duplicate a choice in both a flag and `--swipe-file` (the CLI refuses dupl
 2. **Full file with no swipe flags (required for a `"segment"` audience):** omit `--audience`, `--mechanism`, and `--closeness` flags and include `"audience": {"kind": "segment"|"persona", "words": "..."}`, `"mechanism": "..."`, `"closeness": {"levelId": "mirror"|"close"|"retold"|"same-bones"|"same-idea"}` (always an object, never a bare string or number), plus any optional `actor`, `style`, `authority`.
 
 - `authority.level` is `"says-it"`, `"wears-it"`, or `"is-there"`.
-- Preset actor types and sub-styles are not listed in the CLI. Use `{"pick": "person", "words": "..."}` and `{"pick": "real-video"}`, or leave them out so they match their ad. To use a preset, the member starts the swipe on the dashboard, where the set-up offers them once COP-700 is live.
+- Preset actor types and sub-styles are not listed in the CLI. Use `{"pick": "person", "words": "..."}` and `{"pick": "real-video"}`, or leave them out so they match their ad. To use a preset, start the swipe on the dashboard at `/make/pick`.
 
 ## Cancel, redo, and recut
 

@@ -27,6 +27,12 @@ interface State {
    * doctor check still reports green. Written by scaffoldInit, never by hand.
    */
   scaffoldVersion?: string;
+  /**
+   * Names of skill folders under `.claude/skills/` that Exodus itself wrote
+   * during the last `init` / `update`. Used to prune skills Exodus later
+   * deletes or merges without ever touching skills the member created.
+   */
+  managedSkills?: string[];
 }
 
 /**
@@ -53,7 +59,9 @@ function readState(root?: string): State {
   const p = statePath(root);
   if (!fs.existsSync(p)) return {};
   try {
-    return JSON.parse(fs.readFileSync(p, "utf-8")) as State;
+    const parsed: unknown = JSON.parse(fs.readFileSync(p, "utf-8"));
+    // A hand-edited `null`, list or number is read as empty, never crashes a command.
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as State) : {};
   } catch {
     return {};
   }
@@ -100,5 +108,17 @@ export function setScaffoldVersion(version: string, root?: string): void {
   // activeBrand/layoutVersion here and a re-init must not drop them.
   const s = readState(root);
   s.scaffoldVersion = version;
+  writeState(s, root);
+}
+
+export function getManagedSkills(root?: string): string[] | null {
+  const raw = readState(root).managedSkills;
+  if (!Array.isArray(raw)) return null;
+  return raw.filter((entry): entry is string => typeof entry === "string" && entry.length > 0);
+}
+
+export function setManagedSkills(skills: string[], root?: string): void {
+  const s = readState(root);
+  s.managedSkills = [...new Set(skills)].sort();
   writeState(s, root);
 }

@@ -1,127 +1,119 @@
 ---
 name: exodus-brand
-description: List, switch, inspect, or troubleshoot the brand workspaces the Exodus CLI has access to — "brands" here means the Exodus dashboard's brand workspaces, nothing else. Admins use a single API key with a local active-brand pointer; switching is one `npx @aicopycoders/exodus brand use <slug>` call, no .env editing. **This is the only way to verify which brands the CLI sees — `whoami` only shows the active brand, NOT the list.** Pick the right subcommand from intent — don't ask the user "list, switch, or inspect?". Only invoke when the user has explicitly invoked Exodus — they said "exodus" in the request ("exodus brand list", "switch my exodus brand", "which exodus brand am I on"), named this skill or /exodus-brand, ran an `npx exodus` command, referenced the Exodus CLI or dashboard ("the CLI doesn't see my new brand", "I just created a brand on the dashboard"), or the exodus hub skill routed here. Never claim generic brand questions ("what's our brand strategy", "update the brand colors") — in shared folders those may belong to the user's other tools.
+description: Manage the active Exodus brand and its assets: list, create, switch, clear, or delete brands, set business-type tags, upload founder/product/reference photos, manage the B-roll kit, and manage pronunciation dictionary entries for video voiceovers. Invoke when the user says "exodus" with a brand or brand-asset request ("switch brand", "exodus brand list", "create brand", "delete brand", "upload product photo", "add b-roll to Exodus", "fix how Exodus pronounces <word>", "set business type"), names this skill or `/exodus-brand`, runs `npx @aicopycoders/exodus brand`, or when the `exodus` hub routes here. Never claim generic brand strategy or design requests without Exodus context.
 ---
 
 ```operator-guide
-Subcommands:
-  list             Show all brands available to your key
-  use <slug>       Set the active brand for this CLI
-  current          Print the active brand
-  inspect <slug>   Show the brand's full config (foundation, primer, account)
-  clear            Stop overriding — fall back to the key's default brand
-Returns:
-  Plain text summary (no JSON). The starred row is the active brand.
+All commands are free (no AI provider spend). Confirm before destructive `brand delete`, `broll remove`, or `dictionary remove`.
+
+Brand switching and lifecycle:
+  npx @aicopycoders/exodus brand list
+  npx @aicopycoders/exodus brand current
+  npx @aicopycoders/exodus brand use <slug>
+  npx @aicopycoders/exodus brand clear
+  npx @aicopycoders/exodus brand create "<name>"
+  npx @aicopycoders/exodus brand delete <slug>
+
+Business-type tags (used for B-roll selection):
+  npx @aicopycoders/exodus brand show
+  npx @aicopycoders/exodus brand set --sells <product|service|app|expertise|finance|other> --promise <body|money|neither>
+
+Brand identity images (PNG/JPG/WebP, max 15 MB each):
+  npx @aicopycoders/exodus brand images list
+  npx @aicopycoders/exodus brand images add <files...> --kind founder|product|reference
+
+B-roll kit (MP4/MOV/WebM max 200 MB, PNG/JPG/WebP max 15 MB):
+  npx @aicopycoders/exodus brand broll list
+  npx @aicopycoders/exodus brand broll add <file> --kind <screen|result|testimonial|crew|product|legal> --what "<what it shows>" [--permission]
+  npx @aicopycoders/exodus brand broll remove <id>
+
+Pronunciation dictionary (for video voiceovers; script/captions keep written spelling):
+  npx @aicopycoders/exodus brand dictionary list [--json]
+  npx @aicopycoders/exodus brand dictionary add "<word>" --say "<how it is said>"
+  npx @aicopycoders/exodus brand dictionary remove "<word>"
 ```
 
-# Brand — Move the CLI Between Brands
+# Brand: Switch Brands and Manage Brand Assets
 
-## Strategic Context
+One API key covers every brand the member owns. Any member can create and own unlimited brands via `exodus brand create "<name>"` (not admin-only); brand names are scoped per user. The only single-brand case is a brand someone else invited the member into.
 
-One API key, many brands. **Any user can create and own unlimited brands** — via `npx @aicopycoders/exodus brand create "<name>"` or the dashboard. This is NOT admin-only, and brand names are scoped per user (two different users can each have an "Evergreen Fitness"). The key works for every brand the user OWNS (admin keys see everything); the CLI attaches `X-Active-Brand: <slug>` on every request. The ONLY "pinned to one brand" case is a brand someone ELSE invited the user into: they don't own it, so the header is ignored for it and it's the single brand their key sees. Never tell a user they can't create brands or are "locked to one brand" because their key shows `role: member` — a member who owns brands sees and creates as many as they want.
+The active brand resolves **folder > pointer > key default**: running from inside a brand's subfolder (marked by `.exodus-brand.json`) targets that brand automatically and overrides the `activeBrand` pointer in `.exodus/state.json`. The CLI's active brand and the dashboard's top-right switcher are independent.
 
-The active brand resolves **folder > pointer > key default**: on a multi-brand install each brand has a subfolder (marked by `.exodus-brand.json`), and running from inside one targets that brand automatically — it wins over the `{ activeBrand: "<slug>" }` pointer in `.exodus/state.json` that `brand use` writes. `brand current` tells you which one applied.
+## Pick the subcommand from intent
 
-The dashboard's brand-switcher in the top-right is independent — your CLI active brand and your dashboard active brand can differ. That's a feature: read reports on Brand A while the CLI generates ads for Brand B.
-
-## Read the Intent, Pick the Subcommand
-
-Don't surface a "list, switch, or inspect?" menu to the user — figure it out from what they said:
-
-| User says... | Run |
+| User says... | Command |
 |---|---|
-| "What brand am I on?" / "Which brand right now?" | `current` (then `inspect` if they want detail) |
-| "List my brands" / "What brands do I have?" | `list` |
-| "Create a new brand" / "Add a brand called X" / "Set up brand Y" | `create "<name>"` (no admin needed; switches you in) |
-| "Switch to dlc" / "Change to brand X" | `use <slug>` |
-| "Show me the foundation for brand X" / "What's brand Y configured with?" | `inspect <slug>` |
-| "What kind of business is this brand?" / "Change the business type" / "It sells an app, not a product" | `show`, then `set --sells ... --promise ...` |
-| "The new brand isn't showing up" | `list` first — if visible, suggest `use`; if not, the dashboard create didn't propagate |
+| "Which brand am I on?" | `brand current` |
+| "List my brands" / "The new brand isn't showing up" | `brand list` |
+| "Create a brand called X" | `brand create "<name>"` |
+| "Switch to brand X" | `brand use <slug>` |
+| "Delete brand X" | Confirm explicitly first, then `brand delete <slug>` |
+| "Check business type" / "It sells an app" | `brand show`, then `brand set --sells ... --promise ...` |
+| "Upload founder / product / reference photos" | `brand images add <files...> --kind founder|product|reference` |
+| "Add or list B-roll clips" | `brand broll list` / `brand broll add <file> --kind ... --what "..." [--permission]` |
+| "Fix how Exodus pronounces <word>" | `brand dictionary add "<word>" --say "<pronunciation>"` |
 
-## Common Commands
+To check primer or foundation readiness for the active brand, run `npx @aicopycoders/exodus primer status` (via `exodus-primer`).
 
-### List brands
+## Brand lifecycle
 
 ```bash
 npx @aicopycoders/exodus brand list
-```
-
-Shows role, the active brand (marked `★`), and the full accessible list. Flags it if the local active brand points at something you no longer have access to.
-
-### Create a new brand
-
-```bash
-npx @aicopycoders/exodus brand create "Evergreen Fitness"
-```
-
-Creates a brand the user owns (any user can — no admin role required), then switches the CLI into it and, on multi-brand installs, sets up its subfolder. Brand names are scoped per user, so this succeeds even if another account already has a brand by that name (the slug is auto-disambiguated under the hood). Tell the user the next step is the primer (`exodus, set up my brand primer`). If the dashboard ever reports a name conflict for a brand the user is *sure* they've never made, that's a separate bug — not a sign the name is taken for them.
-
-### Switch the active brand
-
-```bash
-npx @aicopycoders/exodus brand use new-brand-slug
-```
-
-Validates the slug, writes it to local state, and (multi-brand installs) creates the brand's subfolder + pulls its `state/brand-profile.md` if missing. Every subsequent CLI call (genesis, creative, template, foundation, etc.) targets the new brand — unless you run from inside a different brand's subfolder, which wins.
-
-### Print the active brand
-
-```bash
 npx @aicopycoders/exodus brand current
+npx @aicopycoders/exodus brand create "Evergreen Fitness"
+npx @aicopycoders/exodus brand use evergreen-fitness
+npx @aicopycoders/exodus brand clear
 ```
 
-Cheap pre-flight check before kicking off a long pipeline.
+- `brand create` creates the brand, switches into it, and creates its subfolder on multi-brand installs. Tell the member the next step is setting up the primer (`exodus-primer`).
+- `brand use <slug>` validates the slug, writes `.exodus/state.json`, and creates the brand subfolder + refreshes `state/brand-profile.md` if missing.
+- `brand delete <slug>` deletes a brand the member owns (and asks whether to remove the local folder). Always confirm with the member before running `brand delete`.
+- To sync folders for every owned brand at once after creating brands on the dashboard, run `npx @aicopycoders/exodus@latest update`.
 
-### Inspect a brand's config
-
-```bash
-npx @aicopycoders/exodus brand inspect <slug>
-```
-
-Surfaces foundation completeness, primer status, connected ad account, and writing-mode defaults. Use this when the user asks "is brand X ready to run?" — don't guess.
-
-### Business type (the two tags B-roll follows)
+## Business-type tags
 
 ```bash
 npx @aicopycoders/exodus brand show
 npx @aicopycoders/exodus brand set --sells product --promise body
 ```
 
-Every brand has two tags: what it sells (`product`, `service`, `app`, `expertise`, `finance`, `other`) and what its ads promise (`body`, `money`, `neither`). The video uses them to pick its extra shots (B-roll). `show` prints both in plain words and who set them; when AI picked them with little to go on, it asks you to check. `set` takes either flag alone once both are set; a brand with no tags yet needs both. The same two dropdowns are on the dashboard's Brand info page.
+Tags guide B-roll selection (`--sells`: `product`, `service`, `app`, `expertise`, `finance`, `other`; `--promise`: `body`, `money`, `neither`). Pass both on a brand with no tags yet; either flag works alone once both are set.
 
-### Clear the override
-
-```bash
-npx @aicopycoders/exodus brand clear
-```
-
-Falls back to the brand the API key was originally minted for.
-
-## Anticipate the Next Move
-
-Brand operations are almost never the goal. Read what's next and offer it:
-
-- After `use <slug>` — "Want me to confirm foundation completeness with `inspect`, or jump straight to a Genesis run?"
-- After `list` shows a new brand — "Switching to it now and walking through `exodus-foundation` if you want."
-- After `inspect` reveals missing primers — "Foundation isn't ready. Want me to walk through it from a source doc?"
-- After `current` — "Ready to run `exodus-genesis` on this brand?"
-
-## After Creating a New Brand on the Dashboard
+## Brand identity images
 
 ```bash
-# 1. Confirm the new brand is visible
-npx @aicopycoders/exodus brand list
-
-# 2. Switch into it (creates its subfolder + pulls its profile on multi-brand installs)
-npx @aicopycoders/exodus brand use my-new-brand
-
-# 3. Walk through foundation
-npx @aicopycoders/exodus foundation
+npx @aicopycoders/exodus brand images list
+npx @aicopycoders/exodus brand images add ./photos/bottle.png --kind product
+npx @aicopycoders/exodus brand images add ./photos/founder1.jpg ./photos/founder2.jpg --kind founder
 ```
 
-`npx @aicopycoders/exodus@latest init` does the folder syncing in bulk — it creates a subfolder for EVERY brand the user owns and refreshes all their profiles, and prints the brand summary at the end. Either path works; `brand use` is the targeted one.
+Accepts PNG, JPEG, or WebP up to 15 MB per file. `--kind` must be `founder`, `product`, or `reference`.
 
-## Not the Right Skill For
+## B-roll kit
 
-- Creating, editing, or deleting brands themselves — those happen on the dashboard at Settings → Brands.
-- Editing a brand's foundation content — use the `exodus-foundation` skill.
+```bash
+npx @aicopycoders/exodus brand broll list
+npx @aicopycoders/exodus brand broll add ./clips/unboxing.mp4 --kind product --what "hands opening bottle on kitchen counter"
+npx @aicopycoders/exodus brand broll add ./clips/review.mp4 --kind testimonial --what "customer holding bottle smiling" --permission
+npx @aicopycoders/exodus brand broll remove <id>
+```
+
+- Accepts MP4/MOV/WebM up to 200 MB and PNG/JPG/WebP up to 15 MB.
+- `--kind` is one of: `screen` (app or site screen recording), `result` (client result), `testimonial`, `crew` (crew or job-site footage), `product` (in hand or in use), `legal`.
+- Put `--permission` **after** `<file>`. It confirms permission to show the person and is required for `result` and `testimonial`.
+- Confirm with the member before running `brand broll remove <id>`.
+
+## Pronunciation dictionary
+
+```bash
+npx @aicopycoders/exodus brand dictionary list [--json]
+npx @aicopycoders/exodus brand dictionary add "Veravix" --say "veh-rah-vix"
+npx @aicopycoders/exodus brand dictionary remove "Veravix"
+```
+
+Teaches talking-take voiceovers how to say brand or ingredient names (spell out numbers as words, for example `"P Q seven"`). Script and captions keep the original spelling. Re-adding an existing word updates it. Confirm before running `dictionary remove`.
+
+## Not the right skill for
+
+- Building, inspecting, or steering primers and headline banks: use `exodus-primer`.
+- Syncing API keys or diagnosing CLI auth errors: run `npx @aicopycoders/exodus keys status` / `npx @aicopycoders/exodus keys pull` or `npx @aicopycoders/exodus doctor` (all free; never print `.env`).

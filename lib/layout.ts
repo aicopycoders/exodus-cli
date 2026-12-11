@@ -94,6 +94,7 @@ interface StateFile {
   activeBrand?: string;
   layoutVersion?: number;
   scaffoldVersion?: string;
+  managedSkills?: string[];
 }
 
 function readStateFile(root: string): StateFile {

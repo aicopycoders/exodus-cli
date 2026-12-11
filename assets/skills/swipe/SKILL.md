@@ -31,7 +31,9 @@ The swipe takes that `id:` as it is (section 4: `exodus swipe text <id>`). If it
 
 - Pasted text is used as is: the spoken script goes in `--transcript @swipes/<slug>/source.md`, written copy in `--body @…`, a headline in `--headline "…"`. Add `--brand-name "<their brand>"` when you know it.
 - An image ad: its picture file goes in `--image <file>` (PNG, JPEG or WebP, up to 15 MB), with its words beside it when you have them. That's what `exodus swipe image` remakes.
-- A Meta Ad Library link to a Top ads ad goes straight in: `--top-ad "<link>"`. Any other link goes through the transcript path: pull the video, transcribe, clean obvious errors, show the transcript once so they can catch a misheard brand name, then paste it as above.
+- A Meta Ad Library link to a Top ads ad goes straight in: `--top-ad "<link>"`.
+- To save a Top ad or pasted ad into the brand's swipe library first (free, returns a reusable `swipeAdId`), run `npx @aicopycoders/exodus swipe add <ad>` (for example `--top-ad <id>` or `--body @swipes/<slug>/source.md --brand-name "<their brand>"`).
+- Any other video link: if the member wants a video ad, hand off to `exodus-video` (`npx @aicopycoders/exodus video job prep --ad-link "<url>"`). If they want a copy-only swipe from a video link that is not in Top ads, ask them to paste the transcript (this skill has no local video downloader or transcriber).
 
 No ad in mind yet? Top ads (the weekly chart of top brands' ads) is a place to find one: `npx @aicopycoders/exodus top-ads search "<words>"`, then `npx @aicopycoders/exodus top-ads show <id>` to read it. Swipe it with `--top-ad <id>` (its words, its picture, or both, section 4); to make a video of it instead, load `exodus-video` (`npx @aicopycoders/exodus video job prep --ad-link "<its Meta Ad Library link>"`). See the `exodus-top-ads` skill.
 
@@ -53,7 +55,7 @@ Say it like this, all five at once, then stop and wait:
 
 Where the lists come from (read, don't invent): personas from `npx @aicopycoders/exodus segment personas`, only the ones without "[archived]" (the swipe takes a saved persona by its name, and an archived one is refused); mechanisms from the brand primer (`npx @aicopycoders/exodus primer show`, the MECHANISM section) and from the brand folder. The swipe writes from the brand primer on the server; if the brand has no primer, say so once: the swipe either waits for one or runs with brand info off, which only swaps in the brand's name.
 
-Default when they say "just do it": L1, one copy, the words, the piece the dashboard would pick, no persona, no mechanism (the swipe takes the primer's).
+If they say "just do it", do **not** run without confirmation: propose the default spec (L1, 1 copy, the words, the piece the dashboard opens on, primer defaults) along with the cost ceiling (section 4) and wait for an explicit **yes** before running.
 
 ## 3. What the swipe is given
 
@@ -64,11 +66,19 @@ Nothing to build by hand: the server reads the brand primer, the same as the das
 - Question 4: `--mechanism "<the mechanism>"` (or `@file`).
 - Question 5: `--direction "<their words, verbatim>"` steers the words; on a whole ad, `--image-direction "<…>"` steers the picture (on `swipe image` alone, `--direction` steers the picture). How aware the buyer is: `--awareness unaware|problem-aware|solution-aware|product-aware|most-aware` (left out: the same as their ad). "Don't use my brand info, just swap the name": `--no-brand-info`. The picture's shape: `--aspect 1:1|9:16`.
 
-## 4. Run the swipe
+## 4. Confirm cost, then run the swipe
 
-One command, on the ad from section 1 (its `id`, or `--top-ad …`, or the paste and picture flags). Say once that it runs on their own keys, as on the dashboard (the words: their OpenRouter and Genesis keys; the picture: their Kie and OpenRouter keys).
+**Always show the price ceiling and wait for an explicit yes before running** `swipe text`, `swipe image`, or `swipe whole` (`swipe add` and `swipe result` are free). Tell the member:
+
+1. Exact scope: `text`, `image`, or `whole`, levels and copy/image count, persona/mechanism/direction.
+2. Which keys it bills: OpenRouter and Genesis keys for `text`; Kie.ai and OpenRouter keys for `image`; all three for `whole`.
+3. Cost ceiling: `at most ~$0.25` per text swipe, `at most ~$0.15` per rendered image plus `~$0.15` vision description (note that the CLI does not return a live server quote for swipes, so provider rates apply).
+
+Wait for an explicit **yes**. Only after yes, run one command on the ad from section 1 (`<id>`, `--top-ad`, or the paste/picture flags):
 
 ```bash
+# Optional: save to swipe library first (free, prints swipeAdId)
+npx @aicopycoders/exodus swipe add --top-ad <top ad id or link>
 # The words
 npx @aicopycoders/exodus swipe text <id> --levels "L1=1,L2=1" --persona "Night-Shift Nina" --direction "No discount talk."
 # The picture, remade for the brand
@@ -77,14 +87,14 @@ npx @aicopycoders/exodus swipe image --top-ad <top ad id or link> --levels "L1=1
 npx @aicopycoders/exodus swipe whole --image swipes/<slug>/ad.png --headline "<their headline>" --levels "L1=1"
 ```
 
-It waits for the swipe and prints each one, labelled by piece and level, with the run's dashboard page. A text swipe takes a minute or two, a picture a few minutes; run it in the background and wait for it rather than starting it twice. If it stops waiting before the swipe is done, it prints the run id: `npx @aicopycoders/exodus swipe result <runId>` reads it later. Never run the same swipe again to "retry" a wait: a new command is a new paid run.
+Run it in the background and wait for it to finish rather than starting it twice (never estimate how many minutes it will take). If the wait ends before the swipe finishes, it prints the run id: `npx @aicopycoders/exodus swipe result <runId>` reads it later (free). Never run the same swipe again to "retry" a wait: a new command is a new paid run.
 
 If it refuses (a missing key, no primer, an ad with no words for the piece asked), say what it said, in its words, and offer the fix it names. Don't route around it.
 
 ## 5. Read what came back
 
 - Show each swipe in full, under its level. Identical lines at a headline or hook level are normal: a short piece often has one natural swap for a brand.
-- A swipe that came back marked as partly failed says how many didn't come out; offer to run just those again.
+- A swipe that came back marked as partly failed says how many didn't come out; offer to run just those again, confirming the re-run cost ceiling (no live quote; provider rates apply) and waiting for **yes** first.
 - The picture comes back as links on the run's dashboard page; give the member the run's page, not the file links.
 
 ## 6. Output

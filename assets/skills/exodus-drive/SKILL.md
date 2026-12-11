@@ -10,6 +10,7 @@ Subcommands (use the one that matches intent):
   list-files                  Search/list Drive files
   create-doc <title>          Create a new Google Doc
   batch-update <docId>        Apply Docs API requests (insertText, etc.)
+  status                      Check Google Drive connection status
 For pipeline-run docs, use:
   npx @aicopycoders/exodus read-doc <runId> — walks every tab, renders to markdown
 Returns: structured JSON forwarded from Google's APIs (or markdown for read-doc)

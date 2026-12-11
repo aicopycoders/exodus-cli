@@ -8,7 +8,7 @@ Core — discover & run:
   exodus workflow list [--json]                              List the brand's saved workflows
   exodus workflow describe <workflowId|name> [--json]        Inputs, prerequisites, outputs
   exodus workflow bots [--category <cat>] [--slug <slug>] [--json]   Bot catalog / one bot's spec
-  exodus workflow run <workflowId|name> [--input key=value ...] [--fill <name>] [--voices <json|@file>] [--voice-treatment <name|json|@file>] [--auto-approve] [--wait] [--out <dir>] [--json]   Run it
+  exodus workflow run <workflowId|name> [--input key=value ...] [--fill <name>] [--rig-overrides <json|@file>] [--auto-approve] [--wait] [--out <dir>] [--json]   Run it
   exodus workflow status [--id <runId>] [--out <dir>] [--json]   Poll a run / read its outputs (no --id → the brand's 25 newest runs + their ids)
   exodus workflow cancel <runId> [--reason "..."] [--json]   Stop a run that hasn't finished — queued, running, or parked
   exodus workflow export <workflowId|name> [--version <n>] [--out <file>] [--json]   Dump the contract (YAML)
@@ -31,7 +31,7 @@ Sessions + triggers:
   exodus session list [--json]                               Chat sessions on the active brand
   exodus session show <sessionId> [--json]                   A session's turns
   exodus session chat <sessionId> "message" [--json]         Append a message, print the reply
-  exodus workflow triggers <workflowId|name> [enable <n> | disable <n> | fire [<n>] [--text "..."] [--wait]] [--json]   List/flip/fire triggers
+  exodus workflow triggers <workflowId|name> [enable <n> | disable <n> | fire [<n>] [--text "..."] [--rig-overrides <json|@file>] [--wait]] [--json]   List/flip/fire triggers
 
 Banks + versions:
   exodus bank list [--json]                                  The brand's copy banks
@@ -51,19 +51,20 @@ Flag notes that add agent-level guidance (everything else is in --help):
                        earlier upload is relayed as-is. Accepted: image PNG/JPEG/
                        WebP/GIF ≤15MB, video MP4/MOV/WebM ≤200MB, audio MP3/M4A/
                        WAV/OGG ≤50MB, document PDF/TXT/MD/DOC/DOCX ≤25MB.
-  --voices <v>         (run, legacy video workflows) Give each speaker an
-                       ElevenLabs voice at launch as a JSON object keyed by
-                       speaker name ("HOST 1"), or @path to a JSON file. For
-                       new video ads and swipes, load `exodus-video`
-                       (`exodus video job`).
-  --voice-treatment <v>  (run, legacy video workflows) Specify how voices are
-                       made. For new video ads and swipes, load `exodus-video`
-                       (`exodus video job`).
+  --rig-overrides <json|@file>  (run, triggers fire) Override an Image Rig
+                       box's firing plan for this one run (image count, meme
+                       format, or model) without editing the saved workflow:
+                       '{"rig_1":{"lines":{"line_1":{"count":3}}}}'. Include
+                       "confirmLargeRun": true beside "lines" to allow a run
+                       over the 50-image safety cap (up to 200).
   --auto-approve       (run) Send this ONE run off unattended: every Checkpoint it
                        reaches is approved for you, exactly as it stands, and the
                        run records that nobody looked. Without it a Checkpoint
                        parks and waits for a person. Never a workflow setting —
                        you choose it per launch, so ask before using it.
+  Legacy video flags:  --voices and --voice-treatment still exist on `run` only
+                       for old saved video workflows. For new video ads and
+                       swipes, load `exodus-video` (`exodus video job`).
   --out <dir>          (run --wait / status --id) Save the finished run's delivered
                        outputs into this directory and print the paths: text as
                        .md, storyboards/frame sets as .json, images/video/audio
@@ -144,28 +145,14 @@ npx @aicopycoders/exodus workflow describe "Launch Flow"
 Accepts a workflow id **or** a name. It reports three things:
 
 - **Inputs** — each free input the run needs: field name, source (`text`, `swipe-ad`, `swipe-bundle`, `organic-url`, `ad-url`, `asset`), whether it's required, and a description. These are the `--input key=value` pairs you'll pass. A source of **`asset`** is a **file** input — the workflow wants an actual image, video, audio clip, or document, and describe names which family it takes (e.g. `hero — asset (image), required`).
-- **Prerequisites** — the per-workspace primer markers the graph's primer nodes depend on, each shown **✓ stored** or **✗ missing** for *this brand*. **If any prerequisite is ✗, warn the user before running** — the run will not produce good output (or will fail) without it. Route them to the `exodus-primer` / `exodus-foundation` skill to fill the gap first, rather than burning a run.
+- **Prerequisites** — the per-workspace primer markers the graph's primer nodes depend on, each shown **✓ stored** or **✗ missing** for *this brand*. **If any prerequisite is ✗, warn the user before running** — the run will not produce good output (or will fail) without it. Route them to the `exodus-primer` skill to fill the gap first, rather than burning a run.
 - **Outputs** — the deliverables the Output node collects (text or image, with labels), so you know what to expect back.
 
 ### Step 3 — Gather inputs
 
 Fill every required input. For a free-text brief you can compose a **bespoke brief from in-session research** — the winning angle you just worked out, the swipe you analyzed — and pass it inline (`--input brief="..."`) or, if it's long, write it to a project file and pass it with `@file` (see Chain, below). For URL/swipe sources, pass the value the source expects.
 
-**Video ads run on the new video engine (`exodus-video`).** To swipe a competitor's ad into a video or start a video from a format or song, load `exodus-video` and run `exodus video job prep` instead of building a saved video workflow.
-
-**A saved rig can bring a rulebook with it.** Some saved rigs carry saved format rules: how many speakers the script may have, which checks run on the clips, how the cast is built. Point a Rig box at one of those rigs and the run follows its rules — an ensemble rig seats more speakers than the usual three, a talking-head rig seats one. The start receipt says which rulebook ran:
-
-```
-Format rules: Ensemble Talking Head, version ensemble-e1-provisional-2026-07 (from the "rig_1" Rig box).
-```
-
-`workflow status` says the same line later. Nothing prints the rules themselves — they are the house's, not the brand's — only whose they were and which version ran.
-
-Three things to know before you wire one:
-
-- **One run, one rulebook.** If any Rig box's rig carries rules, every Rig box in the workflow has to point at that same saved rig. A second box on a different rig, or a box with its knobs set in place, refuses the launch with a sentence naming every box. Nothing is spent.
-- **Some rulebooks aren't released yet.** A rig that is still being built refuses a member's launch and names itself. Only an admin can start a run on one. Duplicating that rig doesn't get around it — the copy still reads the original's rules, so the answer is the same.
-- **The rig's video model is advice, not a change.** When the rig is normally filmed with a different video model than the one your Video step is set to, the receipt says so in one line and the run uses YOUR setting. Change the Video step yourself if you want the rig's.
+**Video ads run on the new video engine (`exodus-video`).** To swipe a competitor's ad into a video or start a video from a format or song, load `exodus-video` and run `exodus video job prep` instead of building a saved video workflow. Legacy saved video workflows still carry their saved Rig rulebooks and `--voices`/`--voice-treatment` flags, but new video work belongs in `exodus-video`.
 
 For an **`asset` (file) input, pass the path to a local file** and the CLI does the uploading for you — mint, push the bytes, register, then start the run with the stored asset:
 
@@ -179,7 +166,15 @@ There is no file picker and no prompt: a required file input with no `--input` f
 
 One edge case worth knowing: the CLI reads the workflow's input list before it uploads anything. If that read fails (the server is down or flaking) and any value you passed looks like a file path, the run stops right there rather than sending your path as literal text. Retry, or pass an already-uploaded asset id.
 
-### Step 4 — Run and collect
+### Step 4 — Confirm cost, then run and collect
+
+**Always confirm before spending.** `workflow run` executes real LLM, Genesis, and/or Kie.ai image calls on the member's own provider keys (and `workflow triggers fire`, `checkpoint retry`, `repair retry`, and `bank promote` with an enabled `winner-promoted` trigger also start paid work). Before launching:
+
+1. Summarize what the workflow will run from `describe`: the workflow name, inputs, any `--rig-overrides` or `--auto-approve` flags, the bots/image nodes involved, and which keys it bills.
+2. State the cost ceiling (`at most $X`, based on ~$0.15 per image render plus ~$0.10 to $0.25 per LLM/Genesis bot step; note that the CLI has no live pre-run quote for workflows, so provider rates apply).
+3. Wait for an explicit **yes** before running `workflow run`.
+
+Only after yes:
 
 ```bash
 npx @aicopycoders/exodus workflow run "Launch Flow" --input brief="new cortisol offer, problem-aware" --wait
@@ -287,7 +282,7 @@ npx @aicopycoders/exodus workflow checkpoint <runId> cancel --reason "wrong dire
 ```
 
 - **`edit`** takes `--text`, `--file <path>`, or piped stdin. It does **not** resume the run — edit first, then `approve`.
-- **`retry`** discards what's waiting and re-runs the step **feeding** the checkpoint (re-running the checkpoint itself would hand back the identical text, since it only passes things through). The run parks right back at the *same* checkpoint with the fresh output — that re-park **is** the success. So `retry --wait` finishes as soon as the new output is ready, prints it, and hands you back the same four choices; it does **not** wait for the run to complete (it never would). Review the fresh output and `approve` when you're happy. Add **`--note "..."`** to say what was wrong: a step that calls a model is given the note on the re-run, and every step records it on the run's review trail either way.
+- **`retry`** discards what's waiting and re-runs the step **feeding** the checkpoint (re-running the checkpoint itself would hand back the identical text, since it only passes things through). **Because `retry` makes new paid LLM or image calls on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image or ~$0.25 per LLM/Genesis step), state the cost ceiling and wait for an explicit yes before running `checkpoint <runId> retry`.** The run parks right back at the *same* checkpoint with the fresh output — that re-park **is** the success. So `retry --wait` finishes as soon as the new output is ready, prints it, and hands you back the same four choices; it does **not** wait for the run to complete (it never would). Review the fresh output and `approve` when you're happy. Add **`--note "..."`** to say what was wrong: a step that calls a model is given the note on the re-run, and every step records it on the run's review trail either way.
 - **`cancel`** stops the run for good, recording your reason — the same audit trail the web uses. It is the same action as the top-level `workflow cancel <runId>`, so you can use either; the top-level one is the one to remember, because it also works on a run that hasn't parked.
 
 **Authoring one** (when you're building or editing a graph from the CLI): add a `checkpoint` node and put it **on the wire** — producer → checkpoint `in`, checkpoint `out` → whoever used to receive it. `in` accepts any wire type so the box drops onto any wire; `out` is typed by `config.passType`, which must name the **same type as the wire feeding it** (`text` is the default and by far the common case). Get that wrong and `validate` returns `bad-config` naming the wire's real type.
@@ -321,13 +316,15 @@ npx @aicopycoders/exodus workflow checkpoint <runId> approve --reject 2,5 --wait
 
 ### Repair parks — retry / skip / kill
 
+**Confirm cost before `retry`.** `workflow repair <runId> retry` re-runs the failed upstream step on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image or ~$0.25 per LLM/Genesis step). State what will re-run and the cost ceiling, and wait for an explicit **yes** before running `retry`. (`skip` and `kill` spend nothing.)
+
 ```bash
-npx @aicopycoders/exodus workflow repair <runId> retry   # re-run the dead input
-npx @aicopycoders/exodus workflow repair <runId> skip    # drop the dead input, continue with the rest
-npx @aicopycoders/exodus workflow repair <runId> kill    # give up on the run
+npx @aicopycoders/exodus workflow repair <runId> retry   # re-run the dead input (paid — confirm first)
+npx @aicopycoders/exodus workflow repair <runId> skip    # drop the dead input, continue with the rest (free)
+npx @aicopycoders/exodus workflow repair <runId> kill    # give up on the run (free)
 ```
 
-Add `--wait` to `retry`/`kill` to poll through to the next terminal state or park.
+Add `--wait` to `retry`/`skip` to poll through to the next terminal state or park.
 
 ### Slot parks — answer
 
@@ -340,12 +337,14 @@ npx @aicopycoders/exodus workflow answer <runId> --slot tone=casual --slot lengt
 
 ## 3. Sessions
 
-Some bots run in **session-mode**: their run leaves behind a live chat session you can keep talking to. You don't create sessions here — they're born from runs — but you can list, read, and continue them:
+Some bots run in **session-mode**: their run leaves behind a live chat session you can keep talking to. You don't create sessions here — they're born from runs — but you can list, read, and continue them.
+
+**Confirm cost before `session chat`.** `session list` and `session show` are free, but `session chat` sends a paid LLM/Genesis turn on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.25 to $0.50 per turn). Tell the member which session and provider key it bills plus that ceiling, and wait for an explicit **yes** before running `session chat`.
 
 ```bash
-npx @aicopycoders/exodus session list                        # sessions on the active brand
-npx @aicopycoders/exodus session show sess_123               # the session's turns
-npx @aicopycoders/exodus session chat sess_123 "make the hook punchier"   # one-shot: append + print reply
+npx @aicopycoders/exodus session list                        # sessions on the active brand (free)
+npx @aicopycoders/exodus session show sess_123               # the session's turns (free)
+npx @aicopycoders/exodus session chat sess_123 "make the hook punchier"   # paid — confirm first
 ```
 
 `session chat` is a one-shot append-and-reply, not an interactive REPL — one message, one reply per call. **Replies can take minutes** (the chat route's budget is ~5 minutes), so don't treat a long wait as a hang. The `workflow status` output names the session tied to a run — that's your run→chat jump when you want to keep thinking past what a run produced.
@@ -363,7 +362,7 @@ npx @aicopycoders/exodus workflow triggers "Winner Flywheel" fire 1 --text "fake
 
 - **`enable`/`disable` flip exactly one switch** — never rewrite a trigger by re-importing the whole contract to toggle it. The CLI reads the live trigger list and sends a **fingerprint** of the trigger's fields as a guard, so if the workflow changed under you the flip **fails loud** rather than hitting the wrong trigger. If it fails, re-list and retry.
 - **Add or remove triggers by editing the YAML export** (they live in the head export) and re-importing — enable/disable never adds or removes, only toggles.
-- **`fire`** starts a **real** background run on the workflow owner's keys. An event trigger's `fire` needs `--text` (the input the event would carry); a cron trigger's `fire` rejects `--text`. Its checkpoints park into the **inbox** like any other run.
+- **`fire`** starts a **real** background run on the workflow owner's keys. Always show what the workflow will run, which keys it bills, and the cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before calling `fire`. An event trigger's `fire` needs `--text` (the input the event would carry); a cron trigger's `fire` rejects `--text`. Its checkpoints park into the **inbox** like any other run.
 
 **The ruled test flow:** author the workflow with the trigger **disabled** → `fire <n> --text "fake winner copy"` to dry-fire it and watch the run (checkpoints land in the inbox) → `enable <n>` once you're happy with what it produces.
 
@@ -377,7 +376,9 @@ npx @aicopycoders/exodus bank show hooks           # entries, newest-first, with
 npx @aicopycoders/exodus bank promote hooks "Stop scrolling — your knees will thank you"
 ```
 
-`bank promote` lands a winning line **and fires the Winner Flywheel** — it emits the `winner-promoted` event with **exact web parity and no opt-out**. Any workflow with an enabled matching trigger then starts a background run. Promote reads text from an argument, `--file <path>`, or stdin (one of the three), and takes optional flags for awareness tagging (`--awareness`, body bank), win metrics (`--spend`, `--roas`, `--ctr`, `--note`), and provenance (`--run`, `--node`) — see `bank promote --help`.
+`bank promote` lands a winning line **and fires the Winner Flywheel** — it emits the `winner-promoted` event with **exact web parity and no opt-out**. Any workflow with an enabled matching trigger then starts a paid background run on that workflow owner's provider keys (the member's own when they own it).
+
+**Check triggers and confirm cost before running `bank promote`.** First run `npx @aicopycoders/exodus workflow list` and `npx @aicopycoders/exodus workflow triggers "<workflow>"` (free) to see if any workflow has an enabled `winner-promoted` trigger. If one is enabled, describe what that workflow will run, state the cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before running `bank promote`. Promote reads text from an argument, `--file <path>`, or stdin (one of the three), and takes optional flags for awareness tagging (`--awareness`, body bank), win metrics (`--spend`, `--roas`, `--ctr`, `--note`), and provenance (`--run`, `--node`) — see `bank promote --help`.
 
 **Two honest things to tell the user after a promote.**
 
@@ -437,7 +438,7 @@ npx @aicopycoders/exodus workflow schema --face splitter   # one transform face'
 
 Per bot you get its **input ports** (id, what it `accepts` — `text` / `primer` / `image`, whether it's required, and for primer ports which `primerKinds` gate it), its **params**, and its output type. `workflow schema` prints the **live** graph grammar from the backend you're deployed against — node kinds, port ids, config rules, transform faces, collector policy, wiring rules — so what you author matches what will validate. This is always current; pull it fresh rather than trusting memory.
 
-**Faces now carry a `retired` flag.** `schema` (and `schema --face <face>`) reports it per face. Five faces are retired — `parser` (Parser/Extractor), `edit-shorten` (Shorten), the old `formatter` reshaper, and (newest) `splitter` (Splitter (Text)) and `decomposer`. **Retired means "no new ones," not "broken":** they still validate, still run, and every existing graph that names one keeps working unchanged, so never rewrite a member's graph to get rid of one. Just don't author a fresh one — use the `formatter` node kind instead of `parser`/`formatter`, and the `splitter` **node kind** instead of the `splitter`/`decomposer` faces (both below). The ad-hoc edit-pass buttons on finished run results, Shorten included, are a different surface and are unaffected.
+**Faces now carry a `retired` flag.** `schema` (and `schema --face <face>`) reports it per face. Six faces are retired: `parser` (Parser/Extractor), `edit-shorten` (Shorten), the old `formatter` reshaper, `splitter` (Splitter (Text)), `decomposer`, and `collector`. **Retired means "no new ones," not "broken":** they still validate, still run, and every existing graph that names one keeps working unchanged, so never rewrite a member's graph to get rid of one. Just don't author a fresh one — use the `formatter` node kind instead of `parser`/`formatter`, the `splitter` node kind instead of `splitter`/`decomposer`, and the `collector` node kind instead of the `collector` face. The ad-hoc edit-pass buttons on finished run results, Shorten included, are a different surface and are unaffected.
 
 ### Step 2 — Start from a template
 
@@ -456,7 +457,7 @@ The contract is `nodes` (each with `id`, `kind`, a `config`, and optional `posit
 npx @aicopycoders/exodus workflow validate my.yaml
 ```
 
-`validate` is the front door; `import --dry-run` is the same check under a different door. It **needs network + login** — there is no offline validation, ever. It returns compiler-style issues, each naming the **node id**, the **port id** where relevant, and a concrete **remedy**. Codes include `dangling-edge`, `unknown-port`, `type-mismatch`, `missing-required-input`, `duplicate-input`, `cycle`, `unknown-kind`, `bad-config`, and the three Splitter lane rules `nested-split`, `lane-ineligible`, and `fan-overlap`. Fix, re-run `validate`, repeat until clean.
+`validate` is the front door; `import --dry-run` is the same check under a different door. It **needs network + login** — there is no offline validation, ever. It returns compiler-style issues, each naming the **node id**, the **port id** where relevant, and a concrete **remedy**. Codes include `dangling-edge`, `unknown-port`, `type-mismatch`, `missing-required-input`, `duplicate-input`, `cycle`, `unknown-kind`, `bad-config`, and the four Splitter lane rules `nested-split`, `lane-ineligible`, `fan-image-budget`, and `fan-overlap`. Fix, re-run `validate`, repeat until clean.
 
 ### Step 4 — Import (create or update)
 
@@ -548,11 +549,12 @@ Two things to know. First, an aimed Splitter is **strict**: every payload arrivi
 
 **Reviewing a fan item by item.** Put a **Checkpoint node inside the fan** and the run parks once, after all the lanes finish, and you approve or reject **each item**. Rejecting is filtering, not failing — the lanes below a rejected item simply never run. See "When the work arrived once per item" above.
 
-**Three rules the validator enforces — all three scoped to a Splitter's OPEN fan** (the chain running once per item, which ends at the Collector that closes it):
+**Four rules the validator enforces — all four scoped to a Splitter's OPEN fan** (the chain running once per item, which ends at the Collector that closes it):
 
 - **No split inside an open fan** (`nested-split`) — a Splitter can't sit inside another Splitter's open fan. An artifact carries exactly one item number, so items-of-items has nowhere to live. The way through is **sequential**: close the first fan with a Collector, then split the combined result again. That is fully legal.
 - **One open fan per node** (`fan-overlap`) — no node may sit inside two different Splitters' open fans at once. Their item numbering is unrelated, so the lanes can't merge mid-fan. Two fans that have **each closed through their own Collector** may merge downstream freely.
-- **Lane eligibility** (`lane-ineligible`) — every node inside the open fan must be a `bot`, `formatter`, `transform`, `checkpoint`, or `output` node. Video nodes, Call nodes, and the video member-gate kinds are blocked, because running them once per item would corrupt state they keep per node. The `collector` kind is **exempt** (it ends the lane rather than running in it), and **after** a Collector any kind at all is allowed again — video, Call, all of it.
+- **Lane eligibility** (`lane-ineligible`) — every node inside the open fan must be a `bot`, `formatter`, `transform`, `checkpoint`, `output`, `image`, or `image-rig` node. Video nodes, Call nodes, and the video member-gate kinds are blocked, because running them once per item would corrupt state they keep per node. The `collector` kind is **exempt** (it ends the lane rather than running in it), and **after** a Collector any kind at all is allowed again — video, Call, all of it.
+- **Fan image budget** (`fan-image-budget`) — an `image-rig` inside an open fan fires its whole plan once per item, so `Splitter maxItems x rig images` must stay within the 50-image safety cap (up to 200 with "confirm large run" / `confirmLargeRun: true` set on the rig; nothing goes past 200). An `image-rig` placed after a Collector fires once for the whole fan and has no fan budget cap. A plain `image` node renders one image per lane.
 
 **One lane failing doesn't sink the batch.** If a lane exhausts its retries, that item drops out and the others carry on; the step ends `done` with a warning naming the casualties. Only *every* item failing fails the step. (A Collector downstream can be told to be stricter than that — see the next section.)
 
@@ -601,7 +603,7 @@ A hand-picked list of the traps that bite first. `workflow schema` is authoritat
 - **Required inputs hard-block** — a run refuses to start until every required input is supplied; there's no "run anyway".
 - **Transform faces are sealed** — each face has fixed, per-face **output port ids** you must wire from by name; `workflow schema --face <face>` prints them, along with whether the face is `retired`.
 - **Don't author a retired face** — `parser`, `edit-shorten`, the old `formatter` face, `splitter` / `decomposer`, and now `collector` are no longer offered; author a `formatter` node (parser/formatter), a `splitter` node (splitter/decomposer), or a `collector` node instead. Existing graphs that use them keep running, so leave those alone.
-- **The fan rules are scoped to the OPEN fan** — inside a Splitter's open fan (the chain up to the Collector that closes it) you may not place another Splitter (`nested-split`), every node must be a `bot`, `formatter`, `transform`, `checkpoint`, or `output` (`lane-ineligible`), and no node may sit in two Splitters' open fans at once (`fan-overlap`). Close the fan with a Collector and all three restrictions lift: split again, run any kind, merge two collected fans.
+- **The fan rules are scoped to the OPEN fan** — inside a Splitter's open fan (the chain up to the Collector that closes it) you may not place another Splitter (`nested-split`), every node must be a `bot`, `formatter`, `transform`, `checkpoint`, `output`, `image`, or `image-rig` (`lane-ineligible`), an `image-rig` inside the fan must respect `fan-image-budget` (50 images default, 200 max with confirm-large-run), and no node may sit in two Splitters' open fans at once (`fan-overlap`). Close the fan with a Collector and all restrictions lift: split again, run any kind, merge two collected fans.
 - **A Collector must be paired** — every wire into a `collector` node has to come from inside one Splitter's open fan, or it's `collector-unpaired` and the run is blocked. To merge branches that were never split, use a Formatter in template mode.
 - **Don't aim a Splitter at a Formatter field** — a `structural` Splitter with `sourceField` set, fed from a Formatter field, is `splitter-field-conflict` and the run is blocked. That wire already hands over the values one at a time, so there's no payload left to reach into. Clear the field name, or feed the Splitter one whole JSON payload instead.
 - **A Checkpoint's declared type must match the wire feeding it** — a `checkpoint` node's `config.passType` (default `text`) has to be the type arriving on `in`, or it's `bad-config` and the run is blocked. And never author the old per-node `checkpoint` switch key: it's retired, and any graph still carrying it is auto-converted into Checkpoint nodes on the way in.
@@ -650,7 +652,7 @@ The inbox/checkpoint/session/bank verbs have v2 routes too, but the CLI is the m
 
 ## Failure handling
 
-- **`describe` shows a ✗ prerequisite** — don't run yet. Fill the primer via `exodus-primer` / `exodus-foundation`, then re-check `describe`.
+- **`describe` shows a ✗ prerequisite** — don't run yet. Fill the primer via `exodus-primer`, then re-check `describe`.
 - **Run comes back `Succeeded with warnings` or `Failed`** — read `status --id <runId>` (drop `--json` for a readable view) to see which node failed and why **before re-running**. "Succeeded with warnings" still has usable outputs; harvest them first. `Failed — nothing delivered` means the run produced none of what it promised.
 - **A verb refuses because the run isn't in that state** — the checkpoint/repair/answer verbs check the run first and name its **actual** state (e.g. "parked for repair" when you tried a checkpoint verb). Read the state it reports and switch to the matching verb, or check `inbox` for what's actually pending. **`cancel` is the exception on purpose**: it doesn't care what state the run is in, only that it hasn't finished.
 - **Trigger fingerprint mismatch** — the workflow changed since you listed its triggers. Re-list (`workflow triggers <wf>`) and retry the enable/disable/fire against the fresh numbering.
@@ -663,6 +665,6 @@ The inbox/checkpoint/session/bank verbs have v2 routes too, but the CLI is the m
 ## Not the right skill for
 
 - **Running a single Genesis writing pass** (brief → copy in two voices) — that's `exodus-genesis`. Reach here when the member has a *saved multi-node workflow* to run or build.
-- **One-off image renders** — `exodus-image` / `exodus-creative` / `exodus-template`.
-- **Building the primer a workflow depends on** — `exodus-primer` (winning ads) or `exodus-foundation` (no ads).
+- **One-off image renders** — `exodus-image` (covers native, copy-derived, ref-match, and template formats).
+- **Building the primer a workflow depends on** — `exodus-primer` (winning ads or no-ads fallback).
 - **Finding a past run's output doc** — `exodus-browse`.

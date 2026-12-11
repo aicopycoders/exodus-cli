@@ -2,6 +2,100 @@ import fs from "node:fs";
 import path from "node:path";
 import { skillsDir, referencesDir, docsDir, templatesDir } from "./assets.js";
 import { getChannel, stampChannel, type Channel } from "./channel.js";
+import { getManagedSkills, setManagedSkills } from "./state.js";
+
+// Skills Exodus retired or merged after npm installs began, before
+// `.exodus/state.json` tracked `managedSkills`. Used once when upgrading an
+// existing pre-tracking Exodus workspace (one that already had
+// `.exodus/state.json` before this run), and never on a fresh `init`. Older
+// zip-era names are left out so generic member-owned skill names stay safe.
+export const LEGACY_RETIRED_SKILLS: readonly string[] = [
+  "exodus-creative",
+  "exodus-foundation",
+  "exodus-idea",
+  "exodus-swipe",
+  "exodus-template",
+  "segment-grid",
+  "ugc-preproduction",
+  "ugc-swipe",
+  "ugc-template",
+  "ugc-write",
+];
+
+function isSafeSkillName(name: string): boolean {
+  return (
+    name.length > 0 &&
+    name !== "." &&
+    name !== ".." &&
+    !name.includes("/") &&
+    !name.includes("\\") &&
+    !name.includes("\0")
+  );
+}
+
+function isInsideDir(parentReal: string, childReal: string): boolean {
+  return childReal.startsWith(parentReal + path.sep);
+}
+
+function assertPathWithinRoot(root: string, targetPath: string, label: string): { realRoot: string; realTarget: string } {
+  const realRoot = fs.realpathSync(root);
+  const realTarget = fs.realpathSync(targetPath);
+  if (!isInsideDir(realRoot, realTarget)) {
+    throw new Error(`Refusing to modify ${label} outside the workspace root (${realTarget})`);
+  }
+  return { realRoot, realTarget };
+}
+
+/**
+ * `.exodus/retired-skills/`, made if missing, or null when it (or `.exodus`) is
+ * a link or not a plain folder: retired skills are only ever moved to a real
+ * folder inside the workspace, and nothing is created anywhere else.
+ */
+function retiredSkillsDir(root: string, realRoot: string): string | null {
+  const exodusDir = path.join(root, ".exodus");
+  const retiredDir = path.join(exodusDir, "retired-skills");
+  for (const dir of [exodusDir, retiredDir]) {
+    let stat: fs.Stats | null = null;
+    try {
+      stat = fs.lstatSync(dir);
+    } catch {
+      stat = null;
+    }
+    if (!stat) {
+      fs.mkdirSync(dir);
+      continue;
+    }
+    if (stat.isSymbolicLink() || !stat.isDirectory()) return null;
+  }
+  return isInsideDir(realRoot, fs.realpathSync(retiredDir)) ? retiredDir : null;
+}
+
+function uniqueBackupPath(retiredDir: string, skillName: string, dateStamp: string): string {
+  const base = path.join(retiredDir, `${skillName}-${dateStamp}`);
+  if (!fs.existsSync(base)) return base;
+  for (let i = 2; ; i++) {
+    const candidate = `${base}-${i}`;
+    if (!fs.existsSync(candidate)) return candidate;
+  }
+}
+
+function safeExistingDir(dest: string, realDest: string, name: string): boolean {
+  if (!isSafeSkillName(name)) return false;
+  const target = path.join(dest, name);
+  if (path.dirname(target) !== dest) return false;
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(target);
+  } catch {
+    return false;
+  }
+  if (stat.isSymbolicLink() || !stat.isDirectory()) return false;
+  try {
+    return isInsideDir(realDest, fs.realpathSync(target));
+  } catch {
+    return false;
+  }
+}
 
 // Comment-only .env — never ships a secret. The dashboard's "Copy .env block"
 // fills the real values in below the marker line.
@@ -48,24 +142,158 @@ export function ensureGitignore(root: string): void {
   fs.writeFileSync(giPath, lines.join("\n").replace(/\n+$/, "") + "\n");
 }
 
+export interface WriteSkillsOptions {
+  /** Allow legacy retired-skill pruning when `managedSkills` is absent (true only for pre-existing Exodus workspaces). */
+  allowLegacyPrune?: boolean;
+  /** Override date used in `.exodus/retired-skills/<name>-<date>/` backup folder names. */
+  now?: Date;
+  /** Internal test seams for simulating mid-write or mid-prune I/O failures. */
+  copySkill?: (srcPath: string, targetPath: string) => void;
+  moveSkill?: (fromPath: string, toPath: string) => void;
+}
+
+export interface RetiredSkillMove {
+  name: string;
+  backupPath: string;
+}
+
+export interface WriteSkillsResult {
+  written: string[];
+  pruned: string[];
+  retiredMoves: RetiredSkillMove[];
+  /** Bundled skill names the member has replaced with a link of their own: left as they are, not refreshed. */
+  skippedLinks: string[];
+  /** Retired skills that could not be moved this run: left in place and kept in managedSkills to retry next run. */
+  notMoved: string[];
+}
+
+export function writeSkillsWithReport(
+  root: string,
+  srcOverride?: string,
+  channel: Channel = getChannel(),
+  options: WriteSkillsOptions = {},
+): WriteSkillsResult {
+  const src = skillsDir(srcOverride);
+  const statePath = path.join(root, ".exodus", "state.json");
+  const allowLegacyPrune = options.allowLegacyPrune ?? fs.existsSync(statePath);
+  const previousManaged = getManagedSkills(root);
+
+  const claudeDir = path.join(root, ".claude");
+  const dest = path.join(claudeDir, "skills");
+  // Check existing symlinks (including dangling ones) BEFORE mkdirSync so a
+  // symlinked `.claude` or `.claude/skills` pointing outside the workspace is
+  // refused up front.
+  const realRoot = fs.realpathSync(root);
+  for (const checkPath of [claudeDir, dest]) {
+    let st: fs.Stats | null = null;
+    try {
+      st = fs.lstatSync(checkPath);
+    } catch {
+      st = null;
+    }
+    if (!st) continue;
+    if (st.isSymbolicLink()) {
+      let resolved: string;
+      try {
+        resolved = fs.realpathSync(checkPath);
+      } catch {
+        throw new Error(`Refusing to follow dangling symlink at ${checkPath}`);
+      }
+      if (!isInsideDir(realRoot, resolved)) {
+        throw new Error(`Refusing to write or prune skills outside the workspace root (${resolved})`);
+      }
+    }
+  }
+  fs.mkdirSync(dest, { recursive: true });
+  const { realTarget: realDest } = assertPathWithinRoot(root, dest, ".claude/skills");
+
+  const copySkill =
+    options.copySkill ??
+    ((from: string, to: string) => {
+      fs.cpSync(from, to, { recursive: true });
+    });
+  const moveSkill =
+    options.moveSkill ??
+    ((from: string, to: string) => {
+      fs.renameSync(from, to);
+    });
+
+  const written: string[] = [];
+  const skippedLinks: string[] = [];
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !isSafeSkillName(entry.name)) continue;
+    const target = path.join(dest, entry.name);
+    if (path.dirname(target) !== dest) continue;
+    // Never follow a member-placed symlink at the target skill path.
+    let existingStat: fs.Stats | null = null;
+    try {
+      existingStat = fs.lstatSync(target);
+    } catch {
+      existingStat = null;
+    }
+    if (existingStat?.isSymbolicLink()) {
+      skippedLinks.push(entry.name);
+      continue;
+    }
+    fs.rmSync(target, { recursive: true, force: true }); // refresh = overwrite
+    copySkill(path.join(src, entry.name), target);
+    stampTree(target, channel);
+    written.push(entry.name);
+  }
+  written.sort();
+  skippedLinks.sort();
+
+  // Never prune or overwrite managedSkills if the bundle produced 0 skills.
+  if (written.length === 0) {
+    return { written: [], pruned: [], retiredMoves: [], skippedLinks, notMoved: [] };
+  }
+
+  const bundledSet = new Set(written);
+  const rawCandidates = previousManaged ?? (allowLegacyPrune ? LEGACY_RETIRED_SKILLS : []);
+  const eligibleCandidates: string[] = [];
+  for (const candidate of rawCandidates) {
+    if (bundledSet.has(candidate)) continue;
+    if (!safeExistingDir(dest, realDest, candidate)) continue;
+    if (!eligibleCandidates.includes(candidate)) eligibleCandidates.push(candidate);
+  }
+  eligibleCandidates.sort();
+
+  const pruned: string[] = [];
+  const retiredMoves: RetiredSkillMove[] = [];
+  const notMoved: string[] = [];
+
+  const retiredDir = eligibleCandidates.length > 0 ? retiredSkillsDir(root, realRoot) : null;
+  if (eligibleCandidates.length > 0 && !retiredDir) notMoved.push(...eligibleCandidates);
+  if (retiredDir) {
+    const dateStamp = (options.now ?? new Date()).toISOString().slice(0, 10);
+
+    for (const candidate of eligibleCandidates) {
+      const target = path.join(dest, candidate);
+      const backupPath = uniqueBackupPath(retiredDir, candidate, dateStamp);
+      try {
+        moveSkill(target, backupPath);
+      } catch {
+        // A move that fails (a file held open, permissions, another disk) must
+        // not stop the update: leave the skill where it is and keep it in
+        // managedSkills so the next `exodus update` tries again.
+        notMoved.push(candidate);
+        continue;
+      }
+      pruned.push(candidate);
+      retiredMoves.push({ name: candidate, backupPath });
+    }
+  }
+
+  setManagedSkills([...written, ...notMoved], root);
+  return { written, pruned, retiredMoves, skippedLinks, notMoved };
+}
+
 export function writeSkills(
   root: string,
   srcOverride?: string,
   channel: Channel = getChannel(),
 ): string[] {
-  const src = skillsDir(srcOverride);
-  const dest = path.join(root, ".claude", "skills");
-  fs.mkdirSync(dest, { recursive: true });
-  const names: string[] = [];
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const target = path.join(dest, entry.name);
-    fs.rmSync(target, { recursive: true, force: true }); // refresh = overwrite
-    fs.cpSync(path.join(src, entry.name), target, { recursive: true });
-    stampTree(target, channel);
-    names.push(entry.name);
-  }
-  return names;
+  return writeSkillsWithReport(root, srcOverride, channel).written;
 }
 
 export function writeReferences(
@@ -144,6 +372,9 @@ export function ensureBaseDirs(root: string): void {
   fs.mkdirSync(exodusDir, { recursive: true });
   const statePath = path.join(exodusDir, "state.json");
   if (!fs.existsSync(statePath)) {
-    fs.writeFileSync(statePath, JSON.stringify({ layoutVersion: 2 }, null, 2) + "\n");
+    // A new workspace starts with an empty managedSkills list, so a set-up that
+    // stops before its skills are written is never read as a pre-tracking
+    // workspace (which would run LEGACY_RETIRED_SKILLS on the member's folders).
+    fs.writeFileSync(statePath, JSON.stringify({ layoutVersion: 2, managedSkills: [] }, null, 2) + "\n");
   }
 }

@@ -1,0 +1,13 @@
+import type { FlagOccurrence } from "../../lib/args.js";
+import type { VoiceMap } from "../workflow-video-read.js";
+import type { VoiceTreatmentBody } from "./deps.js";
+export declare function expandInputValue(key: string, value: string, readFile?: (path: string) => string): string;
+export declare function normalizeMultiValue(value: string): string;
+export declare function parseRawInputFlags(occurrences: FlagOccurrence[]): Record<string, string>;
+export declare function parseInputFlags(occurrences: FlagOccurrence[], readFile?: (path: string) => string): Record<string, string>;
+export declare function rejectTerminalFlag(occurrences: FlagOccurrence[]): void;
+export declare function parseAutoApproveFlag(args: string[]): boolean;
+export declare function parseRigOverridesFlag(occurrences: FlagOccurrence[], readFile?: (path: string) => string): Record<string, unknown> | undefined;
+export declare function parseVoicesFlag(occurrences: FlagOccurrence[], readFile?: (path: string) => string): VoiceMap | undefined;
+export declare function parseVoiceTreatmentFlag(occurrences: FlagOccurrence[], readFile?: (path: string) => string): VoiceTreatmentBody | undefined;
+export declare function parseFillFlag(occurrences: FlagOccurrence[]): string | undefined;

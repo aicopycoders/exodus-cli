@@ -78,7 +78,7 @@ Voices available on Kie's ElevenLabs model. Use the NAME in `project.json` (`voi
 | Theodore HQ | hqfrgApggtO1785R4Fsn |
 | Leon | MJ0RnG71ty4LH3dvNfSd |
 
-If in doubt, render one line first: `python <skill>/scripts/gen_vo.py <project> --test-voice NAME`.
+If in doubt, offer to render one paid test line first via `python3 <skill>/scripts/gen_vo.py <project> --test-voice NAME`. **STOP before running `--test-voice`:** this is a paid TTS call on the member's `KIE_API_KEY` or `ELEVENLABS_API_KEY` (`gen_vo.py` gives no live quote; live provider rates apply). Wait for an explicit **yes** before running it.
 
 Give your pick + one backup + why. Settings that sounded human on our builds: stability 0.38 (lower = more expressive), similarity 0.8, style 0.4, speed 1.0. Store them in `project.json` under `voice`.
 

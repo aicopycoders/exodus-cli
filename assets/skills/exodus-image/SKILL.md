@@ -1,231 +1,208 @@
 ---
 name: exodus-image
-description: The front door for making static image ads with Exodus — and the skill that WALKS THE USER THROUGH the setup instead of guessing. When the user hands over one or more finished ads and wants statics, it presents clean menus (which ads, which engines, aspect, count, steering, template formats), confirms a final render count, and fires nothing until the user says go. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("exodus, turn this copy into images", "exodus, make me some statics", "exodus, render this ad"), named this skill or /exodus-image, ran an `npx exodus` command, or the `exodus` hub skill routed here — then use it FIRST when the user wants Exodus images and hasn't already nailed down every detail. Never claim generic image requests ("make images", "I need visuals for this ad") — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them. For meme formats specifically, use `exodus-meme`. A competitor's image ad to remake for the brand ("swipe this image ad", "make their static ours", their ad's picture file, a Top ad's picture) is the `swipe` skill (`exodus swipe image`), not this: these engines render from copy and can't remake their picture. Do not jump straight to running a render — the whole point of this skill is to ask first.
+description: Make static image ads in Exodus across every image engine: native, copy-derived, ref-match (matching reference images already in the brand library), and Template (102 structured ad-type formats). Guides the member through open choices, shows the exact render count and cost ceiling, and waits for an explicit yes before running anything paid. Invoke when the user says "exodus" with an image request ("exodus, turn this copy into images", "exodus, make me statics", "exodus template ads", "exodus native creative", "exodus, ref-match this library image"), names this skill or `/exodus-image`, runs `npx @aicopycoders/exodus image|creative|template`, or when the `exodus` hub routes here. Never claim generic image asks without Exodus context. For meme ads use `exodus-meme`. For swiping a competitor's image ad (remaking their picture for this brand), use `swipe` (`exodus swipe image`).
 ---
 
-# Image — The Guided Static-Image Flow
+```operator-guide
+Front door (native / copy-derived):
+  npx @aicopycoders/exodus image --type native|copy-derived --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--steer "<direction>"] [--name "<label>"]
+  npx @aicopycoders/exodus image --type native --steer "<direction>" [--variations N] [--aspect 1:1|4:5|9:16]   No-copy visual direction
 
-This skill turns "here are some ads, make me images" into a short, menu-driven
-setup, then fires the right render runs. The failure it exists to kill is the
-old behavior: reading one line, guessing an engine, skipping the steering
-question, and firing a batch the user never got to shape. **You ask first. You
-fire nothing until the user has confirmed the full spec — including steering.**
+Creative-suite engines direct (native / copy-derived / ref-match):
+  npx @aicopycoders/exodus creative native --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--name "<label>"] [--ad-group <id>]
+  npx @aicopycoders/exodus creative copy-derived --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--name "<label>"] [--ad-group <id>]
+  npx @aicopycoders/exodus creative ref-match --refs <id,id,...> [--subject "<text>"] [--objects <id,id,...>] [--variations N] [--aspect 1:1|4:5|9:16] [--name "<label>"] [--ad-group <id>]
+  npx @aicopycoders/exodus creative status --id <runId>
 
-The work runs through two base commands underneath you:
+Template (102 structured ad-type formats):
+  npx @aicopycoders/exodus template run --input "<copy or numbered list>" [--mode auto|manual] [--quantities "slug:N,slug:N"] [--requested-count N] [--aspect 1:1|9:16] [--model gpt-image-2.5|gpt-image-2.5-sunburst|gpt-image-2|nano-banana-pro|nano-banana-2-1] [--realism off|realistic] [--render-mode images|prompts]
+  npx @aicopycoders/exodus template status --id <runId>
+  npx @aicopycoders/exodus template resume --id <runId>
+  npx @aicopycoders/exodus template ad-types
+  npx @aicopycoders/exodus template reptile-triggers
 
-- **`exodus image`** — engine-direct renders from copy (`native`, `copy-derived`).
-- **`exodus template run`** — spreads copy across structured ad-type formats
-  (testimonial, hero, UGC, infographic, +29). This is the command that exposes
-  manual format picking, per-format counts, and the realism enhancer.
+Billing:
+  Every image render bills the member's Kie.ai key plus LLM prompt credits (OpenRouter or Anthropic).
+  `template status`, `template ad-types`, `template reptile-triggers`, and `creative status` are free.
+  Dashboard library: /creative-suite/library (and /creative-suite/runs/<runId>, /creative-suite/template/sessions/<runId>).
+```
 
-You compose those commands *after* the user has answered the menus — not before.
+# Image: Static Image Ads in Exodus
 
-**Their ad's picture, remade for the brand, is not this skill.** When the user
-hands over a competitor's image ad and wants it swiped (their picture with the
-brand in it, at a level from L1 near-clone to L5 idea only), hand off to the
-`swipe` skill, which runs `exodus swipe image`: the same Image swipe as the
-dashboard's Swipe pop-up. The engines here would only render new pictures from
-the ad's words, and those look nothing like the ad.
+This skill is the single entry point for every static image engine in Exodus:
 
-## How to ask: menus, not walls of text
+- **Native (`exodus image --type native` or `exodus creative native`)**: renders straight from finished ad copy, or from a pure visual direction (`--steer` with no `--ad`).
+- **Copy-Derived (`exodus image --type copy-derived` or `exodus creative copy-derived`)**: generates variations worked off finished ad copy.
+- **Ref-Match (`exodus creative ref-match --refs <ids>`)**: matches the visual style of reference images already uploaded to the brand library (`/creative-suite/library`).
+- **Template (`exodus template run`)**: spreads one brief or a numbered list of finished ads across 102 structured ad-type formats (testimonial, hero, UGC, infographic, and more), with manual format picking, model choice, realism enforcement, and a prompts-only smoke test.
 
-Use the **AskUserQuestion** tool for every choice. That renders a clean picker
-the user can click through — which is exactly what makes this feel guided
-instead of like a wall of text they have to read and reply to in prose. Two
-practical limits to design around:
+**Swiping a competitor's image ad is not this skill.** If the member wants a competitor's picture remade for this brand (L1 near-clone to L5 idea only), hand off to the `swipe` skill (`exodus swipe image`).
 
-- **Max 4 options per question, max 4 questions per call.** When a list is
-  longer (the 33 formats, or more than 4 ads), don't dump it as prose — group it
-  into buckets, or offer "all / a subset" and collect the subset as a follow-up.
-- Every question auto-includes an **"Other"** free-text choice, so users can
-  always type their own answer (a custom count, their own steering line, a
-  specific format slug). Lean on that instead of trying to enumerate everything.
+## Hard rule: show the cost and wait for yes on every paid run
 
-## Be adaptive — start where the user already is
+Every kickoff (`exodus image`, `exodus creative native|copy-derived|ref-match`, `exodus template run`, `exodus template resume`) spends money on the member's provider keys (Kie.ai for images, OpenRouter or Anthropic for prompt generation, and Genesis for `native`/`copy-derived`).
 
-Read the request before asking anything. Whatever the user already specified,
-**pre-fill it and skip that question.** Only ask for what's genuinely still open.
+Before running any paid command, including one-off visual directions, single-engine requests, and prompts-only template runs:
 
-- "Here's a bunch of ads, make me some images" → wide open. Walk the full flow.
-- "Make me native ads from these" → engine is decided. Skip the engine question;
-  confirm the ads, aspect, count, and steering, then go.
-- "10 copy-derived statics of this ad, 1:1" → almost everything is set. You still
-  owe them the steering question (see below), then confirm and fire.
-- "Just make a dramatic woman-in-red image" — no copy, a pure visual direction →
-  this is the light path. Run native straight from the direction (steering *is*
-  the brief), no menu needed:
-  `npx @aicopycoders/exodus image --type native --steer "<direction>"`.
+1. Show the exact spec: engine, ad count, aspect ratio(s), model (if chosen), total image count, and which keys it bills.
+2. State the upper-bound price: `at most $X` (use ~$0.15 per rendered image as a conservative ceiling across Kie image models plus ~$0.10 per ad for LLM prompt generation, or ~$0.10 per ad for `--render-mode prompts` with zero image renders). Note that the CLI does not return a live server quote for image engines, so the provider's exact rate applies.
+3. Ask for an explicit **yes** and stop. Run nothing paid until the member confirms. There is no "just do it" shortcut that skips confirmation.
 
-The rule of thumb: the menus exist to capture decisions the user hasn't made
-yet. Don't re-ask what they've already told you, and don't make a one-off
-visual-direction render sit through a four-wave setup.
+## Choose the right path
 
-## Steering is always on the table
+Read the request first. Pre-fill anything the member already specified and ask only for what is still open. Use `AskUserQuestion` for choices (max 4 options per question, max 4 questions per call; rely on "Other" for custom values).
 
-Whenever a Native engine (Native or Copy-Derived) is in the run, **always ask
-the steering question.** This is the step that used to get skipped, and it's the
-single biggest lever the user has over how the images come out — a direction
-that every image leans into ("make it aggressive and intense", "moody, clinical",
-"nasty toenail fungus, unfiltered"). Never decide steering for them and never
-quietly skip it. Steering applies to the Native engines; Template gets its own
-configuration (formats + realism) instead.
+- **Open request ("make me statics from these ads")**: walk the guided waves below.
+- **One engine named ("10 copy-derived statics, 1:1")**: skip the engine question. For Native or Copy-Derived, still ask the steering question if not given, then show the cost summary and wait for yes.
+- **Pure visual direction ("make a dramatic woman-in-red image")**: skip the multi-engine waves, propose `exodus image --type native --steer "<direction>"` with aspect and variation count, show the cost (`at most $X` on their Kie.ai and LLM keys), and wait for yes before running.
+- **Reference match ("match this library image")**: use `exodus creative ref-match --refs <ids>`. The CLI has no image upload route, so if the member hands over a local file, tell them to upload it at `/creative-suite/library` first and share the resulting image id(s). Show the render count and `at most $X` cost, then wait for yes.
 
----
+## Steering is always on the table for Native engines
 
-## The flow
+Whenever Native or Copy-Derived is in the run, ask the steering question before confirming. Steering (`--steer "<direction>"`) is the visual direction every image leans into ("moody, clinical", "aggressive, unfiltered"). Never invent steering silently and never skip asking.
 
-Think of it as waves. Collapse or skip any wave whose answers the user already
-gave; the order is the spine, not a script to read aloud.
+## Guided waves (when choices are still open)
 
-### Wave 0 — Read the ads, set the frame
+### Wave 0: Read the ads
 
-If the user dropped ad copy, parse it into a numbered list and give each ad a
-2–4 word descriptor so the menus are legible — e.g. "Ad #1 — wife/relational",
-"Ad #2 — free-T science". State a one-line read and that nothing fires until they
-confirm. Stage long copy to temp files if you need to (e.g. `/tmp/exodus-ad1.txt`)
-so the commands stay clean.
+If the member gave ad copy, number each ad with a 2 to 4 word label (for example, "Ad #1: sleep angle", "Ad #2: science mechanism"). State a one-line read and tell them nothing runs until they confirm the final count and price. Stage long copy in temp files (for example `/tmp/exodus-ad1.txt`) so shell commands stay clean.
 
-### Wave 1 — The basics (one AskUserQuestion call)
+### Wave 1: Basics
 
-Ask only the still-open ones of these:
+Ask only the open questions:
 
-- **Which ads?** Default option "All N ads" (recommended), plus "a subset" → let
-  them name which in Other. (Don't try to list more than ~3 ads as individual
-  options — the 4-option cap will truncate them; all-or-subset scales.)
-- **Which engines?** multiSelect — **Native** · **Copy-Derived** · **Template**.
-  (Native = a straight render of the ad; Copy-Derived = variations worked off the
-  copy; Template = a spread across ad-type formats.)
-- **Aspect ratio(s)?** **1:1** (feed) · **4:5** · **9:16**. Note in the option
-  text that Template only supports 1:1 and 9:16, so if they pick 4:5 it applies to
-  the Native engines only.
-- **How many per Native engine** (per ad, per aspect)? e.g. **4** (test batch) ·
-  **10** · Other. Only ask if a Native engine is selected.
+- **Which ads?** "All N ads" or a subset.
+- **Which engines?** Multi-select: Native, Copy-Derived, Template (or Ref-Match if they have library image ids).
+- **Aspect ratio(s)?** `1:1`, `4:5`, or `9:16`. Note that Template supports `1:1` and `9:16` only (`4:5` applies to Native, Copy-Derived, and Ref-Match only).
+- **How many variations per Native / Copy-Derived / Ref-Match run?** (for example, 4 for a test batch or 10).
 
-### Wave 2 — Configuration (branch on the engines chosen)
+### Wave 2: Engine configuration
 
-- If **Native and/or Copy-Derived** is in the run → ask **steering** (always):
-  how do they want to provide it? Options: **one direction for all** · **per-ad
-  steering** (you'll menu each ad next) · **none**. The words are theirs — if they
-  pick "one direction" or "per-ad", collect the actual text in Other or in Wave 3.
-- If **Template** is in the run → ask **mode** (**Auto** = you spread the formats,
-  they give a total count per ad · **Manual** = they pick the formats and the
-  count per format), and the **realism enhancer** (**On** pushes photoreal output ·
-  **Off**). In Auto, the count question means "total images per ad"; in Manual it
-  means "per format" — say which in the option text so it isn't ambiguous.
+- **Native / Copy-Derived**: ask steering (one direction for all, per-ad steering, or none). If per-ad, propose 2 to 3 concrete directions derived from each ad's angle in a follow-up question.
+- **Template**: ask mode (`auto` = pipeline picks formats up to `--requested-count`; `manual` = member picks formats and counts via `--quantities`), realism (`off` or `realistic`), optional Kie model (`gpt-image-2.5` default, `gpt-image-2.5-sunburst`, `gpt-image-2`, `nano-banana-pro`, `nano-banana-2-1`), and whether to run a cheaper prompts-only check first (`--render-mode prompts`).
 
-### Wave 3 — Per-ad steering (only if they chose "per-ad")
+### Wave 3: Template formats (only when Template + Manual)
 
-One AskUserQuestion question per ad (batch into multiple calls if more than 4
-ads). For each ad, read it and offer **2–3 suggested steering directions you
-derive from that ad's angle** plus Other so they can type their own. You're a
-strategist here — propose real angles ("lean into the relational stakes",
-"clinical, data-forward", "visceral before/after"), don't offer generic filler.
+Exodus ships **102** ad-type formats. Present choices as buckets rather than dumping all 102 slugs in chat:
 
-### Wave 4 — Template formats (only if Template + Manual)
+- **Smart pick (recommended)**: high-converting DR set fitting the ads (such as `testimonial`, `founder-note`, `before-after`, `comparison`, `scientific`, `statistics`, `cost-of-inaction`, `problem-solution`).
+- **Pick categories**: multi-select from the top-pick buckets below.
+- **Specific formats**: member names slugs, or run `npx @aicopycoders/exodus template ad-types` (free) to browse all 102 slugs.
 
-Present the 33 formats as a **menu grouped into purpose buckets**, never as a
-prose dump. Offer these top-level choices first:
+Top-pick starter buckets (valid `--quantities` slugs; run `exodus template ad-types` for all 102):
 
-- **Smart pick (recommended)** — you choose the high-converting DR set that fits
-  these ads (e.g. testimonial · founder-note · before-after · comparison ·
-  scientific · statistics · cost-of-inaction · problem-solution). Fastest path,
-  and usually the right one.
-- **Pick categories** — multiSelect over the 8 buckets below.
-- **Specific formats** — they name slugs in Other.
-- **All 33** — the full spread (watch the cap; see Wave 5).
-
-The 8 buckets (slugs the `--quantities` flag expects):
-
-| Bucket | Formats |
+| Bucket | Starter slugs |
 |---|---|
-| Social proof | testimonial · multi-testimonial · ugc · comment · happy-avatar |
-| Authority / story | founder-note · handwritten · holding-sign · writing-on-body |
-| News | native-news · breaking-news · screenshot |
-| Data / science | scientific · statistics · infographic · comparison · before-after |
-| Listicle / steps | step-by-step · carousel · quiz-interactive · post-it-notes |
-| Problem framing | problem-solution · cost-of-inaction |
-| Product | product-breakdown · hero · receipt |
-| Bold / graphic | bold · headline · meme · collage · lofi · animation · sale-promotional-offer |
+| Social proof | `testimonial`, `multi-testimonial`, `ugc`, `comment`, `happy-avatar` |
+| Authority / story | `founder-note`, `handwritten`, `holding-sign`, `writing-on-body` |
+| News | `native-news`, `breaking-news`, `screenshot` |
+| Data / science | `scientific`, `statistics`, `infographic`, `comparison`, `before-after` |
+| Listicle / steps | `step-by-step`, `carousel`, `quiz-interactive`, `post-it-notes` |
+| Problem framing | `problem-solution`, `cost-of-inaction` |
+| Product | `product-breakdown`, `hero`, `receipt` |
+| Bold / graphic | `bold`, `headline`, `meme`, `collage`, `lofi`, `animation`, `sale-promotional-offer` |
 
-(For the full named list, `npx @aicopycoders/exodus template ad-types` prints all 33.)
+### Wave 4: Confirm counts and max cost, then wait for yes
 
-### Wave 5 — Confirm the math, then fire
+Show a compact summary before firing anything:
 
-Before running anything, show a compact **render-count summary** so the user sees
-exactly what they're about to get:
-
-```
-Engine          Per ad   × N ads   Total
-Native (steered)   10        4        40
-Copy-Derived       10        4        40
-Template (8 fmt×2) 16        4        64
-                                  ─────────
-                                   144 images
+```text
+Engine              Per ad   x N ads   Images   Keys billed
+Native (steered)       4        2         8     Kie.ai, Genesis, OpenRouter/Anthropic
+Template (manual)      8        2        16     Kie.ai, OpenRouter/Anthropic
+                                       ──────
+Total                                    24 images (at most ~$3.80)
 ```
 
-**The 50-image cap:** a single Template run tops out at 50 images. If the manual
-counts or auto target for an ad would exceed 50, say so plainly and either trim
-or split across runs — don't let it fail silently at the backend. Auto mode also
-caps at 50 per run.
+**Template 50-image cap:** a single `exodus template run` tops out at 50 images in both `auto` and `manual` modes. If the requested count exceeds 50, tell the member plainly and trim or split across runs before confirming.
 
-Then wait for a clear "go" and fire the commands.
+Wait for an explicit **yes** before running any command.
 
----
+## Running the commands (only after yes)
 
-## Building the commands
+Use `npx @aicopycoders/exodus` for every call.
 
-Compose these only after the confirm. Use `npx @aicopycoders/exodus`.
+### Native and Copy-Derived
 
-**Native / Copy-Derived** — one invocation per selected ad (the single `--ad`
-slot is why per-ad steering works), repeated per aspect:
+One invocation per ad and aspect ratio:
 
 ```bash
-npx @aicopycoders/exodus image --type native --ad "<ad copy>" --variations 10 --aspect 1:1 --steer "<direction>"
-npx @aicopycoders/exodus image --type copy-derived --ad "<ad copy>" --variations 10 --aspect 1:1 --steer "<direction>"
+npx @aicopycoders/exodus image --type native --ad "<ad copy>" --variations 4 --aspect 1:1 --steer "<direction>"
+npx @aicopycoders/exodus image --type copy-derived --ad "<ad copy>" --variations 4 --aspect 1:1 --steer "<direction>"
+# Pure visual direction (no copy):
+npx @aicopycoders/exodus image --type native --steer "<direction>" --variations 4 --aspect 1:1
 ```
 
-Flags: `--type native|copy-derived`, `--ad "<copy>"`, `--variations N`,
-`--aspect 1:1|4:5|9:16`, `--steer "<direction>"` (drop `--steer` if they chose
-"none"), `--name "<label>"` (optional).
-
-**Template** — drive `exodus template run` (not `image --type template`), because
-it's the path that exposes mode, per-format counts, and realism. One run per ad,
-or pass a numbered list of ads in one `--input`:
+Direct `creative` equivalents (supports `--ad-group <id>` when attaching to an ad group):
 
 ```bash
-# Manual: pick formats + per-format counts
+npx @aicopycoders/exodus creative native --ad "<ad copy>" --variations 4 --aspect 1:1 [--name "<label>"] [--ad-group <id>]
+npx @aicopycoders/exodus creative copy-derived --ad "<ad copy>" --variations 4 --aspect 9:16 [--name "<label>"] [--ad-group <id>]
+```
+
+### Ref-Match
+
+Requires `creativeSuiteImages` ids already uploaded to `/creative-suite/library`:
+
+```bash
+npx @aicopycoders/exodus creative ref-match --refs <id1,id2> --subject "<subject hint>" [--objects <id3>] --variations 4 --aspect 1:1
+```
+
+### Template
+
+Use `exodus template run` so mode, quantities, model, realism, and render-mode are explicit. Supported modes are `--mode auto` and `--mode manual`:
+
+```bash
+# Manual: explicit format slugs and per-format counts
 npx @aicopycoders/exodus template run --input "<ad copy>" --mode manual \
   --quantities "testimonial:2,founder-note:2,before-after:2,comparison:2" \
-  --aspect 1:1 --realism realistic
+  --aspect 1:1 --model gpt-image-2.5 --realism realistic
 
-# Auto: you spread formats, --requested-count is the total per ad
-npx @aicopycoders/exodus template run --input "<ad copy>" --mode auto --requested-count 16 --aspect 1:1
+# Auto: pipeline picks formats up to --requested-count
+npx @aicopycoders/exodus template run --input "<ad copy or numbered list>" --mode auto \
+  --requested-count 16 --aspect 1:1 --realism off
+
+# Prompts-only smoke test (LLM cost only, no Kie image renders)
+npx @aicopycoders/exodus template run --input "<ad copy>" --mode auto \
+  --requested-count 10 --render-mode prompts
 ```
 
-Flags: `--input "<copy or numbered list>"`, `--mode auto|manual`,
-`--quantities "slug:N,slug:N"` (manual), `--requested-count N` (auto),
-`--aspect 1:1|9:16`, `--realism off|realistic`. Slugs must come from the 33
-above; `--quantities` rejects unknown ones.
+To inspect all 102 slugs or the 13 reptile triggers (free):
 
-During long batches, surface progress as runs kick off rather than going silent.
+```bash
+npx @aicopycoders/exodus template ad-types
+npx @aicopycoders/exodus template reptile-triggers
+```
 
-## Report
+## Status, recovery, and reporting
 
-When the runs are enqueued, the CLI prints a dashboard URL and runId per run.
-Report that plus a 1–2 line take, then stop — the kickoff confirms the run
-*started*, not that renders are done. Native/Copy-Derived poll with
-`npx @aicopycoders/exodus creative status --id <runId>`; Template progress shows live on the
-dashboard (no CLI status endpoint). Everything lands in the creative-suite
-library.
+Kickoffs return a `runId` and dashboard URL immediately and render asynchronously. Do not claim images are done off the kickoff line. Surface the dashboard URL and a 1 to 2 line take, then stop unless asked to poll.
 
-## What this skill does NOT do
+Check status (free):
 
-- It doesn't fire before the user confirms the spec. Guessing the run and
-  skipping steering is the exact failure this skill replaces.
-- It doesn't mine image concepts from a bare idea with no copy. If there's no
-  copy and no clear visual direction, route to the `exodus-write` skill to produce
-  copy first, then come back here.
-- It doesn't write ad copy. Native/Copy-Derived/Template all render *from* copy
-  you already have (or a pure visual direction for the light native path).
-- It is not for memes. Meme ads ride familiar meme formats — use the
-  `exodus-meme` skill for those.
+```bash
+npx @aicopycoders/exodus creative status --id <runId>   # native, copy-derived, ref-match (/creative-suite/runs/<runId>)
+npx @aicopycoders/exodus template status --id <runId>   # template (/creative-suite/template/sessions/<runId>)
+```
+
+Recover an orphaned or stalled Template run (paid if unfinished renders remain; confirm with the member first):
+
+```bash
+npx @aicopycoders/exodus template resume --id <runId>
+```
+
+Finished images land in the dashboard at `/creative-suite/library`. Never echo internal render prompts or bot system prompts in chat.
+
+## Failure handling
+
+- **`--mode manual` without `--quantities`** or **unknown ad-type slug**: run `npx @aicopycoders/exodus template ad-types` and pass exact slugs.
+- **`ref-match` without `--refs`** or **reference id not found**: upload the image at `/creative-suite/library` and pass its real `creativeSuiteImages` id.
+- **Invalid `--aspect`**: Native, Copy-Derived, and Ref-Match accept `1:1`, `4:5`, `9:16`. Template accepts `1:1`, `9:16` only.
+- **Missing provider key or auth failure**: run `npx @aicopycoders/exodus doctor` and direct the member to **Settings -> API Keys** (`/settings?tab=pipeline-keys`).
+- **"variance" (L1 to L5) is not an engine here**: for competitor image swipes by closeness level, hand off to `swipe` (`exodus swipe image`).
+
+## What this skill does not do
+
+- It does not write ad copy. With no copy and no clear visual direction, route to `exodus-write` first.
+- It does not swipe a competitor's image ad. Route those to `swipe` (`exodus swipe image`).
+- It does not generate meme ads. Route those to `exodus-meme`.

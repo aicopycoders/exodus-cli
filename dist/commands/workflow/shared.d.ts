@@ -1,0 +1,14 @@
+import type { ApiResponse } from "../../lib/client.js";
+import type { WorkflowArtifact, WorkflowRunNode, WorkflowCounts } from "./runTypes.js";
+import { type WorkflowRunDeps, type FlowResult } from "./deps.js";
+export declare function asErrorResult(res: ApiResponse<unknown>, json: boolean): FlowResult;
+export declare function resolveIdErrorResult(e: unknown, json: boolean): FlowResult;
+export declare function isRecord(value: unknown): value is Record<string, unknown>;
+export declare function dateOnly(value: string | number | undefined): string;
+export declare function table(headers: string[], rows: string[][]): string;
+export declare function truncateText(text: string, max?: number): string;
+export declare function formatCounts(counts: WorkflowCounts | undefined): string;
+export declare function outputLines(output: WorkflowArtifact): string[];
+export declare function progressLine(node: WorkflowRunNode, parked?: boolean): string;
+export declare function resolveWorkflowId(ref: string, deps: WorkflowRunDeps): Promise<string>;
+export declare function triggerErrorResult(res: ApiResponse<unknown>, verb: string, json: boolean): FlowResult;

@@ -16,7 +16,7 @@ ads list flags:
   --sort spend             biggest spenders first
   --sort ctr               best click-through first
   --since 90d              the last 90 days instead of lifetime. 90d is the ONLY value.
-  --account act_…          which connected ad account (required only with more than one)
+  --account act_…          narrow to one connected ad account (without it, several accounts list together with an account column)
   --limit n                1–200, default 50
 
 comments list flags:
@@ -30,8 +30,10 @@ Facts baked into the CLI:
   • Media links printed by `ads show` are fetchable URLs that redirect to a fresh
     file each time. Fetch now; never save the URL.
   • Comments are stored already redacted — no commenter name, no profile link.
-  • A brand with more than one connected account and no --account gets a 400 that
-    LISTS the accounts. That's a question, not a failure: pick one and re-run.
+  • With several connected ad accounts, bare `ads list` returns all of them together
+    with an `account` column (pass `--account act_…` to narrow to one). Only
+    `winners definition` (without `--account`) or an unknown `--account` returns a 400
+    listing the connected accounts.
 ```
 
 # Ads — read the brand's own live Meta ads
@@ -45,7 +47,7 @@ This is the **live account**, not the swipe file. It answers "what am I running,
 Two things it deliberately is **not**:
 
 - **Not an import.** Turning a winning ad into generative fuel (a swipe row with a verdict) is `exodus-winners`. This family only looks.
-- **Not a Meta client.** Nothing here touches Meta. If the sync hasn't run, or the account isn't connected, that's a dashboard matter (Settings → Meta) — never a reason to go find a Meta login.
+- **Not a Meta client.** Nothing here touches Meta. If the sync hasn't run, or the account isn't connected, that's a dashboard matter (Settings -> Meta integration) — never a reason to go find a Meta login.
 
 ## The Meta Ads MCP is optional here
 
@@ -63,11 +65,11 @@ If the session happens to hold the official Meta Ads MCP, it can sit alongside f
 ## Reading the table
 
 ```
-Ads (12) — Ground Co (act_1234567890) — lifetime · sorted by cost per result (cheapest first)
+Ads (12) — Acme Health (act_1234567890) — lifetime · sorted by cost per result (cheapest first)
 
 cost/result  spend     ctr     cpc     results           status  winner      name
 -----------  -----     ---     ---     -------           ------  ------      ----
-$18.20       $40,297   4.20%   $1.11   2,214 purchases   ACTIVE  ✓ winner    Grounding sheets — testimonial v3
+$18.20       $40,297   4.20%   $1.11   2,214 purchases   ACTIVE  ✓ winner    Sleep magnesium — testimonial v3
 $24.90       $12,110   2.80%   $1.30   486 purchases     ACTIVE  · proposed  Cold open — founder story
 ```
 
@@ -89,17 +91,20 @@ npx @aicopycoders/exodus ads list --since 90d     # the last 90 days
 
 ## More than one ad account
 
-A brand can connect several. With one, everything just works. With several, `list` (and `winners definition`) refuse to guess and print the connected accounts instead:
+A brand can connect several. With one, everything just works. With several:
+
+- **`exodus ads list`** with no `--account` returns every connected account's ads in one table with an `account` column saying which is which. Pass `--account act_…` to narrow to one account before comparing numbers — different currencies, result types, and baselines should never be merged into one ranking.
+- **`exodus winners definition`** with no `--account` (or any call passing an unknown `--account`) refuses to guess and returns a 400 listing the connected accounts instead:
 
 ```
 This brand has more than one ad account connected. Pass ?account= one of the ids below.
 
 Connected ad accounts:
-  act_1234567890  Ground Co (USD)
-  act_9876543210  Ground Co UK (GBP)
+  act_1234567890  Acme Health (USD)
+  act_9876543210  Acme Health UK (GBP)
 
 Re-run naming the one you mean:
-  exodus ads list --account act_1234567890
+  exodus winners definition --account act_1234567890
 ```
 
 That is a question, not an error. Ask the member which account they mean (or pick the obvious one and **say which you picked**), then re-run with `--account`. Never merge two accounts' numbers into one answer — different currencies, different result types, different baselines.
@@ -144,16 +149,16 @@ Reach for it whenever you're about to reason about winners, so the CLI and the d
 - **Never compare across result types.** A $2 lead and a $40 purchase are not a ranking.
 - **Never compare across accounts or currencies.** One question, one account.
 - **A proposed winner is not a winner.** Only a confirmed one is.
-- **An empty list is not an empty account.** It means nothing has synced into this window yet — say that, and point at Settings → Meta if the account looks unconnected.
+- **An empty list is not an empty account.** It means nothing has synced into this window yet — say that, and point at Settings -> Meta integration if the account looks unconnected.
 - **Don't paraphrase copy.** The `headline` and `bodyText` are the real ad; quote them verbatim when they matter.
 
 ## Failure handling
 
 - **"this server does not support ads list yet"** — the workspace is pointed at a backend that predates the Meta integration. `npx @aicopycoders/exodus@latest update`, then re-run.
-- **400 listing the ad accounts** — a choice, not a failure. Re-run with `--account` (see above).
+- **400 listing the ad accounts** (on `winners definition` without `--account`, or an unknown `--account`) — a choice, not a failure. Re-run with `--account` (see above).
 - **403 with a refusal sentence** — the Meta integration is not switched on for this member. Quote the sentence and stop; there is no flag that gets around it.
 - **401** — the CLI prints which backend rejected the key and the exact `EXODUS_API_URL` for each environment. Follow it, then `npx @aicopycoders/exodus doctor`.
-- **"No synced ads for this brand yet"** — either the account isn't connected (dashboard → Settings → Meta) or the first sync hasn't landed. Don't reach for a Meta MCP to fill the gap.
+- **"No synced ads for this brand yet"** — either the account isn't connected (dashboard -> Settings -> Meta integration) or the first sync hasn't landed. Don't reach for a Meta MCP to fill the gap.
 - **Media link 404s or expires** — re-run `ads show` for a fresh redirect; the link is deliberately short-lived.
 
 ## Not the right skill for

@@ -6,3 +6,5 @@ export declare function getLayoutVersion(): number | null;
 export declare function setLayoutVersion(version: number): void;
 export declare function getScaffoldVersion(root?: string): string | null;
 export declare function setScaffoldVersion(version: string, root?: string): void;
+export declare function getManagedSkills(root?: string): string[] | null;
+export declare function setManagedSkills(skills: string[], root?: string): void;

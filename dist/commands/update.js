@@ -9,6 +9,8 @@ exodus update — refresh this workspace from the installed CLI (alias of init)
 Re-runs the init refresh: rewrites .claude/skills/, the workspace docs
 (CLAUDE.md, PIPELINES.md), and syncs brand folders from the package you
 invoked. Your .env, your STANDARDS.md, state/, and outputs are left untouched.
+A skill Exodus no longer ships is moved to .exodus/retired-skills/, never
+deleted; skills you made yourself are left alone.
 
 Usage:
   exodus update

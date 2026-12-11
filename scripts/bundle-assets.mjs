@@ -9,7 +9,7 @@ import {
   readFileSync,
   rmSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const exodusDir = dirname(dirname(fileURLToPath(import.meta.url))); // exodus/
@@ -79,9 +79,13 @@ if (!existsSync(skillsSrc)) {
   rmSync(assetsDir, { recursive: true, force: true });
   mkdirSync(assetsDir, { recursive: true });
 
+  const excludedVideoScripts = join(skillsSrc, "exodus-video", "scripts");
   cpSync(skillsSrc, skillsDest, {
     recursive: true,
-    filter: (src) => !/__pycache__|\.pyc$/.test(src),
+    filter: (src) =>
+      !/__pycache__|\.pyc$/.test(src) &&
+      src !== excludedVideoScripts &&
+      !src.startsWith(excludedVideoScripts + sep),
   });
   if (existsSync(refsSrc)) {
     mkdirSync(refsDest, { recursive: true });

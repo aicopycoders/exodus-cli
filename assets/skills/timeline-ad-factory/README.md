@@ -17,7 +17,7 @@ Turn a brief, a sales page, or the transcript of ANY winning ad into a finished,
 
 ## First run
 
-The skill runs `python scripts/setup_check.py`, which checks your tools and asks for your Kie.ai key once. The key is saved to a `.env` file in your folder. Keep that file private.
+The skill runs `python3 scripts/setup_check.py`, which checks Python 3.9+, Pillow, ffmpeg, and whether `KIE_API_KEY` is present in `.env`. If the key is missing, pull it with `npx @aicopycoders/exodus keys pull` or add it to `.env` yourself. Keep that file private.
 
 ## How a run goes
 

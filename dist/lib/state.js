@@ -15,7 +15,8 @@ function readState(root) {
     if (!fs.existsSync(p))
         return {};
     try {
-        return JSON.parse(fs.readFileSync(p, "utf-8"));
+        const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+        return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     }
     catch {
         return {};
@@ -53,5 +54,16 @@ export function getScaffoldVersion(root) {
 export function setScaffoldVersion(version, root) {
     const s = readState(root);
     s.scaffoldVersion = version;
+    writeState(s, root);
+}
+export function getManagedSkills(root) {
+    const raw = readState(root).managedSkills;
+    if (!Array.isArray(raw))
+        return null;
+    return raw.filter((entry) => typeof entry === "string" && entry.length > 0);
+}
+export function setManagedSkills(skills, root) {
+    const s = readState(root);
+    s.managedSkills = [...new Set(skills)].sort();
     writeState(s, root);
 }

@@ -1,6 +1,6 @@
 ---
 name: exodus-meme
-description: Generate meme-style ad creative for the active brand — recommends meme formats for a brief (classic Imgflip templates + AI-image formats), then renders the whole batch server-side in ONE run; finished memes land in the dashboard's creative-suite library. Use it for both modes of meme work — "just make me memes" (auto-pick a strong diverse set and fire) and "walk me through it" (present the recommended formats by description and let the user choose). Only invoke when the user has explicitly invoked Exodus — they said "exodus" in the request (e.g. "exodus, make me meme ads", "exodus meme this offer"), named this skill or /exodus-meme, ran an `npx @aicopycoders/exodus meme` command, or the `exodus` hub skill routed here. Never claim generic meme requests ("make me a meme", "meme this", "imgflip meme") without exodus context — in shared folders those may belong to the user's other tools.
+description: Generate meme-style ad creative for the active brand — recommends meme formats for a brief (classic Imgflip templates + AI-image formats), shows the picks and max cost, waits for the member's yes, and then renders the batch server-side in one run; finished memes land in the creative-suite library. Use it for both quick-pick and guided meme runs. Only invoke when the user has explicitly invoked Exodus — they said "exodus" in the request (e.g. "exodus, make me meme ads", "exodus meme this offer"), named this skill or /exodus-meme, ran an `npx @aicopycoders/exodus meme` command, or the `exodus` hub skill routed here. Never claim generic meme requests ("make me a meme", "meme this", "imgflip meme") without exodus context — in shared folders those may belong to the user's other tools.
 ---
 
 ```operator-guide
@@ -34,7 +34,7 @@ Keys (strict BYOK, refused server-side before anything starts):
 Returns: runId + dashboard URL /runs/<runId> (the visual review surface).
 ```
 
-# Meme — Meme Ad Generator (Max's pipeline)
+# Meme: Meme Ad Generator
 
 Meme ads ride a format the audience already recognizes — a familiar template or
 a relatable AI-generated scene — and land the brand's point inside it. You drive
@@ -50,22 +50,15 @@ name, layer, and the `reasoning`/`ad_angle` the recommend call returns, and
 point at the dashboard URL when it's time to actually look at rendered memes.
 Never pretend to show an image.
 
-## Two paths — read the request, pick the right one
+## Two paths — read the request, confirm cost before spending
+
+Every meme call that hits a provider (`meme recommend`, `meme run`, `meme regenerate`) bills the member's own keys (LLM key for recommend and captions; Imgflip for layer-1 classics; Kie.ai for layer-2/3 AI images). The CLI returns no live price quote for meme calls, so the provider's own rates apply; always state the rough cost ceiling below and wait for an explicit **yes** before running `meme recommend`, `meme run`, or `meme regenerate`.
 
 **Quick batch** — "exodus, meme this offer", "make me some memes for <brief>".
-The user wants memes, not a meeting. Run `recommend`, pick a strong diverse set
-yourself (~6–10: mix classic templates and AI formats, apply the strategist
-bars below), fire `run`, and report. Tell the user which formats you picked and
-why in one or two lines — they can steer the next batch.
+Confirm the one-call LLM recommend cost (no live quote; provider rates apply, roughly at most ~$0.05 on their LLM key), run `recommend`, and pick a strong diverse set yourself (6 to 10 formats across classic templates and AI formats using the strategist bars below). Then show the member the picked list, the classic vs AI count, which keys it bills, and the rough upper-bound cost (no live quote; provider rates apply, roughly at most ~$0.15 per AI meme on Kie.ai plus ~$0.05 per meme for LLM captions; classic Imgflip templates bill LLM captions only). Wait for their explicit **yes** before firing `exodus meme run`.
 
 **Guided** — "walk me through it", "what formats are there?", or any sign the
-user wants control over the picks. Run `recommend`, then present the
-recommendations with **AskUserQuestion** (max 4 options per question — group
-into the three layers or offer "my picks / classics only / AI only / let me
-choose" buckets rather than dumping 15 raw entries). Describe each option by
-its name + one-line reasoning, e.g. "Group Chat (AI) — lands the claim as a
-screenshot conversation, good for skeptical audiences". Collect the picks,
-confirm the count, then fire `run`.
+user wants control over the picks. Confirm the recommend call (no live quote; provider rates apply, roughly at most ~$0.05 on their LLM key), run `recommend`, then present the recommendations with **AskUserQuestion** (max 4 options per question — group into the three layers or offer "my picks / classics only / AI only / let me choose" buckets rather than dumping 15 raw entries). Describe each option by its name + one-line reasoning, e.g. "Group Chat (AI) — lands the claim as a screenshot conversation, good for skeptical audiences". Collect the picks, show the count, keys billed, and rough upper-bound cost (no live quote; provider rates apply, ~$0.15 per AI meme + ~$0.05 per meme for captions), and wait for an explicit **yes** before firing `run`.
 
 In both paths, picking is where the strategist work happens:
 
@@ -97,9 +90,11 @@ If the user asks for a specific template by name ("do a Drake one"), put that
 in the brief — recommend reads it and will surface the template if it fits.
 There's no separate catalog browse; recommend **is** the selection surface.
 
-### 2. Run the batch
+### 2. Confirm cost and run the batch
 
-Pass the picked recommendation objects straight in — the CLI maps them onto the
+Before running `meme run`, show the exact formats picked, how many are Layer 1 (Imgflip + LLM captions) vs Layer 2/3 (Kie.ai + LLM captions), and the rough upper-bound cost (no live quote from the CLI; provider rates apply, roughly at most ~$0.15 per AI meme + ~$0.05 per meme for captions). Wait for an explicit **yes**.
+
+Only after yes, pass the picked recommendation objects straight in — the CLI maps them onto the
 run payload itself (don't restructure them):
 
 ```bash
@@ -133,8 +128,7 @@ some missed, and the node detail names what missed.
 ### 4. Regenerate the misses
 
 "Succeeded with warnings" means some renders failed and the rest landed. Name
-the misses to the user and offer to re-render them — the format fields come from
-the recommend output you're still holding:
+the misses to the user, state the rough re-render cost ceiling (no live quote from the CLI; provider rates apply, roughly at most ~$0.15 per AI meme plus ~$0.05 for captions on their keys), and wait for their explicit **yes** before calling `meme regenerate`. The format fields come from the recommend output you're still holding:
 
 ```bash
 # Classic (layer 1) miss:
@@ -150,7 +144,7 @@ npx @aicopycoders/exodus meme regenerate --brief "<brief>" --layer 2 --format <f
 Regenerate is synchronous (caption + render server-side) and returns the new
 `image_url` directly.
 
-**Pass `--id` the runId from step 2** (#1164). The server matches it to the run's
+**Pass `--id` the runId from step 2.** The server matches it to the run's
 child for that format and files the fresh meme there, so it lands in the library
 beside its siblings and the user finds it where they expect. Both id spaces are
 accepted — the workflow run id `run` prints and a creative-suite child run id.
@@ -175,7 +169,7 @@ The refusals are not all 400s, so branch on the message, not the number alone:
 - **429** — too many regenerates too fast (30 a minute). Wait and retry; the
   response carries a `Retry-After`.
 - **502** — something broke rather than being refused: the run lookup failed, or
-  the caption/render leg threw. This one is worth retrying; a 400 or 404 is not.
+  the caption/render leg threw. This one is worth retrying (a retry is a new paid call, so restate the re-render ceiling and wait for the member's **yes** first); a 400 or 404 is not.
 
 **One honest gap once the id resolves.** Filing the finished meme into the
 library is deliberately allowed to fail quietly — if that write breaks (a Convex
@@ -203,7 +197,7 @@ new meme is on it. A throwaway look (no `--id`) is the file you saved.
 - **400 "Missing required key(s)"** — the strict-BYOK preflight refused before
   anything started. The message names the missing key: Imgflip login (classic
   memes), Kie.ai key (AI memes), or an LLM key (captions, always). Run
-  `npx @aicopycoders/exodus doctor` to confirm, then send the user to **Settings → Keys** on
+  `npx @aicopycoders/exodus doctor` to confirm, then send the user to **Settings -> API Keys** (`/settings?tab=pipeline-keys`) on
   the dashboard. A batch with no layer-1 picks doesn't need Imgflip at all — if
   the user lacks an Imgflip login, an AI-only batch is a legitimate fallback.
 - **`succeeded-with-warnings`** — not a failed run; some memes landed. Report the
@@ -225,27 +219,7 @@ new meme is on it. A throwaway look (no `--id`) is the file you saved.
 
 ## Admin
 
-- Backend: `/api/meme/{recommend,run,regenerate}` (Bearer-auth). Since #1142
-  `run` is an ADAPTER onto the Image Rig: it compiles the picked formats into a
-  firing plan and starts a hidden, per-workspace single-rig workflow, so the id
-  it returns names a `workflowRuns` row and every meme now carries the same
-  per-image provenance as any other rig render. That is why the poll verb is
-  `exodus workflow status`, not `exodus status --type creative` — the creative
-  status route reads `creativeSuiteRuns` for a Bearer caller.
-- Since #1164 `regenerate`'s `--id` accepts BOTH id spaces. The route resolves it
-  instead of casting it: a `creativeSuiteRuns` id is used as-is, a `workflowRuns`
-  id is walked to the rig child whose `memeFormat` matches this request, and an
-  id it can't place is a 400 raised BEFORE any caption or render is paid for.
-  Before that fix a CLI `--id` silently failed to save and left an orphaned blob.
-  What #1164 removed is the CAUSE, not the swallow: `persistMemeImage` still
-  catches a `recordMemeImage` failure, logs it, and returns null, and the route
-  still answers 200 with the provider URL. A genuine Convex failure is therefore
-  still a silent miss (plus an orphaned storage blob) — findable only in the
-  `[meme/persist] ORPHANED STORAGE BLOB` log line.
-- The rig's child image runs are still `creativeSuiteRuns` with engine `meme`,
-  so finished memes appear in the creative-suite library alongside other engines
-  and `exodus browse --agent meme` still covers them.
-- `run` accepts only the models the rig renders (`gpt-image-2.5`, the house
-  default, plus `gpt-image-2.5-sunburst`, `gpt-image-2` and `nano-banana-pro`,
-  or their Kie slugs); anything else is a 400 listing the accepted values. It
-  used to accept any value and silently ignore it.
+- Backend: `/api/meme/{recommend,run,regenerate}` (Bearer-auth). `run` compiles the picked formats into an Image Rig firing plan and starts a hidden, per-workspace single-rig workflow, so the id it returns names a `workflowRuns` row and every meme carries per-image provenance. Poll with `exodus workflow status --id <runId>`, not `exodus status --type creative`.
+- `regenerate --id` resolves both `workflowRuns` and `creativeSuiteRuns` ids before paying for a caption or render; a bad id returns 400 with nothing spent. If saving the regenerated image into the library fails after render, the route still returns 200 with the expiring provider URL.
+- The rig's child image runs are `creativeSuiteRuns` with engine `meme`, so finished memes appear in `/creative-suite/library` and `exodus browse --agent meme`.
+- `run` accepts only the models the rig renders (`gpt-image-2.5` default, `gpt-image-2.5-sunburst`, `gpt-image-2`, `nano-banana-pro`, `nano-banana-2`, `seedream-5.5`, or their Kie slugs); anything else returns 400 listing accepted values.

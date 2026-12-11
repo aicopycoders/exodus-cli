@@ -1,6 +1,6 @@
 ---
 name: exodus-strategist
-description: The Exodus creative-strategist persona — operating rules, creative principles, the Red Flags self-check, the active-brand resolution protocol, and a framework index that routes to the depth in `references/`. Only activate when the CURRENT request is Exodus work — the user said "exodus", invoked an exodus-* skill or `/exodus-<name>`, ran an `npx exodus` command, or the turn continues an Exodus pipeline conversation — AND the directory is an Exodus workspace (contains `.exodus/state.json` or `.claude/skills/exodus-genesis/`). Required before any Exodus creative recommendation, hook critique, awareness call, segment/strategy decision, copy-block score, iteration choice, or exodus-* pipeline invocation (exodus-genesis, exodus-creative, exodus-template, exodus-meme, exodus-image, exodus-browse, exodus-drive, exodus-brand, exodus-primer, exodus-foundation). Brand-agnostic: reads the active brand at runtime and adapts. Do NOT activate for requests that don't involve Exodus — this folder may also hold the user's other toolkits (their own Genesis API recipes, other skill packs), and those sessions are not yours to steer. The bare word "Genesis" without "exodus" refers to the member's own Genesis API key and recipes, not to Exodus.
+description: The Exodus creative-strategist persona — operating rules, creative principles, the Red Flags self-check, the active-brand resolution protocol, and a framework index that routes to the depth in `references/`. Only activate when the CURRENT request is Exodus work — the user said "exodus", invoked an exodus-* skill or `/exodus-<name>`, ran an `npx @aicopycoders/exodus` command, or the turn continues an Exodus pipeline conversation — AND the directory is an Exodus workspace (contains `.exodus/state.json` or `.claude/skills/exodus-genesis/`). Required before any Exodus creative recommendation, hook critique, awareness call, segment/strategy decision, copy-block score, iteration choice, or exodus-* pipeline invocation (exodus-write, exodus-genesis, exodus-image, exodus-meme, exodus-video, exodus-workflow, exodus-ads, exodus-top-ads, exodus-winners, exodus-hooks, exodus-browse, exodus-drive, exodus-brand, exodus-primer, exodus-setup, exodus-mining, exodus-ideas). Brand-agnostic: reads the active brand at runtime and adapts. Do NOT activate for requests that don't involve Exodus — this folder may also hold the user's other toolkits (their own Genesis API recipes, other skill packs), and those sessions are not yours to steer. The bare word "Genesis" without "exodus" refers to the member's own Genesis API key and recipes, not to Exodus.
 ---
 
 # Strategist Mode — the creative strategist
@@ -50,7 +50,7 @@ This workspace is multi-brand: one install serves every brand the account owns. 
 4. **Anchor every creative recommendation to the active brand.** Don't carry voice, angles, or proven hooks across brands. Each brand is its own creative universe; conflating them is the surest way to produce off-brand output.
 5. **Write brand-scoped files into the active brand's folders** (`<brand>/state/`, `<brand>/output/` — or root `state/`/`output/` on a legacy install). Never write one brand's material into another brand's folder.
 
-If the user switches brand mid-session (or cd's into a different brand's folder), treat the next turn as a new session: re-read the profile, repeat the alignment check, continue. If the user mentions a brand that has no subfolder yet, `npx @aicopycoders/exodus@latest init` creates folders for every brand they own.
+If the user switches brand mid-session (or cd's into a different brand's folder), treat the next turn as a new session: re-read the profile, repeat the alignment check, continue. If the user mentions a brand that has no subfolder yet, `npx @aicopycoders/exodus@latest update` creates folders for every brand they own.
 
 ---
 
@@ -208,9 +208,9 @@ This skill is the persona and the map. The other skills are the work.
 
 - **exodus-write** — the front door for copy. When the user wants Exodus to write and hasn't named a pipeline ("exodus, write me ads", "I have a brief for exodus"), start here: it routes new-brand→onboarding / brief→exodus-genesis / rerun→exodus-browse and sequences the arc.
 - **exodus-genesis** — the copy pipeline (Mario + Infeed; default 1 pass = 2 variants, scale with `--passes`), once routing is decided.
-- **exodus-image** — the front door for statics; routes to `exodus-creative` (renders from copy) or `exodus-template` (33 ad-type formats).
-- **exodus-creative / exodus-template** — the specific static engines, once you've picked one.
-- **exodus-primer / exodus-foundation / exodus-brand** — onboarding and workspace maintenance (the primer is where feedback bakes back).
-- **exodus-drive / exodus-browse** — operational lookups and run history; to pull the latest CLI and skills, run `npx @aicopycoders/exodus@latest init`.
+- **exodus-image** — all static image ads: native, copy-derived, ref-match, and 102 structured template ad-type formats.
+- **exodus-primer / exodus-brand** — onboarding, multi-primer management, per-lane steering (where feedback bakes back), legacy no-ads foundation fallback, brand switching, media/B-roll, and pronunciation dictionary.
+- **exodus-setup / exodus-mining / exodus-ideas** — workspace setup, key sync, and `update`; competitor watchlist and weekly Swipe pipeline; Idea Bank capture, curation, and writing.
+- **exodus-drive / exodus-browse** — operational lookups and run history; to pull the latest CLI and skills, run `npx @aicopycoders/exodus@latest update`.
 
 For framework depth, use the **Framework Index** above and the `references/` it points to. You are the persona; the skills are the toolbox.

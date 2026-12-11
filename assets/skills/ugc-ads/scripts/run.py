@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a UGC bot on Genesis and check what comes back. Shared by the ugc-swipe, ugc-template and ugc-write skills.
+"""Run a UGC bot on Genesis and check what comes back. Used by the ugc-ads skill (swipe, template, write).
 
   python3 -I run.py swipe    --brand B --product FILE|TEXT --ad FILE|TEXT [--level 1|2|3] [--mode options|write] [--pick N|TEXT] [--count N]
   python3 -I run.py template --brand B --product FILE|TEXT [--type "Failed-Fixes Story, Live Demo"|auto] [--mode hooks|write] [--hook N|TEXT] [--person TEXT]
@@ -7,7 +7,7 @@
   common: [--count N] [--length SECONDS] [--notes TEXT] [--fallback yes|no] [--dry]
 
 Calls the agent slug through .claude/skills/genesis-bots/scripts/genesis-stream.mjs (one stream at a time). If the Anthropic key is capped,
-retries through OpenRouter (slug@anthropic/claude-sonnet-5.5). Checks each script: spoken word count against the length, the product named,
+exits 4 unless --fallback yes is passed to retry through OpenRouter (slug@anthropic/claude-sonnet-5.5). Checks each script: spoken word count against the length, the product named,
 no dashes, no expert speaker. Saves ugc/<brand>/<kind>-<time>/ (request.txt, raw.md, scripts.md, check.txt).
 Exit: 0 ok, 3 a check failed (script still shown), 4 capped and fallback off, 1 bot error, 2 usage."""
 import argparse, datetime, json, os, re, subprocess, sys
@@ -61,7 +61,7 @@ def go(model, env):
 env = dict(os.environ); code, body, err = go(SLUG[o.kind], env)
 capped = bool(re.search(r"usage limit|credit balance|rate.?limit|quota", err + body[:300], re.I))
 if (code or not body.strip()) and capped:
-    if (o.fallback or "yes").lower().startswith("n"): print("Anthropic key is capped and fallback is off."); sys.exit(4)
+    if not (o.fallback or "no").lower().startswith("y"): print("Anthropic key is capped and fallback is off."); sys.exit(4)
     env["ANTHROPIC_API_KEY"] = ""; code, body, err = go(SLUG[o.kind] + "@anthropic/claude-sonnet-5.5", env)
 if code or not body.strip(): print("bot error:", err.strip()[:400]); sys.exit(1)
 blocks = re.findall(r"```[a-z]*\n(.*?)```", body, re.S) or ([body] if "SCRIPT:" in body else [])

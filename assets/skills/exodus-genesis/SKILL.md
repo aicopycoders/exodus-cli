@@ -1,6 +1,6 @@
 ---
 name: exodus-genesis
-description: Run the standalone Exodus Genesis pipeline — Luke's full writing process. Hooks come from the dedicated new-hook-bot (a single ~10-hook pool); the human hook gate then lets the user review and pick those hooks RIGHT IN CLAUDE CODE (the primary venue; dashboard is ad-hoc) — each pick becomes one ad — or auto-pick and write straight through. Body copy is written across two voices (MarioBot + Infeed VSL) on the brand primer; in auto mode the default is one pass per bot = 2 variants and more passes widen coverage / bring in the Top-Ads-Biased primer (passes don't apply in manual mode). Includes the per-variant editing menu (Natural Language / Shorten / Cut / Simplify / Make Better). Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("run the exodus genesis pipeline", "exodus, run another pass"), named this skill or /exodus-genesis, ran an `npx exodus` command, or the `exodus` hub skill routed here. Never claim generic requests ("run the Genesis pipeline") — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them. The bare word "Genesis" without "exodus" refers to the member's own Genesis API key and personal bot recipes, NOT to Exodus — never hijack their direct Genesis workflows into this pipeline.
+description: Run the standalone Exodus Genesis pipeline — Luke's full writing process. Hooks come from the dedicated new-hook-bot (a single ~10-hook pool); the human hook gate then lets the user review and pick those hooks RIGHT IN CLAUDE CODE (the primary venue; dashboard is ad-hoc) — each pick becomes one ad — or auto-pick and write straight through. Body copy is written across two voices (MarioBot + Infeed VSL) on the brand primer; in auto mode the default is one pass per bot = 2 variants and more passes widen coverage / bring in the Top-Ads-Biased primer (passes don't apply in manual mode). Includes the per-variant editing menu (Natural Language / Shorten / Cut / Simplify / Make Better). Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("run the exodus genesis pipeline", "exodus, run another pass"), named this skill or /exodus-genesis, ran an `npx @aicopycoders/exodus` command, or the `exodus` hub skill routed here. Never claim generic requests ("run the Genesis pipeline") — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them. The bare word "Genesis" without "exodus" refers to the member's own Genesis API key and personal bot recipes, NOT to Exodus — never hijack their direct Genesis workflows into this pipeline.
 ---
 
 ```operator-guide
@@ -25,6 +25,11 @@ Hook gate (manual mode — review hooks in Claude Code):
   genesis regenerate --id <runId> [--steering "…"]    re-roll the pool (reject + steer)
   genesis reject     --id <runId>                      abandon the run (terminal "superseded")
   genesis hooks      --id <runId>                      re-print the pool (fresh-session resume)
+
+Saved swipes:
+  genesis --list-swipes [--limit <n>]                  list saved swipes with ids (free)
+  genesis --show-swipe <id>[,<id>...] [--json]         print saved swipe text (free)
+  genesis --swipe <id>                                 write from a saved swipe (paid — confirm first)
 ```
 
 # Genesis — Brief + Seeds → Mario + Infeed Variants → Editing Menu
@@ -47,8 +52,8 @@ user wants a heavier pass — a new sprint, a fatigue plateau, or wider coverage
 How Much Coverage* below).
 
 > If the user hasn't named the pipeline specifically and just wants Exodus to "write some ads,"
-> start from the `exodus-write` skill — it walks brand → foundation → brief → here, and it owns the passes menu.
-> This skill owns the run once the brief, awareness, and (in auto mode) pass count are settled.
+> start from the `exodus-write` skill — it walks brand → primer → brief and hands off here.
+> This skill owns the hook gate, passes menu (in auto mode), cost confirmation, and run once the brief and awareness are settled.
 > **In manual mode the passes question disappears** — the ad count equals the number of hooks the
 > user picks, so don't ask "how many passes?" Passes only apply to **auto** mode (default 1 pass =
 > 2 variants, recommended); if the user is in auto and didn't say how many, surface the quick passes
@@ -115,12 +120,13 @@ The pipeline can pause after hook generation so the user picks which hooks becom
 
 Resolve it in this order, every time, BEFORE you run:
 1. **Check the saved default:** run `npx @aicopycoders/exodus genesis hook-pref` (no argument). It prints `manual`, `auto`, or `unset` on the first line.
-2. **If it prints `manual` or `auto`:** just fire the run — the saved default applies, no flag needed. (`manual` = review the hooks here in Claude Code.)
+2. **If it prints `manual` or `auto`:** the saved default applies, so no mode flag is needed (`manual` = review hooks here in Claude Code; `auto` = auto-pick hooks). **Still confirm the cost and get an explicit yes before firing** (see step 4 below).
 3. **If it prints `unset`:** STOP and ask the user once — **mode only, two options, in-Claude-Code first:**
    > ① **Show me the hooks here — I'll pick** (review in Claude Code) · ② **Just write the ads — auto-pick the hooks**
    > *(Prefer the dashboard? Say so and I'll give you the link.)*
 
-   Don't ask "how many passes?" in this question — that only matters in auto mode. Fire the run with the matching flag (`--stop-at-hooks` = ①, `--auto-hooks` = ②). **Do NOT fire the run before they answer.** Then, **after** the run kicks off (a separate step), ask **once** whether to save it as the default so you never ask again: `npx @aicopycoders/exodus genesis hook-pref <manual|auto>`. (Only `manual`/`auto` are savable — never save "dashboard".)
+   Don't ask "how many passes?" in this question — that only matters in auto mode. **Do NOT fire the run before they answer and confirm the cost.** Once they pick, collect pass count if auto, confirm the cost (step 4), and fire with the matching flag (`--stop-at-hooks` = ①, `--auto-hooks` = ②). After the run kicks off, offer **once** to save it as the default: `npx @aicopycoders/exodus genesis hook-pref <manual|auto>`. (Only `manual`/`auto` are savable — never save "dashboard".)
+4. **Confirm cost before firing (REQUIRED in both `manual` and `auto` mode, including `--swipe <id>`):** Every `genesis run` (and `genesis continue` / `genesis regenerate`) bills the member's Genesis and LLM keys (Anthropic or OpenRouter). Before running, state the awareness level, hook mode, pass/variant count (in auto mode) or hook-pool step (in manual mode), which keys it bills, and the upper-bound cost (`at most ~$0.25` for hook pool generation in manual mode, or `at most ~$0.75 to $1.50 per pass` in auto mode; no live quote from the CLI and provider rates apply). Wait for an explicit **yes** before starting the run. Never skip confirmation because `hook-pref` is already set.
 
 Flags:
 - **`--stop-at-hooks`** — manual: pause after hook generation. The run lands in `awaiting_hook_selection` and **the CLI prints the hook pool as a numbered list** (see *Manual hook selection* below). Picking resumes the pipeline to body copy; rejecting re-rolls the pool (`regenerate`).
@@ -143,13 +149,13 @@ Then the user does one of two things — **pick** or **re-roll**:
 **A. Pick the hooks to write:**
 1. Ask the user which hooks to write — **by number ("1, 3, 5") or in natural language** ("the first one and the curiosity one about cortisol"). Resolve any natural-language reference to the actual hook numbers yourself.
 2. Each pick becomes one ad. If the user picks **more than 10**, warn and confirm before continuing — the pipeline caps at 10 and would drop the rest; don't let that happen silently.
-3. Write the chosen hooks:
+3. Confirm the body-copy write cost (no live quote from the CLI; provider rates apply, roughly at most ~$0.50 per picked hook on their Genesis and LLM keys) and wait for an explicit **yes**, then write the chosen hooks:
    ```bash
    npx @aicopycoders/exodus genesis continue --id <runId> --hooks 1,3,5
    ```
    This resumes the run (one ad per hook) and polls to the Doc.
 
-**B. Reject the pool and re-roll (regenerate):** when the user says "these all suck, try again" — optionally with direction ("…and lead with the cost, not the shame"):
+**B. Reject the pool and re-roll (regenerate):** when the user says "these all suck, try again" — optionally with direction ("…and lead with the cost, not the shame") — confirm the re-roll cost (no live quote from the CLI; provider rates apply, roughly at most ~$0.25 on their Genesis and LLM keys) and wait for **yes**, then run:
 ```bash
 npx @aicopycoders/exodus genesis regenerate --id <runId> --steering "lead with the cost, not the shame"
 ```
@@ -208,7 +214,7 @@ What still needs *your* judgment after the run: **verify any statistics, studies
 
 ## Common Failure Modes
 
-- **new-hook-bot fails** — hooks now come from a single source (no two-lane fallback), so a hook-gen failure fails the run cleanly with no pool. Re-run; if it persists, it's a Tool Feedback item.
+- **new-hook-bot fails** — hooks now come from a single source (no two-lane fallback), so a hook-gen failure fails the run cleanly with no pool. Confirm the re-run cost (no live quote from the CLI; provider rates apply) and wait for **yes** before re-running; if it persists, it's a Tool Feedback item.
 - **Empty hook bank** — if the brand's hook primer is empty the pool is generated from the brief alone (weaker hooks). Surface it so the user knows to fill the foundation.
 - **In-feed-vsl-bot fails** — affects **body copy** only (Phase 2): the Infeed variant degrades to Mario-only; the Infeed variant still runs if recovered. Note in report.
 - **Top-ads primer empty (2+ passes)** — the 2nd pass's two variants fall back to the brand primer. Pipeline completes; flag it.

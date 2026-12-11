@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { writeEnvScaffold, ensureGitignore, writeSkills, writeReferences, writeDocs, writeStandards, ensureBaseDirs, } from "../lib/scaffold.js";
+import { writeEnvScaffold, ensureGitignore, writeSkillsWithReport, writeReferences, writeDocs, writeStandards, ensureBaseDirs, } from "../lib/scaffold.js";
 import { loadWorkspaceEnv } from "../lib/load-env.js";
 import { ensureBrandDir } from "../lib/layout.js";
 import { pkgRef } from "../lib/channel.js";
@@ -18,18 +18,23 @@ Exodus + Genesis skills into .claude/skills/, scaffolds a comment-only .env,
 creates STANDARDS.md (your taste file) the first time, and prints the dashboard
 paste step. Safe to re-run: it never overwrites your .env, your STANDARDS.md or
 your brand folders — re-running refreshes the skills and catches up new brands.
+A skill Exodus no longer ships is moved to .exodus/retired-skills/, never
+deleted; skills you made yourself are left alone.
 `.trim();
 export function scaffoldInit(root) {
     const existing = fs.existsSync(path.join(root, ".env"));
+    const hadStateBefore = fs.existsSync(path.join(root, ".exodus", "state.json"));
     ensureBaseDirs(root);
     const { created: envCreated } = writeEnvScaffold(root);
     ensureGitignore(root);
-    const skills = writeSkills(root);
+    const { written: skills, pruned: prunedSkills, skippedLinks: skippedLinkedSkills, notMoved: retiredNotMoved, } = writeSkillsWithReport(root, undefined, undefined, {
+        allowLegacyPrune: hadStateBefore,
+    });
     writeReferences(root);
     const docs = writeDocs(root);
     const { created: standardsCreated } = writeStandards(root);
     setScaffoldVersion(getVersion(), root);
-    return { existing, envCreated, skills, docs, standardsCreated };
+    return { existing, envCreated, skills, prunedSkills, skippedLinkedSkills, retiredNotMoved, docs, standardsCreated };
 }
 export async function syncBrands(root) {
     loadWorkspaceEnv(root);
@@ -55,6 +60,15 @@ export async function run(flags) {
     const r = scaffoldInit(root);
     console.log(`${r.existing ? "Refreshed" : "Initialized"} Exodus workspace at ${root}`);
     console.log(`  Installed ${r.skills.length} skills into .claude/skills/`);
+    if (r.prunedSkills.length) {
+        console.log(`  Moved ${r.prunedSkills.length} retired skill(s) to .exodus/retired-skills/: ${r.prunedSkills.join(", ")}`);
+    }
+    if (r.retiredNotMoved.length) {
+        console.log(`  Could not move ${r.retiredNotMoved.length} retired skill(s) to .exodus/retired-skills/ this time, will try again on the next update: ${r.retiredNotMoved.join(", ")}`);
+    }
+    if (r.skippedLinkedSkills.length) {
+        console.log(`  Left ${r.skippedLinkedSkills.length} skill(s) you linked to your own folder as they are, not updated: ${r.skippedLinkedSkills.join(", ")}`);
+    }
     if (r.docs.length) {
         console.log(`  Installed workspace docs: ${r.docs.join(", ")}`);
     }

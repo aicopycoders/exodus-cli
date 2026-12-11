@@ -56,11 +56,15 @@ export function parseJobArgs(args) {
 }
 const usageResult = (line) => ({ code: 1, lines: [line], usage: true });
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
-export function jobApiError(res, command = "exodus video job") {
-    if (missingRouteLine(res, command)) {
-        return `${command} got no answer from this server for your key. The new video engine is for admins for now (ask an admin), or this server is older than your CLI (channel: ${getChannel()}).`;
-    }
+export const BETA_ADMINS_ONLY_LINE = "Video is for admins for now.";
+export function jobApiError(res, command = "exodus video job", channel = getChannel()) {
+    const behind = missingRouteLine(res, command, channel);
+    if (behind)
+        return behind;
     const err = res.data?.error;
+    if (channel === "beta" && res.status === 404 && err?.code === "ENGINE_OFF") {
+        return BETA_ADMINS_ONLY_LINE;
+    }
     if (res.status === 404 && err?.code === "NOT_FOUND" && err?.message === "Not found") {
         return "Video is not available for this key on this brand. Ask an admin to turn on the Video feature, or check the brand with: exodus brand current.";
     }
@@ -196,6 +200,9 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
             const start = choices.start;
             start.ref = "id" in value ? value.id : typed;
             if ("link" in value) {
+                const open = await deps.get(`${JOB_PATH}/products`);
+                if (!open.ok)
+                    return answer(open, json, again);
                 const withMake = again("--make-breakdown", "").trimEnd();
                 const ref = await adLinkRef(value.link, p.bools.has("make-breakdown"), withMake, adLinkDeps(deps), jobApiError);
                 if (ref.kind === "stop")

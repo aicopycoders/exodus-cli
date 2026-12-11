@@ -1,8 +1,8 @@
 /**
  * COP-611 gap 3: `exodus video job prep --ad-link <url>`: their ad's link read into the done breakdown the server's
  * "Prep it" takes as their ad (`convex/lib/videoJobs/prepShape.ts` theirBreakdown: only a done breakdown's id of this
- * brand). It uses today's breakdown maker, its two routes (`convex/http.ts`, /api/v2/video/breakdowns), and no command of
- * `exodus video swipe`, which #5666 deletes.
+ * brand). It uses today's breakdown maker, its two routes (`convex/http/videoBreakdown.ts`, /api/v2/video/breakdowns),
+ * and no command of `exodus video swipe`, which #5666 deletes.
  *
  * - The free lookup comes first, always (GET ?url=: this brand's newest breakdown of the link that has not failed).
  * - Done: its id is the press's ref, said nothing of. Still being read: it is waited for, free; never a second breakdown.

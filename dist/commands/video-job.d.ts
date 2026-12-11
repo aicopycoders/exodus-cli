@@ -1,3 +1,4 @@
+import { type Channel } from "../lib/channel.js";
 import type { ApiResponse } from "../lib/client.js";
 import { type AdLinkDeps } from "./video-job-ad.js";
 import { type Parsed } from "./video-job-edit.js";
@@ -7,6 +8,7 @@ export declare const JOB_USAGE = "  exodus video job prep --name \"<name>\" --pr
 export declare const JOB_VERBS: readonly ["prep", "get", "edit", "shoot", "cancel", "redo", "recut"];
 export type JobDeps = Pick<VideoDeps, "get" | "post" | "readFile"> & Partial<Pick<VideoDeps, "dashboardUrl"> & Pick<AdLinkDeps, "sleep" | "now" | "say" | "onStop">>;
 export declare function parseJobArgs(args: readonly string[]): Parsed | string;
-export declare function jobApiError(res: ApiResponse<unknown>, command?: string): string;
+export declare const BETA_ADMINS_ONLY_LINE = "Video is for admins for now.";
+export declare function jobApiError(res: ApiResponse<unknown>, command?: string, channel?: Channel): string;
 export declare function runJobCommand(args: readonly string[], deps: Pick<VideoDeps, "get" | "post" | "readFile" | "sleep" | "now"> & Partial<Pick<VideoDeps, "dashboardUrl">>): Promise<void>;
 export declare function jobCommand(args: readonly string[], deps: JobDeps, newId?: () => string): Promise<FlowResult>;

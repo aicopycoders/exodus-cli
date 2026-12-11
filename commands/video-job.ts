@@ -1,8 +1,8 @@
 /**
  * `exodus video job <verb>`: the new video engine's commands (copy-coders ENGINE-PLAN.md 11; Q98, CLI only; Q110 C4,
  * shown in `exodus video --help` and in the exodus-video skill). Each verb is one route of convex/http/videoJobs.ts.
- * A closed "video-engine" switch prints the server's sentence; a plain 404 from an older server names both causes
- * (admins-only or older server).
+ * A closed "video-engine" switch (404 ENGINE_OFF) prints "Video is for admins for now." on the beta channel and the
+ * server's sentence on latest; a plain 404 from a server without the route prints missingRouteLine on both channels.
  *
  * A paid press is two commands (Q109 B14): without --quote the command prints the "at most" price and a quote id; the
  * same command with --quote <id> presses. The cancel is two commands the same way, with --confirm <id>: every cancel
@@ -13,7 +13,7 @@
  * types are copied from convex/lib/videoJobs/view.ts, as video-checks.ts does: this package ships on its own schedule.
  */
 import { randomUUID } from "node:crypto";
-import { getChannel } from "../lib/channel.js";
+import { getChannel, type Channel } from "../lib/channel.js";
 import type { ApiResponse } from "../lib/client.js";
 import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
@@ -83,12 +83,17 @@ export function parseJobArgs(args: readonly string[]): Parsed | string {
 const usageResult = (line: string): FlowResult => ({ code: 1, lines: [line], usage: true });
 const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
-/** The server's own sentence for a refused call, or an honest line for a plain 404 or a closed video feature gate. */
-export function jobApiError(res: ApiResponse<unknown>, command = "exodus video job"): string {
-  if (missingRouteLine(res, command)) {
-    return `${command} got no answer from this server for your key. The new video engine is for admins for now (ask an admin), or this server is older than your CLI (channel: ${getChannel()}).`;
-  }
+/** Plain line shown on the beta CLI when a non-admin hits a video engine route (404 ENGINE_OFF). */
+export const BETA_ADMINS_ONLY_LINE = "Video is for admins for now.";
+
+/** The server's own sentence for a refused call, or an honest line for a missing route, ENGINE_OFF on beta, or a closed feature gate. */
+export function jobApiError(res: ApiResponse<unknown>, command = "exodus video job", channel: Channel = getChannel()): string {
+  const behind = missingRouteLine(res, command, channel);
+  if (behind) return behind;
   const err = (res.data as { error?: { code?: unknown; message?: unknown } } | null)?.error;
+  if (channel === "beta" && res.status === 404 && err?.code === "ENGINE_OFF") {
+    return BETA_ADMINS_ONLY_LINE;
+  }
   if (res.status === 404 && err?.code === "NOT_FOUND" && err?.message === "Not found") {
     return "Video is not available for this key on this brand. Ask an admin to turn on the Video feature, or check the brand with: exodus brand current.";
   }
@@ -246,6 +251,10 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
       const start = choices.start as { ref: string };
       start.ref = "id" in value ? value.id : typed;
       if ("link" in value) {
+        // The breakdowns route is not behind the engine switch: ask a free engine route first, so a key the switch
+        // keeps out neither pays for a breakdown nor waits on one before hearing that video is for admins.
+        const open = await deps.get(`${JOB_PATH}/products`);
+        if (!open.ok) return answer(open, json, again);
         const withMake = again("--make-breakdown", "").trimEnd();
         const ref = await adLinkRef(value.link, p.bools.has("make-breakdown"), withMake, adLinkDeps(deps), jobApiError);
         if (ref.kind === "stop") return { code: 1, lines: json ? [JSON.stringify({ ok: false, error: ref.lines.join(" ") })] : ref.lines };

@@ -423,7 +423,7 @@ export interface ReplannedIdea {
 }
 
 
-/** A SUBSET of the server's artifact union (convex/schema.ts): exodus compiles
+/** A SUBSET of the server's artifact union (convex/tables/workflowNodeArtifact.ts): exodus compiles
  *  standalone (tsconfig rootDir ".") and cannot import the canonical type. */
 export type ArtifactSubset =
   | { type: "storyboard"; storyboard?: unknown; storyboardJson?: string }

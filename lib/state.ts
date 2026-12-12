@@ -33,6 +33,8 @@ interface State {
    * deletes or merges without ever touching skills the member created.
    */
   managedSkills?: string[];
+  /** Per-workspace crash reporting switch toggled by `exodus telemetry on|off`. */
+  crashReporting?: boolean;
 }
 
 /**
@@ -120,5 +122,20 @@ export function getManagedSkills(root?: string): string[] | null {
 export function setManagedSkills(skills: string[], root?: string): void {
   const s = readState(root);
   s.managedSkills = [...new Set(skills)].sort();
+  writeState(s, root);
+}
+
+export function getCrashReportingPath(root?: string): string {
+  return statePath(root);
+}
+
+export function getCrashReporting(root?: string): boolean | null {
+  const val = readState(root).crashReporting;
+  return typeof val === "boolean" ? val : null;
+}
+
+export function setCrashReporting(enabled: boolean, root?: string): void {
+  const s = readState(root);
+  s.crashReporting = enabled;
   writeState(s, root);
 }

@@ -15,6 +15,8 @@ import { getVersion } from "../lib/version.js";
 import { parseArgs, type FlagOccurrence } from "../lib/args.js";
 import { helpRows } from "../lib/help-summary.js";
 import { setActiveCliCommand } from "../lib/telemetry.js";
+import { CLI_CRASH_REPORTS_SWITCHED_ON, CLI_CRASH_SENT_NOTICE, reportCliCrash } from "../lib/crash-report.js";
+import { takeNoTelemetryFlag } from "../lib/telemetry-opt-out.js";
 
 // Commands that are utilities rather than generative pipelines. Everything else
 // present on disk is grouped under "Pipeline Commands".
@@ -29,6 +31,7 @@ const OTHER_COMMANDS = new Set([
   "drive",
   "doctor",
   "init",
+  "telemetry",
   "update",
   "migrate",
   "segment",
@@ -145,6 +148,32 @@ async function buildHelp(): Promise<string> {
   return sections.filter((s) => s.trim() !== "").join("\n\n");
 }
 
+// Taken out of argv before any parsing: commands with strict parsers never see it.
+const noTelemetryFlag = takeNoTelemetryFlag();
+let crashHandled = false;
+
+async function handleFatalCrash(err: unknown): Promise<never> {
+  if (crashHandled) process.exit(1);
+  crashHandled = true;
+  console.error("Fatal error:", err instanceof Error ? err.message : String(err));
+  const res = await reportCliCrash(err, { noTelemetryFlag });
+  if (res.reported) {
+    console.error(CLI_CRASH_SENT_NOTICE);
+  }
+  process.exit(1);
+}
+
+// Only while crash reports are switched on: otherwise Node keeps handling a stray error exactly as before (full trace).
+if (CLI_CRASH_REPORTS_SWITCHED_ON) {
+  process.on("uncaughtException", (err: unknown) => {
+    void handleFatalCrash(err);
+  });
+
+  process.on("unhandledRejection", (reason: unknown) => {
+    void handleFatalCrash(reason);
+  });
+}
+
 async function main() {
   const { command, flags, occurrences } = parseArgs(process.argv);
 
@@ -202,6 +231,5 @@ async function main() {
 }
 
 main().catch((err: unknown) => {
-  console.error("Fatal error:", err instanceof Error ? err.message : String(err));
-  process.exit(1);
+  void handleFatalCrash(err);
 });

@@ -8,10 +8,16 @@
  *   CLI process so the server records one event per command run (plus any
  *   4xx/5xx failure). The first request of a process is never marked, even
  *   inside a poll scope (so `exodus video job get <id> --wait` records 1 event).
+ *
+ * With CLI telemetry off (`exodus telemetry off`, EXODUS_NO_TELEMETRY, DO_NOT_TRACK, --no-telemetry) every request
+ * carries only `X-Exodus-Cli-Telemetry: off`, and the server records no CLI request event for it.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { getTelemetryOptOutReason } from "./telemetry-opt-out.js";
 import { getVersion } from "./version.js";
+
+export const CLI_TELEMETRY_OFF_HEADER = "X-Exodus-Cli-Telemetry";
 
 const SAFE_CLI_COMMAND_RE = /^[a-z][a-z0-9-]{0,31}$/;
 
@@ -20,6 +26,19 @@ const pollScopeStorage = new AsyncLocalStorage<boolean>();
 let activeCliCommand: string | null = null;
 let cachedVersion: string | null = null;
 let hasBuiltFirstRequest = false;
+let cachedOptOut: string | null | undefined;
+
+/** Read once per process; a setting that cannot be read counts as off. */
+function telemetryOptOut(): string | null {
+  if (cachedOptOut === undefined) {
+    try {
+      cachedOptOut = getTelemetryOptOutReason();
+    } catch {
+      cachedOptOut = "unreadable telemetry setting";
+    }
+  }
+  return cachedOptOut;
+}
 
 function readCliVersion(): string {
   if (cachedVersion === null) {
@@ -49,6 +68,7 @@ export function getActiveCliCommand(): string | null {
 export function resetCliTelemetryForTest(): void {
   activeCliCommand = null;
   hasBuiltFirstRequest = false;
+  cachedOptOut = undefined;
 }
 
 /** Marks follow-up HTTP requests made inside `fn` as poll-loop ticks. */
@@ -69,6 +89,7 @@ export function getCliTelemetryHeaders(poll?: boolean): Record<string, string> {
   const isFirstRequest = !hasBuiltFirstRequest;
   hasBuiltFirstRequest = true;
   void poll;
+  if (telemetryOptOut() !== null) return { [CLI_TELEMETRY_OFF_HEADER]: "off" };
 
   const headers: Record<string, string> = {
     "X-Exodus-Cli-Version": readCliVersion(),

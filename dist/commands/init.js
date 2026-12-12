@@ -6,6 +6,7 @@ import { ensureBrandDir } from "../lib/layout.js";
 import { pkgRef } from "../lib/channel.js";
 import { setScaffoldVersion } from "../lib/state.js";
 import { getVersion } from "../lib/version.js";
+import { CLI_CRASH_REPORTS_SWITCHED_ON } from "../lib/crash-report.js";
 export const helpText = `
 exodus init — Set up (or refresh) an Exodus workspace in the current folder
 
@@ -89,6 +90,9 @@ export async function run(flags) {
         console.log('  2. Click "Copy .env block".');
         console.log(`  3. Paste it into ${path.join(root, ".env")} below the comment, save.`);
         console.log("  4. Restart this Claude Code session (or /clear) so the skills load.");
+        if (CLI_CRASH_REPORTS_SWITCHED_ON) {
+            console.log("  Crash reports are on by default once signed in (turn off: exodus telemetry off or EXODUS_NO_TELEMETRY=1).");
+        }
     }
     else {
         console.log("  .env already present — left untouched.");

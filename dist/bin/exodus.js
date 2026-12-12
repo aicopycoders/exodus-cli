@@ -8,6 +8,8 @@ import { getVersion } from "../lib/version.js";
 import { parseArgs } from "../lib/args.js";
 import { helpRows } from "../lib/help-summary.js";
 import { setActiveCliCommand } from "../lib/telemetry.js";
+import { CLI_CRASH_REPORTS_SWITCHED_ON, CLI_CRASH_SENT_NOTICE, reportCliCrash } from "../lib/crash-report.js";
+import { takeNoTelemetryFlag } from "../lib/telemetry-opt-out.js";
 const OTHER_COMMANDS = new Set([
     "browse",
     "status",
@@ -19,6 +21,7 @@ const OTHER_COMMANDS = new Set([
     "drive",
     "doctor",
     "init",
+    "telemetry",
     "update",
     "migrate",
     "segment",
@@ -104,6 +107,27 @@ async function buildHelp() {
     ];
     return sections.filter((s) => s.trim() !== "").join("\n\n");
 }
+const noTelemetryFlag = takeNoTelemetryFlag();
+let crashHandled = false;
+async function handleFatalCrash(err) {
+    if (crashHandled)
+        process.exit(1);
+    crashHandled = true;
+    console.error("Fatal error:", err instanceof Error ? err.message : String(err));
+    const res = await reportCliCrash(err, { noTelemetryFlag });
+    if (res.reported) {
+        console.error(CLI_CRASH_SENT_NOTICE);
+    }
+    process.exit(1);
+}
+if (CLI_CRASH_REPORTS_SWITCHED_ON) {
+    process.on("uncaughtException", (err) => {
+        void handleFatalCrash(err);
+    });
+    process.on("unhandledRejection", (reason) => {
+        void handleFatalCrash(reason);
+    });
+}
 async function main() {
     const { command, flags, occurrences } = parseArgs(process.argv);
     if (["--version", "-v", "-V", "version"].includes(command)) {
@@ -142,6 +166,5 @@ async function main() {
     await commandModule.run(flags, occurrences);
 }
 main().catch((err) => {
-    console.error("Fatal error:", err instanceof Error ? err.message : String(err));
-    process.exit(1);
+    void handleFatalCrash(err);
 });

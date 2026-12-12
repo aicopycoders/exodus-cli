@@ -8,3 +8,6 @@ export declare function getScaffoldVersion(root?: string): string | null;
 export declare function setScaffoldVersion(version: string, root?: string): void;
 export declare function getManagedSkills(root?: string): string[] | null;
 export declare function setManagedSkills(skills: string[], root?: string): void;
+export declare function getCrashReportingPath(root?: string): string;
+export declare function getCrashReporting(root?: string): boolean | null;
+export declare function setCrashReporting(enabled: boolean, root?: string): void;

@@ -67,3 +67,15 @@ export function setManagedSkills(skills, root) {
     s.managedSkills = [...new Set(skills)].sort();
     writeState(s, root);
 }
+export function getCrashReportingPath(root) {
+    return statePath(root);
+}
+export function getCrashReporting(root) {
+    const val = readState(root).crashReporting;
+    return typeof val === "boolean" ? val : null;
+}
+export function setCrashReporting(enabled, root) {
+    const s = readState(root);
+    s.crashReporting = enabled;
+    writeState(s, root);
+}

@@ -95,6 +95,7 @@ interface StateFile {
   layoutVersion?: number;
   scaffoldVersion?: string;
   managedSkills?: string[];
+  crashReporting?: boolean;
 }
 
 function readStateFile(root: string): StateFile {

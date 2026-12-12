@@ -40,18 +40,48 @@ const PROVIDER_LABEL: Record<string, string> = {
   fal: "fal.ai",
 };
 
-async function status(): Promise<void> {
+async function status(json = false): Promise<void> {
   let remote;
   try {
     remote = await fetchRemoteKeys();
   } catch (e) {
-    console.error(`Could not reach the dashboard: ${(e as Error).message}`);
+    const msg = (e as Error).message;
+    if (json) {
+      console.log(JSON.stringify({ ok: false, error: msg }));
+    } else {
+      console.error(`Could not reach the dashboard: ${msg}`);
+    }
     process.exit(1);
     return;
   }
 
-  console.log("Pipeline keys\n");
   const providers = Object.keys(PROVIDER_ENV_MAP);
+  if (json) {
+    console.log(
+      JSON.stringify({
+        ok: true,
+        keys: providers.map((provider) => {
+          const envVar = PROVIDER_ENV_MAP[provider];
+          return {
+            provider,
+            label: PROVIDER_LABEL[provider] ?? provider,
+            envVar,
+            inDashboard: provider in remote.keys,
+            inLocalEnv: Boolean(process.env[envVar]),
+          };
+        }),
+        serverResolved: [...SERVER_RESOLVED_PROVIDERS].map((provider) => ({
+          provider,
+          label: PROVIDER_LABEL[provider] ?? provider,
+          inDashboard: provider in remote.keys,
+        })),
+        failed: remote.failed,
+      }),
+    );
+    return;
+  }
+
+  console.log("Pipeline keys\n");
   for (const provider of providers) {
     const inDashboard = provider in remote.keys;
     const envName = PROVIDER_ENV_MAP[provider];
@@ -126,12 +156,13 @@ async function pull(): Promise<void> {
   }
 }
 
-export async function run(): Promise<void> {
-  // process.argv[2] = "keys", process.argv[3] = sub-action
-  const sub = process.argv.slice(2)[1] ?? "status";
+export async function run(flags: Record<string, string | boolean> = {}): Promise<void> {
+  // process.argv[2] = "keys", first non-flag positional after it = sub-action
+  const sub = process.argv.slice(3).find((a) => !a.startsWith("--")) ?? "status";
+  const json = flags.json === true;
 
   if (sub === "pull") return pull();
-  if (sub === "status") return status();
+  if (sub === "status") return status(json);
 
   console.error(`Unknown 'keys' sub-action: "${sub}"`);
   console.error("Usage: exodus keys status | exodus keys pull");

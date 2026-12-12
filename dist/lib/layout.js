@@ -27,14 +27,39 @@ export function findParentRoot(startDir = process.cwd()) {
     }
     return startDir;
 }
-function readStateFile(root) {
+const warnedCorruptStatePaths = new Set();
+export function resetStateWarningsForTest() {
+    warnedCorruptStatePaths.clear();
+}
+function canonicalStatePath(p) {
+    try {
+        return fs.realpathSync(p);
+    }
+    catch {
+        return path.resolve(p);
+    }
+}
+export function readStateFile(root) {
     const p = path.join(root, ".exodus", "state.json");
     if (!fs.existsSync(p))
         return {};
+    const warnKey = canonicalStatePath(p);
     try {
-        return JSON.parse(fs.readFileSync(p, "utf-8"));
+        const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+        if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+            return parsed;
+        }
+        if (!warnedCorruptStatePaths.has(warnKey)) {
+            warnedCorruptStatePaths.add(warnKey);
+            console.error(`Warning: ${p} is not a valid JSON object. Using defaults; fix the file or run exodus doctor.`);
+        }
+        return {};
     }
     catch {
+        if (!warnedCorruptStatePaths.has(warnKey)) {
+            warnedCorruptStatePaths.add(warnKey);
+            console.error(`Warning: ${p} is not valid JSON. Using defaults; fix the file or run exodus doctor.`);
+        }
         return {};
     }
 }

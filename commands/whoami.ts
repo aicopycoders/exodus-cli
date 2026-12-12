@@ -33,27 +33,48 @@ brand's foundation in the dashboard at Library → Materials → Primers
 (/library/materials?section=primer).
 `.trim();
 
-export async function run(): Promise<void> {
+export async function run(flags: Record<string, string | boolean> = {}): Promise<void> {
+  const json = flags.json === true;
   const res = await apiGet<WhoamiResponse>("/api/v2/whoami");
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) {
-      console.error(auth401Hint(getApiUrl()));
+    const message =
+      res.status === 401 || res.status === 403
+        ? auth401Hint(getApiUrl())
+        : (res.data as { error?: string } | null)?.error ??
+          `whoami failed (HTTP ${res.status})`;
+    if (json) {
+      console.log(
+        JSON.stringify({
+          ok: false,
+          ...(res.status ? { status: res.status } : {}),
+          error: message,
+        }),
+      );
     } else {
-      const message =
-        (res.data as { error?: string } | null)?.error ??
-        `whoami failed (HTTP ${res.status})`;
       console.error(message);
     }
     process.exit(1);
   }
   const d = res.data;
+  const resolved = resolveActiveBrand();
+  if (json) {
+    console.log(
+      JSON.stringify({
+        ok: true,
+        server: getApiUrl(),
+        ...d,
+        activeBrand: resolved.slug,
+        activeBrandSource: resolved.source,
+      }),
+    );
+    return;
+  }
   const ready = d.foundationReady ? "READY" : "NOT READY";
   const missing = d.foundationMissing.length
     ? `\n  missing:    ${d.foundationMissing.join(", ")}`
     : "";
   // Owners and admins can both steer the brand now (folder or pointer);
   // show the local resolution whenever one is set.
-  const resolved = resolveActiveBrand();
   const sourceNote =
     resolved.source === "folder" ? " (brand folder)" : "";
   const activeLine = resolved.slug

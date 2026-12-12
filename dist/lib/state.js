@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { findParentRoot } from "./layout.js";
+import { findParentRoot, readStateFile, resetStateWarningsForTest } from "./layout.js";
+export { resetStateWarningsForTest };
 export function findWorkspaceRoot() {
     return findParentRoot();
 }
@@ -10,17 +11,28 @@ function findStateDir(root) {
 function statePath(root) {
     return path.join(findStateDir(root), "state.json");
 }
-function readState(root) {
+export function inspectStateFile(root) {
     const p = statePath(root);
     if (!fs.existsSync(p))
-        return {};
+        return { status: "missing", path: p };
     try {
-        const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
-        return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+        const raw = fs.readFileSync(p, "utf-8");
+        const parsed = JSON.parse(raw);
+        if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+            return { status: "ok", path: p };
+        }
+        return { status: "invalid", path: p, error: "expected a JSON object" };
     }
-    catch {
-        return {};
+    catch (err) {
+        return {
+            status: "invalid",
+            path: p,
+            error: err instanceof Error ? err.message : String(err),
+        };
     }
+}
+function readState(root) {
+    return readStateFile(root ?? findWorkspaceRoot());
 }
 function writeState(next, root) {
     const dir = findStateDir(root);

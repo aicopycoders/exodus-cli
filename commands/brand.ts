@@ -19,6 +19,7 @@ import {
 import { promptYesNo } from "../lib/prompts.js";
 import { pkgRef } from "../lib/channel.js";
 import { runImagesAdd, runImagesList } from "./brand/images.js";
+import { failBrand, printBrandListJson, type BrandMinePayload } from "../lib/brand-list-json.js";
 
 const AUTO_END_MARKER =
   "<!-- exodus:auto-section-end — manual brand notes below survive `brand use` refreshes -->";
@@ -83,19 +84,7 @@ The dashboard's brand-switcher in the top-right is independent — your
 CLI active brand and your dashboard active brand can differ.
 `.trim();
 
-interface Brand {
-  id: string;
-  slug: string;
-  name: string;
-  owned?: boolean;
-}
-
-interface MineResp {
-  role: "admin" | "member" | "unknown";
-  activeBrandId: string | null;
-  activeBrandSlug: string | null;
-  brands: Brand[];
-}
+type MineResp = BrandMinePayload;
 
 interface ApiError {
   error?: string;
@@ -104,16 +93,15 @@ interface ApiError {
 }
 
 function fail(msg: string, code = 1): never {
-  console.error(`exodus brand: ${msg}`);
-  process.exit(code);
+  failBrand(msg, false, code);
 }
 
 // Exported so `exodus init` can sync brand folders from the same list.
-export async function fetchMine(): Promise<MineResp> {
+export async function fetchMine(json = false): Promise<MineResp> {
   const res = await apiGetDashboard<MineResp | ApiError>("/api/brands/mine");
   if (!res.ok) {
     const body = res.data as ApiError;
-    fail(body?.hint ?? body?.error ?? `HTTP ${res.status}`);
+    failBrand(body?.hint ?? body?.error ?? `HTTP ${res.status}`, json);
   }
   return res.data as MineResp;
 }
@@ -128,9 +116,10 @@ export async function fetchMineOrThrow(): Promise<MineResp> {
   return res.data as MineResp;
 }
 
-async function runList(): Promise<void> {
-  const data = await fetchMine();
+async function runList(json = false): Promise<void> {
+  const data = await fetchMine(json);
   const resolved = resolveActiveBrand();
+  if (json) return printBrandListJson(data, resolved);
   const effective = resolved.slug ?? data.activeBrandSlug;
 
   if (data.brands.length === 0) {
@@ -835,7 +824,7 @@ export async function run(
       return;
     case "list":
     case undefined:
-      await runList();
+      await runList(flags.json === true);
       return;
     case "create":
       // Join remaining positionals so unquoted multi-word names still work

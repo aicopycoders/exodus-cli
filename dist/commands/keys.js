@@ -30,18 +30,46 @@ const PROVIDER_LABEL = {
     browserbase: "Browserbase",
     fal: "fal.ai",
 };
-async function status() {
+async function status(json = false) {
     let remote;
     try {
         remote = await fetchRemoteKeys();
     }
     catch (e) {
-        console.error(`Could not reach the dashboard: ${e.message}`);
+        const msg = e.message;
+        if (json) {
+            console.log(JSON.stringify({ ok: false, error: msg }));
+        }
+        else {
+            console.error(`Could not reach the dashboard: ${msg}`);
+        }
         process.exit(1);
         return;
     }
-    console.log("Pipeline keys\n");
     const providers = Object.keys(PROVIDER_ENV_MAP);
+    if (json) {
+        console.log(JSON.stringify({
+            ok: true,
+            keys: providers.map((provider) => {
+                const envVar = PROVIDER_ENV_MAP[provider];
+                return {
+                    provider,
+                    label: PROVIDER_LABEL[provider] ?? provider,
+                    envVar,
+                    inDashboard: provider in remote.keys,
+                    inLocalEnv: Boolean(process.env[envVar]),
+                };
+            }),
+            serverResolved: [...SERVER_RESOLVED_PROVIDERS].map((provider) => ({
+                provider,
+                label: PROVIDER_LABEL[provider] ?? provider,
+                inDashboard: provider in remote.keys,
+            })),
+            failed: remote.failed,
+        }));
+        return;
+    }
+    console.log("Pipeline keys\n");
     for (const provider of providers) {
         const inDashboard = provider in remote.keys;
         const envName = PROVIDER_ENV_MAP[provider];
@@ -103,12 +131,13 @@ async function pull() {
         console.log(`\n⚠ Could not decrypt: ${remote.failed.join(", ")} — re-save in the dashboard.`);
     }
 }
-export async function run() {
-    const sub = process.argv.slice(2)[1] ?? "status";
+export async function run(flags = {}) {
+    const sub = process.argv.slice(3).find((a) => !a.startsWith("--")) ?? "status";
+    const json = flags.json === true;
     if (sub === "pull")
         return pull();
     if (sub === "status")
-        return status();
+        return status(json);
     console.error(`Unknown 'keys' sub-action: "${sub}"`);
     console.error("Usage: exodus keys status | exodus keys pull");
     process.exit(1);

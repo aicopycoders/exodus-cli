@@ -25,6 +25,11 @@ export interface WriteSkillsResult {
 export declare function writeSkillsWithReport(root: string, srcOverride?: string, channel?: Channel, options?: WriteSkillsOptions): WriteSkillsResult;
 export declare function writeSkills(root: string, srcOverride?: string, channel?: Channel): string[];
 export declare function writeReferences(root: string, srcOverride?: string, channel?: Channel): void;
+export interface WriteDocsResult {
+    written: string[];
+    claudeMdBackup: string | null;
+}
+export declare function writeDocsWithReport(root: string, srcOverride?: string, channel?: Channel, now?: Date): WriteDocsResult;
 export declare function writeDocs(root: string, srcOverride?: string, channel?: Channel): string[];
 export declare function writeStandards(root: string, srcOverride?: string, channel?: Channel): {
     created: boolean;

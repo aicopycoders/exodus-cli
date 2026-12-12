@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { skillsDir, referencesDir, docsDir, templatesDir } from "./assets.js";
@@ -95,7 +96,14 @@ export function writeEnvScaffold(root, channel = getChannel()) {
     const envPath = path.join(root, ".env");
     if (fs.existsSync(envPath))
         return { created: false };
-    fs.writeFileSync(envPath, stampChannel(ENV_SCAFFOLD, channel));
+    fs.writeFileSync(envPath, stampChannel(ENV_SCAFFOLD, channel), { mode: 0o600 });
+    if (process.platform !== "win32") {
+        try {
+            fs.chmodSync(envPath, 0o600);
+        }
+        catch {
+        }
+    }
     return { created: true };
 }
 function stampTree(dir, channel) {
@@ -249,25 +257,63 @@ export function writeReferences(root, srcOverride, channel = getChannel()) {
     fs.cpSync(src, dest, { recursive: true });
     stampTree(dest, channel);
 }
-export function writeDocs(root, srcOverride, channel = getChannel()) {
+function isBundledClaudeMd(existing, bundledRaw) {
+    return (existing === bundledRaw ||
+        existing === stampChannel(bundledRaw, "latest") ||
+        existing === stampChannel(bundledRaw, "beta"));
+}
+const CLAUDE_MD_WRITTEN = path.join(".exodus", "claude-md-written.sha256");
+const sha256Of = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+function lastWrittenClaudeMd(root) {
+    try {
+        return fs.readFileSync(path.join(root, CLAUDE_MD_WRITTEN), "utf8").trim() || null;
+    }
+    catch {
+        return null;
+    }
+}
+function recordWrittenClaudeMd(root, written) {
+    fs.mkdirSync(path.join(root, ".exodus"), { recursive: true });
+    fs.writeFileSync(path.join(root, CLAUDE_MD_WRITTEN), `${sha256Of(written)}\n`);
+}
+export function writeDocsWithReport(root, srcOverride, channel = getChannel(), now = new Date()) {
     let src;
     try {
         src = docsDir(srcOverride);
     }
     catch {
-        return [];
+        return { written: [], claudeMdBackup: null };
     }
     if (!fs.existsSync(src))
-        return [];
+        return { written: [], claudeMdBackup: null };
     const names = [];
+    let claudeMdBackup = null;
     for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
         if (!entry.isFile() || !entry.name.endsWith(".md"))
             continue;
         const content = fs.readFileSync(path.join(src, entry.name), "utf8");
-        fs.writeFileSync(path.join(root, entry.name), stampChannel(content, channel));
+        const destPath = path.join(root, entry.name);
+        if (entry.name === "CLAUDE.md" && fs.existsSync(destPath)) {
+            const existing = fs.readFileSync(destPath, "utf8");
+            if (!isBundledClaudeMd(existing, content) && sha256Of(existing) !== lastWrittenClaudeMd(root)) {
+                const stamp = now.toISOString().replace(/[:.]/g, "-");
+                const backupDir = path.join(root, ".exodus", "backups");
+                fs.mkdirSync(backupDir, { recursive: true });
+                const backupName = `CLAUDE.md.${stamp}`;
+                fs.writeFileSync(path.join(backupDir, backupName), existing, "utf8");
+                claudeMdBackup = path.posix.join(".exodus", "backups", backupName);
+            }
+        }
+        const written = stampChannel(content, channel);
+        fs.writeFileSync(destPath, written);
+        if (entry.name === "CLAUDE.md")
+            recordWrittenClaudeMd(root, written);
         names.push(entry.name);
     }
-    return names.sort();
+    return { written: names.sort(), claudeMdBackup };
+}
+export function writeDocs(root, srcOverride, channel = getChannel()) {
+    return writeDocsWithReport(root, srcOverride, channel).written;
 }
 export function writeStandards(root, srcOverride, channel = getChannel()) {
     const dest = path.join(root, "STANDARDS.md");

@@ -90,7 +90,7 @@ export function findParentRoot(startDir: string = process.cwd()): string {
 // Mirror of lib/state.ts's `State`. Kept duplicated on purpose: state.ts
 // imports findParentRoot from here, so sharing the type would close an import
 // cycle. Any new state.json field must be added in BOTH places (#588).
-interface StateFile {
+export interface StateFile {
   activeBrand?: string;
   layoutVersion?: number;
   scaffoldVersion?: string;
@@ -98,12 +98,44 @@ interface StateFile {
   crashReporting?: boolean;
 }
 
-function readStateFile(root: string): StateFile {
+const warnedCorruptStatePaths = new Set<string>();
+
+/** Reset corrupt-state warning dedup between unit tests. */
+export function resetStateWarningsForTest(): void {
+  warnedCorruptStatePaths.clear();
+}
+
+function canonicalStatePath(p: string): string {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+export function readStateFile(root: string): StateFile {
   const p = path.join(root, ".exodus", "state.json");
   if (!fs.existsSync(p)) return {};
+  const warnKey = canonicalStatePath(p);
   try {
-    return JSON.parse(fs.readFileSync(p, "utf-8")) as StateFile;
+    const parsed: unknown = JSON.parse(fs.readFileSync(p, "utf-8"));
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as StateFile;
+    }
+    if (!warnedCorruptStatePaths.has(warnKey)) {
+      warnedCorruptStatePaths.add(warnKey);
+      console.error(
+        `Warning: ${p} is not a valid JSON object. Using defaults; fix the file or run exodus doctor.`,
+      );
+    }
+    return {};
   } catch {
+    if (!warnedCorruptStatePaths.has(warnKey)) {
+      warnedCorruptStatePaths.add(warnKey);
+      console.error(
+        `Warning: ${p} is not valid JSON. Using defaults; fix the file or run exodus doctor.`,
+      );
+    }
     return {};
   }
 }

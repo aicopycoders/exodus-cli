@@ -2,6 +2,7 @@ import { normalizeRunStatus } from "../../lib/runStatus.js";
 import { runVerdict } from "../../lib/runVerdict.js";
 import { STATUS_PATH, INBOX_PATH } from "./deps.js";
 import { isRecord, table, triggerErrorResult } from "./shared.js";
+export const INBOX_TRUNCATED = "Some runs waiting on you may not be listed: the inbox was too large to read in full. Open the dashboard to see them all.";
 export function formatAge(value, now = Date.now()) {
     if (value === undefined || value === null)
         return "-";
@@ -58,7 +59,11 @@ export async function inboxFlow(json, deps) {
         return triggerErrorResult(res, "workflow inbox", json);
     const data = res.data;
     const rows = data.runs ?? [];
-    return { code: 0, lines: json ? [JSON.stringify(rows)] : [formatInbox(rows)] };
+    if (json)
+        return { code: 0, lines: [JSON.stringify(rows)] };
+    if (data.truncated)
+        return { code: 0, lines: [...(rows.length > 0 ? [formatInbox(rows)] : []), INBOX_TRUNCATED] };
+    return { code: 0, lines: [formatInbox(rows)] };
 }
 export function errLine(message, json, status) {
     return {

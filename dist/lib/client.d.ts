@@ -1,3 +1,5 @@
+import { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE } from "./client-errors.js";
+export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
 export interface ApiResponse<T> {
     ok: boolean;
     status: number;
@@ -6,6 +8,8 @@ export interface ApiResponse<T> {
     notModified?: boolean;
 }
 export declare function getApiUrl(): string;
+export declare function getApiKey(): string;
+export declare function resetConfigCacheForTest(): void;
 export declare function apiGet<T>(path: string, opts?: {
     skipActiveBrand?: boolean;
     activeBrandOverride?: string;

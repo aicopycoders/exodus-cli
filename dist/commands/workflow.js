@@ -16,7 +16,7 @@ export { NO_DELIVERIES_WARNING, noDeliveriesWarning, serverWarningsToPrint } fro
 import { runFlow } from "./workflow/run.js";
 import { triggersListFlow, triggersSetEnabledFlow, triggersFireFlow } from "./workflow/triggers.js";
 import { inboxFlow } from "./workflow/inbox.js";
-export { formatAge, parkBadge, invocationBadge, formatInbox, inboxFlow } from "./workflow/inbox.js";
+export { formatAge, parkBadge, invocationBadge, formatInbox, inboxFlow, INBOX_TRUNCATED } from "./workflow/inbox.js";
 import { cancelRunFlow, repairFlow, parseSlotFlags, answerFlow } from "./workflow/parkActions.js";
 export { cancelRunFlow, repairFlow, parseSlotFlags, answerFlow } from "./workflow/parkActions.js";
 import { checkpointShowFlow } from "./workflow/checkpointShow.js";

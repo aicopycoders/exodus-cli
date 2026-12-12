@@ -1,3 +1,4 @@
+import { notesFault } from "../lib/video-job-flags.js";
 export const one = (p, name) => p.flags.get(name)?.at(-1);
 const EDIT_PAUSES = ["keep", "trim", "light", "medium", "hard"];
 const EDIT_CAPTION_LOOKS = ["bubble", "yellow", "purple-box"];
@@ -62,8 +63,12 @@ export async function editOf(p, jobId, version, deps, jobPath) {
     }
     if (p.bools.has("clear-notes"))
         edit.notes = null;
-    else if (one(p, "notes") !== undefined)
+    else if (one(p, "notes") !== undefined) {
+        const badNotes = notesFault(one(p, "notes"));
+        if (badNotes)
+            return usage(badNotes);
         edit.notes = one(p, "notes");
+    }
     const faces = pairs(p, "face", "faceId");
     const voices = pairs(p, "voice", "voiceId");
     if (typeof faces === "string")

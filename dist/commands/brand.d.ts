@@ -1,19 +1,9 @@
+import { type BrandMinePayload } from "../lib/brand-list-json.js";
 declare const BROLL_KIT_KINDS: readonly ["screen", "result", "testimonial", "crew", "product", "legal"];
 type BrollKitKind = (typeof BROLL_KIT_KINDS)[number];
 export declare const helpText: string;
-interface Brand {
-    id: string;
-    slug: string;
-    name: string;
-    owned?: boolean;
-}
-interface MineResp {
-    role: "admin" | "member" | "unknown";
-    activeBrandId: string | null;
-    activeBrandSlug: string | null;
-    brands: Brand[];
-}
-export declare function fetchMine(): Promise<MineResp>;
+type MineResp = BrandMinePayload;
+export declare function fetchMine(json?: boolean): Promise<MineResp>;
 export declare function fetchMineOrThrow(): Promise<MineResp>;
 export declare function refreshBrandProfileMd(opts?: {
     slug?: string;

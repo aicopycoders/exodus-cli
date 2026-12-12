@@ -20,7 +20,9 @@ export interface WorkflowInboxRow {
 }
 export interface WorkflowInboxResponse {
     runs: WorkflowInboxRow[];
+    truncated?: boolean;
 }
+export declare const INBOX_TRUNCATED = "Some runs waiting on you may not be listed: the inbox was too large to read in full. Open the dashboard to see them all.";
 export declare function formatAge(value: number | string | undefined, now?: number): string;
 export declare function parkBadge(pauseReason: string | undefined): string;
 export declare function invocationBadge(row: WorkflowInboxRow): string;

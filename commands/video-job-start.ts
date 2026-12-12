@@ -4,6 +4,7 @@
  */
 import { one, type Parsed } from "./video-job-edit.js";
 import { hasSwipeFlags, swipeOf } from "./video-job-swipe.js";
+import { notesFault, uploadRefFault } from "../lib/video-job-flags.js";
 
 /** A JSON file the command sends as it is; the server reads it with its own schema. */
 export function jsonFile(p: Parsed, name: string, readFile: (path: string) => string): { value: unknown } | string | undefined {
@@ -41,8 +42,10 @@ export function startOf(p: Parsed, readFile: (path: string) => string): Record<s
   const ads = (["ad-link", "ad-library", "upload"] as const).filter((name) => p.flags.has(name));
   const format = one(p, "format");
   // One start: a format beside their ad is a later item (the main session, Dec 6: U4).
-  if (ads.length + (format ? 1 : 0) !== 1) return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <ref>.";
+  if (ads.length + (format ? 1 : 0) !== 1) return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <breakdownId>.";
   const notes = one(p, "notes");
+  const badNotes = notesFault(notes);
+  if (badNotes) return badNotes;
   const picks = notes ? { notes } : {};
   if (format) {
     if (hasSwipeFlags(p)) return "--audience, --mechanism and --closeness are for a swipe (--ad-link).";
@@ -56,7 +59,12 @@ export function startOf(p: Parsed, readFile: (path: string) => string): Record<s
   if (p.flags.has("choices-file")) return "--choices-file is for a format start: a swipe's choices go in its --swipe-file.";
   if (p.flags.has("lines-file")) return "--lines-file is for a song's format start: a swipe takes no lines of yours.";
   const source = ads[0] === "ad-link" ? "link" : ads[0];
+  const ref = one(p, ads[0]);
+  if (source === "upload") {
+    const badUpload = uploadRefFault(ref);
+    if (badUpload) return badUpload;
+  }
   const swipe = swipeOf(p, readFile);
   if (typeof swipe === "string") return swipe;
-  return { start: { from: "ad", source, ref: one(p, ads[0]) }, swipe, picks };
+  return { start: { from: "ad", source, ref }, swipe, picks };
 }

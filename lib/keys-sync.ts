@@ -134,11 +134,19 @@ export function upsertEnvVars(
     }
   }
 
+  const existed = fs.existsSync(filePath);
   let out = lines.join("\n");
   if (!out.endsWith("\n")) out += "\n";
   // mode is honored only when the file is newly created; existing files keep
   // their permissions. Secrets-bearing, so create tight.
   fs.writeFileSync(filePath, out, { mode: 0o600 });
+  if (!existed && process.platform !== "win32") {
+    try {
+      fs.chmodSync(filePath, 0o600);
+    } catch {
+      // Ignore chmod errors on filesystems that do not support POSIX modes.
+    }
+  }
   return results;
 }
 

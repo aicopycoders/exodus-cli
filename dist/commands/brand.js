@@ -8,6 +8,7 @@ import { detectLayout, ensureBrandDir, resolveActiveBrand, brandStateDir, brandD
 import { promptYesNo } from "../lib/prompts.js";
 import { pkgRef } from "../lib/channel.js";
 import { runImagesAdd, runImagesList } from "./brand/images.js";
+import { failBrand, printBrandListJson } from "../lib/brand-list-json.js";
 const AUTO_END_MARKER = "<!-- exodus:auto-section-end — manual brand notes below survive `brand use` refreshes -->";
 const BROLL_KIT_KINDS = ["screen", "result", "testimonial", "crew", "product", "legal"];
 const BROLL_KIT_NEEDS_PERMISSION = ["result", "testimonial"];
@@ -64,14 +65,13 @@ The dashboard's brand-switcher in the top-right is independent — your
 CLI active brand and your dashboard active brand can differ.
 `.trim();
 function fail(msg, code = 1) {
-    console.error(`exodus brand: ${msg}`);
-    process.exit(code);
+    failBrand(msg, false, code);
 }
-export async function fetchMine() {
+export async function fetchMine(json = false) {
     const res = await apiGetDashboard("/api/brands/mine");
     if (!res.ok) {
         const body = res.data;
-        fail(body?.hint ?? body?.error ?? `HTTP ${res.status}`);
+        failBrand(body?.hint ?? body?.error ?? `HTTP ${res.status}`, json);
     }
     return res.data;
 }
@@ -83,9 +83,11 @@ export async function fetchMineOrThrow() {
     }
     return res.data;
 }
-async function runList() {
-    const data = await fetchMine();
+async function runList(json = false) {
+    const data = await fetchMine(json);
     const resolved = resolveActiveBrand();
+    if (json)
+        return printBrandListJson(data, resolved);
     const effective = resolved.slug ?? data.activeBrandSlug;
     if (data.brands.length === 0) {
         console.log("No brands available for this key.");
@@ -599,7 +601,7 @@ export async function run(flags) {
             return;
         case "list":
         case undefined:
-            await runList();
+            await runList(flags.json === true);
             return;
         case "create":
             await runCreate(positionals.slice(1).join(" ").trim());

@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveActiveBrand } from "./layout.js";
 import { getCliTelemetryHeaders } from "./telemetry.js";
+import { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE, apiConfigError, dashboardConfigError, formatNetworkError, formatNonJsonError, } from "./client-errors.js";
+export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
 let cachedConfig = null;
 function parseEnvFile(content) {
     const result = {};
@@ -65,6 +67,12 @@ function getConfig() {
 export function getApiUrl() {
     return getConfig().apiUrl;
 }
+export function getApiKey() {
+    return getConfig().apiKey;
+}
+export function resetConfigCacheForTest() {
+    cachedConfig = null;
+}
 function buildHeaders(apiKey, ccCommand, opts) {
     const headers = {
         "Content-Type": "application/json",
@@ -95,11 +103,21 @@ function buildHeaders(apiKey, ccCommand, opts) {
 }
 export async function apiGet(path, opts) {
     const { apiUrl, apiKey } = getConfig();
+    const cfgErr = apiConfigError(apiUrl, apiKey);
+    if (cfgErr) {
+        return { ok: false, status: 0, data: { error: cfgErr } };
+    }
     const url = `${apiUrl}${path}`;
-    const res = await fetch(url, {
-        method: "GET",
-        headers: buildHeaders(apiKey, undefined, opts),
-    });
+    let res;
+    try {
+        res = await fetch(url, {
+            method: "GET",
+            headers: buildHeaders(apiKey, undefined, opts),
+        });
+    }
+    catch {
+        return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
+    }
     const etag = res.headers?.get("etag") ?? undefined;
     if (res.status === 304 && opts?.ifNoneMatch) {
         return {
@@ -116,9 +134,8 @@ export async function apiGet(path, opts) {
         data = JSON.parse(text);
     }
     catch {
-        const snippet = text.replace(/\s+/g, " ").trim().slice(0, 300);
         data = {
-            error: `Non-JSON ${res.status} from ${path}: ${snippet}`,
+            error: formatNonJsonError(res.status, path, text),
             httpStatus: res.status,
         };
     }
@@ -131,31 +148,50 @@ export async function apiGet(path, opts) {
 }
 export async function apiGetText(path, opts) {
     const { apiUrl, apiKey } = getConfig();
+    const cfgErr = apiConfigError(apiUrl, apiKey);
+    if (cfgErr) {
+        return { ok: false, status: 0, data: cfgErr };
+    }
     const url = `${apiUrl}${path}`;
-    const res = await fetch(url, {
-        method: "GET",
-        headers: buildHeaders(apiKey, undefined, opts),
-    });
+    let res;
+    try {
+        res = await fetch(url, {
+            method: "GET",
+            headers: buildHeaders(apiKey, undefined, opts),
+        });
+    }
+    catch {
+        return { ok: false, status: 0, data: formatNetworkError(url) };
+    }
     const text = await res.text();
     return { ok: res.ok, status: res.status, data: text };
 }
 export async function apiPost(path, body, opts) {
     const { apiUrl, apiKey } = getConfig();
+    const cfgErr = apiConfigError(apiUrl, apiKey);
+    if (cfgErr) {
+        return { ok: false, status: 0, data: { error: cfgErr } };
+    }
     const url = `${apiUrl}${path}`;
-    const res = await fetch(url, {
-        method: "POST",
-        headers: buildHeaders(apiKey, opts?.ccCommand),
-        body: JSON.stringify(body),
-    });
+    let res;
+    try {
+        res = await fetch(url, {
+            method: "POST",
+            headers: buildHeaders(apiKey, opts?.ccCommand),
+            body: JSON.stringify(body),
+        });
+    }
+    catch {
+        return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
+    }
     const text = await res.text();
     let data;
     try {
         data = JSON.parse(text);
     }
     catch {
-        const snippet = text.replace(/\s+/g, " ").trim().slice(0, 300);
         data = {
-            error: `Non-JSON ${res.status} from ${path}: ${snippet}`,
+            error: formatNonJsonError(res.status, path, text),
             httpStatus: res.status,
         };
     }
@@ -187,16 +223,19 @@ async function readDashboardJson(res, path) {
         return JSON.parse(text);
     }
     catch {
-        const snippet = text.replace(/\s+/g, " ").trim().slice(0, 300);
         return {
-            error: `Non-JSON ${res.status} from ${path}: ${snippet}`,
+            error: formatNonJsonError(res.status, path, text),
             httpStatus: res.status,
             contentType: res.headers.get("content-type") ?? undefined,
         };
     }
 }
 export async function apiGetDashboard(path, opts) {
-    const { apiKey } = getConfig();
+    const { apiUrl, apiKey } = getConfig();
+    const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    if (cfgErr) {
+        return { ok: false, status: 0, data: { error: cfgErr } };
+    }
     const url = `${getDashboardUrl()}${path}`;
     const headers = buildHeaders(apiKey, undefined, {
         activeBrandOverride: opts?.activeBrandOverride,
@@ -214,6 +253,9 @@ export async function apiGetDashboard(path, opts) {
             signal: controller?.signal,
         });
     }
+    catch {
+        return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
+    }
     finally {
         if (timer)
             clearTimeout(timer);
@@ -221,7 +263,11 @@ export async function apiGetDashboard(path, opts) {
     return { ok: res.ok, status: res.status, data: await readDashboardJson(res, path) };
 }
 export async function apiPostDashboard(path, body, opts) {
-    const { apiKey } = getConfig();
+    const { apiUrl, apiKey } = getConfig();
+    const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    if (cfgErr) {
+        return { ok: false, status: 0, data: { error: cfgErr } };
+    }
     const url = `${getDashboardUrl()}${path}`;
     const headers = buildHeaders(apiKey, undefined, {
         activeBrandOverride: opts?.activeBrandOverride,
@@ -239,6 +285,9 @@ export async function apiPostDashboard(path, body, opts) {
             signal: controller?.signal,
         });
     }
+    catch {
+        return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
+    }
     finally {
         if (timer)
             clearTimeout(timer);
@@ -246,10 +295,21 @@ export async function apiPostDashboard(path, body, opts) {
     return { ok: res.ok, status: res.status, data: await readDashboardJson(res, path) };
 }
 export async function apiDeleteDashboard(path) {
-    const { apiKey } = getConfig();
-    const res = await fetch(`${getDashboardUrl()}${path}`, {
-        method: "DELETE",
-        headers: buildHeaders(apiKey),
-    });
+    const { apiUrl, apiKey } = getConfig();
+    const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    if (cfgErr) {
+        return { ok: false, status: 0, data: { error: cfgErr } };
+    }
+    const url = `${getDashboardUrl()}${path}`;
+    let res;
+    try {
+        res = await fetch(url, {
+            method: "DELETE",
+            headers: buildHeaders(apiKey),
+        });
+    }
+    catch {
+        return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
+    }
     return { ok: res.ok, status: res.status, data: await readDashboardJson(res, path) };
 }

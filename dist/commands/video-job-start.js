@@ -1,5 +1,6 @@
 import { one } from "./video-job-edit.js";
 import { hasSwipeFlags, swipeOf } from "./video-job-swipe.js";
+import { notesFault, uploadRefFault } from "../lib/video-job-flags.js";
 export function jsonFile(p, name, readFile) {
     const path = one(p, name);
     if (!path)
@@ -37,8 +38,11 @@ export function startOf(p, readFile) {
     const ads = ["ad-link", "ad-library", "upload"].filter((name) => p.flags.has(name));
     const format = one(p, "format");
     if (ads.length + (format ? 1 : 0) !== 1)
-        return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <ref>.";
+        return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <breakdownId>.";
     const notes = one(p, "notes");
+    const badNotes = notesFault(notes);
+    if (badNotes)
+        return badNotes;
     const picks = notes ? { notes } : {};
     if (format) {
         if (hasSwipeFlags(p))
@@ -57,8 +61,14 @@ export function startOf(p, readFile) {
     if (p.flags.has("lines-file"))
         return "--lines-file is for a song's format start: a swipe takes no lines of yours.";
     const source = ads[0] === "ad-link" ? "link" : ads[0];
+    const ref = one(p, ads[0]);
+    if (source === "upload") {
+        const badUpload = uploadRefFault(ref);
+        if (badUpload)
+            return badUpload;
+    }
     const swipe = swipeOf(p, readFile);
     if (typeof swipe === "string")
         return swipe;
-    return { start: { from: "ad", source, ref: one(p, ads[0]) }, swipe, picks };
+    return { start: { from: "ad", source, ref }, swipe, picks };
 }

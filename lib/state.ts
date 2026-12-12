@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { findParentRoot } from "./layout.js";
+import { findParentRoot, readStateFile, resetStateWarningsForTest } from "./layout.js";
+
+export { resetStateWarningsForTest };
 
 /**
  * Local CLI state. Holds the active brand slug (the "pointer" half of the
@@ -57,16 +59,34 @@ function statePath(root?: string): string {
   return path.join(findStateDir(root), "state.json");
 }
 
-function readState(root?: string): State {
+export interface StateFileInspection {
+  status: "missing" | "ok" | "invalid";
+  path: string;
+  error?: string;
+}
+
+/** Check `.exodus/state.json` without modifying or deleting it (D-F7). */
+export function inspectStateFile(root?: string): StateFileInspection {
   const p = statePath(root);
-  if (!fs.existsSync(p)) return {};
+  if (!fs.existsSync(p)) return { status: "missing", path: p };
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(p, "utf-8"));
-    // A hand-edited `null`, list or number is read as empty, never crashes a command.
-    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as State) : {};
-  } catch {
-    return {};
+    const raw = fs.readFileSync(p, "utf-8");
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return { status: "ok", path: p };
+    }
+    return { status: "invalid", path: p, error: "expected a JSON object" };
+  } catch (err) {
+    return {
+      status: "invalid",
+      path: p,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
+}
+
+function readState(root?: string): State {
+  return readStateFile(root ?? findWorkspaceRoot());
 }
 
 function writeState(next: State, root?: string): void {

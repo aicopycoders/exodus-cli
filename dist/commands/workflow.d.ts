@@ -10,7 +10,7 @@ export { formatRecentRuns, formatWorkflowRun, statusFlow } from "./workflow/stat
 export { parseRawInputFlags, parseInputFlags, rejectTerminalFlag, parseAutoApproveFlag, parseRigOverridesFlag, parseVoicesFlag, parseVoiceTreatmentFlag, parseFillFlag } from "./workflow/runFlags.js";
 export { ASSET_UPLOAD_POLICY } from "./workflow/assetUpload.js";
 export { NO_DELIVERIES_WARNING, noDeliveriesWarning, serverWarningsToPrint } from "./workflow/prepareInputs.js";
-export { type WorkflowInboxRow, type WorkflowInboxResponse, formatAge, parkBadge, invocationBadge, formatInbox, inboxFlow } from "./workflow/inbox.js";
+export { type WorkflowInboxRow, type WorkflowInboxResponse, formatAge, parkBadge, invocationBadge, formatInbox, inboxFlow, INBOX_TRUNCATED } from "./workflow/inbox.js";
 export { cancelRunFlow, repairFlow, parseSlotFlags, answerFlow } from "./workflow/parkActions.js";
 export { checkpointShowFlow } from "./workflow/checkpointShow.js";
 export { parseRejectItems, checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";

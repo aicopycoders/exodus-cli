@@ -5,7 +5,7 @@ import {
   ensureGitignore,
   writeSkillsWithReport,
   writeReferences,
-  writeDocs,
+  writeDocsWithReport,
   writeStandards,
   ensureBaseDirs,
 } from "../lib/scaffold.js";
@@ -40,6 +40,7 @@ export interface InitResult {
   skippedLinkedSkills: string[];
   retiredNotMoved: string[];
   docs: string[];
+  claudeMdBackup: string | null;
   standardsCreated: boolean;
 }
 
@@ -62,14 +63,14 @@ export function scaffoldInit(root: string): InitResult {
     allowLegacyPrune: hadStateBefore,
   });
   writeReferences(root);
-  const docs = writeDocs(root);
+  const { written: docs, claudeMdBackup } = writeDocsWithReport(root);
   const { created: standardsCreated } = writeStandards(root);
   // Stamp AFTER the writes land, so a half-finished scaffold never claims to
   // be current. This is the only writer of the stamp — `ensureBaseDirs` seeds
   // state.json only when it is absent, so an existing install would otherwise
   // stay unstamped forever and doctor could never see stale skills (#588).
   setScaffoldVersion(getVersion(), root);
-  return { existing, envCreated, skills, prunedSkills, skippedLinkedSkills, retiredNotMoved, docs, standardsCreated };
+  return { existing, envCreated, skills, prunedSkills, skippedLinkedSkills, retiredNotMoved, docs, claudeMdBackup, standardsCreated };
 }
 
 export async function syncBrands(
@@ -116,6 +117,9 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
     console.log(
       `  Left ${r.skippedLinkedSkills.length} skill(s) you linked to your own folder as they are, not updated: ${r.skippedLinkedSkills.join(", ")}`,
     );
+  }
+  if (r.claudeMdBackup) {
+    console.log(`  Backed up existing CLAUDE.md to ${r.claudeMdBackup}`);
   }
   if (r.docs.length) {
     console.log(`  Installed workspace docs: ${r.docs.join(", ")}`);

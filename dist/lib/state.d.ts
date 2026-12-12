@@ -1,4 +1,12 @@
+import { resetStateWarningsForTest } from "./layout.js";
+export { resetStateWarningsForTest };
 export declare function findWorkspaceRoot(): string;
+export interface StateFileInspection {
+    status: "missing" | "ok" | "invalid";
+    path: string;
+    error?: string;
+}
+export declare function inspectStateFile(root?: string): StateFileInspection;
 export declare function getActiveBrand(): string | null;
 export declare function setActiveBrand(slug: string): void;
 export declare function clearActiveBrand(): void;

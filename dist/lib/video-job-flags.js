@@ -1,0 +1,68 @@
+export const VIDEO_JOB_VALUE_FLAGS = new Set([
+    "name",
+    "product",
+    "format",
+    "choices-file",
+    "lines-file",
+    "ad-link",
+    "ad-library",
+    "upload",
+    "audience",
+    "mechanism",
+    "closeness",
+    "swipe-file",
+    "quality",
+    "video-model",
+    "notes",
+    "quote",
+    "request",
+    "timeout",
+    "version",
+    "captions",
+    "caption-look",
+    "caption-words",
+    "music",
+    "speed",
+    "pauses",
+    "ending",
+    "face",
+    "voice",
+    "script-file",
+    "confirm",
+    "shots",
+    "step",
+]);
+export const MAX_JOB_NAME_CHARS = 120;
+export const MAX_JOB_NOTES_CHARS = 2000;
+const QUOTE_ID_RE = /^[0-9a-f]{64}$/;
+const BREAKDOWN_ID_RE = /^[a-z0-9]{16,64}$/i;
+export const INVALID_QUOTE_MESSAGE = "That quote id is not valid. Run the command without --quote to get a fresh quote.";
+export const UPLOAD_REF_HELP_MESSAGE = "--upload takes the breakdown id of an uploaded video, not a file path or URL. Upload the video in the dashboard at Video → Breakdowns (/video/breakdowns/new), wait for the breakdown to finish, then pass its breakdown id to --upload.";
+export function nameFault(name) {
+    const trimmed = name.trim();
+    if (trimmed.length < 1 || trimmed.length > MAX_JOB_NAME_CHARS) {
+        return `--name is 1 to ${MAX_JOB_NAME_CHARS} characters.`;
+    }
+    return null;
+}
+export function notesFault(notes) {
+    if (notes !== undefined && notes.trim().length > MAX_JOB_NOTES_CHARS) {
+        return "--notes is at most 2,000 characters.";
+    }
+    return null;
+}
+export function quoteFlagFault(raw) {
+    if (raw === undefined || raw.trim() === "") {
+        return "--quote needs a quote id.";
+    }
+    if (!QUOTE_ID_RE.test(raw)) {
+        return INVALID_QUOTE_MESSAGE;
+    }
+    return null;
+}
+export function uploadRefFault(ref) {
+    if (!ref || !BREAKDOWN_ID_RE.test(ref)) {
+        return UPLOAD_REF_HELP_MESSAGE;
+    }
+    return null;
+}

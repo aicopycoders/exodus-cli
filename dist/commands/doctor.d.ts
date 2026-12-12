@@ -1,22 +1,16 @@
+import { type DoctorCheckResult } from "../lib/doctor-checks.js";
 export declare const helpText: string;
-export interface CheckResult {
-    ok: boolean;
-    warn?: boolean;
-    todo?: boolean;
-    label: string;
-    detail?: string;
-    fix?: string;
-}
+export type CheckResult = DoctorCheckResult;
 export declare function checkNodeVersion(): CheckResult;
 export declare function checkClaudeCli(): CheckResult;
 export declare function checkEnvFile(): CheckResult;
 export declare function checkWhoami(): Promise<CheckResult>;
 export declare function checkActiveBrandMatch(): Promise<CheckResult>;
-export declare function checkExodusDistFreshness(pkgRootOverride?: string): CheckResult;
+export declare function checkExodusDistFreshness(pkgRootOverride?: string, cwdOverride?: string): CheckResult;
 export declare function checkScaffoldedSkills(rootOverride?: string, assetsSearchOverride?: string): CheckResult;
 export declare function checkVersionCurrency(pkgRootOverride?: string, fetchImpl?: typeof fetch): Promise<CheckResult>;
 export declare function checkApiAndDrive(): Promise<CheckResult[]>;
 export declare function checkDashboardAuth(): Promise<CheckResult>;
 export declare function checkLayout(): CheckResult;
 export declare function checkBrandProfileGenesisDepth(): CheckResult;
-export declare function run(_flags: Record<string, string | boolean>): Promise<void>;
+export declare function run(flags: Record<string, string | boolean>): Promise<void>;

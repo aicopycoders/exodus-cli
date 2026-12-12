@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { writeEnvScaffold, ensureGitignore, writeSkillsWithReport, writeReferences, writeDocs, writeStandards, ensureBaseDirs, } from "../lib/scaffold.js";
+import { writeEnvScaffold, ensureGitignore, writeSkillsWithReport, writeReferences, writeDocsWithReport, writeStandards, ensureBaseDirs, } from "../lib/scaffold.js";
 import { loadWorkspaceEnv } from "../lib/load-env.js";
 import { ensureBrandDir } from "../lib/layout.js";
 import { pkgRef } from "../lib/channel.js";
@@ -32,10 +32,10 @@ export function scaffoldInit(root) {
         allowLegacyPrune: hadStateBefore,
     });
     writeReferences(root);
-    const docs = writeDocs(root);
+    const { written: docs, claudeMdBackup } = writeDocsWithReport(root);
     const { created: standardsCreated } = writeStandards(root);
     setScaffoldVersion(getVersion(), root);
-    return { existing, envCreated, skills, prunedSkills, skippedLinkedSkills, retiredNotMoved, docs, standardsCreated };
+    return { existing, envCreated, skills, prunedSkills, skippedLinkedSkills, retiredNotMoved, docs, claudeMdBackup, standardsCreated };
 }
 export async function syncBrands(root) {
     loadWorkspaceEnv(root);
@@ -69,6 +69,9 @@ export async function run(flags) {
     }
     if (r.skippedLinkedSkills.length) {
         console.log(`  Left ${r.skippedLinkedSkills.length} skill(s) you linked to your own folder as they are, not updated: ${r.skippedLinkedSkills.join(", ")}`);
+    }
+    if (r.claudeMdBackup) {
+        console.log(`  Backed up existing CLAUDE.md to ${r.claudeMdBackup}`);
     }
     if (r.docs.length) {
         console.log(`  Installed workspace docs: ${r.docs.join(", ")}`);

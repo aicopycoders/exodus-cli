@@ -18,6 +18,7 @@ import type { ApiResponse } from "../lib/client.js";
 import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine } from "../lib/route-support.js";
+import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault } from "../lib/video-job-flags.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord, type AdLinkDeps } from "./video-job-ad.js";
 import { editOf, one, type Parsed } from "./video-job-edit.js";
 import { jobLines, jobListLines, type JobListRow, type JobView } from "./video-job-lines.js";
@@ -29,8 +30,8 @@ import type { FlowResult, VideoDeps } from "./video-job-deps.js";
 export const JOB_PATH = "/api/v2/video/job";
 
 /** The lines `exodus video --help` shows in its Usage block (video.ts helpText), and `exodus video job --help`. */
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <ref>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--video-model seedance-2-5|fal-seedance-2-5|fal-seedance-2-5-flash] [--one-shot] [--notes "..."] [--quote <id>] [--json]
-    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --lines-file gives a song's own lines (only a song takes them), as:
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--video-model seedance-2-5|fal-seedance-2-5|fal-seedance-2-5-flash] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --upload takes a finished breakdown id from Video → Breakdowns (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
     ]}
@@ -75,6 +76,9 @@ export function parseJobArgs(args: readonly string[]): Parsed | string {
       parsed.bools.add(name);
       continue;
     }
+    if (!VIDEO_JOB_VALUE_FLAGS.has(name)) {
+      return `Unknown option: --${name}`;
+    }
     const value = inline ?? args[++i];
     if (value === undefined || (inline === undefined && value.startsWith("--"))) return `--${name} needs a value.`;
     parsed.flags.set(name, [...(parsed.flags.get(name) ?? []), value]);
@@ -92,7 +96,12 @@ export const BETA_ADMINS_ONLY_LINE = "Video is for admins for now.";
 export function jobApiError(res: ApiResponse<unknown>, command = "exodus video job", channel: Channel = getChannel()): string {
   const behind = missingRouteLine(res, command, channel);
   if (behind) return behind;
-  const err = (res.data as { error?: { code?: unknown; message?: unknown } } | null)?.error;
+  const rawErr = (res.data as { error?: unknown } | null)?.error;
+  if (typeof rawErr === "string") return rawErr;
+  const err = (rawErr && typeof rawErr === "object" ? rawErr : undefined) as { code?: unknown; message?: unknown } | undefined;
+  if (res.status === 401 && (err?.message === undefined || err.message === "Invalid or missing API key")) {
+    return "Invalid API key. Run exodus init and paste your .env block from Settings → Claude Code.";
+  }
   if (channel === "beta" && res.status === 404 && err?.code === "ENGINE_OFF") {
     return BETA_ADMINS_ONLY_LINE;
   }
@@ -169,7 +178,12 @@ async function answer(
 ): Promise<FlowResult> {
   if (!res.ok) {
     const line = jobApiError(res);
-    return { code: 1, lines: json ? [JSON.stringify({ ok: false, status: res.status, error: line })] : [line] };
+    return {
+      code: 1,
+      lines: json
+        ? [JSON.stringify({ ok: false, ...(res.status ? { status: res.status } : {}), error: line })]
+        : [line],
+    };
   }
   const body = (res.data ?? {}) as Answer;
   const sheetUrl = sheetUrlOf(body.job, dashboardUrl);
@@ -191,12 +205,14 @@ function againLine(args: readonly string[]): (flag: string, id: string) => strin
   return (flag, id) => ["exodus video job", ...kept.map(shellWord), flag, id].join(" ");
 }
 
-/** A paid press's body part: nothing (the quote), or the quote's id with a request id. */
-function pressPart(p: Parsed, newId: () => string): { body: Record<string, string>; requestId?: string } {
+/** A paid press's body part: nothing (the quote), a usage error for bad/empty --quote, or the quote's id with a request id. */
+function pressPart(p: Parsed, newId: () => string): { body: Record<string, string>; requestId?: string } | { usage: string } {
+  if (!p.flags.has("quote")) return { body: {} };
   const quoteId = one(p, "quote");
-  if (!quoteId) return { body: {} };
+  const bad = quoteFlagFault(quoteId);
+  if (bad) return { usage: bad };
   const requestId = one(p, "request") ?? newId();
-  return { body: { quoteId, requestId }, requestId };
+  return { body: { quoteId: quoteId!, requestId }, requestId };
 }
 
 /** Runs `exodus video job ...` as the video command's other verbs do: a usage error on stderr. `args` start at "job". */
@@ -218,11 +234,14 @@ export async function runJobCommand(
   } finally {
     process.off("SIGINT", stopped);
   }
+  const json = args.slice(1).includes("--json");
   if (result.usage) {
-    console.error(`Error: ${result.lines[0] ?? ""}`);
+    if (json) console.log(JSON.stringify({ ok: false, error: result.lines[0] ?? "" }));
+    else console.error(`Error: ${result.lines[0] ?? ""}`);
     process.exit(1);
   }
-  for (const line of result.lines) console.log(line);
+  const write = result.code !== 0 && !json ? console.error : console.log;
+  for (const line of result.lines) write(line);
   if (result.code !== 0) process.exit(result.code);
 }
 
@@ -243,6 +262,8 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
     const name = one(p, "name");
     const productId = one(p, "product");
     if (!name || !productId) return usageResult("video job prep needs --name <name> and --product <productId>.");
+    const badName = nameFault(name);
+    if (badName) return usageResult(badName);
     const choices = startOf(p, deps.readFile);
     if (typeof choices === "string") return usageResult(choices);
     const quality = one(p, "quality");
@@ -257,6 +278,7 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
       return usageResult(`--video-model is one of ${VIDEO_MODEL_CLI_IDS.join(", ")}.`);
     }
     const press = pressPart(p, newId);
+    if ("usage" in press) return usageResult(press.usage);
     // COP-611: their ad's link is read into its done breakdown, after every other flag and file was checked.
     if (p.bools.has("make-breakdown") && !p.flags.has("ad-link")) return usageResult("--make-breakdown is for --ad-link <url>.");
     if (p.bools.has("make-breakdown") && press.requestId) return usageResult("--make-breakdown goes with the first command, the quote: leave it out with --quote.");
@@ -325,6 +347,7 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
   }
   if (verb === "recut") {
     const press = pressPart(p, newId);
+    if ("usage" in press) return usageResult(press.usage);
     return answer(await deps.post(`${JOB_PATH}/recut`, { jobId, ...press.body }), json, again, press.requestId, deps.dashboardUrl);
   }
   if (verb === "redo") {
@@ -340,6 +363,7 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
     if (targets.length !== 1) return usageResult("video job redo needs one of --shots <id,id>, --step <prep step>, --plan, --cut-without, --check-again.");
     if (step && !PREP_STEPS.includes(step)) return usageResult(`--step is one of ${PREP_STEPS.join(", ")}.`);
     const press = p.bools.has("check-again") ? { body: {} } : pressPart(p, newId);
+    if ("usage" in press) return usageResult(press.usage);
     return answer(await deps.post(`${JOB_PATH}/redo`, { jobId, target: targets[0], ...press.body }), json, again, "requestId" in press ? press.requestId : undefined, deps.dashboardUrl);
   }
 
@@ -347,6 +371,7 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
   if (!Number.isInteger(version) || version < 1) return usageResult(`video job ${verb} needs --version <n>, the version the sheet showed.`);
   if (verb === "shoot") {
     const press = pressPart(p, newId);
+    if ("usage" in press) return usageResult(press.usage);
     const body = { jobId, version, ...(p.bools.has("first-take") ? { firstTakeOnly: true } : {}), ...press.body };
     return answer(await deps.post(`${JOB_PATH}/shoot`, body), json, again, press.requestId, deps.dashboardUrl);
   }

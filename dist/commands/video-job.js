@@ -3,6 +3,7 @@ import { getChannel } from "../lib/channel.js";
 import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine } from "../lib/route-support.js";
+import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault } from "../lib/video-job-flags.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord } from "./video-job-ad.js";
 import { editOf, one } from "./video-job-edit.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
@@ -10,8 +11,8 @@ import { startOf } from "./video-job-start.js";
 import { SWIPE_USAGE } from "./video-job-swipe.js";
 import { JOB_WAIT_MAX_MINUTES, waitForJob } from "./video-job-wait.js";
 export const JOB_PATH = "/api/v2/video/job";
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <ref>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--video-model seedance-2-5|fal-seedance-2-5|fal-seedance-2-5-flash] [--one-shot] [--notes "..."] [--quote <id>] [--json]
-    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --lines-file gives a song's own lines (only a song takes them), as:
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--video-model seedance-2-5|fal-seedance-2-5|fal-seedance-2-5-flash] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --upload takes a finished breakdown id from Video → Breakdowns (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
     ]}
@@ -48,6 +49,9 @@ export function parseJobArgs(args) {
             parsed.bools.add(name);
             continue;
         }
+        if (!VIDEO_JOB_VALUE_FLAGS.has(name)) {
+            return `Unknown option: --${name}`;
+        }
         const value = inline ?? args[++i];
         if (value === undefined || (inline === undefined && value.startsWith("--")))
             return `--${name} needs a value.`;
@@ -62,7 +66,13 @@ export function jobApiError(res, command = "exodus video job", channel = getChan
     const behind = missingRouteLine(res, command, channel);
     if (behind)
         return behind;
-    const err = res.data?.error;
+    const rawErr = res.data?.error;
+    if (typeof rawErr === "string")
+        return rawErr;
+    const err = (rawErr && typeof rawErr === "object" ? rawErr : undefined);
+    if (res.status === 401 && (err?.message === undefined || err.message === "Invalid or missing API key")) {
+        return "Invalid API key. Run exodus init and paste your .env block from Settings → Claude Code.";
+    }
     if (channel === "beta" && res.status === 404 && err?.code === "ENGINE_OFF") {
         return BETA_ADMINS_ONLY_LINE;
     }
@@ -118,7 +128,12 @@ function answerLines(body, again, requestId, dashboardUrl) {
 async function answer(res, json, again, requestId, dashboardUrl) {
     if (!res.ok) {
         const line = jobApiError(res);
-        return { code: 1, lines: json ? [JSON.stringify({ ok: false, status: res.status, error: line })] : [line] };
+        return {
+            code: 1,
+            lines: json
+                ? [JSON.stringify({ ok: false, ...(res.status ? { status: res.status } : {}), error: line })]
+                : [line],
+        };
     }
     const body = (res.data ?? {});
     const sheetUrl = sheetUrlOf(body.job, dashboardUrl);
@@ -138,11 +153,14 @@ function againLine(args) {
     return (flag, id) => ["exodus video job", ...kept.map(shellWord), flag, id].join(" ");
 }
 function pressPart(p, newId) {
-    const quoteId = one(p, "quote");
-    if (!quoteId)
+    if (!p.flags.has("quote"))
         return { body: {} };
+    const quoteId = one(p, "quote");
+    const bad = quoteFlagFault(quoteId);
+    if (bad)
+        return { usage: bad };
     const requestId = one(p, "request") ?? newId();
-    return { body: { quoteId, requestId }, requestId };
+    return { body: { quoteId: quoteId, requestId }, requestId };
 }
 export async function runJobCommand(args, deps) {
     let stopLine = null;
@@ -160,12 +178,17 @@ export async function runJobCommand(args, deps) {
     finally {
         process.off("SIGINT", stopped);
     }
+    const json = args.slice(1).includes("--json");
     if (result.usage) {
-        console.error(`Error: ${result.lines[0] ?? ""}`);
+        if (json)
+            console.log(JSON.stringify({ ok: false, error: result.lines[0] ?? "" }));
+        else
+            console.error(`Error: ${result.lines[0] ?? ""}`);
         process.exit(1);
     }
+    const write = result.code !== 0 && !json ? console.error : console.log;
     for (const line of result.lines)
-        console.log(line);
+        write(line);
     if (result.code !== 0)
         process.exit(result.code);
 }
@@ -188,6 +211,9 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
         const productId = one(p, "product");
         if (!name || !productId)
             return usageResult("video job prep needs --name <name> and --product <productId>.");
+        const badName = nameFault(name);
+        if (badName)
+            return usageResult(badName);
         const choices = startOf(p, deps.readFile);
         if (typeof choices === "string")
             return usageResult(choices);
@@ -203,6 +229,8 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
             return usageResult(`--video-model is one of ${VIDEO_MODEL_CLI_IDS.join(", ")}.`);
         }
         const press = pressPart(p, newId);
+        if ("usage" in press)
+            return usageResult(press.usage);
         if (p.bools.has("make-breakdown") && !p.flags.has("ad-link"))
             return usageResult("--make-breakdown is for --ad-link <url>.");
         if (p.bools.has("make-breakdown") && press.requestId)
@@ -275,6 +303,8 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
     }
     if (verb === "recut") {
         const press = pressPart(p, newId);
+        if ("usage" in press)
+            return usageResult(press.usage);
         return answer(await deps.post(`${JOB_PATH}/recut`, { jobId, ...press.body }), json, again, press.requestId, deps.dashboardUrl);
     }
     if (verb === "redo") {
@@ -292,6 +322,8 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
         if (step && !PREP_STEPS.includes(step))
             return usageResult(`--step is one of ${PREP_STEPS.join(", ")}.`);
         const press = p.bools.has("check-again") ? { body: {} } : pressPart(p, newId);
+        if ("usage" in press)
+            return usageResult(press.usage);
         return answer(await deps.post(`${JOB_PATH}/redo`, { jobId, target: targets[0], ...press.body }), json, again, "requestId" in press ? press.requestId : undefined, deps.dashboardUrl);
     }
     const version = Number(one(p, "version"));
@@ -299,6 +331,8 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
         return usageResult(`video job ${verb} needs --version <n>, the version the sheet showed.`);
     if (verb === "shoot") {
         const press = pressPart(p, newId);
+        if ("usage" in press)
+            return usageResult(press.usage);
         const body = { jobId, version, ...(p.bools.has("first-take") ? { firstTakeOnly: true } : {}), ...press.body };
         return answer(await deps.post(`${JOB_PATH}/shoot`, body), json, again, press.requestId, deps.dashboardUrl);
     }

@@ -10,6 +10,7 @@ import { detectLayout, listBrandDirs, resolveActiveBrand, brandStateDir, } from 
 import { auth401Hint, isPlaceholderApiUrl } from "../lib/backend-hint.js";
 import { compareVersions, readPackageVersion, } from "../lib/release.js";
 import { channelOf, pkgRef, stampChannel } from "../lib/channel.js";
+import { checkEnvPermissions, checkStateFile, hasConfiguredApiUrl, isInsideExodusRepo, noAnswer, printDoctorJson, printDoctorResult, SETUP_FIX, } from "../lib/doctor-checks.js";
 export const helpText = `
 exodus doctor — Preflight checks for your local Claude Code setup
 
@@ -105,11 +106,12 @@ export async function checkWhoami() {
                     fix: auth401Hint(getApiUrl()),
                 };
             }
+            const plain = noAnswer(res);
             return {
                 ok: false,
                 label: "Brand resolution",
-                detail: `whoami returned HTTP ${res.status}`,
-                fix: "verify EXODUS_API_KEY in .env is valid + workspace-bound",
+                detail: plain ?? `whoami returned HTTP ${res.status}`,
+                fix: plain ? SETUP_FIX : "verify EXODUS_API_KEY in .env is valid + workspace-bound",
             };
         }
         const d = res.data;
@@ -169,7 +171,7 @@ export async function checkActiveBrandMatch() {
         return {
             ok: true,
             label: "Active brand",
-            detail: `${resolved.slug} (${source}) — access check skipped (HTTP ${res.status})`,
+            detail: `${resolved.slug} (${source}) — access check skipped (${noAnswer(res) ?? `HTTP ${res.status}`})`,
         };
     }
     const match = res.data.brands.find((b) => b.slug === resolved.slug);
@@ -205,7 +207,7 @@ function newestMtimeIn(dir) {
     }
     return max;
 }
-export function checkExodusDistFreshness(pkgRootOverride) {
+export function checkExodusDistFreshness(pkgRootOverride, cwdOverride) {
     let pkgRoot;
     if (pkgRootOverride) {
         pkgRoot = pkgRootOverride;
@@ -245,6 +247,18 @@ export function checkExodusDistFreshness(pkgRootOverride) {
     }
     if (stale.length > 0) {
         const lagSec = Math.round(worstLagMs / 1000);
+        const outsideRepo = cwdOverride !== undefined
+            ? !isInsideExodusRepo(cwdOverride, pkgRoot)
+            : !pkgRootOverride && !isInsideExodusRepo(process.cwd(), pkgRoot);
+        if (outsideRepo) {
+            return {
+                ok: true,
+                warn: true,
+                label: "Exodus CLI build",
+                detail: `running a local build outside the repo (source newer than dist in ${stale.join(", ")})`,
+                fix: "run `cd exodus && npm run build` inside the Exodus repo if you want recent local edits",
+            };
+        }
         return {
             ok: false,
             label: "Exodus CLI build",
@@ -390,8 +404,8 @@ export async function checkApiAndDrive() {
             {
                 ok: false,
                 label: "Dashboard API key",
-                detail: `HTTP ${res.status}`,
-                fix: `regenerate at Settings → API Keys, then paste the new .env block (or re-run \`npx ${pkgRef()} init\`)`,
+                detail: noAnswer(res) ?? `HTTP ${res.status}`,
+                fix: noAnswer(res) ? SETUP_FIX : `regenerate at Settings → API Keys, then paste the new .env block (or re-run \`npx ${pkgRef()} init\`)`,
             },
             {
                 ok: false,
@@ -515,26 +529,13 @@ export async function checkDashboardAuth() {
                 : `run \`npx ${pkgRef()} init\` to update the CLI — older releases skipped the Bearer header on dashboard routes`,
         };
     }
+    const plain = noAnswer(res);
     return {
         ok: false,
         label: "Dashboard auth (image-ads path)",
-        detail: `HTTP ${res.status}`,
-        fix: "report to support — dashboard auth probe returned an unexpected status",
+        detail: plain ?? `HTTP ${res.status}`,
+        fix: plain ? SETUP_FIX : "report to support — dashboard auth probe returned an unexpected status",
     };
-}
-function printResult(r) {
-    const icon = r.todo
-        ? "\x1b[36m▸\x1b[0m"
-        : r.ok && r.warn
-            ? "\x1b[33m⚠️\x1b[0m"
-            : r.ok
-                ? "\x1b[32m✅\x1b[0m"
-                : "\x1b[31m❌\x1b[0m";
-    const detail = r.detail ? ` — ${r.detail}` : "";
-    console.log(`${icon} ${r.label}${detail}`);
-    if ((!r.ok || r.warn || r.todo) && r.fix) {
-        console.log(`   → ${r.fix}`);
-    }
 }
 export function checkLayout() {
     const root = findWorkspaceRoot();
@@ -604,24 +605,37 @@ export function checkBrandProfileGenesisDepth() {
         detail: "manual section is filled in",
     };
 }
-export async function run(_flags) {
+export async function run(flags) {
+    const json = flags.json === true;
     const results = [];
     results.push(checkNodeVersion());
     results.push(checkClaudeCli());
     results.push(checkEnvFile());
+    const envPerm = checkEnvPermissions();
+    if (envPerm)
+        results.push(envPerm);
+    const stateCheck = checkStateFile();
+    if (stateCheck)
+        results.push(stateCheck);
     results.push(checkLayout());
     results.push(checkExodusDistFreshness());
     results.push(checkScaffoldedSkills());
     results.push(checkBrandProfileGenesisDepth());
-    const apiAndDrive = await checkApiAndDrive();
-    results.push(...apiAndDrive);
-    results.push(await checkDashboardAuth());
-    results.push(await checkWhoami());
-    results.push(await checkActiveBrandMatch());
-    results.push(await checkVersionCurrency());
-    for (const r of results)
-        printResult(r);
+    if (hasConfiguredApiUrl()) {
+        const apiAndDrive = await checkApiAndDrive();
+        results.push(...apiAndDrive);
+        results.push(await checkDashboardAuth());
+        results.push(await checkWhoami());
+        results.push(await checkActiveBrandMatch());
+        results.push(await checkVersionCurrency());
+    }
     const failures = results.filter((r) => !r.ok).length;
+    if (json) {
+        printDoctorJson(results);
+        process.exit(failures > 0 ? 1 : 0);
+    }
+    for (const r of results)
+        printDoctorResult(r);
     const warnings = results.filter((r) => r.ok && r.warn && !r.todo).length;
     const todos = results.filter((r) => r.ok && r.todo);
     console.log("");

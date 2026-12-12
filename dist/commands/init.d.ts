@@ -7,6 +7,7 @@ export interface InitResult {
     skippedLinkedSkills: string[];
     retiredNotMoved: string[];
     docs: string[];
+    claudeMdBackup: string | null;
     standardsCreated: boolean;
 }
 export declare function scaffoldInit(root: string): InitResult;

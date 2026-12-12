@@ -25,7 +25,12 @@ export interface WorkflowInboxRow {
 
 export interface WorkflowInboxResponse {
   runs: WorkflowInboxRow[];
+  /** COP-877: the server stopped reading at its size limit, so some waiting runs may be missing from `runs`. */
+  truncated?: boolean;
 }
+
+/** Said when the server's read stopped at its size limit (COP-877 landing). */
+export const INBOX_TRUNCATED = "Some runs waiting on you may not be listed: the inbox was too large to read in full. Open the dashboard to see them all.";
 
 /**
  * A coarse relative age ("3d" / "5h" / "2m" / "9s"); `now` is injectable so the
@@ -91,7 +96,10 @@ export async function inboxFlow(json: boolean, deps: WorkflowRunDeps): Promise<F
   if (!res.ok) return triggerErrorResult(res, "workflow inbox", json);
   const data = res.data as WorkflowInboxResponse;
   const rows = data.runs ?? [];
-  return { code: 0, lines: json ? [JSON.stringify(rows)] : [formatInbox(rows)] };
+  if (json) return { code: 0, lines: [JSON.stringify(rows)] };
+  // A cut read is never shown as "nothing waiting" (COP-877 landing).
+  if (data.truncated) return { code: 0, lines: [...(rows.length > 0 ? [formatInbox(rows)] : []), INBOX_TRUNCATED] };
+  return { code: 0, lines: [formatInbox(rows)] };
 }
 
 /** One error FlowResult, structured under --json, bare line in human mode. */

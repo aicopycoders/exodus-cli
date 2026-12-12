@@ -29,7 +29,12 @@ export async function productsCommand(args: readonly string[], deps: Pick<VideoD
   const res = await deps.get(PRODUCTS_PATH);
   if (!res.ok) {
     const line = jobApiError(res, "exodus video products");
-    return { code: 1, lines: json ? [JSON.stringify({ ok: false, status: res.status, error: line })] : [line] };
+    return {
+      code: 1,
+      lines: json
+        ? [JSON.stringify({ ok: false, ...(res.status ? { status: res.status } : {}), error: line })]
+        : [line],
+    };
   }
   const products = (res.data as { products?: unknown } | null)?.products;
   if (!Array.isArray(products)) {
@@ -51,11 +56,14 @@ export async function productsCommand(args: readonly string[], deps: Pick<VideoD
 
 /** Runs `exodus video products ...`; `args` start at "products". */
 export async function runProductsCommand(args: readonly string[], deps: Pick<VideoDeps, "get">): Promise<void> {
+  const json = args.slice(1).includes("--json");
   const result = await productsCommand(args.slice(1), deps);
   if (result.usage) {
-    console.error(`Error: ${result.lines[0] ?? ""}`);
+    if (json) console.log(JSON.stringify({ ok: false, error: result.lines[0] ?? "" }));
+    else console.error(`Error: ${result.lines[0] ?? ""}`);
     process.exit(1);
   }
-  for (const line of result.lines) console.log(line);
+  const write = result.code !== 0 && !json ? console.error : console.log;
+  for (const line of result.lines) write(line);
   if (result.code !== 0) process.exit(result.code);
 }

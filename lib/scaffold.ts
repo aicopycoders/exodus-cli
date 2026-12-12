@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { skillsDir, referencesDir, docsDir, templatesDir } from "./assets.js";
@@ -111,7 +112,14 @@ export function writeEnvScaffold(
 ): { created: boolean } {
   const envPath = path.join(root, ".env");
   if (fs.existsSync(envPath)) return { created: false };
-  fs.writeFileSync(envPath, stampChannel(ENV_SCAFFOLD, channel));
+  fs.writeFileSync(envPath, stampChannel(ENV_SCAFFOLD, channel), { mode: 0o600 });
+  if (process.platform !== "win32") {
+    try {
+      fs.chmodSync(envPath, 0o600);
+    } catch {
+      // Ignore chmod errors on filesystems that do not support POSIX modes.
+    }
+  }
   return { created: true };
 }
 
@@ -314,29 +322,88 @@ export function writeReferences(
   stampTree(dest, channel);
 }
 
+export interface WriteDocsResult {
+  written: string[];
+  /** Relative path under root where a customized CLAUDE.md was backed up, if any (D-F4). */
+  claudeMdBackup: string | null;
+}
+
+function isBundledClaudeMd(existing: string, bundledRaw: string): boolean {
+  return (
+    existing === bundledRaw ||
+    existing === stampChannel(bundledRaw, "latest") ||
+    existing === stampChannel(bundledRaw, "beta")
+  );
+}
+
+/**
+ * The CLAUDE.md the CLI last wrote here, by hash (COP-894 landing). The bundled CLAUDE.md changes between versions, so
+ * "differs from this version's copy" alone would back up a file the member never touched on every update. A file
+ * matching what we last wrote is ours to replace; only one that differs from both was changed by the member.
+ */
+const CLAUDE_MD_WRITTEN = path.join(".exodus", "claude-md-written.sha256");
+const sha256Of = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+
+function lastWrittenClaudeMd(root: string): string | null {
+  try {
+    return fs.readFileSync(path.join(root, CLAUDE_MD_WRITTEN), "utf8").trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function recordWrittenClaudeMd(root: string, written: string): void {
+  fs.mkdirSync(path.join(root, ".exodus"), { recursive: true });
+  fs.writeFileSync(path.join(root, CLAUDE_MD_WRITTEN), `${sha256Of(written)}\n`);
+}
+
 // Workspace orientation docs (CLAUDE.md, PIPELINES.md) — the in-folder operating
-// context Claude/operators read while working. Overwrite on refresh, like skills.
-// Tolerant of an absent docs dir (older bundles / public-repo edge cases).
+// context Claude/operators read while working. Overwrite on refresh, like skills,
+// after backing up any member-customized CLAUDE.md under .exodus/backups/.
+export function writeDocsWithReport(
+  root: string,
+  srcOverride?: string,
+  channel: Channel = getChannel(),
+  now: Date = new Date(),
+): WriteDocsResult {
+  let src: string;
+  try {
+    src = docsDir(srcOverride);
+  } catch {
+    return { written: [], claudeMdBackup: null }; // no bundled docs — nothing to write
+  }
+  if (!fs.existsSync(src)) return { written: [], claudeMdBackup: null };
+  const names: string[] = [];
+  let claudeMdBackup: string | null = null;
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+    const content = fs.readFileSync(path.join(src, entry.name), "utf8");
+    const destPath = path.join(root, entry.name);
+    if (entry.name === "CLAUDE.md" && fs.existsSync(destPath)) {
+      const existing = fs.readFileSync(destPath, "utf8");
+      if (!isBundledClaudeMd(existing, content) && sha256Of(existing) !== lastWrittenClaudeMd(root)) {
+        const stamp = now.toISOString().replace(/[:.]/g, "-");
+        const backupDir = path.join(root, ".exodus", "backups");
+        fs.mkdirSync(backupDir, { recursive: true });
+        const backupName = `CLAUDE.md.${stamp}`;
+        fs.writeFileSync(path.join(backupDir, backupName), existing, "utf8");
+        claudeMdBackup = path.posix.join(".exodus", "backups", backupName);
+      }
+    }
+    const written = stampChannel(content, channel);
+    fs.writeFileSync(destPath, written);
+    if (entry.name === "CLAUDE.md") recordWrittenClaudeMd(root, written);
+    names.push(entry.name);
+  }
+  return { written: names.sort(), claudeMdBackup };
+}
+
 export function writeDocs(
   root: string,
   srcOverride?: string,
   channel: Channel = getChannel(),
 ): string[] {
-  let src: string;
-  try {
-    src = docsDir(srcOverride);
-  } catch {
-    return []; // no bundled docs — nothing to write
-  }
-  if (!fs.existsSync(src)) return [];
-  const names: string[] = [];
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-    const content = fs.readFileSync(path.join(src, entry.name), "utf8");
-    fs.writeFileSync(path.join(root, entry.name), stampChannel(content, channel));
-    names.push(entry.name);
-  }
-  return names.sort();
+  return writeDocsWithReport(root, srcOverride, channel).written;
 }
 
 // The member's own taste file, seeded from the bundled template. Written once

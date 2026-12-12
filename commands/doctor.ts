@@ -19,7 +19,17 @@ import {
   readPackageVersion,
 } from "../lib/release.js";
 import { channelOf, pkgRef, stampChannel, type Channel } from "../lib/channel.js";
-
+import {
+  checkEnvPermissions,
+  checkStateFile,
+  hasConfiguredApiUrl,
+  isInsideExodusRepo,
+  noAnswer,
+  printDoctorJson,
+  printDoctorResult,
+  SETUP_FIX,
+  type DoctorCheckResult,
+} from "../lib/doctor-checks.js";
 export const helpText = `
 exodus doctor — Preflight checks for your local Claude Code setup
 
@@ -34,29 +44,7 @@ errors. On any red, prints exactly what to do about it.
 Exit code: 0 when the install is healthy (next-steps don't fail it), 1 on any red.
 `.trim();
 
-export interface CheckResult {
-  ok: boolean;
-  /**
-   * Non-blocking advisory. When `ok` is true and `warn` is true, the check
-   * renders yellow and still prints its `fix`/note, but does NOT count toward
-   * the failure tally or flip the exit code. Used when something is expected
-   * in one supported setup but absent in another — e.g. the standalone
-   * `claude` CLI is not on PATH inside the Claude Desktop app's Code tab.
-   */
-  warn?: boolean;
-  /**
-   * Brand-content "next step", not an install failure. When `ok` is true and
-   * `todo` is true the check renders as a cyan next-step (never a red ❌), is
-   * excluded from the failure tally + exit code, and is surfaced in the
-   * post-install "next steps" block. Used for setup a brand-new brand always
-   * needs (the primer/foundation, brand-profile depth) — expected, not broken.
-   * A fresh install showing these is healthy, so they must not read as errors.
-   */
-  todo?: boolean;
-  label: string;
-  detail?: string;
-  fix?: string;
-}
+export type CheckResult = DoctorCheckResult;
 
 export function checkNodeVersion(): CheckResult {
   const version = process.versions.node;
@@ -160,11 +148,12 @@ export async function checkWhoami(): Promise<CheckResult> {
           fix: auth401Hint(getApiUrl()),
         };
       }
+      const plain = noAnswer(res);
       return {
         ok: false,
         label: "Brand resolution",
-        detail: `whoami returned HTTP ${res.status}`,
-        fix: "verify EXODUS_API_KEY in .env is valid + workspace-bound",
+        detail: plain ?? `whoami returned HTTP ${res.status}`,
+        fix: plain ? SETUP_FIX : "verify EXODUS_API_KEY in .env is valid + workspace-bound",
       };
     }
     const d = res.data;
@@ -243,7 +232,7 @@ export async function checkActiveBrandMatch(): Promise<CheckResult> {
     return {
       ok: true,
       label: "Active brand",
-      detail: `${resolved.slug} (${source}) — access check skipped (HTTP ${res.status})`,
+      detail: `${resolved.slug} (${source}) — access check skipped (${noAnswer(res) ?? `HTTP ${res.status}`})`,
     };
   }
   const match = res.data.brands.find((b) => b.slug === resolved.slug);
@@ -285,7 +274,7 @@ function newestMtimeIn(dir: string): number {
   return max;
 }
 
-export function checkExodusDistFreshness(pkgRootOverride?: string): CheckResult {
+export function checkExodusDistFreshness(pkgRootOverride?: string, cwdOverride?: string): CheckResult {
   // Find the exodus package root — doctor.ts lives at <root>/commands/doctor.ts
   // at source time, <root>/dist/commands/doctor.js when running compiled. Walk
   // up from this file's URL to find the nearest package.json. Tests can
@@ -334,6 +323,18 @@ export function checkExodusDistFreshness(pkgRootOverride?: string): CheckResult 
 
   if (stale.length > 0) {
     const lagSec = Math.round(worstLagMs / 1000);
+    const outsideRepo = cwdOverride !== undefined
+      ? !isInsideExodusRepo(cwdOverride, pkgRoot)
+      : !pkgRootOverride && !isInsideExodusRepo(process.cwd(), pkgRoot);
+    if (outsideRepo) {
+      return {
+        ok: true,
+        warn: true,
+        label: "Exodus CLI build",
+        detail: `running a local build outside the repo (source newer than dist in ${stale.join(", ")})`,
+        fix: "run `cd exodus && npm run build` inside the Exodus repo if you want recent local edits",
+      };
+    }
     return {
       ok: false,
       label: "Exodus CLI build",
@@ -549,8 +550,8 @@ export async function checkApiAndDrive(): Promise<CheckResult[]> {
       {
         ok: false,
         label: "Dashboard API key",
-        detail: `HTTP ${res.status}`,
-        fix: `regenerate at Settings → API Keys, then paste the new .env block (or re-run \`npx ${pkgRef()} init\`)`,
+        detail: noAnswer(res) ?? `HTTP ${res.status}`,
+        fix: noAnswer(res) ? SETUP_FIX : `regenerate at Settings → API Keys, then paste the new .env block (or re-run \`npx ${pkgRef()} init\`)`,
       },
       {
         ok: false,
@@ -727,27 +728,13 @@ export async function checkDashboardAuth(): Promise<CheckResult> {
         : `run \`npx ${pkgRef()} init\` to update the CLI — older releases skipped the Bearer header on dashboard routes`,
     };
   }
+  const plain = noAnswer(res);
   return {
     ok: false,
     label: "Dashboard auth (image-ads path)",
-    detail: `HTTP ${res.status}`,
-    fix: "report to support — dashboard auth probe returned an unexpected status",
+    detail: plain ?? `HTTP ${res.status}`,
+    fix: plain ? SETUP_FIX : "report to support — dashboard auth probe returned an unexpected status",
   };
-}
-
-function printResult(r: CheckResult): void {
-  const icon = r.todo
-    ? "\x1b[36m▸\x1b[0m" // cyan next-step — expected setup, not an error
-    : r.ok && r.warn
-      ? "\x1b[33m⚠️\x1b[0m"
-      : r.ok
-        ? "\x1b[32m✅\x1b[0m"
-        : "\x1b[31m❌\x1b[0m";
-  const detail = r.detail ? ` — ${r.detail}` : "";
-  console.log(`${icon} ${r.label}${detail}`);
-  if ((!r.ok || r.warn || r.todo) && r.fix) {
-    console.log(`   → ${r.fix}`);
-  }
 }
 
 /**
@@ -836,30 +823,42 @@ export function checkBrandProfileGenesisDepth(): CheckResult {
   };
 }
 
-export async function run(_flags: Record<string, string | boolean>): Promise<void> {
+export async function run(flags: Record<string, string | boolean>): Promise<void> {
+  const json = flags.json === true;
   const results: CheckResult[] = [];
 
   // Local checks first
   results.push(checkNodeVersion());
   results.push(checkClaudeCli());
   results.push(checkEnvFile());
+  const envPerm = checkEnvPermissions();
+  if (envPerm) results.push(envPerm);
+  const stateCheck = checkStateFile();
+  if (stateCheck) results.push(stateCheck);
   results.push(checkLayout());
   results.push(checkExodusDistFreshness());
   results.push(checkScaffoldedSkills());
   results.push(checkBrandProfileGenesisDepth());
 
-  // Network checks
-  const apiAndDrive = await checkApiAndDrive();
-  results.push(...apiAndDrive);
-  results.push(await checkDashboardAuth());
-  results.push(await checkWhoami());
-  results.push(await checkActiveBrandMatch());
-  results.push(await checkVersionCurrency());
-
-  // Print
-  for (const r of results) printResult(r);
+  // Network checks (skipped cleanly when EXODUS_API_URL is absent or placeholder — C-F1)
+  if (hasConfiguredApiUrl()) {
+    const apiAndDrive = await checkApiAndDrive();
+    results.push(...apiAndDrive);
+    results.push(await checkDashboardAuth());
+    results.push(await checkWhoami());
+    results.push(await checkActiveBrandMatch());
+    results.push(await checkVersionCurrency());
+  }
 
   const failures = results.filter((r) => !r.ok).length;
+  if (json) {
+    printDoctorJson(results);
+    process.exit(failures > 0 ? 1 : 0);
+  }
+
+  // Print
+  for (const r of results) printDoctorResult(r);
+
   const warnings = results.filter((r) => r.ok && r.warn && !r.todo).length;
   const todos = results.filter((r) => r.ok && r.todo);
   console.log("");

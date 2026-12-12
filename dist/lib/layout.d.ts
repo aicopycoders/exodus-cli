@@ -10,6 +10,15 @@ export interface ActiveBrand {
     source: "folder" | "pointer" | null;
 }
 export declare function findParentRoot(startDir?: string): string;
+export interface StateFile {
+    activeBrand?: string;
+    layoutVersion?: number;
+    scaffoldVersion?: string;
+    managedSkills?: string[];
+    crashReporting?: boolean;
+}
+export declare function resetStateWarningsForTest(): void;
+export declare function readStateFile(root: string): StateFile;
 export declare function detectLayout(root?: string): Layout;
 export declare function listBrandDirs(root?: string): BrandDirInfo[];
 export declare function brandDirNameForSlug(slug: string): string;

@@ -19,25 +19,42 @@ brand. If "foundation: NOT READY" appears, ask an admin to complete the
 brand's foundation in the dashboard at Library → Materials → Primers
 (/library/materials?section=primer).
 `.trim();
-export async function run() {
+export async function run(flags = {}) {
+    const json = flags.json === true;
     const res = await apiGet("/api/v2/whoami");
     if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-            console.error(auth401Hint(getApiUrl()));
+        const message = res.status === 401 || res.status === 403
+            ? auth401Hint(getApiUrl())
+            : res.data?.error ??
+                `whoami failed (HTTP ${res.status})`;
+        if (json) {
+            console.log(JSON.stringify({
+                ok: false,
+                ...(res.status ? { status: res.status } : {}),
+                error: message,
+            }));
         }
         else {
-            const message = res.data?.error ??
-                `whoami failed (HTTP ${res.status})`;
             console.error(message);
         }
         process.exit(1);
     }
     const d = res.data;
+    const resolved = resolveActiveBrand();
+    if (json) {
+        console.log(JSON.stringify({
+            ok: true,
+            server: getApiUrl(),
+            ...d,
+            activeBrand: resolved.slug,
+            activeBrandSource: resolved.source,
+        }));
+        return;
+    }
     const ready = d.foundationReady ? "READY" : "NOT READY";
     const missing = d.foundationMissing.length
         ? `\n  missing:    ${d.foundationMissing.join(", ")}`
         : "";
-    const resolved = resolveActiveBrand();
     const sourceNote = resolved.source === "folder" ? " (brand folder)" : "";
     const activeLine = resolved.slug
         ? `\nactive:     ${resolved.slug}${sourceNote}${resolved.slug !== d.workspaceSlug ? "  ← X-Active-Brand override" : ""}`

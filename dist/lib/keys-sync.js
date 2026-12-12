@@ -69,10 +69,18 @@ export function upsertEnvVars(filePath, vars) {
             results.push({ name, action: "updated" });
         }
     }
+    const existed = fs.existsSync(filePath);
     let out = lines.join("\n");
     if (!out.endsWith("\n"))
         out += "\n";
     fs.writeFileSync(filePath, out, { mode: 0o600 });
+    if (!existed && process.platform !== "win32") {
+        try {
+            fs.chmodSync(filePath, 0o600);
+        }
+        catch {
+        }
+    }
     return results;
 }
 export function mapKeysToEnvVars(keys) {

@@ -1,0 +1,132 @@
+# Exodus video command reference
+
+All commands run via `npx @aicopycoders/exodus` (shortened to `exodus` below). Every video job command accepts `--json`.
+
+## Free brand reads (for product, audience, and mechanism options)
+
+```bash
+# Active brand's products (id, name, pack photo yes/no). Free.
+npx @aicopycoders/exodus video products [--json]
+
+# Active saved personas and segment map. Free.
+npx @aicopycoders/exodus segment personas [--json]
+npx @aicopycoders/exodus segment show [--json]
+
+# Saved brand primer (product facts, buyers, mechanism). Free.
+npx @aicopycoders/exodus primer show
+```
+
+Also check `state/brand-profile.md` inside the active brand folder when present (free local read).
+
+## Video job commands
+
+```bash
+# Swipe an ad: free quote first (omit --quote), then run the printed "To press it:" command after yes.
+# Pass EITHER flags (with optional --swipe-file holding only actor/style/authority) OR a full --swipe-file with no flags.
+npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
+  (--ad-link "<url>" [--make-breakdown] | --ad-library <id> | --upload <ref>) \
+  (--audience "<who>" --mechanism "<how it works>" [--closeness mirror|close|retold|same-bones|same-idea] [--swipe-file <overrides.json>] | --swipe-file <choices.json>) \
+  [--quality 480p|720p|1080p] [--one-shot] [--notes "..."] [--quote <id>] [--request <id>] [--json]
+
+# Format or song start (shipped slugs: ugc-one-take, suno-song): free quote first, then "To press it:".
+npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
+  --format <ugc-one-take|suno-song> [--choices-file <choices.json>] [--lines-file <lines.json>] \
+  [--quality 480p|720p|1080p] [--one-shot (not on a song)] [--notes "..."] [--quote <id>] [--request <id>] [--json]
+
+# List jobs or read one job. Free.
+npx @aicopycoders/exodus video job get [<jobId>] [--json]
+# Wait for one job to leave prepping/shooting/editing (requires <jobId>; default timeout 30m). Free.
+npx @aicopycoders/exodus video job get <jobId> --wait [--timeout <minutes>] [--json]
+
+# Edit the sheet (creates a new version). Free.
+npx @aicopycoders/exodus video job edit <jobId> --version <n> \
+  [--quality 480p|720p|1080p] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words 1-8] \
+  [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] \
+  [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] \
+  [--script-file <script.json>] [--json]
+
+# Shoot it: free quote first, then "To press it:". --first-take films shot 1 only.
+npx @aicopycoders/exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
+
+# Redo shots, a prep step, Update the plan, cut without a missing shot, or check a lost bill (free).
+npx @aicopycoders/exodus video job redo <jobId> \
+  (--shots <id,id> | --step <study-ad|write|record-voice|plan-shots|cast-and-locations|direct> | --plan | --cut-without | --check-again) \
+  [--quote <id>] [--request <id>] [--json]
+
+# Recut kept takes with the newest edit settings: free quote first, then "To press it:".
+npx @aicopycoders/exodus video job recut <jobId> [--quote <id>] [--request <id>] [--json]
+
+# Cancel (two-step confirm): deletes work, versions, pictures, and any finished film for good.
+npx @aicopycoders/exodus video job cancel <jobId> [--confirm <id>] [--json]
+```
+
+## Quick actions on an existing job
+
+| What the member wants | Command | Paid? |
+|---|---|---|
+| List jobs or read a sheet | `exodus video job get [<jobId>] [--wait]` | Free |
+| Edit captions, music, speed, pauses, ending, quality (before shooting), notes, face, voice, or script | `exodus video job edit <jobId> --version <n> ...` | Free |
+| Update the plan after a script or voice edit (or engine bump) | `exodus video job redo <jobId> --plan` | Quote first, ask yes |
+| Film shot 1 only or shoot the whole film | `exodus video job shoot <jobId> --version <n> [--first-take]` | Quote first, ask yes |
+| Redo one or more bad shots, or a failed prep step | `exodus video job redo <jobId> --shots <id,id>` or `--step <step>` | Quote first, ask yes |
+| Cut the film without a missing shot | `exodus video job redo <jobId> --cut-without` | Quote first, ask yes |
+| Recover a lost receipt when `get` shows `check-bill` | `exodus video job redo <jobId> --check-again` | Free |
+| Recut kept takes after changing captions, music, speed, pauses, or ending | `exodus video job recut <jobId>` | Quote first, ask yes |
+| Cancel and delete the job | `exodus video job cancel <jobId>` | Free (two-step confirm) |
+
+## Sheet edits and CLI vs web sheet
+
+Always pass `--version <n>` from the latest `get`.
+
+| What changed | Command flags | Marks plan out of date? |
+|---|---|---|
+| Captions, music, speed, pauses, ending | `--captions`, `--caption-look`, `--caption-words`, `--music`, `--speed`, `--pauses`, `--ending` | No (ready to shoot or recut) |
+| Film quality (when enabled on this brand; 1080p when switched on) | `--quality 480p\|720p\|1080p` (default `480p`; locked once Shoot it starts or on `--one-shot`) | No (re-quotes Shoot it) |
+| Pick a drawn face | `--face <castId>=<faceId>` | No (already drawn) |
+| Member notes (any job) | `--notes "..."` or `--clear-notes` | Marks a song's plan out of date; on other jobs, marks nothing |
+| Script or voice (`v1` to `v6`) | `--script-file <script.json>`, `--voice <castId>=<voiceId>` | Yes: run `redo <jobId> --plan` first |
+
+Some sheet edits exist only in the browser. Direct the member to `/make/<jobId>` or `/make/pick` instead of hunting for a missing CLI flag:
+
+| Edit | Where it happens |
+|---|---|
+| Captions, music, speed, pauses, ending, quality (before shooting), notes | CLI (`exodus video job edit`) or web sheet |
+| Pick a drawn face (`--face`), pick voice (`--voice`), edit script (`--script-file`) | CLI (`exodus video job edit`) or web sheet |
+| Swap a place, upload a custom face or place photo, draw more faces | Web sheet (`/make/<jobId>`) only |
+| Pick preset actor or style cards when starting a swipe | Dashboard set-up (`/make/pick`) only |
+
+`--script-file <script.json>` format (keep `lineId` and `speaker` from `get`):
+
+```json
+{
+  "lines": [
+    { "lineId": "l1", "speaker": "JEN", "text": "Edited spoken line." }
+  ]
+}
+```
+
+## `--swipe-file` JSON shape
+
+Never duplicate a choice in both a flag and `--swipe-file` (the CLI refuses duplicates). Use one of two forms:
+
+1. **With `--audience`, `--mechanism`, and `--closeness` flags:** put only optional overrides (`actor`, `style`, `authority`) in `--swipe-file`:
+
+```json
+{
+  "actor": { "pick": "person", "words": "woman in her 40s at home" },
+  "style": { "pick": "real-video" },
+  "authority": { "role": "vet tech", "level": "says-it" }
+}
+```
+
+2. **Full file with no swipe flags (required for a `"segment"` audience):** omit `--audience`, `--mechanism`, and `--closeness` flags and include `"audience": {"kind": "segment"|"persona", "words": "..."}`, `"mechanism": "..."`, `"closeness": {"levelId": "mirror"|"close"|"retold"|"same-bones"|"same-idea"}` (always an object, never a bare string or number), plus any optional `actor`, `style`, `authority`.
+
+- `authority.level` is `"says-it"`, `"wears-it"`, or `"is-there"`.
+- Preset actor types and sub-styles are not listed in the CLI. Use `{"pick": "person", "words": "..."}` and `{"pick": "real-video"}`, or leave them out so they match their ad. To use a preset, start the swipe on the dashboard at `/make/pick`.
+
+## Other starts: formats and songs
+
+The engine ships two format slugs: `ugc-one-take` and `suno-song`. Any other slug is refused by the server.
+
+- **Format start (`--format ugc-one-take`):** `exodus video job prep --name "<name>" --product <productId> --format ugc-one-take [--choices-file <choices.json>]`. The quote lists what the format sets under `The format sets:`, marked `(locked)` or `(you can change it)`. `--choices-file` can set `style`, `actor`, `authority`, `closeness`, or `place` (a locked one is refused with `LOCKED_CHOICE`), and on `ugc-one-take` may also set `"language": "Spanish"` (default English) and `"audience": {"kind": "persona"|"segment", "words": "..."}`.
+- **Song start (`--format suno-song`):** `exodus video job prep --name "<name>" --product <productId> --format suno-song --lines-file <lines.json>`. Without `--lines-file`, the server refuses a song start, and it refuses `--one-shot` on a song (`ONE_SHOT_NOT_YET`): a song always stops on the sheet. Only a song takes `--lines-file`: `{"lines": [{"speaker": "SINGER", "text": "My dog sleeps all night now"}]}` (1 to 60 lines, up to 300 characters each).

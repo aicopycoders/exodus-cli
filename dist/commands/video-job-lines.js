@@ -1,4 +1,6 @@
 import { consoleDot } from "../lib/console-dot.js";
+import { jobNoteLine } from "./video-job-notes.js";
+import { prepStepLines, pressUsedIsUpTo } from "./video-job-steps.js";
 const FROM_WORDS = {
     member: "your call",
     "their-ad": "matched to their ad",
@@ -127,31 +129,7 @@ function stepDetailLines(job) {
         return [];
     const pressId = job.presses.at(-1)?.pressId ?? job.steps.at(-1)?.press;
     const rows = pressId ? job.steps.filter((row) => row.press === pressId) : job.steps;
-    const lines = [];
-    const askGroups = [
-        {
-            label: "Plan the shots",
-            asks: rows.filter((row) => row.step === "prep" && /^plan-shots:ask-\d+$/.test(row.item)),
-            done: rows.some((row) => row.step === "prep" && row.item === "plan-shots" && row.state === "paid"),
-        },
-        {
-            label: "Direction",
-            asks: rows.filter((row) => row.step === "prep" && row.item === "direct" && row.attempt >= 1),
-            done: rows.some((row) => row.step === "prep" && row.item === "direct" && row.attempt === 0 && row.state === "paid"),
-        },
-    ];
-    for (const group of askGroups) {
-        if (group.asks.length === 0)
-            continue;
-        const active = group.asks.some((row) => row.state === "held" || row.state === "ordered");
-        const count = group.asks.length;
-        const word = count === 1 ? "ask" : "asks";
-        const status = group.done && !active ? `${count} ${word}` : `${count} ${word} so far`;
-        const priced = group.asks.filter((row) => row.costCents !== null);
-        const total = priced.reduce((sum, row) => sum + (row.costCents ?? 0), 0);
-        const costPart = priced.length > 0 ? `, ${money(total)}` : "";
-        lines.push(`  ${group.label}: ${status}${costPart}.`);
-    }
+    const lines = prepStepLines(rows);
     const seenRetry = new Set();
     for (const { failed, next } of retriedFailures(rows)) {
         if (next.state !== "held" && next.state !== "ordered")
@@ -207,15 +185,16 @@ export function jobLines(job, sheetUrl) {
         for (const need of job.sheet.needs)
             lines.push(`  still needs: a ${need.kind} for ${need.id}`);
     }
-    for (const press of job.presses)
-        lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${press.usedIsMost ? "up to " : ""}${money(press.usedCents)}.`);
+    for (const press of job.presses) {
+        lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${pressUsedIsUpTo(press, job.steps) ? "up to " : ""}${money(press.usedCents)}.`);
+    }
     const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
     if (job.steps.length > 0) {
         lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);
         lines.push(...stepDetailLines(job));
     }
     for (const note of job.notes)
-        lines.push(`Note: ${note.code} (${note.item}).`);
+        lines.push(jobNoteLine(note));
     if (job.film) {
         const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
         lines.push(job.film.url

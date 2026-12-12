@@ -1,5 +1,5 @@
 /**
- * `exodus video job get <jobId> --wait`: polls the job every 10 s until it leaves an active state (`prepping`,
+ * `exodus video job get <jobId> --wait`: polls the job until it leaves an active state (`prepping`,
  * `shooting`, `editing`), printing step state changes to stderr and holding a Ctrl-C resume line in `onStop`.
  */
 import type { ApiResponse } from "../lib/client.js";
@@ -9,7 +9,15 @@ import { calmRetryLine, retriedFailures, stepLabel, type JobStepRow, type JobVie
 
 export const JOB_WAIT_DEFAULT_MINUTES = 30;
 export const JOB_WAIT_MAX_MINUTES = 1440;
-export const JOB_WAIT_POLL_MS = 10_000;
+/** Poll interval while no paid call of the job is running: between calls and at its end (matches `exodus/lib/poll.ts`). */
+export const JOB_WAIT_POLL_MS = 3_000;
+/**
+ * Poll interval while a paid call runs (a receipt held or ordered). Each read sends the job's whole view, its receipts
+ * included (270-440 KB on dev, Dec 11), and a running call takes longer than this anyway.
+ */
+export const JOB_WAIT_BUSY_POLL_MS = 10_000;
+/** Backoff before retrying a transient read failure (dropped connection, 5xx, 429). */
+export const JOB_WAIT_RETRY_MS = 10_000;
 /** Failed reads in a row (dropped connection, 5xx, 429) tried again before the wait stops. */
 export const JOB_WAIT_MAX_RETRIES = 3;
 export const JOB_WAIT_MAX_MS = JOB_WAIT_DEFAULT_MINUTES * 60_000;
@@ -180,8 +188,8 @@ export async function waitForJob(
         const stopLines = [failure ?? "The server could not be reached.", resumeLine(jobId, lastJob?.state ?? "running", explicitTimeout)];
         if (!passing || blips >= JOB_WAIT_MAX_RETRIES || deps.now() >= until) return { kind: "stop", job: lastJob, lines: stopLines };
         blips += 1;
-        deps.say(`  The server did not answer. Trying again in ${JOB_WAIT_POLL_MS / 1000} s (${blips} of ${JOB_WAIT_MAX_RETRIES}).`);
-        await deps.sleep(JOB_WAIT_POLL_MS);
+        deps.say(`  The server did not answer. Trying again in ${JOB_WAIT_RETRY_MS / 1000} s (${blips} of ${JOB_WAIT_MAX_RETRIES}).`);
+        await deps.sleep(JOB_WAIT_RETRY_MS);
         continue;
       }
       blips = 0;
@@ -227,7 +235,7 @@ export async function waitForJob(
           lines: timeoutLines(jobId, job.state, timeoutMinutes, explicitTimeout),
         };
       }
-      await deps.sleep(JOB_WAIT_POLL_MS);
+      await deps.sleep(job.steps.some((step) => phaseOf(step.state) === "active") ? JOB_WAIT_BUSY_POLL_MS : JOB_WAIT_POLL_MS);
     }
   } finally {
     if (told) deps.onStop(null);

@@ -5,241 +5,215 @@ description: Swipe a competitor's ad into a video or make a video ad in Exodus w
 
 # Exodus video: swipe an ad or run a video job
 
-The video engine makes a film in three steps: **Prep it** (writes the script, plans shots, draws faces and places), review and edit the pre-production sheet (here or on the web at `/make/<jobId>`), and **Shoot it** (films takes and cuts the finished video).
+Exodus makes a film in three steps: **Prep it** (script, shots, faces, places), review and edit the sheet (`/make/<jobId>`), and **Shoot it** (film takes and cut the video). All commands run via `npx @aicopycoders/exodus` (shortened to `exodus` below).
 
-## Rules and done criteria
+Read [`references/commands.md`](references/commands.md) when you need full CLI syntax, `--swipe-file` or `--script-file` JSON shapes, the CLI vs web edit matrix, quick actions on an existing job, or format and song starts (`ugc-one-take`, `suno-song`).
 
-A swipe is done when the film is ready on `/make/<jobId>`, the member declines a quote, or they hit a stop they must fix on the dashboard.
+## How to answer
 
-- **Ask before reading their ad.** `--make-breakdown` runs on the member's own OpenRouter and ElevenLabs keys (capped at $2). Never pass `--make-breakdown` without an explicit yes.
-- **Ask before every paid press.** `prep`, `shoot`, `recut`, and `redo` (except `--check-again`) are two-step commands. Running without `--quote` prints the maximum cost ("at most $X") and a `To press it: ...` command, spending nothing. Run the `To press it:` command only after the member says yes to that exact quote. Each quote covers that single press, never later steps (prep is separate from shooting), except `--one-shot`: its one quote is the whole film (prep, every shot and the edit), and it shoots on that press with no later quote.
-- **Never fetch ad links yourself.** Pass the link directly to `exodus video job prep --ad-link "<url>"`. Always quote URLs in bash/zsh so `?` does not expand.
-- **Ad Library numbers.** `--ad-library <id>` and `--upload <ref>` take the id of a finished breakdown on this brand, never a Meta Ad Library number. For a bare Ad Library number, pass its page as the link: `--ad-link "https://www.facebook.com/ads/library/?id=<number>"`.
-- **Video file uploads.** The CLI does not upload a file. Ask for the ad's link. Or the member uploads the file on the dashboard under Video, Ad breakdowns, New breakdown (`/video/breakdowns/new`); when that breakdown is done, pass its id (the last part of its page address) as `--upload <id>`.
-- **Share the web sheet link, never a file address.** Every job answer prints `Open the sheet: <dashboard>/make/<jobId>`. Give that dashboard page to the member every time. Never paste a raw file address (including the `Film: <url>` address `get` prints) into chat. Only when the member asks for the video file itself, save it to disk, name the local path, and note in one line that a file link opens for anyone who holds it.
-- **Hand off non-video asks.** If the member only wants ad copy or a static image, or the link turns out to be a static image ad, tell them and hand off to the `swipe` skill.
-- **Admins only for now.** If the server refuses with an engine-off or unsupported error, tell the member plainly and stop. Do not retry.
+- Outside a question call, write at most 5 short lines (except the ready-sheet summary in Step 5). Lead with the result.
+- Never use headings in replies, never recap choices the member already gave or confirmed, and never list the commands you ran.
+- Show raw ids only when the member needs them. The sheet link (`<dashboard>/make/<jobId>`) is enough.
+- Say one short line while a step runs (`--make-breakdown` or `--wait`).
+- On a stop or error, write 2 sentences: what happened, and what to do.
 
-## Commands
+Good reply (followed directly by `confirm-prep`):
 
-All commands run via `npx @aicopycoders/exodus` (shortened to `exodus` below). Every command accepts `--json`.
-
-```bash
-# List the active brand's products (id, name, pack photo yes/no). Free.
-npx @aicopycoders/exodus video products
-
-# Swipe an ad: free quote first (omit --quote), then run the printed "To press it:" command after yes.
-# Pass EITHER flags (with optional --swipe-file holding only actor/style/authority) OR a full --swipe-file with no flags.
-npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
-  (--ad-link "<url>" [--make-breakdown] | --ad-library <id> | --upload <ref>) \
-  (--audience "<who>" --mechanism "<how it works>" [--closeness mirror|close|retold|same-bones|same-idea] [--swipe-file <overrides.json>] | --swipe-file <choices.json>) \
-  [--one-shot] [--notes "..."] [--quote <id>] [--request <id>] [--json]
-
-# Format or song start (shipped slugs: ugc-one-take, suno-song): free quote first, then "To press it:".
-npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
-  --format <ugc-one-take|suno-song> [--choices-file <choices.json>] [--lines-file <lines.json>] \
-  [--one-shot (not on a song)] [--notes "..."] [--quote <id>] [--request <id>] [--json]
-
-# List jobs or read one job. Free.
-npx @aicopycoders/exodus video job get [<jobId>] [--json]
-# Wait for one job to leave prepping/shooting/editing (requires <jobId>). Free.
-npx @aicopycoders/exodus video job get <jobId> --wait [--json]
-
-# Edit the sheet (creates a new version). Free.
-npx @aicopycoders/exodus video job edit <jobId> --version <n> \
-  [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words 1-8] \
-  [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] \
-  [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] \
-  [--script-file <script.json>] [--json]
-
-# Shoot it: free quote first, then "To press it:". --first-take films shot 1 only.
-npx @aicopycoders/exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
-
-# Redo shots, a prep step, Update the plan, cut without a missing shot, or check a lost bill (free).
-npx @aicopycoders/exodus video job redo <jobId> \
-  (--shots <id,id> | --step <study-ad|write|record-voice|plan-shots|cast-and-locations|direct> | --plan | --cut-without | --check-again) \
-  [--quote <id>] [--request <id>] [--json]
-
-# Recut kept takes with the newest edit settings: free quote first, then "To press it:".
-npx @aicopycoders/exodus video job recut <jobId> [--quote <id>] [--request <id>] [--json]
-
-# Cancel (two-step confirm): deletes work, versions, pictures, and any finished film for good.
-npx @aicopycoders/exodus video job cancel <jobId> [--confirm <id>] [--json]
+```text
+Prep quote is ready: at most $<X> (their ad was reused, no breakdown cost).
+This covers prep only; filming is quoted after you review the sheet.
 ```
 
-### Quick actions on an existing job
+Bad reply:
 
-When a member returns to a job already in progress or finished, jump straight to the matching command:
-
-| What the member wants | Command | Paid? |
-|---|---|---|
-| List jobs or read a sheet | `exodus video job get [<jobId>] [--wait]` | Free |
-| Edit captions, music, speed, pauses, ending, notes, face, voice, or script | `exodus video job edit <jobId> --version <n> ...` | Free |
-| Update the plan after a script or voice edit (or engine bump) | `exodus video job redo <jobId> --plan` | Quote first, ask yes |
-| Film shot 1 only (first-take test) or shoot the whole film | `exodus video job shoot <jobId> --version <n> [--first-take]` | Quote first, ask yes |
-| Redo one or more bad shots, or a failed prep step | `exodus video job redo <jobId> --shots <id,id>` or `--step <step>` | Quote first, ask yes |
-| Cut the film without a missing shot | `exodus video job redo <jobId> --cut-without` | Quote first, ask yes |
-| Recover a lost receipt when `get` shows `check-bill` | `exodus video job redo <jobId> --check-again` | Free |
-| Recut kept takes after changing captions, music, speed, pauses, or ending | `exodus video job recut <jobId>` | Quote first, ask yes |
-| Cancel and delete the job | `exodus video job cancel <jobId>` | Free (two-step confirm) |
-
-## Swipe recipe
-
-Follow these steps in order. Do not skip a confirmation gate.
-
-### 1. Check the brand's products (free)
-
-Run `npx @aicopycoders/exodus video products` first.
-
-- If the member named a product, match its id. If the brand has one product, propose it. If it has several, list them with their pack-photo status.
-- A product needs at least one pack photo (`pack photo: yes`) before Exodus can price a film. If none exist or the chosen product has no pack photo, tell the member to add one in the dashboard under Library -> Materials -> Brand info, then stop.
-
-### 2. Gather choices in Luke's order
-
-Ask once for whatever is missing, in this exact order:
-
-1. **Product** (from step 1, if not already clear).
-2. **Audience (`--audience`)**: who this ad speaks to, in plain words (up to 400 characters). `--audience` sends a persona; if the member explicitly wants a segment audience, put all choices in `--swipe-file` instead.
-3. **Mechanism (`--mechanism`)**: how the product works, using only real claims the product sheet backs (up to 800 characters). Never invent claims.
-4. **Closeness (`--closeness`, default `close`)**:
-   - `mirror` (1): their ad line for line; only what must be ours changes.
-   - `close` (2, default): their ad, with their hook rewritten a little.
-   - `retold` (3): their beats, story, and people; their turn and one best line stay close, every other line is new.
-   - `same-bones` (4): their beats, with a new story and none of their lines.
-   - `same-idea` (5): only their idea; a new ad.
-5. **Optional character picks** (default: matched to their ad automatically; leave out unless the member asks to change them): **actor**, **style**, and **authority** (levels: `says-it`, `wears-it`, `is-there`). Never put the same choice in both a flag and `--swipe-file` (the CLI refuses duplicates). With flags, put only `actor`, `style`, or `authority` in `--swipe-file`; otherwise pass `--audience`, `--mechanism`, and `--closeness` flags with no file.
-6. **Mode** (default: Guided, stops on the sheet before filming; `--one-shot` shoots automatically). Keep Guided unless the member asks for one-shot.
-
-If you still need answers from the member before running `prep`, also ask in the same message for their yes to read their ad (OpenRouter and ElevenLabs keys, capped at $2) in case Exodus has not broken it down yet.
-
-### 3. Read their ad (free check, ask before paying)
-
-Once you have product, audience, and mechanism:
-
-- If the member has **not** approved reading their ad yet, run `exodus video job prep` **without `--make-breakdown` and without `--quote`**. This is free:
-  - If a finished breakdown already exists on this brand, it reuses it at $0 and prints the prep quote immediately (jump to step 4).
-  - If a breakdown is already running, it waits for it at $0 and then prints the quote.
-  - If no breakdown exists, it stops with nothing spent and prints the `--make-breakdown` command. Tell the member reading their ad takes a few minutes on their own OpenRouter and ElevenLabs keys (capped at $2) and wait for their yes.
-- Once the member says yes to reading their ad, run `exodus video job prep` with `--make-breakdown` and **still without `--quote`**. It reads their ad, prints the breakdown cost, and prints the prep quote.
-- Stopping a breakdown mid-run (Ctrl-C) is safe: rerunning picks it up at no new cost.
-
-### 4. Show the quote and stop
-
-`prep` without `--quote` prints the maximum cost (`Swipe it · at most $X` or `Prep it · at most $X`) and a `To press it: <command>` line. Nothing has been charged for the prep.
-
-Show the member:
-- What they spent so far (e.g. breakdown cost, or $0 if reused).
-- The exact choices going into the prep.
-- The maximum prep price, noting that this covers prep only (building the script and pre-production sheet) and filming is quoted separately after they review the sheet. With `--one-shot` say instead that this one price is the whole film and it films right after prep with no sheet review.
-- Ask for an explicit yes before pressing. Stop and wait.
-
-### 5. Press prep and wait for the sheet
-
-Only after the member says yes to that quote:
-
-1. Run the exact command printed after `To press it:` (it omits `--make-breakdown`, which the CLI refuses alongside `--quote`). Keep the printed `Request id: <id>` (retrying with `--request <id>` guarantees one press).
-2. Run `npx @aicopycoders/exodus video job get <jobId> --wait`. It polls every 10 seconds and prints each step once until the job leaves `prepping`.
-3. Give the member the `Open the sheet: <dashboard>/make/<jobId>` link printed by the CLI.
-
-### 6. Read the sheet back
-
-When `get` shows `on-sheet` and `Version <n>`, present:
-- The web link (`Open the sheet: <dashboard>/make/<jobId>`).
-- Every sheet row with its value and source (`your call`, `matched to their ad`, `set by the format`, `the default`, `picked by the prep`, and `locked` if set by a format).
-- The full script (`lineId`, speaker, text). Flag any claim the product sheet may not back so the member can fix it before filming.
-- The shots (`itemId`, kind, seconds, people, place), any b-roll, any `still needs:` items, and any notes.
-- Follow the `Next:` commands printed by `get`.
-
-### 7. Edit the sheet (free) and Update the plan (if needed)
-
-Always pass `--version <n>` from the latest `get`.
-
-| What changed | Command flags | Marks plan out of date? |
-|---|---|---|
-| Captions, music, speed, pauses, ending | `--captions`, `--caption-look`, `--caption-words`, `--music`, `--speed`, `--pauses`, `--ending` | No (ready to shoot or recut) |
-| Pick a drawn face | `--face <castId>=<faceId>` | No (already drawn) |
-| Member notes (any job) | `--notes "..."` or `--clear-notes` | Marks a song's plan out of date; on other jobs, marks nothing |
-| Script or voice (`v1` to `v6`) | `--script-file <script.json>`, `--voice <castId>=<voiceId>` | Yes: run `redo <jobId> --plan` first |
-
-#### CLI vs web sheet (`/make/<jobId>`)
-
-Some sheet edits only exist in the browser. Tell the member directly when an edit needs `/make/<jobId>` instead of hunting for a CLI flag that does not exist:
-
-| Edit | Where it happens |
-|---|---|
-| Captions, music, speed, pauses, ending, notes | CLI (`exodus video job edit`) or web sheet |
-| Pick a drawn face (`--face`), pick voice (`--voice`), edit script (`--script-file`) | CLI (`exodus video job edit`) or web sheet |
-| Swap a place, upload a custom face or place photo, draw more faces | Web sheet (`/make/<jobId>`) only |
-| Pick preset actor or style cards when starting a swipe | Dashboard set-up (`/make/pick`) only |
-
-When `get` prints `The plan is out of date: update it before Shoot it.`, run `npx @aicopycoders/exodus video job redo <jobId> --plan` (quote first, show the price, wait for yes, then run `To press it:` and wait with `get <jobId> --wait`).
-
-`--script-file <script.json>` format (keep the `lineId` and `speaker` from `get`):
-
-```json
-{
-  "lines": [
-    { "lineId": "l1", "speaker": "JEN", "text": "Edited spoken line." }
-  ]
-}
+```text
+## What I did
+Ran `exodus video products` (`prod_123`), `exodus segment personas`, and `exodus video job prep`.
+## Choices
+Product: Calm Paws Chews (`prod_123`) | Audience: Dog owners | Closeness: close
+## Next step
+Do you want me to press prep on `q_8a91c` for at most $<X>? Reply yes or no.
 ```
 
-### 8. Shoot it and hand back the film
+## How to ask questions
 
-1. Run `npx @aicopycoders/exodus video job shoot <jobId> --version <n>` (add `--first-take` if the member wants to film only shot 1 first). This prints the shoot quote and spends nothing.
-2. Show the maximum shoot cost and wait for the member's yes.
-3. On yes, run the printed `To press it:` command, then run `npx @aicopycoders/exodus video job get <jobId> --wait`.
-4. When `get` shows `done`, tell the member the film is ready and give them the dashboard page (`Open the sheet: <dashboard>/make/<jobId>`), plus any notes (such as `Note: edit-no-music`). Never paste the raw `Film: <url>` file address into chat; save the video file to disk and name the path only when the member asks for the file.
+Use the question tool of your client when your tool list has one (`AskUserQuestion` in Claude Code); when it has none, ask the same questions as one short numbered list.
 
-## `--swipe-file` JSON shape
+- Limits: 1 to 4 questions per call, 2 to 4 options per question, header at most 12 characters. Never add an `"Other"` option (the tool lets the member type their own answer). Put a recommended option first with `(Recommended)` in its label.
+- **Spend and cancel gates:** Every spend confirmation (`read-ad`, `confirm-prep`, `confirm-shoot`, `confirm-redo`, `confirm-recut`) and destructive cancel (`confirm-cancel`) goes alone in its own single-question call, never mixed with another question. Never put `(Recommended)` on a spend or cancel option. Option labels carry the exact `"at most $X"` from the free quote (or `"at most 2 USD"` for reading their ad).
+- **No yes means no press.** Never run `--make-breakdown`, `--quote`, or `--confirm` without a clear yes. If a typed answer is not a clear yes, do not press: ask again or stop.
+- **Plain-text fallback:** With no question tool, send the exact same questions, options, and single-question spend gates as one short numbered list and wait.
 
-Never duplicate a choice in both a flag and `--swipe-file` (the CLI refuses duplicates). Use one of two forms:
+## Money rules and done criteria
 
-1. **With `--audience`, `--mechanism`, and `--closeness` flags:** put only the optional overrides (`actor`, `style`, `authority`) in `--swipe-file`:
+A swipe is done when the film is ready on `/make/<jobId>`, the member declines a quote, or they hit a stop to fix on the dashboard.
 
-```json
-{
-  "actor": { "pick": "person", "words": "woman in her 40s at home" },
-  "style": { "pick": "real-video" },
-  "authority": { "role": "vet tech", "level": "says-it" }
-}
+- **Ask before reading their ad.** `--make-breakdown` bills the member's own OpenRouter and ElevenLabs keys (capped at 2 USD). Never pass it without a clear yes to `read-ad`.
+- **Ask before every paid press.** `prep`, `shoot`, `recut`, and `redo` (except `--check-again`) are two-step: run without `--quote` for a free quote (`at most $X` and `To press it: ...`), ask alone, and run the exact `To press it:` command only after a clear yes. Each quote covers that single press only (prep is separate from shooting), except `--one-shot` (one quote covers prep, every shot, and the edit, and shoots with no later quote).
+- **Never fetch ad links yourself.** Pass the link directly to `exodus video job prep --ad-link "<url>"` and quote URLs in bash/zsh so `?` does not expand.
+- **Ad Library numbers.** `--ad-library <id>` and `--upload <ref>` take a finished breakdown id on this brand, never a Meta Ad Library number. Wrap a bare Meta Ad Library number as `--ad-link "https://www.facebook.com/ads/library/?id=<number>"`.
+- **Video file uploads.** The CLI does not upload a file. Ask for the ad's link, or have the member upload it under Video -> Ad breakdowns -> New breakdown (`/video/breakdowns/new`) and pass its finished breakdown id (last part of the URL) as `--upload <id>`.
+- **Web sheet link only.** Always share `Open the sheet: <dashboard>/make/<jobId>`. Never paste a raw file address (including `Film: <url>`). Only if the member asks for the video file itself, save it to disk, name the local path, and note in one line that a file link opens for anyone who holds it.
+- **Non-video asks.** For ad copy, static images, or a link that turns out to be a static image ad, hand off to `swipe`.
+- **Admins only for now.** On an engine-off or unsupported error, tell the member plainly and stop; do not retry.
+
+## Swipe flow
+
+### 1. Gather free brand data first
+
+Run before asking the member anything:
+
+1. `exodus video products` (free: id, name, `pack photo: yes/no`).
+   - 0 products with `pack photo: yes` (or the chosen product has `pack photo: no`): stop in 2 sentences and point to Brand -> Products (/brand/products) on the dashboard.
+   - 1 product with `pack photo: yes`: use it automatically and skip the Product question.
+   - 2 to 4 products with `pack photo: yes`: show all of them.
+   - More than 4: show the first 3 listed by `exodus video products` plus `"Show more products"` as option 4 (if picked, show the next 3 plus `"Show more products"` until done).
+2. Only when Audience or Mechanism is missing, run the free brand reads: `exodus segment personas` (active saved personas; ignore `[archived]`), `exodus segment show`, `exodus primer show`, and read local `state/brand-profile.md` if present.
+   - **Audience:** Use up to 4 active personas from `segment personas` (if more than 4, show the 3 closest to the ad plus `"Show more personas"`). If none exist, offer 2 to 3 proposals drawn only from `primer show`, `state/brand-profile.md`, or `segment show`, each marked `(proposal)`. If fewer than 2 real options exist (or no saved brand data), ask in plain words without inventing or padding options. (`--audience` sends a persona up to 400 chars; for a segment audience, use `--swipe-file` in `references/commands.md`.)
+   - **Mechanism:** No CLI command prints a standalone product sheet (`video products` returns id, name, and pack photo only). Offer 2 to 3 proposals drawn only from `primer show` and `state/brand-profile.md`, each marked `(proposal)` (up to 800 chars; never invent a claim). If fewer than 2 real options exist (or no saved facts for the product), ask in plain words without inventing or padding options.
+
+### 2. Ask missing choices in Luke's order
+
+Ask in one call only what is still missing, in this order: Product, Audience, Mechanism, Closeness. Skip anything the member already gave. When product, audience, and mechanism are all already given and closeness was not mentioned, use the default (`close`) and go straight to Step 3 instead of asking an extra round. Leave out actor, style, authority (`says-it`, `wears-it`, `is-there`), and Mode (Guided is default; `--one-shot` shoots automatically) unless the member brings them up.
+
+```question-block
+id: swipe-setup | spend: false
+Q: Product | Which product is this ad for?
+- <Product 1> | From `exodus video products` (pack photo: yes).
+- <Product 2> | From `exodus video products` (pack photo: yes).
+Q: Audience | Who is this ad for?
+- <Persona 1 or Proposal 1 (proposal)> | Saved persona, or a proposal from brand data.
+- <Persona 2 or Proposal 2 (proposal)> | Saved persona, or a proposal from brand data.
+Q: Mechanism | How does the product work in this ad?
+- <Mechanism 1 (proposal)> | Proposal drawn only from the brand primer or brand profile.
+- <Mechanism 2 (proposal)> | Proposal drawn only from the brand primer or brand profile.
+Q: Closeness | How close should we stay to their ad?
+- Close (Recommended) | their ad, with their hook rewritten a little.
+- Mirror | their ad line for line; only what must be ours changes.
+- Retold | their beats, story, and people; their turn and one best line stay close, every other line is new.
+- Looser (same-bones / same-idea) | pick same-bones (same beats, new story) or same-idea (only their idea, new ad).
 ```
 
-2. **Full file with no swipe flags (required for a `"segment"` audience):** omit `--audience`, `--mechanism`, and `--closeness` flags and include `"audience": {"kind": "segment"|"persona", "words": "..."}`, `"mechanism": "..."`, `"closeness": {"levelId": "mirror"|"close"|"retold"|"same-bones"|"same-idea"}` (always an object, never a bare string or number), plus any optional `actor`, `style`, `authority`.
+If the member picks `"Looser (same-bones / same-idea)"`, ask this follow-up before quoting:
 
-- `authority.level` is `"says-it"`, `"wears-it"`, or `"is-there"`.
-- Preset actor types and sub-styles are not listed in the CLI. Use `{"pick": "person", "words": "..."}` and `{"pick": "real-video"}`, or leave them out so they match their ad. To use a preset, start the swipe on the dashboard at `/make/pick`.
+```question-block
+id: closeness-looser | spend: false
+Q: Closeness | Which looser level do you want?
+- Same bones | their beats, with a new story and none of their lines.
+- Same idea | only their idea; a new ad.
+```
 
-## Cancel, redo, and recut
+### 3. Check their ad (free) and ask before reading it
 
-- **Cancel (`cancel <jobId>`):** first command prints what is deleted and a `To confirm:` command. Wait for the member's yes before confirming. Cancelling deletes all work, versions, pictures, and any finished film for good; only the money rows stay.
-- **Redo (`redo <jobId>`):** `--shots <id,id>`, `--step <prep step>`, `--plan`, and `--cut-without` all print a quote first; wait for yes before running `To press it:`. `--check-again` is free and presses immediately when a job waits on `check-bill`.
-- **Recut (`recut <jobId>`):** on a `done` job, first edit settings with `edit <jobId> --version <n> ...` (free), then run `recut <jobId>` (quote first, ask, then run `To press it:`).
+Once you have product, audience, and mechanism, run `exodus video job prep --name "<short name>" --product <productId> --ad-link "<url>" --audience "<who>" --mechanism "<how>" --closeness <level>` **without `--make-breakdown` and without `--quote`** (free):
+- Finished breakdown exists: reuses it for free and prints the prep quote (go to Step 4).
+- Breakdown already running: waits for free and prints the prep quote (go to Step 4).
+- No breakdown yet: stops with nothing spent. Ask `read-ad` alone:
+
+```question-block
+id: read-ad | spend: true
+Q: Read ad | Exodus has not read this ad yet. Read it on your OpenRouter and ElevenLabs keys?
+- Yes, read their ad (at most 2 USD) | Takes a few minutes on your own keys. Nothing else starts yet.
+- No, stop | Stop without spending.
+```
+
+On a clear yes, run `prep` with `--make-breakdown` and still without `--quote` (say one short line while it runs; Ctrl-C is safe and rerunning picks it up for free). It prints breakdown cost and the prep quote.
+
+### 4. Confirm prep (alone) and wait
+
+In 1 to 2 short lines above the call, state what was spent so far (breakdown cost, or free if reused), mention any choice filled automatically without asking (such as a single product or defaulted `close`), and state that this covers prep only (filming is quoted after the sheet), or for `--one-shot` that this single quote covers the whole film and shoots with no sheet review. Then ask `confirm-prep` alone:
+
+```question-block
+id: confirm-prep | spend: true
+Q: Press prep | Press prep on this quote?
+- Yes, press it (at most $<X>) | Runs the exact To press it command from this quote.
+- No, stop | Stop without pressing.
+```
+
+Only on a clear yes: run the exact `To press it:` command (omits `--make-breakdown`), keep `Request id: <id>` (retrying with `--request <id>` guarantees one press), and say one short line while `exodus video job get <jobId> --wait` runs.
+
+### 5. Present the ready sheet and ask what is next
+
+When `get` shows `on-sheet` and `Version <n>`: share `Open the sheet: <dashboard>/make/<jobId>` first, then give a concise summary with no headings (sheet rows with source such as `your call`, `matched to their ad`, `set by the format`, `the default`, `picked by the prep`, `locked`; script lines with any unbacked claim flagged; shots, b-roll, `still needs:`, and notes; follow `Next:` from `get`), and ask `sheet-next`:
+
+```question-block
+id: sheet-next | spend: false
+Q: Next step | The sheet is ready. What do you want to do next?
+- Shoot it | Get the free shoot quote for the full film.
+- Film shot 1 only first | Get the free quote to test shot 1 alone first.
+- Change something | Edit settings, face, voice, or script before filming.
+- Stop here | Keep the sheet as is and stop for now.
+```
+
+For `Change something`, use `exodus video job edit <jobId> --version <n> ...` (free) or `/make/<jobId>` for web-only edits (see [`references/commands.md`](references/commands.md)). If `get` shows `The plan is out of date: update it before Shoot it.`, quote `redo <jobId> --plan`, ask `confirm-redo`, press `To press it:`, and wait with `exodus video job get <jobId> --wait` before shooting.
+
+### 6. Quality (when offered) and shoot
+
+Run `exodus video job shoot <jobId> --version <n> [--first-take]` for the free quote (add `--json` to check whether `quote.byQuality` is present). `--quality 480p|720p|1080p` exists on `prep` and `edit` (default `480p`, locked once Shoot it starts or on `--one-shot`). Before confirming a full shoot, ask `pick-quality` only when `quote.byQuality` is returned and quality is not locked yet. `quote.byQuality` holds whole cents: divide each value by 100 and show `$X.XX` in its label. Offer every quality that is a key in `byQuality`. If the member picks a different quality than the current one, run free `exodus video job edit <jobId> --version <n> --quality <picked>` and re-quote `shoot` on the new version. If `edit --quality 1080p` is refused with `"1080p is switched off for this workspace."`, tell the member in 2 sentences and ask `pick-quality` again with `480p` and `720p` only. If `quote.byQuality` is absent, skip `pick-quality`.
+
+```question-block
+id: pick-quality | spend: false
+Q: Quality | Which video quality do you want to shoot in?
+- 480p (at most $<X480>) | Default quality.
+- 720p (at most $<X720>) | Higher sharpness.
+- 1080p (at most $<X1080>) | Highest sharpness.
+```
+
+Then ask `confirm-shoot` alone:
+
+```question-block
+id: confirm-shoot | spend: true
+Q: Shoot it | Press shoot on this quote?
+- Yes, press it (at most $<X>) | Runs the exact To press it command from this quote.
+- No, stop | Stop without filming.
+```
+
+On a clear yes, run `To press it:`, say one short line while `get <jobId> --wait` runs, and when `done` share `Open the sheet: <dashboard>/make/<jobId>` plus any `Note on <item>:` lines. Never paste `Film: <url>`.
+
+### 7. Redo, recut, and cancel
+
+- **Redo (`redo <jobId>`):** `--shots`, `--step`, `--plan`, and `--cut-without` quote first; ask `confirm-redo` alone, then on clear yes run `To press it:` and wait with `exodus video job get <jobId> --wait`. `--check-again` is free and runs immediately on `check-bill`.
+- **Recut (`recut <jobId>`):** on a `done` job, run free `edit` first, then `recut` quote, ask `confirm-recut` alone, and on clear yes run `To press it:` and wait with `exodus video job get <jobId> --wait`.
+- **Cancel (`cancel <jobId>`):** run free `cancel` first, then ask `confirm-cancel` alone. Deletes all work, versions, pictures, and any finished film for good; only the money rows stay.
+
+```question-block
+id: confirm-redo | spend: true
+Q: Press redo | Press redo on this quote?
+- Yes, press it (at most $<X>) | Runs the exact To press it command from this quote.
+- No, stop | Stop without spending.
+```
+
+```question-block
+id: confirm-recut | spend: true
+Q: Press recut | Press recut on this quote?
+- Yes, press it (at most $<X>) | Runs the exact To press it command from this quote.
+- No, stop | Stop without recutting.
+```
+
+```question-block
+id: confirm-cancel | spend: false | destructive: true
+Q: Cancel job | Delete this job and all of its work, versions, pictures, and any finished film for good?
+- Yes, delete for good | Runs the exact To confirm command. Only the money rows stay.
+- No, keep it | Keep the job as is.
+```
 
 ## Stops
 
-| CLI line or error | What to tell the member | Next step |
+| CLI line or error | What to tell the member (2 sentences) | Next step |
 |---|---|---|
-| Engine off, admin-only, or `does not support exodus video job yet` | The new video engine is for admins only for now (or the API key / active brand is missing). | Run `exodus doctor` or `exodus brand current` if setup looks wrong; otherwise stop. |
-| `NO_PRODUCT` or no pack photo | Exodus needs a saved product with at least one pack photo. | Add it in Library -> Materials -> Brand info; if a product changed after prep, start a new job. |
-| `It is blocked: <why>` (the plain line prints the sentence; blocker codes such as `no-key`, `ad-unreadable`, `no-product`, `no-format` appear only in `--json`) | Relay the blocker. For key or 401/402/403 errors, check OpenRouter, Kie, and ElevenLabs keys and credit in Settings -> API Keys (`/settings?tab=pipeline-keys`). | Blocked jobs cannot resume; offer `cancel` or a new job. |
+| Engine off, admin-only, or `does not support exodus video job yet` | The new video engine is for admins only for now (or the API key or active brand is missing). | Run `exodus doctor` or `exodus brand current` if setup looks wrong; otherwise stop. |
+| `NO_PRODUCT` or no pack photo | Exodus needs a saved product with at least one pack photo. | Add it in Brand -> Products (/brand/products); if a product changed after prep, start a new job. |
+| `It is blocked: <why>` (`no-key`, `ad-unreadable`, `no-product`, `no-format` in `--json`) | Relay the blocker; for key or 401/402/403 errors, check OpenRouter, Kie, and ElevenLabs keys and credit in Settings -> API Keys (`/settings?tab=pipeline-keys`). | Blocked jobs cannot resume; offer `cancel` or a new job. |
 | Breakdown failed (profile/search link, other site, or 3 running) | Relay the server's exact sentence. | For profile/search links, ask for one ad's own link (do not retry); for 3 running, wait. |
 | `QUOTE_CHANGED` | The price changed since that quote. | Re-quote, show the new maximum, and ask again. |
 | `STALE_VERSION` | The sheet was updated since you read it (for example on the web). | Run `exodus video job get <jobId>` and retry on the newest version. |
 | `LOCKED_CHOICE` | This format locks that choice. | Drop the choice or pick another format; do not retry with another value. |
-| `The plan is out of date: update it before Shoot it.` (`OUT_OF_DATE`) | The plan is out of date after an edit or engine update. | Run `exodus video job redo <jobId> --plan` (quote, ask, `To press it:`) before `shoot`. |
-| `It waits: missing (<item>).` | A shot or prep step did not come out. | Show the `Next:` commands from `get` (`redo --shots`, `redo --step`, `redo --cut-without`, or `cancel`) and ask before any paid press. |
+| `The plan is out of date: update it before Shoot it.` (`OUT_OF_DATE`) | The plan is out of date after an edit or engine update. | Quote `redo <jobId> --plan`, ask `confirm-redo`, press `To press it:`, and wait with `get <jobId> --wait` before `shoot`. |
+| `It waits: missing (<item>).` | A shot or prep step did not come out. | Offer the `Next:` commands from `get` (`redo --shots`, `redo --step`, `redo --cut-without`, or `cancel`) and ask alone before any paid press or cancel. |
 | `It waits: check-bill (<item>).` | A paid call's receipt was lost. | Run `exodus video job redo <jobId> --check-again` (free) before any other redo. |
-| `Note: edit-no-music (<item>).` | The film finished without music (often ElevenLabs out of credit). | Point to Settings -> API Keys if they want to top up and `recut`. |
+| `Note on <item>: The film has no music.` | The film finished without music (often ElevenLabs out of credit). | Point to Settings -> API Keys if they want to top up and `recut`. |
 | `This price is fake: no real call is paid.` / `These prices are fake: no real call is paid.` | This environment returned a fake quote; no real call is billed. | Warn the member before pressing. |
 
 ## Retired commands
 
-The old video engine's commands are gone. For one CLI release each prints one line that names the `exodus video job` command doing its work now, and stops. Do not run them: use the job commands above. The old commands: `template`, `shows`, `start`, `swipe`, `broll`, `voices`, `status`, `checks`, `review`, `song`, `storyboard`, `wait`, `picks`, `map`, `move`, `pick`, `director`, `quote`, `approve`, `flag`, `retry-frame`, `retry-clip`, `keep-going`, `stop-here`, `drop-shot`, `drop-card`, `drop-item`, `keep`, `revoice`, `pull`, `upload`.
-
-## Other starts: formats and songs
-
-The engine currently ships two format slugs: `ugc-one-take` and `suno-song`. Any other slug is refused by the server.
-
-- **Format start (`--format ugc-one-take`):** `npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> --format ugc-one-take [--choices-file <choices.json>]`. The quote lists what the format sets under `The format sets:`, marked `(locked)` or `(you can change it)`. `--choices-file` can set `style`, `actor`, `authority`, `closeness`, or `place` (a locked one is refused with `LOCKED_CHOICE`), and on `ugc-one-take` may also set `"language": "Spanish"` (default English) and `"audience": {"kind": "persona"|"segment", "words": "..."}`.
-- **Song start (`--format suno-song`):** `npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> --format suno-song --lines-file <lines.json>`. Without `--lines-file`, the server refuses a song start, and it refuses `--one-shot` on a song (`ONE_SHOT_NOT_YET`): a song always stops on the sheet. Only a song takes `--lines-file`: `{"lines": [{"speaker": "SINGER", "text": "My dog sleeps all night now"}]}` (1 to 60 lines, up to 300 characters each).
+The old video engine's commands are gone. Do not run them; use `exodus video job` instead. The old commands: `template`, `shows`, `start`, `swipe`, `broll`, `voices`, `status`, `checks`, `review`, `song`, `storyboard`, `wait`, `picks`, `map`, `move`, `pick`, `director`, `quote`, `approve`, `flag`, `retry-frame`, `retry-clip`, `keep-going`, `stop-here`, `drop-shot`, `drop-card`, `drop-item`, `keep`, `revoice`, `pull`, `upload`.

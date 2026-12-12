@@ -2,7 +2,9 @@ import { runInCliPollScope } from "../lib/telemetry.js";
 import { calmRetryLine, retriedFailures, stepLabel } from "./video-job-lines.js";
 export const JOB_WAIT_DEFAULT_MINUTES = 30;
 export const JOB_WAIT_MAX_MINUTES = 1440;
-export const JOB_WAIT_POLL_MS = 10_000;
+export const JOB_WAIT_POLL_MS = 3_000;
+export const JOB_WAIT_BUSY_POLL_MS = 10_000;
+export const JOB_WAIT_RETRY_MS = 10_000;
 export const JOB_WAIT_MAX_RETRIES = 3;
 export const JOB_WAIT_MAX_MS = JOB_WAIT_DEFAULT_MINUTES * 60_000;
 const ACTIVE_STATES = new Set(["prepping", "shooting", "editing"]);
@@ -144,8 +146,8 @@ export async function waitForJob(jobPath, jobId, deps, errorLine, options) {
                 if (!passing || blips >= JOB_WAIT_MAX_RETRIES || deps.now() >= until)
                     return { kind: "stop", job: lastJob, lines: stopLines };
                 blips += 1;
-                deps.say(`  The server did not answer. Trying again in ${JOB_WAIT_POLL_MS / 1000} s (${blips} of ${JOB_WAIT_MAX_RETRIES}).`);
-                await deps.sleep(JOB_WAIT_POLL_MS);
+                deps.say(`  The server did not answer. Trying again in ${JOB_WAIT_RETRY_MS / 1000} s (${blips} of ${JOB_WAIT_MAX_RETRIES}).`);
+                await deps.sleep(JOB_WAIT_RETRY_MS);
                 continue;
             }
             blips = 0;
@@ -194,7 +196,7 @@ export async function waitForJob(jobPath, jobId, deps, errorLine, options) {
                     lines: timeoutLines(jobId, job.state, timeoutMinutes, explicitTimeout),
                 };
             }
-            await deps.sleep(JOB_WAIT_POLL_MS);
+            await deps.sleep(job.steps.some((step) => phaseOf(step.state) === "active") ? JOB_WAIT_BUSY_POLL_MS : JOB_WAIT_POLL_MS);
         }
     }
     finally {

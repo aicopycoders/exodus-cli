@@ -38,13 +38,13 @@ export async function productsCommand(args: readonly string[], deps: Pick<VideoD
   }
   const rows = products as ProductRow[];
   if (json) return { code: 0, lines: [JSON.stringify({ ok: true, products: rows })] };
-  if (rows.length === 0) return { code: 0, lines: ["This brand has no products yet. Add one in Brand info on the dashboard."] };
+  if (rows.length === 0) return { code: 0, lines: ["This brand has no products yet. Add one in Brand → Products (/brand/products) on the dashboard."] };
   return {
     code: 0,
     lines: rows.map((row) =>
       row.hasPackPhoto
         ? `${row.productId}  pack photo: yes  ${row.name}`
-        : `${row.productId}  pack photo: no   ${row.name} (add a photo of its pack in Brand info before a film)`,
+        : `${row.productId}  pack photo: no   ${row.name} (add a photo of its pack in Brand → Products before a film)`,
     ),
   };
 }

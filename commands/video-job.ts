@@ -36,7 +36,7 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
     ]}
 ${SWIPE_USAGE}
   exodus video job get [<jobId>] [--wait [--timeout <minutes>]] [--json]
-    Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film. --wait polls every 10 s until the job stops prepping, shooting or editing (default timeout 30 minutes).
+    Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film. --wait polls every 3 s (every 10 s while a paid call runs) until the job stops prepping, shooting or editing (default timeout 30 minutes).
   exodus video job edit <jobId> --version <n> [--quality 480p|720p|1080p] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
     A new version of the sheet. Edit settings and --quality (before Shoot it) mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
   exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]

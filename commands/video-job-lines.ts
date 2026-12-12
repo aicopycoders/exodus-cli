@@ -5,6 +5,8 @@
  * and no prompt text (ruling Q95).
  */
 import { consoleDot } from "../lib/console-dot.js";
+import { jobNoteLine } from "./video-job-notes.js";
+import { prepStepLines, pressUsedIsUpTo } from "./video-job-steps.js";
 
 /** One step receipt as the server sends it (convex/lib/videoJobs/view.ts). `heldAt` and `paidAt` are optional (newer servers). */
 export interface JobStepRow {
@@ -187,36 +189,12 @@ export function retriedFailures(steps: readonly JobStepRow[]): RetriedFailure[] 
   return found;
 }
 
-/** Human summary lines for multi-ask steps (plan-shots, direct) and any active retry on the current press. */
+/** Human summary lines for prep steps in work or done (in prep order) and any active retry on the current press. */
 function stepDetailLines(job: JobView): string[] {
   if (job.steps.length === 0) return [];
   const pressId = job.presses.at(-1)?.pressId ?? job.steps.at(-1)?.press;
   const rows = pressId ? job.steps.filter((row) => row.press === pressId) : job.steps;
-  const lines: string[] = [];
-
-  const askGroups: Array<{ label: string; asks: JobStepRow[]; done: boolean }> = [
-    {
-      label: "Plan the shots",
-      asks: rows.filter((row) => row.step === "prep" && /^plan-shots:ask-\d+$/.test(row.item)),
-      done: rows.some((row) => row.step === "prep" && row.item === "plan-shots" && row.state === "paid"),
-    },
-    {
-      label: "Direction",
-      asks: rows.filter((row) => row.step === "prep" && row.item === "direct" && row.attempt >= 1),
-      done: rows.some((row) => row.step === "prep" && row.item === "direct" && row.attempt === 0 && row.state === "paid"),
-    },
-  ];
-  for (const group of askGroups) {
-    if (group.asks.length === 0) continue;
-    const active = group.asks.some((row) => row.state === "held" || row.state === "ordered");
-    const count = group.asks.length;
-    const word = count === 1 ? "ask" : "asks";
-    const status = group.done && !active ? `${count} ${word}` : `${count} ${word} so far`;
-    const priced = group.asks.filter((row) => row.costCents !== null);
-    const total = priced.reduce((sum, row) => sum + (row.costCents ?? 0), 0);
-    const costPart = priced.length > 0 ? `, ${money(total)}` : "";
-    lines.push(`  ${group.label}: ${status}${costPart}.`);
-  }
+  const lines = prepStepLines(rows);
 
   const seenRetry = new Set<string>();
   for (const { failed, next } of retriedFailures(rows)) {
@@ -267,13 +245,15 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
     for (const broll of job.sheet.broll) lines.push(`  b-roll ${broll.itemId}: ${broll.seconds} s, on ${broll.on}`);
     for (const need of job.sheet.needs) lines.push(`  still needs: a ${need.kind} for ${need.id}`);
   }
-  for (const press of job.presses) lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${press.usedIsMost ? "up to " : ""}${money(press.usedCents)}.`);
+  for (const press of job.presses) {
+    lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${pressUsedIsUpTo(press, job.steps) ? "up to " : ""}${money(press.usedCents)}.`);
+  }
   const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
   if (job.steps.length > 0) {
     lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);
     lines.push(...stepDetailLines(job));
   }
-  for (const note of job.notes) lines.push(`Note: ${note.code} (${note.item}).`);
+  for (const note of job.notes) lines.push(jobNoteLine(note));
   if (job.film) {
     const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
     lines.push(

@@ -1,10 +1,10 @@
 import { apiGet, apiPost } from "./client.js";
 import { formatError } from "./format.js";
+import { pollCheckFirst } from "./poll.js";
 import { runInCliPollScope } from "./telemetry.js";
 function normalizeUrl(u) {
     return u.trim().replace(/\/+$/, "").toLowerCase();
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function listAdLibrary() {
     const res = await apiGet("/api/v2/idea-bank?source=ad-library&limit=200");
     if (!res.ok)
@@ -23,21 +23,25 @@ export async function captureSwipeAndWrite(urls, opts, rt = {}) {
         process.exit(1);
     }
     const TIMEOUT_MS = 5 * 60 * 1000;
-    const INTERVAL_MS = 4_000;
-    const start = Date.now();
     const found = new Map();
     process.stdout.write(`  scraping ${wanted.length} ad${wanted.length === 1 ? "" : "s"} into ideas`);
-    while (found.size < wantedNorm.size && Date.now() - start < TIMEOUT_MS) {
-        await sleep(INTERVAL_MS);
-        process.stdout.write(".");
-        for (const row of await runInCliPollScope(() => listAdLibrary())) {
-            if (!row.key || before.has(row.key) || found.has(normalizeUrl(row.sourceRef ?? "")))
-                continue;
-            const ref = row.sourceRef ? normalizeUrl(row.sourceRef) : "";
-            if (ref && wantedNorm.has(ref))
-                found.set(ref, row.key);
-        }
-    }
+    await pollCheckFirst({
+        timeoutMs: TIMEOUT_MS,
+        stepMs: (_checks, elapsed) => (elapsed < 20_000 ? 4_000 : 5_000),
+        sleep: rt.sleep,
+        now: rt.now,
+        check: async () => {
+            process.stdout.write(".");
+            for (const row of await runInCliPollScope(() => listAdLibrary())) {
+                if (!row.key || before.has(row.key) || found.has(normalizeUrl(row.sourceRef ?? "")))
+                    continue;
+                const ref = row.sourceRef ? normalizeUrl(row.sourceRef) : "";
+                if (ref && wantedNorm.has(ref))
+                    found.set(ref, row.key);
+            }
+            return found.size >= wantedNorm.size ? { done: true, value: undefined } : { done: false };
+        },
+    });
     process.stdout.write("\n");
     const bankedFailed = [...wantedNorm.entries()]
         .filter(([norm]) => !found.has(norm))

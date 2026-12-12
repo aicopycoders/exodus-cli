@@ -100,3 +100,25 @@ export function noAnswer(res) {
     return typeof error === "string" && error.trim() ? error : "No answer from the server.";
 }
 export const SETUP_FIX = "check EXODUS_API_URL and EXODUS_API_KEY in .env (or re-run `exodus init`) and your connection";
+export async function runDoctorNetworkChecks(runners) {
+    const settled = await Promise.allSettled(runners.map((r) => r.run()));
+    const out = [];
+    for (let i = 0; i < settled.length; i++) {
+        const item = settled[i];
+        if (item.status === "fulfilled") {
+            if (Array.isArray(item.value))
+                out.push(...item.value);
+            else
+                out.push(item.value);
+        }
+        else {
+            const err = item.reason;
+            out.push({
+                ok: false,
+                label: runners[i].label,
+                detail: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+    return out;
+}

@@ -12,4 +12,6 @@ export declare function captureReelAndWrite(urls: string[], opts: {
     stopAtHooks?: boolean;
 }, rt?: {
     cc?: string;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
 }): Promise<ReelWriteResult>;

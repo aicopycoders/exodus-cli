@@ -222,7 +222,7 @@ Q: Cancel job | Delete this job and all of its work, versions, pictures, and any
 | `NO_PRODUCT` or no pack photo | Exodus needs a saved product with at least one pack photo. | Add it in Brand -> Products (/brand/products); if a product changed after prep, start a new job. |
 | `It is blocked: <why>` (`no-key`, `ad-unreadable`, `no-product`, `no-format` in `--json`) | Relay the blocker; for key or 401/402/403 errors, check OpenRouter, Kie, and ElevenLabs keys and credit in Settings -> API Keys (`/settings?tab=pipeline-keys`). | Blocked jobs cannot resume; offer `cancel` or a new job. |
 | Breakdown failed (profile/search link, other site, or 3 running) | Relay the server's exact sentence. | For profile/search links, ask for one ad's own link (do not retry); for 3 running, wait. |
-| `QUOTE_CHANGED` | The price changed since that quote. | Re-quote, show the new maximum, and ask again. |
+| `QUOTE_CHANGED` (price changed, expired after 30 minutes, or already used) | Relay the server's sentence (price offers hold for one press and for 30 minutes). | Never reuse `--quote` for a second job or press; re-quote without `--quote`, show the new maximum, and ask again. |
 | `STALE_VERSION` | The sheet was updated since you read it (for example on the web). | Run `exodus video job get <jobId>` and retry on the newest version. |
 | `LOCKED_CHOICE` | This format locks that choice. | Drop the choice or pick another format; do not retry with another value. |
 | `The plan is out of date: update it before Shoot it.` (`OUT_OF_DATE`) | The plan is out of date after an edit or engine update. | Quote `redo <jobId> --plan`, ask `confirm-redo`, press `To press it:`, and wait with `get <jobId> --wait --timeout 8` before `shoot`. |

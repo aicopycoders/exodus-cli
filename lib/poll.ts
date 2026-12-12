@@ -20,7 +20,24 @@ export interface PollOptions {
    * child write-pipeline lands a Doc URL on the idea row.
    */
   isDone?: (data: Record<string, unknown>) => boolean;
+  /** Optional fake-clock hooks for unit tests; defaults to setTimeout / Date.now. */
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 }
+
+export interface CheckFirstLoopOptions<T> {
+  timeoutMs: number;
+  /** Delay before the next check, given completed check count (>= 1) and elapsed ms. */
+  stepMs: number | ((checksDone: number, elapsedMs: number) => number);
+  /** Runs immediately at t=0, then after each sleep. Return `{ done: true, value }` to finish. */
+  check: (attempt: number) => Promise<{ done: true; value: T } | { done: false }>;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+}
+
+export type CheckFirstLoopResult<T> =
+  | { timedOut: false; value: T; checks: number }
+  | { timedOut: true; checks: number };
 
 export interface PollResult {
   ok: boolean;
@@ -32,6 +49,35 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Shared check-first poll loop (COP-901): calls `check(0)` immediately at t=0
+ * before sleeping, then sleeps between remaining checks up to `timeoutMs`.
+ */
+export async function pollCheckFirst<T>(
+  opts: CheckFirstLoopOptions<T>,
+): Promise<CheckFirstLoopResult<T>> {
+  const sleep = opts.sleep ?? delay;
+  const now = opts.now ?? Date.now;
+  const start = now();
+  const deadline = start + opts.timeoutMs;
+  let checks = 0;
+
+  while (true) {
+    const outcome = await opts.check(checks);
+    checks += 1;
+    if (outcome.done) {
+      return { timedOut: false, value: outcome.value, checks };
+    }
+    const elapsed = now() - start;
+    const step =
+      typeof opts.stepMs === "function" ? opts.stepMs(checks, elapsed) : opts.stepMs;
+    if (now() + step > deadline) {
+      return { timedOut: true, checks };
+    }
+    await sleep(step);
+  }
+}
+
 export async function pollUntilDone(opts: PollOptions): Promise<PollResult> {
   const {
     path,
@@ -40,13 +86,15 @@ export async function pollUntilDone(opts: PollOptions): Promise<PollResult> {
     terminalStatuses,
     onProgress,
     isDone,
+    sleep = delay,
+    now = Date.now,
   } = opts;
 
   // #994: the canonical terminal check spans BOTH vocabularies (a published CLI
   // meets old and new backends), so this set only carries the caller's EXTRA
   // stop-words — phase boundaries that are not run-terminal at all.
   const extraTerminal = new Set(terminalStatuses ?? []);
-  const deadline = Date.now() + timeoutMs;
+  const deadline = now() + timeoutMs;
 
   // The last answer and its ETag. A server that tags its answers sends an empty
   // 304 when nothing changed, and that tick reuses this answer.
@@ -92,10 +140,10 @@ export async function pollUntilDone(opts: PollOptions): Promise<PollResult> {
       return { ok: true, data, timedOut: false };
     }
 
-    if (Date.now() + intervalMs > deadline) {
+    if (now() + intervalMs > deadline) {
       return { ok: false, data, timedOut: true };
     }
 
-    await delay(intervalMs);
+    await sleep(intervalMs);
   }
 }

@@ -1,5 +1,6 @@
 import { apiGet, apiPost } from "./client.js";
 import { formatError } from "./format.js";
+import { pollCheckFirst } from "./poll.js";
 import { runInCliPollScope } from "./telemetry.js";
 
 // Basic swipe — Facebook Ad Library URL → Idea Bank → Genesis. The single
@@ -35,8 +36,6 @@ function normalizeUrl(u: string): string {
   return u.trim().replace(/\/+$/, "").toLowerCase();
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 async function listAdLibrary(): Promise<AdLibraryIdeaRow[]> {
   const res = await apiGet<{ ideas?: AdLibraryIdeaRow[]; error?: string }>(
     "/api/v2/idea-bank?source=ad-library&limit=200",
@@ -54,7 +53,7 @@ async function listAdLibrary(): Promise<AdLibraryIdeaRow[]> {
 export async function captureSwipeAndWrite(
   urls: string[],
   opts: { awarenessLevel: string; variantCount?: number; steering?: string; stopAtHooks?: boolean },
-  rt: { cc?: string } = {},
+  rt: { cc?: string; sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
 ): Promise<SwipeWriteResult> {
   const wanted = urls.map((u) => u.trim()).filter(Boolean);
   if (wanted.length === 0) return { dispatched: [], bankedFailed: [] };
@@ -75,23 +74,27 @@ export async function captureSwipeAndWrite(
     process.exit(1);
   }
 
-  // 2. Poll until each ad's banked idea (matched by sourceRef) appears, or we
-  //    time out. Extraction is a per-URL scrape + (optional) transcription + LLM
-  //    call, so allow a generous window.
+  // 2. Check immediately, then poll until each ad's banked idea (matched by
+  //    sourceRef) appears, or we time out (5 min ceiling; 4s -> 5s after 20s
+  //    keeps long-run request counts at or below the previous fixed 4s loop).
   const TIMEOUT_MS = 5 * 60 * 1000;
-  const INTERVAL_MS = 4_000;
-  const start = Date.now();
   const found = new Map<string, string>(); // normalized url -> key
   process.stdout.write(`  scraping ${wanted.length} ad${wanted.length === 1 ? "" : "s"} into ideas`);
-  while (found.size < wantedNorm.size && Date.now() - start < TIMEOUT_MS) {
-    await sleep(INTERVAL_MS);
-    process.stdout.write(".");
-    for (const row of await runInCliPollScope(() => listAdLibrary())) {
-      if (!row.key || before.has(row.key) || found.has(normalizeUrl(row.sourceRef ?? ""))) continue;
-      const ref = row.sourceRef ? normalizeUrl(row.sourceRef) : "";
-      if (ref && wantedNorm.has(ref)) found.set(ref, row.key);
-    }
-  }
+  await pollCheckFirst<void>({
+    timeoutMs: TIMEOUT_MS,
+    stepMs: (_checks, elapsed) => (elapsed < 20_000 ? 4_000 : 5_000),
+    sleep: rt.sleep,
+    now: rt.now,
+    check: async () => {
+      process.stdout.write(".");
+      for (const row of await runInCliPollScope(() => listAdLibrary())) {
+        if (!row.key || before.has(row.key) || found.has(normalizeUrl(row.sourceRef ?? ""))) continue;
+        const ref = row.sourceRef ? normalizeUrl(row.sourceRef) : "";
+        if (ref && wantedNorm.has(ref)) found.set(ref, row.key);
+      }
+      return found.size >= wantedNorm.size ? { done: true, value: undefined } : { done: false };
+    },
+  });
   process.stdout.write("\n");
 
   const bankedFailed = [...wantedNorm.entries()]

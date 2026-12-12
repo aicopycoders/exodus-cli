@@ -7,17 +7,9 @@ import { apiGet, apiGetDashboard, getApiUrl } from "../lib/client.js";
 import { findWorkspaceRoot, getScaffoldVersion } from "../lib/state.js";
 import { skillsDir } from "../lib/assets.js";
 import { getVersion } from "../lib/version.js";
-import {
-  detectLayout,
-  listBrandDirs,
-  resolveActiveBrand,
-  brandStateDir,
-} from "../lib/layout.js";
+import { detectLayout, listBrandDirs, resolveActiveBrand, brandStateDir } from "../lib/layout.js";
 import { auth401Hint, isPlaceholderApiUrl } from "../lib/backend-hint.js";
-import {
-  compareVersions,
-  readPackageVersion,
-} from "../lib/release.js";
+import { compareVersions, readPackageVersion } from "../lib/release.js";
 import { channelOf, pkgRef, stampChannel, type Channel } from "../lib/channel.js";
 import {
   checkEnvPermissions,
@@ -27,6 +19,7 @@ import {
   noAnswer,
   printDoctorJson,
   printDoctorResult,
+  runDoctorNetworkChecks,
   SETUP_FIX,
   type DoctorCheckResult,
 } from "../lib/doctor-checks.js";
@@ -840,14 +833,15 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
   results.push(checkScaffoldedSkills());
   results.push(checkBrandProfileGenesisDepth());
 
-  // Network checks (skipped cleanly when EXODUS_API_URL is absent or placeholder — C-F1)
+  // Network checks run concurrently while keeping display order (skipped when EXODUS_API_URL is absent — C-F1, COP-901)
   if (hasConfiguredApiUrl()) {
-    const apiAndDrive = await checkApiAndDrive();
-    results.push(...apiAndDrive);
-    results.push(await checkDashboardAuth());
-    results.push(await checkWhoami());
-    results.push(await checkActiveBrandMatch());
-    results.push(await checkVersionCurrency());
+    results.push(...(await runDoctorNetworkChecks([
+      { label: "Dashboard API key", run: checkApiAndDrive },
+      { label: "Dashboard auth (dashboard-routed pipelines)", run: checkDashboardAuth },
+      { label: "Brand resolution", run: checkWhoami },
+      { label: "Active brand", run: checkActiveBrandMatch },
+      { label: "Exodus version", run: checkVersionCurrency },
+    ])));
   }
 
   const failures = results.filter((r) => !r.ok).length;

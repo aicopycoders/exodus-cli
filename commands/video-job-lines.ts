@@ -21,6 +21,8 @@ export interface JobStepRow {
   kept: boolean;
   heldAt?: number;
   paidAt?: number;
+  /** Stored receipt failure reason: sent by the server for admin callers only (COP-912). */
+  why?: string;
 }
 
 /** The job as the server sends it (convex/lib/videoJobs/view.ts JobView). */
@@ -45,7 +47,7 @@ export interface JobView {
   /** `usedIsMost`: `usedCents` counts a cost at its most, a ceiling (COP-610 item 12). Absent from an older server. */
   presses: Array<{ pressId: string; kind: string; line: string; maxCents: number; usedCents: number; usedIsMost?: boolean; fake: boolean }>;
   steps: JobStepRow[];
-  notes: Array<{ code: string; item: string }>;
+  notes: Array<{ code: string; item: string; reason?: string; failedItem?: string }>;
   film: { file: string; url?: string | null; seconds: number | null } | null;
   can: string[];
   pricesFake: boolean;
@@ -123,6 +125,11 @@ function castSubLabel(sub: string, attempt: number): string {
     const q = Number(look[1]);
     return q === 0 ? "Faces and places: check place picture" : `Faces and places: check place ${q + 1} picture`;
   }
+  const voice = /^voice-(\d+)$/.exec(sub);
+  if (voice) {
+    const i = Number(voice[1]);
+    return i === 0 ? "Faces and places: voice picked" : `Faces and places: voice ${i + 1} picked`;
+  }
   if (sub.startsWith("soften-")) return "Faces and places: adjust picture wording";
   if (sub === "faces-done") return "Faces and places: faces ready";
   if (sub === "places-done") return "Faces and places: places ready";
@@ -134,6 +141,7 @@ export function stepLabel(step: Pick<JobStepRow, "step" | "item" | "attempt">): 
   const ask = askOfStep(step);
   if (ask) return `${ask.group}: ask ${ask.askNumber}`;
   if (step.step === "prep") {
+    if (step.item === "write:product-use") return "Product use";
     if (step.item in PREP_TITLES) return PREP_TITLES[step.item];
     if (step.item.startsWith("cast-and-locations:")) {
       const base = castSubLabel(step.item.slice("cast-and-locations:".length), step.attempt);
@@ -203,6 +211,14 @@ function stepDetailLines(job: JobView): string[] {
     if (seenRetry.has(line)) continue;
     seenRetry.add(line);
     lines.push(`  ${line}`);
+  }
+  const seenReason = new Set<string>();
+  for (const row of rows) {
+    if (row.state !== "failed" || !row.why) continue;
+    const line = `  Reason (${stepLabel(row)}): ${row.why}`;
+    if (seenReason.has(line)) continue;
+    seenReason.add(line);
+    lines.push(line);
   }
   return lines;
 }

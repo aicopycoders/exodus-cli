@@ -128,3 +128,35 @@ export function noAnswer(res: { status: number; data?: unknown }): string | null
 
 /** What to fix when no request got an answer (COP-894 landing). */
 export const SETUP_FIX = "check EXODUS_API_URL and EXODUS_API_KEY in .env (or re-run `exodus init`) and your connection";
+
+export interface DoctorNetworkCheckRunner {
+  label: string;
+  run: () => Promise<DoctorCheckResult | DoctorCheckResult[]>;
+}
+
+/**
+ * Run doctor's independent network checks concurrently, preserving their
+ * declared display order so one slow or failing check never blocks or hides
+ * another (COP-901).
+ */
+export async function runDoctorNetworkChecks(
+  runners: readonly DoctorNetworkCheckRunner[],
+): Promise<DoctorCheckResult[]> {
+  const settled = await Promise.allSettled(runners.map((r) => r.run()));
+  const out: DoctorCheckResult[] = [];
+  for (let i = 0; i < settled.length; i++) {
+    const item = settled[i];
+    if (item.status === "fulfilled") {
+      if (Array.isArray(item.value)) out.push(...item.value);
+      else out.push(item.value);
+    } else {
+      const err = item.reason;
+      out.push({
+        ok: false,
+        label: runners[i].label,
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  return out;
+}

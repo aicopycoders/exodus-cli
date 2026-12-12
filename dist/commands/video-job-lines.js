@@ -62,6 +62,11 @@ function castSubLabel(sub, attempt) {
         const q = Number(look[1]);
         return q === 0 ? "Faces and places: check place picture" : `Faces and places: check place ${q + 1} picture`;
     }
+    const voice = /^voice-(\d+)$/.exec(sub);
+    if (voice) {
+        const i = Number(voice[1]);
+        return i === 0 ? "Faces and places: voice picked" : `Faces and places: voice ${i + 1} picked`;
+    }
     if (sub.startsWith("soften-"))
         return "Faces and places: adjust picture wording";
     if (sub === "faces-done")
@@ -75,6 +80,8 @@ export function stepLabel(step) {
     if (ask)
         return `${ask.group}: ask ${ask.askNumber}`;
     if (step.step === "prep") {
+        if (step.item === "write:product-use")
+            return "Product use";
         if (step.item in PREP_TITLES)
             return PREP_TITLES[step.item];
         if (step.item.startsWith("cast-and-locations:")) {
@@ -139,6 +146,16 @@ function stepDetailLines(job) {
             continue;
         seenRetry.add(line);
         lines.push(`  ${line}`);
+    }
+    const seenReason = new Set();
+    for (const row of rows) {
+        if (row.state !== "failed" || !row.why)
+            continue;
+        const line = `  Reason (${stepLabel(row)}): ${row.why}`;
+        if (seenReason.has(line))
+            continue;
+        seenReason.add(line);
+        lines.push(line);
     }
     return lines;
 }

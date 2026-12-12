@@ -10,6 +10,7 @@ export interface JobStepRow {
     kept: boolean;
     heldAt?: number;
     paidAt?: number;
+    why?: string;
 }
 export interface JobView {
     jobId: string;
@@ -78,6 +79,8 @@ export interface JobView {
     notes: Array<{
         code: string;
         item: string;
+        reason?: string;
+        failedItem?: string;
     }>;
     film: {
         file: string;

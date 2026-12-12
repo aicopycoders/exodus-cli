@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { apiGetDashboard, apiPostDashboard } from "../lib/client.js";
+import { pollCheckFirst } from "../lib/poll.js";
 import { promptChoice, promptMultiline, openInEditor } from "../lib/prompts.js";
 import { normalizeRunStatus } from "../lib/runStatus.js";
 import { refreshBrandProfileMd } from "./brand.js";
@@ -132,10 +133,7 @@ function printStatus(s) {
     }
     console.log("");
 }
-function sleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-}
-async function buildPrimer(submission) {
+export async function buildPrimer(submission, clock) {
     console.log("\nBuilding primer… this reads every ad and writes the full module");
     console.log("taxonomy. It runs in the background — I'll poll until it's done");
     console.log("(Ctrl-C is safe; the build keeps running).\n");
@@ -149,40 +147,45 @@ async function buildPrimer(submission) {
     const buildId = enqueue.data.buildId;
     if (!buildId)
         fail("primer build did not return a buildId");
-    const POLL_INTERVAL_MS = 5_000;
-    const MAX_POLLS = 180;
-    for (let i = 0; i < MAX_POLLS; i++) {
-        await sleep(POLL_INTERVAL_MS);
-        const res = await apiGetDashboard(`/api/primer/build/${buildId}`);
-        if (!res.ok) {
-            if (res.status >= 400 && res.status < 500) {
-                printApiError("primer build status check failed", res.status, res.data);
-                process.exit(1);
+    const polled = await pollCheckFirst({
+        timeoutMs: 180 * 5_000,
+        stepMs: (_checks, elapsed) => (elapsed < 30_000 ? 5_000 : 6_000),
+        sleep: clock?.sleep,
+        now: clock?.now,
+        check: async () => {
+            const res = await apiGetDashboard(`/api/primer/build/${buildId}`);
+            if (!res.ok) {
+                if (res.status >= 400 && res.status < 500) {
+                    printApiError("primer build status check failed", res.status, res.data);
+                    process.exit(1);
+                }
+                process.stdout.write("·");
+                return { done: false };
             }
-            process.stdout.write("·");
-            continue;
-        }
-        const data = res.data;
-        if (!data.isTerminal) {
-            process.stdout.write("·");
-            continue;
-        }
-        if (normalizeRunStatus(data.status) === "failed") {
+            const data = res.data;
+            if (!data.isTerminal) {
+                process.stdout.write("·");
+                return { done: false };
+            }
+            if (normalizeRunStatus(data.status) === "failed") {
+                console.log("");
+                fail(`primer build failed: ${data.error ?? "unknown error"}`);
+            }
+            const primer = (data.primer ?? "").trim();
+            if (!primer)
+                fail("primer build returned empty output");
             console.log("");
-            fail(`primer build failed: ${data.error ?? "unknown error"}`);
-        }
-        const primer = (data.primer ?? "").trim();
-        if (!primer)
-            fail("primer build returned empty output");
-        console.log("");
-        const unsorted = data.unsortedAds ?? 0;
-        if (unsorted > 0) {
-            const ads = unsorted === 1 ? "1 ad couldn't be sorted, so it's" : `${unsorted} ads couldn't be sorted, so they're`;
-            console.log(`  ! ${ads} under new-buyer ads. Check where they belong.`);
-        }
-        return { primer, missing: data.missing ?? [] };
-    }
-    fail("primer build timed out; check the dashboard and retry");
+            const unsorted = data.unsortedAds ?? 0;
+            if (unsorted > 0) {
+                const ads = unsorted === 1 ? "1 ad couldn't be sorted, so it's" : `${unsorted} ads couldn't be sorted, so they're`;
+                console.log(`  ! ${ads} under new-buyer ads. Check where they belong.`);
+            }
+            return { done: true, value: { primer, missing: data.missing ?? [] } };
+        },
+    });
+    if (polled.timedOut)
+        fail("primer build timed out; check the dashboard and retry");
+    return polled.value;
 }
 async function savePrimer(value, name) {
     const body = { value };

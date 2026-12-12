@@ -13,4 +13,6 @@ export declare function captureSwipeAndWrite(urls: string[], opts: {
     stopAtHooks?: boolean;
 }, rt?: {
     cc?: string;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
 }): Promise<SwipeWriteResult>;

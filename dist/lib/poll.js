@@ -4,10 +4,30 @@ import { runInCliPollScope } from "./telemetry.js";
 function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
+export async function pollCheckFirst(opts) {
+    const sleep = opts.sleep ?? delay;
+    const now = opts.now ?? Date.now;
+    const start = now();
+    const deadline = start + opts.timeoutMs;
+    let checks = 0;
+    while (true) {
+        const outcome = await opts.check(checks);
+        checks += 1;
+        if (outcome.done) {
+            return { timedOut: false, value: outcome.value, checks };
+        }
+        const elapsed = now() - start;
+        const step = typeof opts.stepMs === "function" ? opts.stepMs(checks, elapsed) : opts.stepMs;
+        if (now() + step > deadline) {
+            return { timedOut: true, checks };
+        }
+        await sleep(step);
+    }
+}
 export async function pollUntilDone(opts) {
-    const { path, intervalMs = 3000, timeoutMs = 600_000, terminalStatuses, onProgress, isDone, } = opts;
+    const { path, intervalMs = 3000, timeoutMs = 600_000, terminalStatuses, onProgress, isDone, sleep = delay, now = Date.now, } = opts;
     const extraTerminal = new Set(terminalStatuses ?? []);
-    const deadline = Date.now() + timeoutMs;
+    const deadline = now() + timeoutMs;
     let last;
     while (true) {
         const res = await runInCliPollScope(() => last
@@ -35,9 +55,9 @@ export async function pollUntilDone(opts) {
         if (statusTerminal && customDone) {
             return { ok: true, data, timedOut: false };
         }
-        if (Date.now() + intervalMs > deadline) {
+        if (now() + intervalMs > deadline) {
             return { ok: false, data, timedOut: true };
         }
-        await delay(intervalMs);
+        await sleep(intervalMs);
     }
 }

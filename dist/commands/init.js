@@ -7,6 +7,8 @@ import { pkgRef } from "../lib/channel.js";
 import { setScaffoldVersion } from "../lib/state.js";
 import { getVersion } from "../lib/version.js";
 import { CLI_CRASH_REPORTS_SWITCHED_ON } from "../lib/crash-report.js";
+import { findAgents } from "../lib/agents.js";
+import { AGENTS_SKILLS, GROK_SKILLS, } from "../lib/scaffold-skills.js";
 export const helpText = `
 exodus init — Set up (or refresh) an Exodus workspace in the current folder
 
@@ -15,27 +17,82 @@ Usage:
   npx ${pkgRef()} init --root <dir>   Target a specific folder
 
 Run this in a fresh, empty folder. It creates the workspace layout, writes the
-Exodus + Genesis skills into .claude/skills/, scaffolds a comment-only .env,
+Exodus + Genesis skills into .claude/skills/ (Claude Code) and .agents/skills/
+(Codex, Cursor, Antigravity), writes AGENTS.md and CLAUDE.md, scaffolds a comment-only .env,
 creates STANDARDS.md (your taste file) the first time, and prints the dashboard
 paste step. Safe to re-run: it never overwrites your .env, your STANDARDS.md or
 your brand folders — re-running refreshes the skills and catches up new brands.
 A skill Exodus no longer ships is moved to .exodus/retired-skills/, never
-deleted; skills you made yourself are left alone.
+deleted; skills you made yourself are left alone. A bundled skill, CLAUDE.md or
+AGENTS.md you changed is copied to .exodus/backups/ before it is refreshed.
 `.trim();
-export function scaffoldInit(root) {
+export const BACKUP_AGENT_LINE = "Show the member their own lines from that copy and ask which to keep.";
+export function scaffoldInit(root, options = {}) {
+    const agents = options.agents ?? findAgents();
+    const extraFolders = [AGENTS_SKILLS, ...(agents.some((a) => a.id === "grok-build") ? [GROK_SKILLS] : [])];
     const existing = fs.existsSync(path.join(root, ".env"));
     const hadStateBefore = fs.existsSync(path.join(root, ".exodus", "state.json"));
     ensureBaseDirs(root);
     const { created: envCreated } = writeEnvScaffold(root);
     ensureGitignore(root);
-    const { written: skills, pruned: prunedSkills, skippedLinks: skippedLinkedSkills, notMoved: retiredNotMoved, } = writeSkillsWithReport(root, undefined, undefined, {
+    const { written: skills, pruned: prunedSkills, skippedLinks: skippedLinkedSkills, notMoved: retiredNotMoved, folders: skillFolders, skippedFolders: skippedSkillFolders, backups: skillBackups, leftAlone: skillsLeftAlone, } = writeSkillsWithReport(root, undefined, undefined, {
         allowLegacyPrune: hadStateBefore,
+        extraFolders,
     });
     writeReferences(root);
-    const { written: docs, claudeMdBackup } = writeDocsWithReport(root);
+    const { written: docs, claudeMdBackup, agentsMdBackup, leftAlone: guideFilesLeftAlone } = writeDocsWithReport(root);
     const { created: standardsCreated } = writeStandards(root);
     setScaffoldVersion(getVersion(), root);
-    return { existing, envCreated, skills, prunedSkills, skippedLinkedSkills, retiredNotMoved, docs, claudeMdBackup, standardsCreated };
+    return {
+        existing,
+        envCreated,
+        skills,
+        prunedSkills,
+        skippedLinkedSkills,
+        retiredNotMoved,
+        docs,
+        claudeMdBackup,
+        agentsMdBackup,
+        guideFilesLeftAlone,
+        standardsCreated,
+        agents,
+        skillFolders,
+        skippedSkillFolders,
+        skillBackups,
+        skillsLeftAlone,
+    };
+}
+export function skillReportLines(r) {
+    const lines = [];
+    if (r.skillBackups.length) {
+        lines.push(`Saved your changed copy of ${r.skillBackups.length} skill(s) before the refresh: ${r.skillBackups
+            .map((b) => `${b.folder}/${b.name} -> ${b.backupPath}`)
+            .join(", ")}`);
+    }
+    const others = r.skillsLeftAlone.filter((s) => s.reason === "other");
+    if (others.length) {
+        lines.push(`Left ${others.length} skill(s) as they are: another tool put a skill of the same name there: ${others
+            .map((s) => `${s.folder}/${s.name}`)
+            .join(", ")}`);
+    }
+    const noBackup = r.skillsLeftAlone.filter((s) => s.reason === "no-backup");
+    if (noBackup.length) {
+        lines.push(`Left ${noBackup.length} changed skill(s) as they are: .exodus/backups/ could not be made for a copy: ${noBackup
+            .map((s) => `${s.folder}/${s.name}`)
+            .join(", ")}`);
+    }
+    for (const file of r.guideFilesLeftAlone ?? []) {
+        lines.push(`Left ${file} as it is: it has your own lines and .exodus/backups/ could not be made for a copy.`);
+    }
+    for (const folder of r.skippedSkillFolders) {
+        lines.push(`Did not write ${folder}/: it is not a folder, or it is a link out of this workspace.`);
+    }
+    return lines;
+}
+export function restartLines(agents) {
+    if (agents.length === 0)
+        return ["Start a new chat in your agent to pick up the refreshed skills."];
+    return agents.map((a) => a.restart);
 }
 export async function syncBrands(root) {
     loadWorkspaceEnv(root);
@@ -60,7 +117,11 @@ export async function run(flags) {
     const root = typeof flags.root === "string" ? path.resolve(flags.root) : process.cwd();
     const r = scaffoldInit(root);
     console.log(`${r.existing ? "Refreshed" : "Initialized"} Exodus workspace at ${root}`);
-    console.log(`  Installed ${r.skills.length} skills into .claude/skills/`);
+    console.log(`  Installed ${r.skills.length} skills into ${r.skillFolders.map((f) => `${f}/`).join(" and ")}`);
+    for (const line of skillReportLines(r))
+        console.log(`  ${line}`);
+    if (r.agents.length)
+        console.log(`  Agents found on this computer: ${r.agents.map((a) => a.label).join(", ")}`);
     if (r.prunedSkills.length) {
         console.log(`  Moved ${r.prunedSkills.length} retired skill(s) to .exodus/retired-skills/: ${r.prunedSkills.join(", ")}`);
     }
@@ -70,8 +131,14 @@ export async function run(flags) {
     if (r.skippedLinkedSkills.length) {
         console.log(`  Left ${r.skippedLinkedSkills.length} skill(s) you linked to your own folder as they are, not updated: ${r.skippedLinkedSkills.join(", ")}`);
     }
-    if (r.claudeMdBackup) {
-        console.log(`  Backed up existing CLAUDE.md to ${r.claudeMdBackup}`);
+    for (const [file, backup] of [
+        ["CLAUDE.md", r.claudeMdBackup],
+        ["AGENTS.md", r.agentsMdBackup],
+    ]) {
+        if (!backup)
+            continue;
+        console.log(`  Your ${file} had your own lines. A copy is at ${backup}; the new ${file} is in place.`);
+        console.log(`  For the agent: ${BACKUP_AGENT_LINE}`);
     }
     if (r.docs.length) {
         console.log(`  Installed workspace docs: ${r.docs.join(", ")}`);
@@ -99,6 +166,7 @@ export async function run(flags) {
     }
     else {
         console.log("  .env already present — left untouched.");
-        console.log("  Restart the session (or /clear) to pick up refreshed skills.");
+        for (const line of restartLines(r.agents))
+            console.log(`  ${line}`);
     }
 }

@@ -83,9 +83,16 @@ Run each `exodus` command alone in its own Bash call — never join `ls`, `echo`
      - 2 to 4 products with a pack photo: show all of them.
      - More than 4: show the first 3 listed plus `"Show more products"` as option 4 (if picked, show the next 3 plus `"Show more products"` until done).
    - **Audience (only when missing):** The real options are the active personas from `personas` (ignore `archived: true`); if none exist, 2 to 3 proposals drawn only from `primer`, `state/brand-profile.md`, or `segments`, each marked `(proposal)`. The question always ends with `Build it with me` (load the `odf` skill's PERSONAS step: it makes a persona from the brand and saves it with `exodus segment`), so it shows at most 3 real options: with more than 3, show the 2 closest to the ad, then `"Show more personas"`, then `Build it with me`. Never invent or pad options and never ask in chat. See **Options with Build it with me** below for which option is recommended. (`--audience` sends a persona up to 400 chars; for a segment audience, use `--swipe-file` in `references/commands.md`.)
-   - **Mechanism (only when missing):** The real options are 2 to 3 proposals drawn only from `primer` and `state/brand-profile.md`, each marked `(proposal)` (up to 800 chars; never invent a claim), at most 3. The question always ends with `Build it with me` (load the `mechanism` skill: it can use the member's Genesis mechanism bots, and it says the price of any bot run and waits for a yes before it runs one). Never invent or pad options and never ask in chat.
+   - **Mechanism (only when missing):** First run `exodus brand mechanisms list --json` (free: the brand's saved mechanisms, the same list as the web Mechanism tab). The real options are those saved mechanisms, best fit first, at most 3 (use each one's `text`; an older CLI or server without this command counts as none saved). With none saved and a `primer`: run `exodus brand mechanisms read-primer --json` (free: without `--yes` it only prints the price), then ask `read-primer` alone with the question tool, with its `estimate.words` (for example "about 4 to 10 cents") as `<ESTIMATE>`. Only on a clear yes run `exodus brand mechanisms read-primer --yes` (add `--again` when the JSON said `alreadyRead: true`), then run the list again and use what it saved. On no, or when the read saves nothing, the real options are 2 to 3 proposals drawn only from `primer` and `state/brand-profile.md`, each marked `(proposal)` (up to 800 chars; never invent a claim), at most 3. The question always ends with `Build it with me` (load the `mechanism` skill: it can use the member's Genesis mechanism bots, and it says the price of any bot run and waits for a yes before it runs one). Never invent or pad options and never ask in chat.
    - **Options with Build it with me (Audience and Mechanism):** At most 4 options in all. 0 real options: `Build it with me (Recommended)`, then `I type it` (the member types it as the tool's "Other" answer). 1 real option: that option `(Recommended)`, then `Build it with me`, then `I type it`. 2 or 3 real options: the best fit first with `(Recommended)`, then the others, then `Build it with me`. Building is a longer side trip, and its option says so.
    - **After a build:** When the member picks `Build it with me`, load that skill and finish it, then re-run `exodus video setup-context --json` and come back to Step 2 asking only what is still missing. When both are built, build the audience first, then the mechanism for that audience.
+
+```question-block
+id: read-primer | spend: true
+Q: Read primer | This brand has no saved mechanisms. Exodus can read your brand primer for them, as the web Mechanism tab does: one AI call on your own OpenRouter key, <ESTIMATE> (an estimate, not a cap). Read it now?
+- Yes, read my primer (<ESTIMATE>) | Saves the mechanisms it finds to the brand; you pick one next.
+- No, skip it | Free: I propose mechanisms from your primer and brand profile instead.
+```
 
 ### 2. Ask missing choices in Luke's order
 
@@ -187,6 +194,15 @@ Q: Quality | Which video quality do you want to shoot in?
 - 1080p (at most $<X1080>) | Highest sharpness.
 ```
 
+Ask `pick-model` (question tool) only when the shoot quote returns `quote.byTier` (it holds whole cents for `light` and `ultra`; show each as `$X.XX`) and the film is not shot yet. Never name the model behind Light or Ultra. If the member picks the other one, run free `exodus video job edit <jobId> --version <n> --tier <light|ultra>` and re-quote `shoot` on the new version. If the edit is refused (for example `"Light is switched off for this brand."`), tell the member in 1 sentence and keep the current one. If `quote.byTier` is absent, skip `pick-model`.
+
+```question-block
+id: pick-model | spend: false
+Q: Video model | Which video model do you want to film with?
+- Light (at most $<XLIGHT>) | Cheaper. Two-person scenes still film on Ultra.
+- Ultra (at most $<XULTRA>) | Today's model, the most realistic.
+```
+
 Then ask `confirm-shoot` alone with the question tool (keep any text above it to at most 2 short lines, and put the exact maximum price inside the question text):
 
 ```question-block
@@ -227,7 +243,7 @@ Q: Cancel job | Delete this job and all of its work, versions, pictures, and any
 
 ## Limits
 
-- **Video model:** Exodus picks the video model; members cannot pick a video model.
+- **Video model:** members pick Light or Ultra where the brand offers both (`--tier light|ultra` on `prep` and `edit`, locked once Shoot it starts or on `--one-shot`); never name the model behind them.
 - **Length:** Talking takes are planned in 15 s or 25 s blocks. A swipe follows the source ad's length up to 60 takes, and the ad reader accepts source videos up to 10 minutes (600 s); a `ugc-one-take` format start defaults to one 25 s take plus b-roll; a `suno-song` start is Guided only (1 to 60 lyric lines).
 - **Quality:** 480p by default; 720p and 1080p appear only when enabled for the workspace (1080p only where switched on).
 - **Publishing and batching:** Exodus delivers the finished film on `/make/<jobId>` and does not post directly to any ad platform. One `prep` press starts one video job.

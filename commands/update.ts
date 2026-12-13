@@ -11,11 +11,14 @@ import { run as runInit } from "./init.js";
 export const helpText = `
 exodus update — refresh this workspace from the installed CLI (alias of init)
 
-Re-runs the init refresh: rewrites .claude/skills/, the workspace docs
-(CLAUDE.md, PIPELINES.md), and syncs brand folders from the package you
-invoked. Your .env, your STANDARDS.md, state/, and outputs are left untouched.
-A skill Exodus no longer ships is moved to .exodus/retired-skills/, never
-deleted; skills you made yourself are left alone.
+Re-runs the init refresh: rewrites .claude/skills/ and .agents/skills/, the
+workspace docs (AGENTS.md, CLAUDE.md, PIPELINES.md), and syncs brand folders
+from the package you invoked. Your .env, your STANDARDS.md, state/, and outputs
+are left untouched. A skill Exodus no longer ships is moved to
+.exodus/retired-skills/, never deleted; skills you made yourself are left alone.
+A bundled skill, CLAUDE.md or AGENTS.md you changed is copied to
+.exodus/backups/ first. A skill of the same name another tool put in
+.agents/skills/ is left as it is.
 
 Usage:
   exodus update

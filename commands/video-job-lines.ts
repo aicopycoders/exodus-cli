@@ -47,9 +47,22 @@ export interface JobView {
   } | null;
   /**
    * `usedIsMost`: `usedCents` counts a cost at its most, a ceiling (COP-610 item 12). `usedUnknown`: the study read's cost is
-   * not known, so `usedCents` is the most it can be. Both absent from an older server.
+   * not known, so `usedCents` is the most it can be. Both absent from an older server. `knownCents` and `openCents`:
+   * `usedCents` split into the costs known and the rest at their hold or most (real-spend study, Dec 13); absent from an
+   * older server too.
    */
-  presses: Array<{ pressId: string; kind: string; line: string; maxCents: number; usedCents: number; usedIsMost?: boolean; usedUnknown?: boolean; fake: boolean }>;
+  presses: Array<{
+    pressId: string;
+    kind: string;
+    line: string;
+    maxCents: number;
+    usedCents: number;
+    usedIsMost?: boolean;
+    usedUnknown?: boolean;
+    knownCents?: number;
+    openCents?: number;
+    fake: boolean;
+  }>;
   steps: JobStepRow[];
   notes: Array<{ code: string; item: string; faults?: string[]; reason?: string; failedItem?: string }>;
   film: { file: string; url?: string | null; seconds: number | null } | null;
@@ -78,14 +91,29 @@ const FROM_WORDS: Record<string, string> = {
 const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
 /**
- * What a press used, in plain words: "Used $0.35.", "Used up to $0.56.", or, when the study's read has no known cost
- * (long ads, Dec 13), "The cost is not known; you pay at most $20.00." An older server's press is read from its steps.
+ * What a press spent, one number as the web page's badge (Dani, Dec 13): "Spent $0.35." when every cost is known, else
+ * "Spent about $0.56.", the known costs plus each open one at its hold. A press from a server before `openCents` is read
+ * by its `usedIsMost` and `usedUnknown`, then from its steps.
  */
+function pressSpentIsAbout(press: JobView["presses"][number], steps: readonly JobStepRow[]): boolean {
+  // `usedIsMost` and `usedUnknown` also mark a cost that is not final at 0 cents, which `openCents` cannot show (money review, Dec 13).
+  if (typeof press.openCents === "number") return press.openCents > 0 || press.usedIsMost === true || press.usedUnknown === true;
+  return (
+    press.usedUnknown === true ||
+    steps.some((row) => row.press === press.pressId && row.item === "study-ad" && (row.state === "paid" || row.state === "failed") && row.costUnknown) ||
+    pressUsedIsUpTo(press, steps)
+  );
+}
+
 function pressUsedLine(press: JobView["presses"][number], steps: readonly JobStepRow[]): string {
-  const unknown =
-    press.usedUnknown ?? steps.some((row) => row.press === press.pressId && row.item === "study-ad" && (row.state === "paid" || row.state === "failed") && row.costUnknown);
-  if (unknown) return `The cost is not known; you pay at most ${money(press.usedCents)}.`;
-  return `Used ${pressUsedIsUpTo(press, steps) ? "up to " : ""}${money(press.usedCents)}.`;
+  return `Spent ${pressSpentIsAbout(press, steps) ? "about " : ""}${money(press.usedCents)}.`;
+}
+
+/** The job's total over two or more presses, the number the web page's badge shows (money review, Dec 13). */
+function jobSpentLine(job: JobView): string | null {
+  if (job.pricesFake || job.presses.length < 2) return null;
+  const about = job.presses.some((press) => pressSpentIsAbout(press, job.steps));
+  return `In all: Spent ${about ? "about " : ""}${money(job.presses.reduce((sum, press) => sum + press.usedCents, 0))}.`;
 }
 
 const PREP_TITLES: Readonly<Record<string, string>> = {
@@ -331,6 +359,8 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
   }
   if (job.presses.length > 0) lines.push("What you pressed:");
   for (const press of job.presses) lines.push(`  ${consoleDot(press.line)}. ${pressUsedLine(press, job.steps)}`);
+  const spent = jobSpentLine(job);
+  if (spent) lines.push(spent);
   const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
   if (job.steps.length > 0) {
     lines.push(`${job.steps.length} ${job.steps.length === 1 ? "step" : "steps"} so far, ${written} with their cost known.`);

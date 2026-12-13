@@ -9,11 +9,21 @@ const FROM_WORDS = {
     ai: "picked by the prep",
 };
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
+function pressSpentIsAbout(press, steps) {
+    if (typeof press.openCents === "number")
+        return press.openCents > 0 || press.usedIsMost === true || press.usedUnknown === true;
+    return (press.usedUnknown === true ||
+        steps.some((row) => row.press === press.pressId && row.item === "study-ad" && (row.state === "paid" || row.state === "failed") && row.costUnknown) ||
+        pressUsedIsUpTo(press, steps));
+}
 function pressUsedLine(press, steps) {
-    const unknown = press.usedUnknown ?? steps.some((row) => row.press === press.pressId && row.item === "study-ad" && (row.state === "paid" || row.state === "failed") && row.costUnknown);
-    if (unknown)
-        return `The cost is not known; you pay at most ${money(press.usedCents)}.`;
-    return `Used ${pressUsedIsUpTo(press, steps) ? "up to " : ""}${money(press.usedCents)}.`;
+    return `Spent ${pressSpentIsAbout(press, steps) ? "about " : ""}${money(press.usedCents)}.`;
+}
+function jobSpentLine(job) {
+    if (job.pricesFake || job.presses.length < 2)
+        return null;
+    const about = job.presses.some((press) => pressSpentIsAbout(press, job.steps));
+    return `In all: Spent ${about ? "about " : ""}${money(job.presses.reduce((sum, press) => sum + press.usedCents, 0))}.`;
 }
 const PREP_TITLES = {
     "study-ad": "Match their ad to your product",
@@ -261,6 +271,9 @@ export function jobLines(job, sheetUrl) {
         lines.push("What you pressed:");
     for (const press of job.presses)
         lines.push(`  ${consoleDot(press.line)}. ${pressUsedLine(press, job.steps)}`);
+    const spent = jobSpentLine(job);
+    if (spent)
+        lines.push(spent);
     const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
     if (job.steps.length > 0) {
         lines.push(`${job.steps.length} ${job.steps.length === 1 ? "step" : "steps"} so far, ${written} with their cost known.`);

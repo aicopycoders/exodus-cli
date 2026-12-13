@@ -13,6 +13,7 @@ export const VIDEO_JOB_VALUE_FLAGS = new Set([
     "swipe-file",
     "quality",
     "video-model",
+    "tier",
     "notes",
     "quote",
     "request",
@@ -65,4 +66,17 @@ export function uploadRefFault(ref) {
         return UPLOAD_REF_HELP_MESSAGE;
     }
     return null;
+}
+export const VIDEO_TIER_CLI = ["light", "ultra"];
+export function videoModelFlagFault(videoModel, tier, modelIds) {
+    if (videoModel !== undefined && !modelIds.includes(videoModel))
+        return `--video-model is one of ${modelIds.join(", ")}.`;
+    if (tier !== undefined && !VIDEO_TIER_CLI.includes(tier))
+        return `--tier is one of ${VIDEO_TIER_CLI.join(", ")}.`;
+    if (videoModel !== undefined && tier !== undefined)
+        return "Use --video-model or --tier, not both.";
+    return null;
+}
+export function videoModelBody(videoModel, tier) {
+    return { ...(videoModel !== undefined ? { videoModel } : {}), ...(tier !== undefined ? { videoTier: tier } : {}) };
 }

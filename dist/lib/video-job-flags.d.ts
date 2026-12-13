@@ -7,3 +7,9 @@ export declare function nameFault(name: string): string | null;
 export declare function notesFault(notes: string | undefined): string | null;
 export declare function quoteFlagFault(raw: string | undefined): string | null;
 export declare function uploadRefFault(ref: string | undefined): string | null;
+export declare const VIDEO_TIER_CLI: readonly ["light", "ultra"];
+export declare function videoModelFlagFault(videoModel: string | undefined, tier: string | undefined, modelIds: readonly string[]): string | null;
+export declare function videoModelBody(videoModel: string | undefined, tier: string | undefined): {
+    videoModel?: string;
+    videoTier?: string;
+};

@@ -79,6 +79,22 @@ export function setManagedSkills(skills, root) {
     s.managedSkills = [...new Set(skills)].sort();
     writeState(s, root);
 }
+export function getSkillHashes(root) {
+    const raw = readState(root).skillHashes;
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw))
+        return {};
+    const out = {};
+    for (const [key, value] of Object.entries(raw)) {
+        if (typeof value === "string" && value.length > 0)
+            out[key] = value;
+    }
+    return out;
+}
+export function setSkillHashes(hashes, root) {
+    const s = readState(root);
+    s.skillHashes = Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => a.localeCompare(b)));
+    writeState(s, root);
+}
 export function getCrashReportingPath(root) {
     return statePath(root);
 }

@@ -5,6 +5,8 @@ export const CLI_TELEMETRY_OFF_HEADER = "X-Exodus-Cli-Telemetry";
 const SAFE_CLI_COMMAND_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const pollScopeStorage = new AsyncLocalStorage();
 let activeCliCommand = null;
+let cliAgent = null;
+const SAFE_AGENT_RE = /^[a-z][a-z-]{1,23}$/;
 let cachedVersion = null;
 let hasBuiltFirstRequest = false;
 let cachedOptOut;
@@ -33,11 +35,21 @@ export function setActiveCliCommand(command) {
         activeCliCommand = null;
     }
 }
+export function setCliAgent(agent) {
+    cliAgent = typeof agent === "string" && SAFE_AGENT_RE.test(agent) ? agent : null;
+}
+function currentAgent() {
+    if (cliAgent)
+        return cliAgent;
+    const fromEnv = process.env.EXODUS_AGENT?.trim().toLowerCase();
+    return fromEnv && SAFE_AGENT_RE.test(fromEnv) ? fromEnv : null;
+}
 export function getActiveCliCommand() {
     return activeCliCommand;
 }
 export function resetCliTelemetryForTest() {
     activeCliCommand = null;
+    cliAgent = null;
     hasBuiltFirstRequest = false;
     cachedOptOut = undefined;
 }
@@ -59,6 +71,9 @@ export function getCliTelemetryHeaders(poll) {
     if (activeCliCommand) {
         headers["X-Exodus-Cli-Command"] = activeCliCommand;
     }
+    const agent = currentAgent();
+    if (agent)
+        headers["X-Exodus-Agent"] = agent;
     if (!isFirstRequest) {
         headers["X-Exodus-Cli-Poll"] = "1";
     }

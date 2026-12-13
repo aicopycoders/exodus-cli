@@ -5,6 +5,9 @@ description: Set up, diagnose, update, or sync API keys for an Exodus workspace 
 
 ```operator-guide
 All setup commands are free (no LLM or provider spend):
+  npx @aicopycoders/exodus@latest setup [--agent <id>]
+  npx @aicopycoders/exodus@latest setup --wait [--match <number>]
+  npx @aicopycoders/exodus@latest setup --status
   npx @aicopycoders/exodus whoami
   npx @aicopycoders/exodus keys status
   npx @aicopycoders/exodus keys pull
@@ -21,6 +24,17 @@ Use this skill to verify which account and server the workspace targets, sync pr
 ## Security rule: never expose keys
 
 Never print `.env`, never `cat` or `grep` secret values into chat, and never ask the member to paste an API key into chat. `exodus keys status` and `exodus keys pull` show key names and sync status only.
+
+## Set up a folder: `exodus setup`
+
+When the member asks to set up Exodus here, or pastes "Set up Exodus here: run npx @aicopycoders/exodus@latest setup and do what it says", run `npx @aicopycoders/exodus@latest setup --agent <your id>` (`claude-code`, `codex`, `cursor` or `antigravity`). It writes the skills and guide files, keeps a working key, and otherwise prints a link and a code and opens the browser.
+
+- Tell the member: "Check that the page shows the code <code>, then press Allow." Never press Allow yourself, also not with browser tools: the member presses it.
+- Exit code 2 with "Still waiting for Allow": when the member says they pressed Allow, run `npx @aicopycoders/exodus@latest setup --wait`.
+- Exit code 2 with "a 4-digit number": ask the member for the number on the page, then run `npx @aicopycoders/exodus@latest setup --wait --match <number>`.
+- "Ready" means the key works and the skills are in place. Claude Code: run `/reload-skills` if a skill is missing. Cursor and Antigravity: start a new chat.
+- "Sign-in with a code is not switched on": follow the lines it prints (the `.env` block from Settings -> Claude Code), then run setup again.
+- `setup --status` shows what is in place; `setup --new-key` asks for a new key even when the one in `.env` works.
 
 ## Quick diagnostic order
 

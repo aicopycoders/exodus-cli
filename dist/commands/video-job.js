@@ -3,7 +3,7 @@ import { getChannel } from "../lib/channel.js";
 import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine, olderServerWords } from "../lib/route-support.js";
-import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault } from "../lib/video-job-flags.js";
+import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault, videoModelBody, videoModelFlagFault } from "../lib/video-job-flags.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord } from "./video-job-ad.js";
 import { editOf, one } from "./video-job-edit.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
@@ -11,7 +11,7 @@ import { startOf } from "./video-job-start.js";
 import { SWIPE_USAGE } from "./video-job-swipe.js";
 import { JOB_WAIT_MAX_MINUTES, waitForJob } from "./video-job-wait.js";
 export const JOB_PATH = "/api/v2/video/job";
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot] [--notes "..."] [--quote <id>] [--json]
     The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --upload takes a finished breakdown id from Video → Breakdowns (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
@@ -19,8 +19,8 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
 ${SWIPE_USAGE}
   exodus video job get [<jobId>] [--wait [--timeout <minutes>]] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film. --wait polls every 3 s (every 10 s while a paid call runs) until the job stops prepping, shooting or editing (default timeout 30 minutes).
-  exodus video job edit <jobId> --version <n> [--quality 480p|720p|1080p] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
-    A new version of the sheet. Edit settings and --quality (before Shoot it) mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
+  exodus video job edit <jobId> --version <n> [--quality 480p|720p|1080p] [--tier light|ultra] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
+    A new version of the sheet. Edit settings, --quality and --tier (before Shoot it) mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
   exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
     "Shoot it": a quote, then --quote <id>. --first-take films the first shot alone. A press prints its request id; sent again with --request <id>, it is one press.
   exodus video job cancel <jobId> [--confirm <id>] [--json]
@@ -32,7 +32,7 @@ ${SWIPE_USAGE}
 export const JOB_VERBS = ["prep", "get", "edit", "shoot", "cancel", "redo", "recut"];
 const isVerb = (word) => word !== undefined && JOB_VERBS.includes(word);
 const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations", "direct"];
-export const VIDEO_MODEL_CLI_IDS = ["seedance-2-5", "fal-seedance-2-5", "fal-seedance-2-5-flash", "happywan"];
+export const VIDEO_MODEL_CLI_IDS = ["seedance-2-5", "fal-seedance-2-5", "fal-seedance-2-5-flash", "happywan", "happywan-prime"];
 const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes", "make-breakdown", "wait"]);
 export function parseJobArgs(args) {
     const parsed = { positional: [], flags: new Map(), bools: new Set() };
@@ -239,9 +239,9 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
             choices.quality = quality;
         }
         const videoModel = one(p, "video-model");
-        if (videoModel !== undefined && !VIDEO_MODEL_CLI_IDS.includes(videoModel)) {
-            return usageResult(`--video-model is one of ${VIDEO_MODEL_CLI_IDS.join(", ")}.`);
-        }
+        const modelFault = videoModelFlagFault(videoModel, one(p, "tier"), VIDEO_MODEL_CLI_IDS);
+        if (modelFault)
+            return usageResult(modelFault);
         const press = pressPart(p, newId);
         if ("usage" in press)
             return usageResult(press.usage);
@@ -272,7 +272,7 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
             mode: p.bools.has("one-shot") ? "one-shot" : "guided",
             productId,
             choices,
-            ...(videoModel !== undefined ? { videoModel } : {}),
+            ...videoModelBody(videoModel, one(p, "tier")),
             ...press.body,
         });
         const done = await answer(res, json, again, press.requestId, deps.dashboardUrl);

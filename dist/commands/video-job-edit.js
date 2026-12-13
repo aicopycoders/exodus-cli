@@ -1,4 +1,4 @@
-import { notesFault } from "../lib/video-job-flags.js";
+import { VIDEO_TIER_CLI, notesFault } from "../lib/video-job-flags.js";
 export const one = (p, name) => p.flags.get(name)?.at(-1);
 const EDIT_PAUSES = ["keep", "trim", "light", "medium", "hard"];
 const EDIT_CAPTION_LOOKS = ["bubble", "yellow", "purple-box"];
@@ -94,7 +94,13 @@ export async function editOf(p, jobId, version, deps, jobPath) {
             return usage(`--quality is one of ${EDIT_QUALITIES.join(", ")}.`);
         edit.quality = quality;
     }
+    const tier = one(p, "tier");
+    if (tier !== undefined) {
+        if (!VIDEO_TIER_CLI.includes(tier))
+            return usage(`--tier is one of ${VIDEO_TIER_CLI.join(", ")}.`);
+        edit.tier = tier;
+    }
     if (Object.keys(edit).length === 1)
-        return usage("video job edit needs something to change: --quality, an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
+        return usage("video job edit needs something to change: --quality, --tier, an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
     return { kind: "body", edit };
 }

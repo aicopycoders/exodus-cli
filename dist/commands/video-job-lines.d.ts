@@ -75,6 +75,8 @@ export interface JobView {
         usedCents: number;
         usedIsMost?: boolean;
         usedUnknown?: boolean;
+        knownCents?: number;
+        openCents?: number;
         fake: boolean;
     }>;
     steps: JobStepRow[];

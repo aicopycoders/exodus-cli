@@ -17,6 +17,19 @@ npx @aicopycoders/exodus video products [--json]
 npx @aicopycoders/exodus segment personas [--json]
 npx @aicopycoders/exodus segment show [--json]
 npx @aicopycoders/exodus primer show
+
+# The brand's saved mechanisms (the web Mechanism tab's list). Free.
+npx @aicopycoders/exodus brand mechanisms list --json
+# Save, change or remove one. Free.
+npx @aicopycoders/exodus brand mechanisms add "<how it works>" [--name "<short name>"]
+npx @aicopycoders/exodus brand mechanisms edit <id> [--text "<how it works>"] [--name "<name>"]
+npx @aicopycoders/exodus brand mechanisms remove <id>
+
+# Read the brand primer for mechanisms: one AI call on the member's own OpenRouter key.
+# Without --yes it only prints the price ("estimate.words" in --json) and starts nothing.
+# Run with --yes only after the member's yes; add --again when the primer was read already.
+npx @aicopycoders/exodus brand mechanisms read-primer [--json]
+npx @aicopycoders/exodus brand mechanisms read-primer --yes [--again]
 ```
 
 Also check `state/brand-profile.md` inside the active brand folder when present (free local read).

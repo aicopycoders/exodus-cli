@@ -19,6 +19,7 @@ import {
 import { promptYesNo } from "../lib/prompts.js";
 import { pkgRef } from "../lib/channel.js";
 import { runImagesAdd, runImagesList } from "./brand/images.js";
+import { MECHANISMS_HELP, runMechanisms } from "./brand/mechanisms.js";
 import { failBrand, printBrandListJson, type BrandMinePayload } from "../lib/brand-list-json.js";
 
 const AUTO_END_MARKER =
@@ -63,7 +64,7 @@ Subcommands:
   exodus brand dictionary list [--json]
                                 Show the brand's words and how each is said
   exodus brand dictionary remove "<word>"
-                                Remove one word
+                                Remove one word${MECHANISMS_HELP}
   exodus brand show             Show the active brand's two business-type tags
   exodus brand set --sells <product|service|app|expertise|finance|other>
                    --promise <body|money|neither>
@@ -821,6 +822,9 @@ export async function run(
       return;
     case "dictionary":
       await runDictionary(imagesPositionals().slice(1), flags);
+      return;
+    case "mechanisms":
+      await runMechanisms(imagesPositionals().slice(1), flags);
       return;
     case "list":
     case undefined:

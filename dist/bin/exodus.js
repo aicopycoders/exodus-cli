@@ -11,6 +11,8 @@ import { setActiveCliCommand } from "../lib/telemetry.js";
 import { CLI_CRASH_REPORTS_SWITCHED_ON, CLI_CRASH_SENT_NOTICE, reportCliCrash } from "../lib/crash-report.js";
 import { takeNoTelemetryFlag } from "../lib/telemetry-opt-out.js";
 import { enableServerNotice } from "../lib/server-notice.js";
+import { findParentRoot } from "../lib/layout.js";
+import { SKILLS_AGE_QUIET_COMMANDS, olderSkillsLine } from "../lib/skills-age.js";
 const OTHER_COMMANDS = new Set([
     "browse",
     "status",
@@ -22,6 +24,7 @@ const OTHER_COMMANDS = new Set([
     "drive",
     "doctor",
     "init",
+    "setup",
     "telemetry",
     "update",
     "migrate",
@@ -163,6 +166,15 @@ async function main() {
     if (typeof commandModule.run !== "function") {
         console.error(`Command "${command}" does not export a run() function.`);
         process.exit(1);
+    }
+    if (!SKILLS_AGE_QUIET_COMMANDS.has(command)) {
+        try {
+            const line = olderSkillsLine(findParentRoot());
+            if (line)
+                console.error(line);
+        }
+        catch {
+        }
     }
     setActiveCliCommand(command);
     await commandModule.run(flags, occurrences);

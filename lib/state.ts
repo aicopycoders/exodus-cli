@@ -35,6 +35,12 @@ interface State {
    * deletes or merges without ever touching skills the member created.
    */
   managedSkills?: string[];
+  /**
+   * The hash (lib/skill-hash.ts) of each skill folder Exodus wrote in the last `init` / `update`, by its path from
+   * the workspace root (`.claude/skills/exodus`, `.agents/skills/exodus`). A folder that still has this hash is
+   * Exodus's to replace; one that differs was changed by the member and is copied to `.exodus/backups/` first.
+   */
+  skillHashes?: Record<string, string>;
   /** Per-workspace crash reporting switch toggled by `exodus telemetry on|off`. */
   crashReporting?: boolean;
   /** N6: the server host of this folder's last call, so a changed EXODUS_API_URL is said (lib/server-notice.ts). */
@@ -144,6 +150,22 @@ export function getManagedSkills(root?: string): string[] | null {
 export function setManagedSkills(skills: string[], root?: string): void {
   const s = readState(root);
   s.managedSkills = [...new Set(skills)].sort();
+  writeState(s, root);
+}
+
+export function getSkillHashes(root?: string): Record<string, string> {
+  const raw = readState(root).skillHashes;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "string" && value.length > 0) out[key] = value;
+  }
+  return out;
+}
+
+export function setSkillHashes(hashes: Record<string, string>, root?: string): void {
+  const s = readState(root);
+  s.skillHashes = Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => a.localeCompare(b)));
   writeState(s, root);
 }
 

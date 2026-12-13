@@ -15,6 +15,7 @@ export interface StateFile {
     layoutVersion?: number;
     scaffoldVersion?: string;
     managedSkills?: string[];
+    skillHashes?: Record<string, string>;
     crashReporting?: boolean;
     lastServerHost?: string;
 }

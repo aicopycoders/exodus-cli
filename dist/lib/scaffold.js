@@ -1,92 +1,12 @@
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { skillsDir, referencesDir, docsDir, templatesDir } from "./assets.js";
+import { referencesDir, docsDir, templatesDir } from "./assets.js";
 import { getChannel, stampChannel } from "./channel.js";
-import { getManagedSkills, setManagedSkills } from "./state.js";
-export const LEGACY_RETIRED_SKILLS = [
-    "exodus-creative",
-    "exodus-foundation",
-    "exodus-idea",
-    "exodus-swipe",
-    "exodus-template",
-    "segment-grid",
-    "ugc-preproduction",
-    "ugc-swipe",
-    "ugc-template",
-    "ugc-write",
-];
-function isSafeSkillName(name) {
-    return (name.length > 0 &&
-        name !== "." &&
-        name !== ".." &&
-        !name.includes("/") &&
-        !name.includes("\\") &&
-        !name.includes("\0"));
-}
-function isInsideDir(parentReal, childReal) {
-    return childReal.startsWith(parentReal + path.sep);
-}
-function assertPathWithinRoot(root, targetPath, label) {
-    const realRoot = fs.realpathSync(root);
-    const realTarget = fs.realpathSync(targetPath);
-    if (!isInsideDir(realRoot, realTarget)) {
-        throw new Error(`Refusing to modify ${label} outside the workspace root (${realTarget})`);
-    }
-    return { realRoot, realTarget };
-}
-function retiredSkillsDir(root, realRoot) {
-    const exodusDir = path.join(root, ".exodus");
-    const retiredDir = path.join(exodusDir, "retired-skills");
-    for (const dir of [exodusDir, retiredDir]) {
-        let stat = null;
-        try {
-            stat = fs.lstatSync(dir);
-        }
-        catch {
-            stat = null;
-        }
-        if (!stat) {
-            fs.mkdirSync(dir);
-            continue;
-        }
-        if (stat.isSymbolicLink() || !stat.isDirectory())
-            return null;
-    }
-    return isInsideDir(realRoot, fs.realpathSync(retiredDir)) ? retiredDir : null;
-}
-function uniqueBackupPath(retiredDir, skillName, dateStamp) {
-    const base = path.join(retiredDir, `${skillName}-${dateStamp}`);
-    if (!fs.existsSync(base))
-        return base;
-    for (let i = 2;; i++) {
-        const candidate = `${base}-${i}`;
-        if (!fs.existsSync(candidate))
-            return candidate;
-    }
-}
-function safeExistingDir(dest, realDest, name) {
-    if (!isSafeSkillName(name))
-        return false;
-    const target = path.join(dest, name);
-    if (path.dirname(target) !== dest)
-        return false;
-    let stat;
-    try {
-        stat = fs.lstatSync(target);
-    }
-    catch {
-        return false;
-    }
-    if (stat.isSymbolicLink() || !stat.isDirectory())
-        return false;
-    try {
-        return isInsideDir(realDest, fs.realpathSync(target));
-    }
-    catch {
-        return false;
-    }
-}
+import { stampTree } from "./scaffold-skills.js";
+import { backupsDir, lstatOrNull, uniqueBackupPath } from "./scaffold-paths.js";
+import { SHIPPED_CLAUDE_MD_SHA256 } from "./shipped-hashes.js";
+import { sha256Text } from "./skill-hash.js";
+export { LEGACY_RETIRED_SKILLS, writeSkills, writeSkillsWithReport, } from "./scaffold-skills.js";
 export const ENV_SCAFFOLD = `# Exodus config — paste your dashboard .env block below this line.
 # Get it from your Exodus dashboard -> Settings -> Claude Code -> "Copy .env block".
 # ONE key covers every brand you own; switch brands with brand subfolders or
@@ -106,23 +26,6 @@ export function writeEnvScaffold(root, channel = getChannel()) {
     }
     return { created: true };
 }
-function stampTree(dir, channel) {
-    if (channel !== "beta")
-        return;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-            stampTree(p, channel);
-            continue;
-        }
-        if (!entry.isFile())
-            continue;
-        const raw = fs.readFileSync(p, "utf8");
-        const stamped = stampChannel(raw, channel);
-        if (stamped !== raw)
-            fs.writeFileSync(p, stamped);
-    }
-}
 export function ensureGitignore(root) {
     const giPath = path.join(root, ".gitignore");
     const lines = fs.existsSync(giPath)
@@ -131,116 +34,6 @@ export function ensureGitignore(root) {
     if (!lines.some((l) => l.trim() === ".env"))
         lines.push(".env");
     fs.writeFileSync(giPath, lines.join("\n").replace(/\n+$/, "") + "\n");
-}
-export function writeSkillsWithReport(root, srcOverride, channel = getChannel(), options = {}) {
-    const src = skillsDir(srcOverride);
-    const statePath = path.join(root, ".exodus", "state.json");
-    const allowLegacyPrune = options.allowLegacyPrune ?? fs.existsSync(statePath);
-    const previousManaged = getManagedSkills(root);
-    const claudeDir = path.join(root, ".claude");
-    const dest = path.join(claudeDir, "skills");
-    const realRoot = fs.realpathSync(root);
-    for (const checkPath of [claudeDir, dest]) {
-        let st = null;
-        try {
-            st = fs.lstatSync(checkPath);
-        }
-        catch {
-            st = null;
-        }
-        if (!st)
-            continue;
-        if (st.isSymbolicLink()) {
-            let resolved;
-            try {
-                resolved = fs.realpathSync(checkPath);
-            }
-            catch {
-                throw new Error(`Refusing to follow dangling symlink at ${checkPath}`);
-            }
-            if (!isInsideDir(realRoot, resolved)) {
-                throw new Error(`Refusing to write or prune skills outside the workspace root (${resolved})`);
-            }
-        }
-    }
-    fs.mkdirSync(dest, { recursive: true });
-    const { realTarget: realDest } = assertPathWithinRoot(root, dest, ".claude/skills");
-    const copySkill = options.copySkill ??
-        ((from, to) => {
-            fs.cpSync(from, to, { recursive: true });
-        });
-    const moveSkill = options.moveSkill ??
-        ((from, to) => {
-            fs.renameSync(from, to);
-        });
-    const written = [];
-    const skippedLinks = [];
-    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-        if (!entry.isDirectory() || !isSafeSkillName(entry.name))
-            continue;
-        const target = path.join(dest, entry.name);
-        if (path.dirname(target) !== dest)
-            continue;
-        let existingStat = null;
-        try {
-            existingStat = fs.lstatSync(target);
-        }
-        catch {
-            existingStat = null;
-        }
-        if (existingStat?.isSymbolicLink()) {
-            skippedLinks.push(entry.name);
-            continue;
-        }
-        fs.rmSync(target, { recursive: true, force: true });
-        copySkill(path.join(src, entry.name), target);
-        stampTree(target, channel);
-        written.push(entry.name);
-    }
-    written.sort();
-    skippedLinks.sort();
-    if (written.length === 0) {
-        return { written: [], pruned: [], retiredMoves: [], skippedLinks, notMoved: [] };
-    }
-    const bundledSet = new Set(written);
-    const rawCandidates = previousManaged ?? (allowLegacyPrune ? LEGACY_RETIRED_SKILLS : []);
-    const eligibleCandidates = [];
-    for (const candidate of rawCandidates) {
-        if (bundledSet.has(candidate))
-            continue;
-        if (!safeExistingDir(dest, realDest, candidate))
-            continue;
-        if (!eligibleCandidates.includes(candidate))
-            eligibleCandidates.push(candidate);
-    }
-    eligibleCandidates.sort();
-    const pruned = [];
-    const retiredMoves = [];
-    const notMoved = [];
-    const retiredDir = eligibleCandidates.length > 0 ? retiredSkillsDir(root, realRoot) : null;
-    if (eligibleCandidates.length > 0 && !retiredDir)
-        notMoved.push(...eligibleCandidates);
-    if (retiredDir) {
-        const dateStamp = (options.now ?? new Date()).toISOString().slice(0, 10);
-        for (const candidate of eligibleCandidates) {
-            const target = path.join(dest, candidate);
-            const backupPath = uniqueBackupPath(retiredDir, candidate, dateStamp);
-            try {
-                moveSkill(target, backupPath);
-            }
-            catch {
-                notMoved.push(candidate);
-                continue;
-            }
-            pruned.push(candidate);
-            retiredMoves.push({ name: candidate, backupPath });
-        }
-    }
-    setManagedSkills([...written, ...notMoved], root);
-    return { written, pruned, retiredMoves, skippedLinks, notMoved };
-}
-export function writeSkills(root, srcOverride, channel = getChannel()) {
-    return writeSkillsWithReport(root, srcOverride, channel).written;
 }
 export function writeReferences(root, srcOverride, channel = getChannel()) {
     let src;
@@ -257,24 +50,50 @@ export function writeReferences(root, srcOverride, channel = getChannel()) {
     fs.cpSync(src, dest, { recursive: true });
     stampTree(dest, channel);
 }
-function isBundledClaudeMd(existing, bundledRaw) {
+function isBundledDoc(existing, bundledRaw) {
     return (existing === bundledRaw ||
         existing === stampChannel(bundledRaw, "latest") ||
         existing === stampChannel(bundledRaw, "beta"));
 }
-const CLAUDE_MD_WRITTEN = path.join(".exodus", "claude-md-written.sha256");
-const sha256Of = (text) => createHash("sha256").update(text, "utf8").digest("hex");
-function lastWrittenClaudeMd(root) {
+const GUIDE_FILES = {
+    "CLAUDE.md": { written: path.join(".exodus", "claude-md-written.sha256"), shipped: SHIPPED_CLAUDE_MD_SHA256 },
+    "AGENTS.md": { written: path.join(".exodus", "agents-md-written.sha256"), shipped: new Set() },
+};
+function lastWritten(root, hashFile) {
     try {
-        return fs.readFileSync(path.join(root, CLAUDE_MD_WRITTEN), "utf8").trim() || null;
+        return fs.readFileSync(path.join(root, hashFile), "utf8").trim() || null;
     }
     catch {
         return null;
     }
 }
-function recordWrittenClaudeMd(root, written) {
-    fs.mkdirSync(path.join(root, ".exodus"), { recursive: true });
-    fs.writeFileSync(path.join(root, CLAUDE_MD_WRITTEN), `${sha256Of(written)}\n`);
+function recordWritten(root, hashFile, written) {
+    const dir = path.join(root, ".exodus");
+    const stat = lstatOrNull(dir);
+    if (!stat)
+        fs.mkdirSync(dir);
+    else if (stat.isSymbolicLink() || !stat.isDirectory())
+        return;
+    const file = path.join(root, hashFile);
+    fs.rmSync(file, { force: true });
+    fs.writeFileSync(file, `${sha256Text(written)}\n`);
+}
+function readShown(p) {
+    try {
+        return fs.readFileSync(p, "utf8");
+    }
+    catch {
+        return null;
+    }
+}
+function linksToGuideHere(destPath, realRoot) {
+    try {
+        const real = fs.realpathSync(destPath);
+        return path.dirname(real) === realRoot && path.basename(real) in GUIDE_FILES;
+    }
+    catch {
+        return false;
+    }
 }
 export function writeDocsWithReport(root, srcOverride, channel = getChannel(), now = new Date()) {
     let src;
@@ -282,35 +101,51 @@ export function writeDocsWithReport(root, srcOverride, channel = getChannel(), n
         src = docsDir(srcOverride);
     }
     catch {
-        return { written: [], claudeMdBackup: null };
+        return { written: [], claudeMdBackup: null, agentsMdBackup: null, leftAlone: [] };
     }
     if (!fs.existsSync(src))
-        return { written: [], claudeMdBackup: null };
+        return { written: [], claudeMdBackup: null, agentsMdBackup: null, leftAlone: [] };
+    const realRoot = fs.realpathSync(root);
     const names = [];
-    let claudeMdBackup = null;
+    const leftAlone = [];
+    const backups = {};
     for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
         if (!entry.isFile() || !entry.name.endsWith(".md"))
             continue;
         const content = fs.readFileSync(path.join(src, entry.name), "utf8");
         const destPath = path.join(root, entry.name);
-        if (entry.name === "CLAUDE.md" && fs.existsSync(destPath)) {
-            const existing = fs.readFileSync(destPath, "utf8");
-            if (!isBundledClaudeMd(existing, content) && sha256Of(existing) !== lastWrittenClaudeMd(root)) {
+        const guide = GUIDE_FILES[entry.name];
+        const stat = lstatOrNull(destPath);
+        const isLink = stat?.isSymbolicLink() === true;
+        const existing = guide && stat && !(isLink && linksToGuideHere(destPath, realRoot)) ? readShown(destPath) : null;
+        if (guide && existing !== null) {
+            const hash = sha256Text(existing);
+            if (!isBundledDoc(existing, content) && hash !== lastWritten(root, guide.written) && !guide.shipped.has(hash)) {
+                const backupDir = backupsDir(root, realRoot);
+                if (!backupDir) {
+                    leftAlone.push(entry.name);
+                    continue;
+                }
                 const stamp = now.toISOString().replace(/[:.]/g, "-");
-                const backupDir = path.join(root, ".exodus", "backups");
-                fs.mkdirSync(backupDir, { recursive: true });
-                const backupName = `CLAUDE.md.${stamp}`;
+                const backupName = path.basename(uniqueBackupPath(backupDir, entry.name, stamp, "."));
                 fs.writeFileSync(path.join(backupDir, backupName), existing, "utf8");
-                claudeMdBackup = path.posix.join(".exodus", "backups", backupName);
+                backups[entry.name] = path.posix.join(".exodus", "backups", backupName);
             }
         }
+        if (isLink)
+            fs.rmSync(destPath);
         const written = stampChannel(content, channel);
         fs.writeFileSync(destPath, written);
-        if (entry.name === "CLAUDE.md")
-            recordWrittenClaudeMd(root, written);
+        if (guide)
+            recordWritten(root, guide.written, written);
         names.push(entry.name);
     }
-    return { written: names.sort(), claudeMdBackup };
+    return {
+        written: names.sort(),
+        claudeMdBackup: backups["CLAUDE.md"] ?? null,
+        agentsMdBackup: backups["AGENTS.md"] ?? null,
+        leftAlone,
+    };
 }
 export function writeDocs(root, srcOverride, channel = getChannel()) {
     return writeDocsWithReport(root, srcOverride, channel).written;

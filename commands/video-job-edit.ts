@@ -5,7 +5,7 @@
 import type { ApiResponse } from "../lib/client.js";
 import type { JobView } from "./video-job-lines.js";
 import type { VideoDeps } from "./video-job-deps.js";
-import { notesFault } from "../lib/video-job-flags.js";
+import { VIDEO_TIER_CLI, notesFault } from "../lib/video-job-flags.js";
 
 export interface Parsed {
   positional: string[];
@@ -102,6 +102,11 @@ export async function editOf(p: Parsed, jobId: string, version: number, deps: Pi
     if (!EDIT_QUALITIES.includes(quality)) return usage(`--quality is one of ${EDIT_QUALITIES.join(", ")}.`);
     edit.quality = quality;
   }
-  if (Object.keys(edit).length === 1) return usage("video job edit needs something to change: --quality, an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
+  const tier = one(p, "tier");
+  if (tier !== undefined) {
+    if (!(VIDEO_TIER_CLI as readonly string[]).includes(tier)) return usage(`--tier is one of ${VIDEO_TIER_CLI.join(", ")}.`);
+    edit.tier = tier;
+  }
+  if (Object.keys(edit).length === 1) return usage("video job edit needs something to change: --quality, --tier, an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
   return { kind: "body", edit };
 }

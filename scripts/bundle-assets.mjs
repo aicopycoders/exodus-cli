@@ -17,6 +17,7 @@ const repoRoot = dirname(exodusDir);
 const skillsSrc = join(repoRoot, "workspace", ".claude", "skills");
 const refsSrc = join(repoRoot, "workspace", "references");
 const docSrcs = [
+  join(repoRoot, "workspace", "AGENTS.md"),
   join(repoRoot, "workspace", "CLAUDE.md"),
   join(repoRoot, "workspace", "PIPELINES.md"),
 ];
@@ -34,7 +35,7 @@ const FORBIDDEN = [/grounding co\b/i, /grounding company/i, /matt beard/i];
 // ── Member-facing references allowlist ────────────────────────────────────
 // workspace/references/ doubles as a drop zone for internal research notes
 // (wayfinder probes, vendor comparisons) that must never ship to members.
-// Only the framework docs the workspace CLAUDE.md points members at are
+// Only the framework docs the workspace AGENTS.md points members at are
 // bundled; everything else is skipped by default (2026.7.200-beta.7 shipped
 // five internal docs, one with client data, because this copied the whole dir).
 const MEMBER_REFERENCES = new Set([

@@ -1,102 +1,21 @@
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { skillsDir, referencesDir, docsDir, templatesDir } from "./assets.js";
+import { referencesDir, docsDir, templatesDir } from "./assets.js";
 import { getChannel, stampChannel, type Channel } from "./channel.js";
-import { getManagedSkills, setManagedSkills } from "./state.js";
+import { stampTree } from "./scaffold-skills.js";
+import { backupsDir, lstatOrNull, uniqueBackupPath } from "./scaffold-paths.js";
+import { SHIPPED_CLAUDE_MD_SHA256 } from "./shipped-hashes.js";
+import { sha256Text } from "./skill-hash.js";
 
-// Skills Exodus retired or merged after npm installs began, before
-// `.exodus/state.json` tracked `managedSkills`. Used once when upgrading an
-// existing pre-tracking Exodus workspace (one that already had
-// `.exodus/state.json` before this run), and never on a fresh `init`. Older
-// zip-era names are left out so generic member-owned skill names stay safe.
-export const LEGACY_RETIRED_SKILLS: readonly string[] = [
-  "exodus-creative",
-  "exodus-foundation",
-  "exodus-idea",
-  "exodus-swipe",
-  "exodus-template",
-  "segment-grid",
-  "ugc-preproduction",
-  "ugc-swipe",
-  "ugc-template",
-  "ugc-write",
-];
-
-function isSafeSkillName(name: string): boolean {
-  return (
-    name.length > 0 &&
-    name !== "." &&
-    name !== ".." &&
-    !name.includes("/") &&
-    !name.includes("\\") &&
-    !name.includes("\0")
-  );
-}
-
-function isInsideDir(parentReal: string, childReal: string): boolean {
-  return childReal.startsWith(parentReal + path.sep);
-}
-
-function assertPathWithinRoot(root: string, targetPath: string, label: string): { realRoot: string; realTarget: string } {
-  const realRoot = fs.realpathSync(root);
-  const realTarget = fs.realpathSync(targetPath);
-  if (!isInsideDir(realRoot, realTarget)) {
-    throw new Error(`Refusing to modify ${label} outside the workspace root (${realTarget})`);
-  }
-  return { realRoot, realTarget };
-}
-
-/**
- * `.exodus/retired-skills/`, made if missing, or null when it (or `.exodus`) is
- * a link or not a plain folder: retired skills are only ever moved to a real
- * folder inside the workspace, and nothing is created anywhere else.
- */
-function retiredSkillsDir(root: string, realRoot: string): string | null {
-  const exodusDir = path.join(root, ".exodus");
-  const retiredDir = path.join(exodusDir, "retired-skills");
-  for (const dir of [exodusDir, retiredDir]) {
-    let stat: fs.Stats | null = null;
-    try {
-      stat = fs.lstatSync(dir);
-    } catch {
-      stat = null;
-    }
-    if (!stat) {
-      fs.mkdirSync(dir);
-      continue;
-    }
-    if (stat.isSymbolicLink() || !stat.isDirectory()) return null;
-  }
-  return isInsideDir(realRoot, fs.realpathSync(retiredDir)) ? retiredDir : null;
-}
-
-function uniqueBackupPath(retiredDir: string, skillName: string, dateStamp: string): string {
-  const base = path.join(retiredDir, `${skillName}-${dateStamp}`);
-  if (!fs.existsSync(base)) return base;
-  for (let i = 2; ; i++) {
-    const candidate = `${base}-${i}`;
-    if (!fs.existsSync(candidate)) return candidate;
-  }
-}
-
-function safeExistingDir(dest: string, realDest: string, name: string): boolean {
-  if (!isSafeSkillName(name)) return false;
-  const target = path.join(dest, name);
-  if (path.dirname(target) !== dest) return false;
-  let stat: fs.Stats;
-  try {
-    stat = fs.lstatSync(target);
-  } catch {
-    return false;
-  }
-  if (stat.isSymbolicLink() || !stat.isDirectory()) return false;
-  try {
-    return isInsideDir(realDest, fs.realpathSync(target));
-  } catch {
-    return false;
-  }
-}
+// The skill writer lives in scaffold-skills.ts; these names stay importable from here.
+export {
+  LEGACY_RETIRED_SKILLS,
+  writeSkills,
+  writeSkillsWithReport,
+  type RetiredSkillMove,
+  type WriteSkillsOptions,
+  type WriteSkillsResult,
+} from "./scaffold-skills.js";
 
 // Comment-only .env — never ships a secret. The dashboard's "Copy .env block"
 // fills the real values in below the marker line.
@@ -123,24 +42,6 @@ export function writeEnvScaffold(
   return { created: true };
 }
 
-// Beta installs re-tag every `npx @aicopycoders/exodus` in what they scaffold —
-// an untagged command in the workspace docs/skills would re-resolve to `latest`
-// and silently swap a beta workspace onto the prod CLI (issue #514).
-function stampTree(dir: string, channel: Channel): void {
-  if (channel !== "beta") return;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      stampTree(p, channel);
-      continue;
-    }
-    if (!entry.isFile()) continue;
-    const raw = fs.readFileSync(p, "utf8");
-    const stamped = stampChannel(raw, channel);
-    if (stamped !== raw) fs.writeFileSync(p, stamped);
-  }
-}
-
 export function ensureGitignore(root: string): void {
   const giPath = path.join(root, ".gitignore");
   const lines = fs.existsSync(giPath)
@@ -148,160 +49,6 @@ export function ensureGitignore(root: string): void {
     : ["node_modules/", "output/*", "!output/.gitkeep"];
   if (!lines.some((l) => l.trim() === ".env")) lines.push(".env");
   fs.writeFileSync(giPath, lines.join("\n").replace(/\n+$/, "") + "\n");
-}
-
-export interface WriteSkillsOptions {
-  /** Allow legacy retired-skill pruning when `managedSkills` is absent (true only for pre-existing Exodus workspaces). */
-  allowLegacyPrune?: boolean;
-  /** Override date used in `.exodus/retired-skills/<name>-<date>/` backup folder names. */
-  now?: Date;
-  /** Internal test seams for simulating mid-write or mid-prune I/O failures. */
-  copySkill?: (srcPath: string, targetPath: string) => void;
-  moveSkill?: (fromPath: string, toPath: string) => void;
-}
-
-export interface RetiredSkillMove {
-  name: string;
-  backupPath: string;
-}
-
-export interface WriteSkillsResult {
-  written: string[];
-  pruned: string[];
-  retiredMoves: RetiredSkillMove[];
-  /** Bundled skill names the member has replaced with a link of their own: left as they are, not refreshed. */
-  skippedLinks: string[];
-  /** Retired skills that could not be moved this run: left in place and kept in managedSkills to retry next run. */
-  notMoved: string[];
-}
-
-export function writeSkillsWithReport(
-  root: string,
-  srcOverride?: string,
-  channel: Channel = getChannel(),
-  options: WriteSkillsOptions = {},
-): WriteSkillsResult {
-  const src = skillsDir(srcOverride);
-  const statePath = path.join(root, ".exodus", "state.json");
-  const allowLegacyPrune = options.allowLegacyPrune ?? fs.existsSync(statePath);
-  const previousManaged = getManagedSkills(root);
-
-  const claudeDir = path.join(root, ".claude");
-  const dest = path.join(claudeDir, "skills");
-  // Check existing symlinks (including dangling ones) BEFORE mkdirSync so a
-  // symlinked `.claude` or `.claude/skills` pointing outside the workspace is
-  // refused up front.
-  const realRoot = fs.realpathSync(root);
-  for (const checkPath of [claudeDir, dest]) {
-    let st: fs.Stats | null = null;
-    try {
-      st = fs.lstatSync(checkPath);
-    } catch {
-      st = null;
-    }
-    if (!st) continue;
-    if (st.isSymbolicLink()) {
-      let resolved: string;
-      try {
-        resolved = fs.realpathSync(checkPath);
-      } catch {
-        throw new Error(`Refusing to follow dangling symlink at ${checkPath}`);
-      }
-      if (!isInsideDir(realRoot, resolved)) {
-        throw new Error(`Refusing to write or prune skills outside the workspace root (${resolved})`);
-      }
-    }
-  }
-  fs.mkdirSync(dest, { recursive: true });
-  const { realTarget: realDest } = assertPathWithinRoot(root, dest, ".claude/skills");
-
-  const copySkill =
-    options.copySkill ??
-    ((from: string, to: string) => {
-      fs.cpSync(from, to, { recursive: true });
-    });
-  const moveSkill =
-    options.moveSkill ??
-    ((from: string, to: string) => {
-      fs.renameSync(from, to);
-    });
-
-  const written: string[] = [];
-  const skippedLinks: string[] = [];
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !isSafeSkillName(entry.name)) continue;
-    const target = path.join(dest, entry.name);
-    if (path.dirname(target) !== dest) continue;
-    // Never follow a member-placed symlink at the target skill path.
-    let existingStat: fs.Stats | null = null;
-    try {
-      existingStat = fs.lstatSync(target);
-    } catch {
-      existingStat = null;
-    }
-    if (existingStat?.isSymbolicLink()) {
-      skippedLinks.push(entry.name);
-      continue;
-    }
-    fs.rmSync(target, { recursive: true, force: true }); // refresh = overwrite
-    copySkill(path.join(src, entry.name), target);
-    stampTree(target, channel);
-    written.push(entry.name);
-  }
-  written.sort();
-  skippedLinks.sort();
-
-  // Never prune or overwrite managedSkills if the bundle produced 0 skills.
-  if (written.length === 0) {
-    return { written: [], pruned: [], retiredMoves: [], skippedLinks, notMoved: [] };
-  }
-
-  const bundledSet = new Set(written);
-  const rawCandidates = previousManaged ?? (allowLegacyPrune ? LEGACY_RETIRED_SKILLS : []);
-  const eligibleCandidates: string[] = [];
-  for (const candidate of rawCandidates) {
-    if (bundledSet.has(candidate)) continue;
-    if (!safeExistingDir(dest, realDest, candidate)) continue;
-    if (!eligibleCandidates.includes(candidate)) eligibleCandidates.push(candidate);
-  }
-  eligibleCandidates.sort();
-
-  const pruned: string[] = [];
-  const retiredMoves: RetiredSkillMove[] = [];
-  const notMoved: string[] = [];
-
-  const retiredDir = eligibleCandidates.length > 0 ? retiredSkillsDir(root, realRoot) : null;
-  if (eligibleCandidates.length > 0 && !retiredDir) notMoved.push(...eligibleCandidates);
-  if (retiredDir) {
-    const dateStamp = (options.now ?? new Date()).toISOString().slice(0, 10);
-
-    for (const candidate of eligibleCandidates) {
-      const target = path.join(dest, candidate);
-      const backupPath = uniqueBackupPath(retiredDir, candidate, dateStamp);
-      try {
-        moveSkill(target, backupPath);
-      } catch {
-        // A move that fails (a file held open, permissions, another disk) must
-        // not stop the update: leave the skill where it is and keep it in
-        // managedSkills so the next `exodus update` tries again.
-        notMoved.push(candidate);
-        continue;
-      }
-      pruned.push(candidate);
-      retiredMoves.push({ name: candidate, backupPath });
-    }
-  }
-
-  setManagedSkills([...written, ...notMoved], root);
-  return { written, pruned, retiredMoves, skippedLinks, notMoved };
-}
-
-export function writeSkills(
-  root: string,
-  srcOverride?: string,
-  channel: Channel = getChannel(),
-): string[] {
-  return writeSkillsWithReport(root, srcOverride, channel).written;
 }
 
 export function writeReferences(
@@ -326,9 +73,13 @@ export interface WriteDocsResult {
   written: string[];
   /** Relative path under root where a customized CLAUDE.md was backed up, if any (D-F4). */
   claudeMdBackup: string | null;
+  /** Relative path under root where an AGENTS.md Exodus did not write was backed up, if any. */
+  agentsMdBackup: string | null;
+  /** Guide files with the member's own lines that were left as they are: `.exodus/backups/` could not be made. */
+  leftAlone: string[];
 }
 
-function isBundledClaudeMd(existing: string, bundledRaw: string): boolean {
+function isBundledDoc(existing: string, bundledRaw: string): boolean {
   return (
     existing === bundledRaw ||
     existing === stampChannel(bundledRaw, "latest") ||
@@ -337,29 +88,58 @@ function isBundledClaudeMd(existing: string, bundledRaw: string): boolean {
 }
 
 /**
- * The CLAUDE.md the CLI last wrote here, by hash (COP-894 landing). The bundled CLAUDE.md changes between versions, so
- * "differs from this version's copy" alone would back up a file the member never touched on every update. A file
- * matching what we last wrote is ours to replace; only one that differs from both was changed by the member.
+ * The guide files the member may edit, each with the hash of the copy the CLI last wrote (COP-894 landing). The
+ * bundled text changes between versions, so "differs from this version's copy" alone would back up a file the member
+ * never touched on every update. A file matching what we last wrote, or any CLAUDE.md an older CLI shipped
+ * (SHIPPED_CLAUDE_MD_SHA256: folders an old `latest` wrote have no hash file), is ours to replace; only one that
+ * differs from all of them was changed by the member, and a copy goes to `.exodus/backups/` first.
  */
-const CLAUDE_MD_WRITTEN = path.join(".exodus", "claude-md-written.sha256");
-const sha256Of = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+const GUIDE_FILES: Readonly<Record<string, { written: string; shipped: ReadonlySet<string> }>> = {
+  "CLAUDE.md": { written: path.join(".exodus", "claude-md-written.sha256"), shipped: SHIPPED_CLAUDE_MD_SHA256 },
+  "AGENTS.md": { written: path.join(".exodus", "agents-md-written.sha256"), shipped: new Set() },
+};
 
-function lastWrittenClaudeMd(root: string): string | null {
+function lastWritten(root: string, hashFile: string): string | null {
   try {
-    return fs.readFileSync(path.join(root, CLAUDE_MD_WRITTEN), "utf8").trim() || null;
+    return fs.readFileSync(path.join(root, hashFile), "utf8").trim() || null;
   } catch {
     return null;
   }
 }
 
-function recordWrittenClaudeMd(root: string, written: string): void {
-  fs.mkdirSync(path.join(root, ".exodus"), { recursive: true });
-  fs.writeFileSync(path.join(root, CLAUDE_MD_WRITTEN), `${sha256Of(written)}\n`);
+function recordWritten(root: string, hashFile: string, written: string): void {
+  // Only into a real `.exodus` folder: never through a link out of the workspace.
+  const dir = path.join(root, ".exodus");
+  const stat = lstatOrNull(dir);
+  if (!stat) fs.mkdirSync(dir);
+  else if (stat.isSymbolicLink() || !stat.isDirectory()) return;
+  const file = path.join(root, hashFile);
+  fs.rmSync(file, { force: true }); // a link left at this name is replaced, never written through
+  fs.writeFileSync(file, `${sha256Text(written)}\n`);
 }
 
-// Workspace orientation docs (CLAUDE.md, PIPELINES.md) — the in-folder operating
-// context Claude/operators read while working. Overwrite on refresh, like skills,
-// after backing up any member-customized CLAUDE.md under .exodus/backups/.
+/** The text a file shows (through a link too), or null when it cannot be read (a broken link). */
+function readShown(p: string): string | null {
+  try {
+    return fs.readFileSync(p, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** A link to another guide file in this folder (`AGENTS.md -> CLAUDE.md`): that file is backed up on its own. */
+function linksToGuideHere(destPath: string, realRoot: string): boolean {
+  try {
+    const real = fs.realpathSync(destPath);
+    return path.dirname(real) === realRoot && path.basename(real) in GUIDE_FILES;
+  } catch {
+    return false;
+  }
+}
+
+// Workspace orientation docs (AGENTS.md, CLAUDE.md, PIPELINES.md) — the in-folder operating
+// context every agent reads while working. Overwrite on refresh, like skills,
+// after backing up a member-customized CLAUDE.md or AGENTS.md under .exodus/backups/.
 export function writeDocsWithReport(
   root: string,
   srcOverride?: string,
@@ -370,32 +150,50 @@ export function writeDocsWithReport(
   try {
     src = docsDir(srcOverride);
   } catch {
-    return { written: [], claudeMdBackup: null }; // no bundled docs — nothing to write
+    return { written: [], claudeMdBackup: null, agentsMdBackup: null, leftAlone: [] }; // no bundled docs — nothing to write
   }
-  if (!fs.existsSync(src)) return { written: [], claudeMdBackup: null };
+  if (!fs.existsSync(src)) return { written: [], claudeMdBackup: null, agentsMdBackup: null, leftAlone: [] };
+  const realRoot = fs.realpathSync(root);
   const names: string[] = [];
-  let claudeMdBackup: string | null = null;
+  const leftAlone: string[] = [];
+  const backups: Record<string, string | null> = {};
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
     const content = fs.readFileSync(path.join(src, entry.name), "utf8");
     const destPath = path.join(root, entry.name);
-    if (entry.name === "CLAUDE.md" && fs.existsSync(destPath)) {
-      const existing = fs.readFileSync(destPath, "utf8");
-      if (!isBundledClaudeMd(existing, content) && sha256Of(existing) !== lastWrittenClaudeMd(root)) {
+    const guide = GUIDE_FILES[entry.name];
+    // lstat first: a guide file may be a link (`AGENTS.md -> CLAUDE.md`, or to a file outside this folder). Nothing is
+    // ever written through a link: the text it shows is backed up when it is not ours, then the link is replaced.
+    const stat = lstatOrNull(destPath);
+    const isLink = stat?.isSymbolicLink() === true;
+    const existing = guide && stat && !(isLink && linksToGuideHere(destPath, realRoot)) ? readShown(destPath) : null;
+    if (guide && existing !== null) {
+      const hash = sha256Text(existing);
+      if (!isBundledDoc(existing, content) && hash !== lastWritten(root, guide.written) && !guide.shipped.has(hash)) {
+        const backupDir = backupsDir(root, realRoot);
+        if (!backupDir) {
+          // No real `.exodus/backups/` here: keep the member's file as it is rather than lose their lines.
+          leftAlone.push(entry.name);
+          continue;
+        }
         const stamp = now.toISOString().replace(/[:.]/g, "-");
-        const backupDir = path.join(root, ".exodus", "backups");
-        fs.mkdirSync(backupDir, { recursive: true });
-        const backupName = `CLAUDE.md.${stamp}`;
+        const backupName = path.basename(uniqueBackupPath(backupDir, entry.name, stamp, "."));
         fs.writeFileSync(path.join(backupDir, backupName), existing, "utf8");
-        claudeMdBackup = path.posix.join(".exodus", "backups", backupName);
+        backups[entry.name] = path.posix.join(".exodus", "backups", backupName);
       }
     }
+    if (isLink) fs.rmSync(destPath);
     const written = stampChannel(content, channel);
     fs.writeFileSync(destPath, written);
-    if (entry.name === "CLAUDE.md") recordWrittenClaudeMd(root, written);
+    if (guide) recordWritten(root, guide.written, written);
     names.push(entry.name);
   }
-  return { written: names.sort(), claudeMdBackup };
+  return {
+    written: names.sort(),
+    claudeMdBackup: backups["CLAUDE.md"] ?? null,
+    agentsMdBackup: backups["AGENTS.md"] ?? null,
+    leftAlone,
+  };
 }
 
 export function writeDocs(

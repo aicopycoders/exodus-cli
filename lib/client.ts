@@ -29,7 +29,7 @@ interface Config {
 
 let cachedConfig: Config | null = null;
 
-function parseEnvFile(content: string): Record<string, string> {
+export function parseEnvFile(content: string): Record<string, string> {
   const result: Record<string, string> = {};
   for (const line of content.split("\n")) {
     const trimmed = line.trim();
@@ -111,6 +111,11 @@ export function getApiUrl(): string {
 /** The resolved EXODUS_API_KEY (from .env or env vars). Never log its value. */
 export function getApiKey(): string {
   return getConfig().apiKey;
+}
+
+/** Read .env again on the next call: `exodus setup` just wrote a new key. */
+export function reloadConfig(): void {
+  cachedConfig = null;
 }
 
 /** Clear cached .env/env config between unit tests. */
@@ -308,6 +313,8 @@ const DEV_BACKEND_DASHBOARDS: Array<{ match: string; dashboard: string }> = [
 ];
 const PROD_DASHBOARD = "https://xo.copycoders.ai";
 
+const PROD_BACKEND = "accomplished-tapir-106";
+
 export function resolveDashboardUrl(opts: {
   override?: string;
   apiUrl?: string;
@@ -318,6 +325,12 @@ export function resolveDashboardUrl(opts: {
     if (api.includes(match)) return dashboard;
   }
   return PROD_DASHBOARD;
+}
+
+/** The dashboard of a backend this CLI knows (live or dev), or null for any other server. */
+export function knownDashboardFor(apiUrl: string): string | null {
+  if (apiUrl.includes(PROD_BACKEND)) return PROD_DASHBOARD;
+  return DEV_BACKEND_DASHBOARDS.find((d) => apiUrl.includes(d.match))?.dashboard ?? null;
 }
 
 export function getDashboardUrl(): string {
@@ -429,6 +442,23 @@ export async function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T
       method: "DELETE",
       headers: buildHeaders(apiKey),
     });
+  } catch {
+    return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };
+  }
+  return { ok: res.ok, status: res.status, data: await readDashboardJson<T>(res, path) };
+}
+
+/** PATCH a dashboard route with a JSON body (`exodus brand mechanisms edit`). Same headers and errors as the POST. */
+export async function apiPatchDashboard<T>(path: string, body: unknown): Promise<ApiResponse<T>> {
+  const { apiUrl, apiKey } = getConfig();
+  const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+  if (cfgErr) {
+    return { ok: false, status: 0, data: { error: cfgErr } as T };
+  }
+  const url = `${getDashboardUrl()}${path}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "PATCH", headers: buildHeaders(apiKey), body: JSON.stringify(body) });
   } catch {
     return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };
   }

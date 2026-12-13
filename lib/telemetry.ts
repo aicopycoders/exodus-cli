@@ -4,6 +4,8 @@
  * Emits only:
  * - `X-Exodus-Cli-Version`: package version from `exodus/package.json`
  * - `X-Exodus-Cli-Command`: bare top-level command name (never flags, args, or briefs)
+ * - `X-Exodus-Agent`: the agent that runs the CLI (`claude-code`, `codex`, `cursor`, `antigravity`), when known: set by
+ *   `exodus setup --agent`, or EXODUS_AGENT. The key's Ready fields show it (agent setup, PR 2 and 5).
  * - `X-Exodus-Cli-Poll`: `"1"` on every request after the first request of a
  *   CLI process so the server records one event per command run (plus any
  *   4xx/5xx failure). The first request of a process is never marked, even
@@ -24,6 +26,8 @@ const SAFE_CLI_COMMAND_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const pollScopeStorage = new AsyncLocalStorage<boolean>();
 
 let activeCliCommand: string | null = null;
+let cliAgent: string | null = null;
+const SAFE_AGENT_RE = /^[a-z][a-z-]{1,23}$/;
 let cachedVersion: string | null = null;
 let hasBuiltFirstRequest = false;
 let cachedOptOut: string | null | undefined;
@@ -60,6 +64,17 @@ export function setActiveCliCommand(command: string | null): void {
   }
 }
 
+/** The agent that runs this CLI, for `X-Exodus-Agent`. Only a bare lowercase id ever enters the header. */
+export function setCliAgent(agent: string | null): void {
+  cliAgent = typeof agent === "string" && SAFE_AGENT_RE.test(agent) ? agent : null;
+}
+
+function currentAgent(): string | null {
+  if (cliAgent) return cliAgent;
+  const fromEnv = process.env.EXODUS_AGENT?.trim().toLowerCase();
+  return fromEnv && SAFE_AGENT_RE.test(fromEnv) ? fromEnv : null;
+}
+
 export function getActiveCliCommand(): string | null {
   return activeCliCommand;
 }
@@ -67,6 +82,7 @@ export function getActiveCliCommand(): string | null {
 /** Resets per-process telemetry state between unit tests. */
 export function resetCliTelemetryForTest(): void {
   activeCliCommand = null;
+  cliAgent = null;
   hasBuiltFirstRequest = false;
   cachedOptOut = undefined;
 }
@@ -97,6 +113,8 @@ export function getCliTelemetryHeaders(poll?: boolean): Record<string, string> {
   if (activeCliCommand) {
     headers["X-Exodus-Cli-Command"] = activeCliCommand;
   }
+  const agent = currentAgent();
+  if (agent) headers["X-Exodus-Agent"] = agent;
   if (!isFirstRequest) {
     headers["X-Exodus-Cli-Poll"] = "1";
   }

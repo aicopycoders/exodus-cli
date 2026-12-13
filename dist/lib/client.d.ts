@@ -7,8 +7,10 @@ export interface ApiResponse<T> {
     etag?: string;
     notModified?: boolean;
 }
+export declare function parseEnvFile(content: string): Record<string, string>;
 export declare function getApiUrl(): string;
 export declare function getApiKey(): string;
+export declare function reloadConfig(): void;
 export declare function resetConfigCacheForTest(): void;
 export declare function apiGet<T>(path: string, opts?: {
     skipActiveBrand?: boolean;
@@ -27,6 +29,7 @@ export declare function resolveDashboardUrl(opts: {
     override?: string;
     apiUrl?: string;
 }): string;
+export declare function knownDashboardFor(apiUrl: string): string | null;
 export declare function getDashboardUrl(): string;
 export declare function apiGetDashboard<T>(path: string, opts?: {
     timeoutMs?: number;
@@ -38,3 +41,4 @@ export declare function apiPostDashboard<T>(path: string, body: unknown, opts?: 
     activeBrandOverride?: string;
 }): Promise<ApiResponse<T>>;
 export declare function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T>>;
+export declare function apiPatchDashboard<T>(path: string, body: unknown): Promise<ApiResponse<T>>;

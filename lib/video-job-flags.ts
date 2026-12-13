@@ -16,6 +16,7 @@ export const VIDEO_JOB_VALUE_FLAGS = new Set([
   "swipe-file",
   "quality",
   "video-model",
+  "tier",
   "notes",
   "quote",
   "request",
@@ -78,4 +79,20 @@ export function uploadRefFault(ref: string | undefined): string | null {
     return UPLOAD_REF_HELP_MESSAGE;
   }
   return null;
+}
+
+/** The member's video model by name (the server's `videoTier.ts`, copied: the CLI ships on its own). */
+export const VIDEO_TIER_CLI = ["light", "ultra"] as const;
+
+/** A usage line for a bad `--video-model` or `--tier`, or both at once; null when they read. */
+export function videoModelFlagFault(videoModel: string | undefined, tier: string | undefined, modelIds: readonly string[]): string | null {
+  if (videoModel !== undefined && !modelIds.includes(videoModel)) return `--video-model is one of ${modelIds.join(", ")}.`;
+  if (tier !== undefined && !(VIDEO_TIER_CLI as readonly string[]).includes(tier)) return `--tier is one of ${VIDEO_TIER_CLI.join(", ")}.`;
+  if (videoModel !== undefined && tier !== undefined) return "Use --video-model or --tier, not both.";
+  return null;
+}
+
+/** The prep body's model part: `videoModel` (admins) or `videoTier` (light or ultra), or nothing. */
+export function videoModelBody(videoModel: string | undefined, tier: string | undefined): { videoModel?: string; videoTier?: string } {
+  return { ...(videoModel !== undefined ? { videoModel } : {}), ...(tier !== undefined ? { videoTier: tier } : {}) };
 }

@@ -6,7 +6,7 @@ import { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE, apiConfigError, dashbo
 import { noteServer } from "./server-notice.js";
 export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
 let cachedConfig = null;
-function parseEnvFile(content) {
+export function parseEnvFile(content) {
     const result = {};
     for (const line of content.split("\n")) {
         const trimmed = line.trim();
@@ -70,6 +70,9 @@ export function getApiUrl() {
 }
 export function getApiKey() {
     return getConfig().apiKey;
+}
+export function reloadConfig() {
+    cachedConfig = null;
 }
 export function resetConfigCacheForTest() {
     cachedConfig = null;
@@ -205,6 +208,7 @@ const DEV_BACKEND_DASHBOARDS = [
     { match: "good-cod-360", dashboard: "https://dev.xo.copycoders.ai" },
 ];
 const PROD_DASHBOARD = "https://xo.copycoders.ai";
+const PROD_BACKEND = "accomplished-tapir-106";
 export function resolveDashboardUrl(opts) {
     if (opts.override)
         return opts.override.replace(/\/$/, "");
@@ -214,6 +218,11 @@ export function resolveDashboardUrl(opts) {
             return dashboard;
     }
     return PROD_DASHBOARD;
+}
+export function knownDashboardFor(apiUrl) {
+    if (apiUrl.includes(PROD_BACKEND))
+        return PROD_DASHBOARD;
+    return DEV_BACKEND_DASHBOARDS.find((d) => apiUrl.includes(d.match))?.dashboard ?? null;
 }
 export function getDashboardUrl() {
     return resolveDashboardUrl({
@@ -311,6 +320,22 @@ export async function apiDeleteDashboard(path) {
             method: "DELETE",
             headers: buildHeaders(apiKey),
         });
+    }
+    catch {
+        return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
+    }
+    return { ok: res.ok, status: res.status, data: await readDashboardJson(res, path) };
+}
+export async function apiPatchDashboard(path, body) {
+    const { apiUrl, apiKey } = getConfig();
+    const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    if (cfgErr) {
+        return { ok: false, status: 0, data: { error: cfgErr } };
+    }
+    const url = `${getDashboardUrl()}${path}`;
+    let res;
+    try {
+        res = await fetch(url, { method: "PATCH", headers: buildHeaders(apiKey), body: JSON.stringify(body) });
     }
     catch {
         return { ok: false, status: 0, data: { error: formatNetworkError(url) } };

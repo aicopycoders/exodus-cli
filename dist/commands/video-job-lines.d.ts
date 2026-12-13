@@ -113,5 +113,6 @@ export interface RetriedFailure {
 }
 export declare function retriedFailures(steps: readonly JobStepRow[]): RetriedFailure[];
 export declare function formatPersonRowValue(value: string): string;
+export declare function noPlanLine(state: string): string;
 export declare function jobLines(job: JobView, sheetUrl?: string): string[];
 export declare function jobListLines(jobs: readonly JobListRow[], dashboardUrl?: string): string[];

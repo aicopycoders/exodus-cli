@@ -16,7 +16,7 @@ function pressUsedLine(press, steps) {
     return `Used ${pressUsedIsUpTo(press, steps) ? "up to " : ""}${money(press.usedCents)}.`;
 }
 const PREP_TITLES = {
-    "study-ad": "Study their ad",
+    "study-ad": "Match their ad to your product",
     write: "Write your script",
     "record-voice": "Record the voice",
     "plan-shots": "Plan the shots",
@@ -224,6 +224,13 @@ function sheetRowLine(row) {
     const value = row.row.startsWith("person ") ? formatPersonRowValue(row.value) : row.value;
     return `  ${label}: ${value} (${FROM_WORDS[row.from] ?? row.from}${row.locked ? ", locked" : ""})`;
 }
+export function noPlanLine(state) {
+    if (state === "prepping")
+        return "No plan yet: it is being made.";
+    if (state === "cancelled")
+        return "No plan was made.";
+    return "No plan yet.";
+}
 export function jobLines(job, sheetUrl) {
     const lines = [`Job ${job.jobId}: ${job.name} (${job.mode}). It is ${job.state}.`];
     if (sheetUrl && job.state !== "cancelled")
@@ -232,7 +239,7 @@ export function jobLines(job, sheetUrl) {
         lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`, ...(job.wait.why ? [job.wait.why] : []));
     if (job.blocker)
         lines.push(`It is blocked: ${job.blocker.why}`);
-    lines.push(`Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.`);
+    lines.push(job.version > 0 ? `Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.` : noPlanLine(job.state));
     if (job.outOfDate)
         lines.push("The plan is out of date: update it before Shoot it.");
     if (job.sheet) {
@@ -250,23 +257,27 @@ export function jobLines(job, sheetUrl) {
         for (const need of job.sheet.needs)
             lines.push(`  still needs: a ${need.kind} for ${need.id}`);
     }
-    for (const press of job.presses) {
-        lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. ${pressUsedLine(press, job.steps)}`);
-    }
+    if (job.presses.length > 0)
+        lines.push("What you pressed:");
+    for (const press of job.presses)
+        lines.push(`  ${consoleDot(press.line)}. ${pressUsedLine(press, job.steps)}`);
     const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
     if (job.steps.length > 0) {
-        lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);
+        lines.push(`${job.steps.length} ${job.steps.length === 1 ? "step" : "steps"} so far, ${written} with their cost known.`);
         lines.push(...stepDetailLines(job));
     }
     for (const note of job.notes)
         lines.push(jobNoteLine(note));
     if (job.film) {
         const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
-        lines.push(job.film.url
-            ? job.film.seconds
-                ? `Film: ${job.film.url} (${job.film.seconds} s).`
-                : `Film: ${job.film.url}`
-            : `Film: made${secs}. This server sends no link for it yet.`);
+        if (job.film.url && sheetUrl)
+            lines.push(`Your film is ready${secs}. Open your film: ${sheetUrl}`);
+        else
+            lines.push(job.film.url
+                ? job.film.seconds
+                    ? `Film: ${job.film.url} (${job.film.seconds} s).`
+                    : `Film: ${job.film.url}`
+                : `Film: made${secs}. This server sends no link for it yet.`);
     }
     for (const press of job.can) {
         const line = nextLine(job, press);

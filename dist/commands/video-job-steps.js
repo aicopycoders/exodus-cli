@@ -114,7 +114,7 @@ export function prepStepLines(rows) {
         if (line)
             lines.push(line);
     };
-    push(simpleStepLine("Study their ad", prep.filter((row) => row.item === "study-ad")));
+    push(simpleStepLine("Match their ad to your product", prep.filter((row) => row.item === "study-ad")));
     push(simpleStepLine("Write your script", prep.filter((row) => row.item === "write")));
     push(simpleStepLine("Record the voice", prep.filter((row) => row.item === "record-voice" || row.item.startsWith("record-voice:")), (row) => row.item === "record-voice" && row.state === "paid"));
     const planAsks = prep.filter((row) => /^plan-shots:ask-\d+$/.test(row.item));

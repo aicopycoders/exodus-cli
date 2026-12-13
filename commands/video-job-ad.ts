@@ -135,9 +135,9 @@ const whoseKeys = (made: boolean) => (made ? "your own OpenRouter and ElevenLabs
  * and spent nothing; a reused one that still spent says what it spent (a second opinion).
  */
 export function breakdownPriceLine(row: Pick<BreakdownRow, "spentUsd" | "reused" | "costIsEstimate">, made: boolean): string {
-  if (row.reused && !row.spentUsd) return "The breakdown cost $0.00: it reused the answers of an earlier breakdown of the same video.";
-  if (row.spentUsd === null) return "The breakdown's cost was not reported.";
-  return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on ${whoseKeys(made)}.`;
+  if (row.reused && !row.spentUsd) return "Reading their ad cost $0.00: it reused an earlier read of the same video.";
+  if (row.spentUsd === null) return "The cost of reading their ad was not reported.";
+  return `Reading their ad cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on ${whoseKeys(made)}.`;
 }
 
 /** What a failed breakdown spent, printed plainly even when nothing ($0.00) was spent before it failed. */
@@ -150,7 +150,7 @@ export function failedBreakdownSpentLine(
   return `Spent: ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on ${whoseKeys(made)}.`;
 }
 
-const resumeLine = (id: string) => `Their ad is still being read (breakdown ${id}). It goes on without you: run the same command again to pick it up, at no new cost.`;
+const resumeLine = (id: string) => `Their ad is still being read (ad read ${id}). It goes on without you: run the same command again to pick it up, at no new cost.`;
 
 /**
  * Waits for one breakdown to end: its id once done, else why not. One done already, not `made` here, is said nothing of;
@@ -167,10 +167,10 @@ async function waitFor(id: string, deps: AdLinkDeps, errorLine: (res: ApiRespons
       );
       if (!res.ok) return { kind: "stop", lines: [errorLine(res), resumeLine(id)] };
       const row = rowOf(res.data);
-      if (!row) return { kind: "stop", lines: ["The server's answer on their ad's breakdown did not read.", resumeLine(id)] };
+      if (!row) return { kind: "stop", lines: ["The server's answer about reading their ad could not be read.", resumeLine(id)] };
       if (!told && row.status !== "done") {
         told = true;
-        deps.say(`Reading their ad: breakdown ${id}. Stopping here (Ctrl-C) is safe: the same command picks it up again, at no new cost.`);
+        deps.say(`Reading their ad, shot by shot (ad read ${id}). Stopping here (Ctrl-C) is safe: the same command picks it up again, at no new cost.`);
         deps.onStop(resumeLine(id));
       }
       for (const step of told ? row.steps : []) {
@@ -186,7 +186,7 @@ async function waitFor(id: string, deps: AdLinkDeps, errorLine: (res: ApiRespons
         return {
           kind: "stop",
           lines: [
-            `The breakdown failed: ${row.error ?? "no reason was given."}`,
+            `Reading their ad failed: ${row.error ?? "no reason was given."}`,
             failedBreakdownSpentLine(row, made),
             "Nothing was quoted. To read it again: the same command with --make-breakdown.",
           ],
@@ -213,9 +213,9 @@ export async function adLinkRef(link: string, make: boolean, withMake: string, d
     return {
       kind: "stop",
       lines: [
-        "Their ad has no breakdown in this brand yet, so it has no price yet. Nothing was sent and nothing was paid.",
-        "A breakdown reads their ad shot by shot, writes down every word and takes a picture of each shot, in a few minutes, on your own OpenRouter and ElevenLabs keys.",
-        `To break it down first, then quote: ${withMake}`,
+        "Their ad has not been read in this brand yet, so it has no price yet. Nothing was sent and nothing was paid.",
+        "Reading their ad goes shot by shot: it writes down every word and takes a picture of each shot, in a few minutes, on your own OpenRouter and ElevenLabs keys.",
+        `To read it first, then quote: ${withMake}`,
       ],
     };
   }
@@ -223,7 +223,7 @@ export async function adLinkRef(link: string, make: boolean, withMake: string, d
   // Only a refusal (4xx) proves no read started; after a network error or a 5xx it may have been queued.
   if (!made.ok) return { kind: "stop", lines: [errorLine(made), ...(made.status >= 400 && made.status < 500 ? ["Spent: $0.00."] : [])] };
   const id = isRecord(made.data) ? made.data.breakdownId : undefined;
-  if (typeof id !== "string" || !id) return { kind: "stop", lines: ["The server did not say which breakdown it started. Run the same command again: it finds it, at no new cost."] };
+  if (typeof id !== "string" || !id) return { kind: "stop", lines: ["The server did not say which ad read it started. Run the same command again: it finds it, at no new cost."] };
   // A breakdown the POST found already there (`existing`) was not made here: its price is said only if it is still read.
   return waitFor(id, deps, errorLine, !(isRecord(made.data) && made.data.existing === true));
 }

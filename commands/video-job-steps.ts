@@ -122,7 +122,7 @@ export function prepStepLines(rows: readonly JobStepRow[]): string[] {
     if (line) lines.push(line);
   };
 
-  push(simpleStepLine("Study their ad", prep.filter((row) => row.item === "study-ad")));
+  push(simpleStepLine("Match their ad to your product", prep.filter((row) => row.item === "study-ad")));
   push(simpleStepLine("Write your script", prep.filter((row) => row.item === "write")));
   push(
     simpleStepLine(

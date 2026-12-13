@@ -89,7 +89,7 @@ function pressUsedLine(press: JobView["presses"][number], steps: readonly JobSte
 }
 
 const PREP_TITLES: Readonly<Record<string, string>> = {
-  "study-ad": "Study their ad",
+  "study-ad": "Match their ad to your product",
   write: "Write your script",
   "record-voice": "Record the voice",
   "plan-shots": "Plan the shots",
@@ -302,13 +302,21 @@ function sheetRowLine(row: { row: string; value: string; from: string; locked?: 
   return `  ${label}: ${value} (${FROM_WORDS[row.from] ?? row.from}${row.locked ? ", locked" : ""})`;
 }
 
+/** A job with no plan (version 0), in true words for its state: only a prep that runs is making one. */
+export function noPlanLine(state: string): string {
+  if (state === "prepping") return "No plan yet: it is being made.";
+  if (state === "cancelled") return "No plan was made.";
+  return "No plan yet.";
+}
+
 /** The job in plain lines. */
 export function jobLines(job: JobView, sheetUrl?: string): string[] {
   const lines = [`Job ${job.jobId}: ${job.name} (${job.mode}). It is ${job.state}.`];
   if (sheetUrl && job.state !== "cancelled") lines.push(`Open the sheet: ${sheetUrl}`);
   if (job.wait) lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`, ...(job.wait.why ? [job.wait.why] : []));
   if (job.blocker) lines.push(`It is blocked: ${job.blocker.why}`);
-  lines.push(`Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.`);
+  // "Version <n>" stays for a made plan: the exodus-video skill in members' folders reads it (N10 words, Dec 13).
+  lines.push(job.version > 0 ? `Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.` : noPlanLine(job.state));
   if (job.outOfDate) lines.push("The plan is out of date: update it before Shoot it.");
   if (job.sheet) {
     lines.push("The sheet:");
@@ -321,24 +329,26 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
     for (const broll of job.sheet.broll) lines.push(`  b-roll ${broll.itemId}: ${broll.seconds} s, on ${broll.on}`);
     for (const need of job.sheet.needs) lines.push(`  still needs: a ${need.kind} for ${need.id}`);
   }
-  for (const press of job.presses) {
-    lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. ${pressUsedLine(press, job.steps)}`);
-  }
+  if (job.presses.length > 0) lines.push("What you pressed:");
+  for (const press of job.presses) lines.push(`  ${consoleDot(press.line)}. ${pressUsedLine(press, job.steps)}`);
   const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
   if (job.steps.length > 0) {
-    lines.push(`Steps: ${job.steps.length}, ${written} with their bill written.`);
+    lines.push(`${job.steps.length} ${job.steps.length === 1 ? "step" : "steps"} so far, ${written} with their cost known.`);
     lines.push(...stepDetailLines(job));
   }
   for (const note of job.notes) lines.push(jobNoteLine(note));
   if (job.film) {
     const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
-    lines.push(
-      job.film.url
-        ? job.film.seconds
-          ? `Film: ${job.film.url} (${job.film.seconds} s).`
-          : `Film: ${job.film.url}`
-        : `Film: made${secs}. This server sends no link for it yet.`,
-    );
+    // N10: the film's page, not its raw storage file link, when the dashboard is known; `--json` keeps `film.url`.
+    if (job.film.url && sheetUrl) lines.push(`Your film is ready${secs}. Open your film: ${sheetUrl}`);
+    else
+      lines.push(
+        job.film.url
+          ? job.film.seconds
+            ? `Film: ${job.film.url} (${job.film.seconds} s).`
+            : `Film: ${job.film.url}`
+          : `Film: made${secs}. This server sends no link for it yet.`,
+      );
   }
   for (const press of job.can) {
     const line = nextLine(job, press);

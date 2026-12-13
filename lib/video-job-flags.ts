@@ -45,7 +45,7 @@ export const INVALID_QUOTE_MESSAGE =
   "That quote id is not valid. Run the command without --quote to get a fresh quote.";
 
 export const UPLOAD_REF_HELP_MESSAGE =
-  "--upload takes the breakdown id of an uploaded video, not a file path or URL. Upload the video in the dashboard at Video → Breakdowns (/video/breakdowns/new), wait for the breakdown to finish, then pass its breakdown id to --upload.";
+  "--upload takes the id of an uploaded video's ad read, not a file path or URL. Upload the video in the dashboard at Video → Breakdowns (/video/breakdowns/new), wait until it is read, then pass the id at the end of its page link to --upload.";
 
 export function nameFault(name: string): string | null {
   const trimmed = name.trim();

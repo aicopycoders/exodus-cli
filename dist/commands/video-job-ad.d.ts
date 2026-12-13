@@ -45,5 +45,6 @@ type BreakdownRow = {
     costIsEstimate: boolean;
 };
 export declare function breakdownPriceLine(row: Pick<BreakdownRow, "spentUsd" | "reused" | "costIsEstimate">, made: boolean): string;
+export declare function failedBreakdownSpentLine(row: Pick<BreakdownRow, "spentUsd" | "costIsEstimate">, made: boolean): string;
 export declare function adLinkRef(link: string, make: boolean, withMake: string, deps: AdLinkDeps, errorLine: (res: ApiResponse<unknown>) => string): Promise<AdRef>;
 export {};

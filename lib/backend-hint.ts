@@ -18,11 +18,12 @@ function hostLabel(apiUrl: string): string {
   }
 }
 
-/** #3237: which server a command talks to, by host, naming the two Exodus stacks. */
+/** #3237: which server a command talks to, in plain dashboard terms without internal deployment names. */
 export function describeServer(apiUrl: string): string {
   const host = hostLabel(apiUrl);
-  if (isConvexHostOf(host, PROD_BACKEND)) return `${host} (live, xo.copycoders.ai)`;
-  if (isConvexHostOf(host, DEV_BACKEND)) return `${host} (dev, dev.xo.copycoders.ai)`;
+  if (isConvexHostOf(host, PROD_BACKEND)) return "live (xo.copycoders.ai)";
+  if (isConvexHostOf(host, DEV_BACKEND)) return "dev (dev.xo.copycoders.ai)";
+  if (/\.convex\.(site|cloud)$/i.test(host)) return "custom Exodus server";
   return host;
 }
 
@@ -33,17 +34,15 @@ function isConvexHostOf(host: string, deployment: string): boolean {
 /**
  * Actionable message for an auth failure. A bare "HTTP 401" sent a prior
  * operator chasing a "dead key"; the real cause is almost always a key sent
- * to the wrong (environment-bound) backend. Name the host and give the exact
- * EXODUS_API_URL for each environment.
+ * to the wrong (environment-bound) backend. Name the environment without
+ * exposing internal deployment names.
  */
 export function auth401Hint(apiUrl: string): string {
-  const host = hostLabel(apiUrl);
+  const server = describeServer(apiUrl);
   return [
-    `This API key was rejected by ${host} (HTTP 401).`,
-    `Keys are environment-bound — this key may belong to the other environment.`,
-    `Set EXODUS_API_URL in your .env to match the dashboard you signed up on:`,
-    `  • xo.copycoders.ai      → EXODUS_API_URL=https://${PROD_BACKEND}.convex.site`,
-    `  • dev.xo.copycoders.ai  → EXODUS_API_URL=https://${DEV_BACKEND}.convex.site`,
-    `Then re-run \`node exodus/dist/bin/exodus.js whoami\`.`,
+    `This API key was rejected by the Exodus server (${server}, HTTP 401).`,
+    `Keys are environment-bound — this key may belong to another Exodus environment.`,
+    `Run \`exodus init\` and paste your .env block from Settings → Claude Code on the dashboard you signed up on (xo.copycoders.ai or dev.xo.copycoders.ai).`,
+    `Then re-run \`exodus whoami\`.`,
   ].join("\n");
 }

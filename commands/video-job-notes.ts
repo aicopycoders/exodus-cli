@@ -103,15 +103,15 @@ export const CLI_NOTE_WORDS: Readonly<Record<string, CliNoteWords>> = {
   },
   "script-line-noted": {
     title: "This line may need a change.",
-    text: "It may say something your product sheet does not back, or it may lack your product's name or the speaker's role. Read it and change it if it is wrong.",
+    text: "It may say a deal, launch, or claim your product sheet does not back, use wording your brand avoids, keep a name or detail from their ad, name the wrong container, repeat a line, mention a website you have not listed, or have a wording or grammar slip. Read it and change it if it is wrong.",
   },
   "script-format-off": {
     title: "The script may not keep to its format.",
     text: "After two more tries it still differs from its format: in its length, in how many people speak, an ask before its last line, or a script that never says your product's name (your brand's, when your product's name is more than 4 words).",
   },
   "script-level-off": {
-    title: "The script may not keep to the closeness you picked.",
-    text: "After two more tries it still differs from the closeness you picked: in its length, in how many of their words it keeps, an added ask, or how many people speak.",
+    title: "The script may not keep to what you asked for.",
+    text: "After two more tries it still misses something you asked for: your product's name, how your product works, its length, how many of their words it keeps, an added ask, or how many people speak. Read the script on the sheet before you film.",
   },
   "script-checks-unfinished": {
     title: "The script's claims were not all read.",
@@ -119,12 +119,40 @@ export const CLI_NOTE_WORDS: Readonly<Record<string, CliNoteWords>> = {
   },
 };
 
+const NOTE_REASON_WORDS: Readonly<Record<string, string>> = {
+  "too-many-speakers":
+    "This format films one speaker per take. Pick a closeness that allows fewer people (such as Same bones or Same idea), or swipe another ad.",
+  "too-many-people":
+    "This plan has more people or places than takes, so casting cannot run. Pick a closeness that allows fewer people (such as Same bones or Same idea), or swipe another ad.",
+};
+
+/** Plain member words for check faults carried on `check-note` (`video/lib/checks/member-words-shot.ts`, R-F10). */
+export const CLI_CHECK_FAULT_WORDS: Readonly<Record<string, CliNoteWords>> = {
+  "place-car-wrong": {
+    title: "The car in the place may look wrong.",
+    text: "The picture of the place may show a car whose seats, steering wheel or windshield are in the wrong place.",
+  },
+  "place-light-wrong": {
+    title: "The light in the place picture does not match their ad.",
+    text: "The light in the place picture looks different from their ad (for example harder, softer, warmer, cooler or from another side). Look at the place picture before you shoot.",
+  },
+};
+
 /**
  * Formats one job note in plain member words, naming the shot or prep step it is about ("This shot was not made."
  * needs it), and falls back to the raw code when a newer server sends an unknown code.
  */
-export function jobNoteLine(note: { code: string; item: string }): string {
+export function jobNoteLine(note: { code: string; item: string; reason?: string; faults?: readonly string[] }): string {
+  if (note.code === "check-note" && note.faults && note.faults.length > 0) {
+    const known = note.faults
+      .filter((fault) => Object.hasOwn(CLI_CHECK_FAULT_WORDS, fault))
+      .map((fault) => CLI_CHECK_FAULT_WORDS[fault]);
+    if (known.length > 0) {
+      return `Note on ${note.item}: ${known.map((words) => `${words.title} ${words.text}`).join(" ")}`;
+    }
+  }
   const words = Object.hasOwn(CLI_NOTE_WORDS, note.code) ? CLI_NOTE_WORDS[note.code] : undefined;
   if (!words) return `Note: ${note.code} (${note.item}).`;
-  return `Note on ${note.item}: ${words.title} ${words.text}`;
+  const extra = note.reason && Object.hasOwn(NOTE_REASON_WORDS, note.reason) ? ` ${NOTE_REASON_WORDS[note.reason]}` : "";
+  return `Note on ${note.item}: ${words.title} ${words.text}${extra}`;
 }

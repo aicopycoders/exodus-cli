@@ -63,7 +63,8 @@ export function dashboardConfigError(
 /** Plain message when a fetch fails because the server cannot be reached (C-F6). */
 export function formatNetworkError(url: string): string {
   const host = hostOfUrl(url);
-  return `Could not reach ${host}. Check your network connection or EXODUS_API_URL in .env.`;
+  const target = /\.convex\.(site|cloud)$/i.test(host) ? "the Exodus server" : host;
+  return `Could not reach ${target}. Check your network connection or EXODUS_API_URL in .env.`;
 }
 
 /** Plain message for non-JSON responses, with friendly copy for transient gateway 502/503/504 (C-F6). */

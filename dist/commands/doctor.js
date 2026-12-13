@@ -74,7 +74,7 @@ export function checkEnvFile() {
             ok: false,
             label: ".env",
             detail: "EXODUS_API_URL is still the placeholder / not set",
-            fix: "set EXODUS_API_URL from your install instruction (xo.copycoders.ai → accomplished-tapir-106; dev.xo.copycoders.ai → good-cod-360)",
+            fix: `run \`npx ${pkgRef()} init\`, then paste your dashboard .env block (Settings → Claude Code → Copy .env block)`,
         };
     }
     if (hasUrl && hasKey) {

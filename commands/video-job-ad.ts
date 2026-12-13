@@ -140,6 +140,16 @@ export function breakdownPriceLine(row: Pick<BreakdownRow, "spentUsd" | "reused"
   return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on ${whoseKeys(made)}.`;
 }
 
+/** What a failed breakdown spent, printed plainly even when nothing ($0.00) was spent before it failed. */
+export function failedBreakdownSpentLine(
+  row: Pick<BreakdownRow, "spentUsd" | "costIsEstimate">,
+  made: boolean,
+): string {
+  if (row.spentUsd === null) return "Spent: unknown (the server did not report what was spent before it failed).";
+  if (row.spentUsd === 0) return "Spent: $0.00.";
+  return `Spent: ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on ${whoseKeys(made)}.`;
+}
+
 const resumeLine = (id: string) => `Their ad is still being read (breakdown ${id}). It goes on without you: run the same command again to pick it up, at no new cost.`;
 
 /**
@@ -173,9 +183,14 @@ async function waitFor(id: string, deps: AdLinkDeps, errorLine: (res: ApiRespons
         return { kind: "ref", ref: id };
       }
       if (row.status === "failed") {
-        // A second opinion: what it spent before it failed, and on whose keys, is said too.
-        const spent = (told || made) && row.spentUsd ? [`It had cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on ${whoseKeys(made)} before it failed.`] : [];
-        return { kind: "stop", lines: [`The breakdown failed: ${row.error ?? "no reason was given."}`, ...spent, "Nothing was quoted. To read it again: the same command with --make-breakdown."] };
+        return {
+          kind: "stop",
+          lines: [
+            `The breakdown failed: ${row.error ?? "no reason was given."}`,
+            failedBreakdownSpentLine(row, made),
+            "Nothing was quoted. To read it again: the same command with --make-breakdown.",
+          ],
+        };
       }
       if (deps.now() >= until) return { kind: "stop", lines: [`Still reading after ${BREAKDOWN_WAIT_MS / 60_000} minutes.`, resumeLine(id)] };
       await deps.sleep(BREAKDOWN_POLL_MS);
@@ -205,7 +220,8 @@ export async function adLinkRef(link: string, make: boolean, withMake: string, d
     };
   }
   const made = await deps.post(BREAKDOWNS_PATH, { url: link });
-  if (!made.ok) return { kind: "stop", lines: [errorLine(made)] };
+  // Only a refusal (4xx) proves no read started; after a network error or a 5xx it may have been queued.
+  if (!made.ok) return { kind: "stop", lines: [errorLine(made), ...(made.status >= 400 && made.status < 500 ? ["Spent: $0.00."] : [])] };
   const id = isRecord(made.data) ? made.data.breakdownId : undefined;
   if (typeof id !== "string" || !id) return { kind: "stop", lines: ["The server did not say which breakdown it started. Run the same command again: it finds it, at no new cost."] };
   // A breakdown the POST found already there (`existing`) was not made here: its price is said only if it is still read.

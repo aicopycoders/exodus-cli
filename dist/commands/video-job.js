@@ -86,10 +86,24 @@ function sheetUrlOf(job, dashboardUrl) {
         return undefined;
     return `${dashboardUrl.replace(/\/+$/, "")}/make/${job.jobId}`;
 }
+const fmtSeconds = (seconds) => (Number.isInteger(seconds) ? `${seconds} s` : `${seconds.toFixed(1)} s`);
 function answerLines(body, again, requestId, dashboardUrl) {
     const lines = [];
     if (body.quote) {
         lines.push(`${consoleDot(body.quote.line)}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`);
+        if (body.quote.theirAdSeconds !== undefined && body.quote.plannedSeconds !== undefined) {
+            lines.push(`Length: their ad is ${fmtSeconds(body.quote.theirAdSeconds)}; planned film is about ${fmtSeconds(body.quote.plannedSeconds)}.`);
+        }
+        else if (body.quote.theirAdSeconds !== undefined) {
+            lines.push(`Length: their ad is ${fmtSeconds(body.quote.theirAdSeconds)}.`);
+        }
+        else if (body.quote.plannedSeconds !== undefined) {
+            lines.push(`Length: planned film is about ${fmtSeconds(body.quote.plannedSeconds)}.`);
+        }
+        if (body.quote.warnings && body.quote.warnings.length > 0) {
+            for (const warning of body.quote.warnings)
+                lines.push(`Warning: ${warning}`);
+        }
         if (body.quote.formatSets && body.quote.formatSets.length > 0)
             lines.push("The format sets:", ...body.quote.formatSets.map((line) => `  ${line}`));
         lines.push(`To press it: ${again("--quote", body.quote.quoteId)}`);

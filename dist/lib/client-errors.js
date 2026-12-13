@@ -49,7 +49,8 @@ export function dashboardConfigError(apiUrl, apiKey, dashboardOverride) {
 }
 export function formatNetworkError(url) {
     const host = hostOfUrl(url);
-    return `Could not reach ${host}. Check your network connection or EXODUS_API_URL in .env.`;
+    const target = /\.convex\.(site|cloud)$/i.test(host) ? "the Exodus server" : host;
+    return `Could not reach ${target}. Check your network connection or EXODUS_API_URL in .env.`;
 }
 export function formatNonJsonError(status, reqPath, text) {
     if (status === 502 || status === 503 || status === 504) {

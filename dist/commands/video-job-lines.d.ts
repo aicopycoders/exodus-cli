@@ -79,6 +79,7 @@ export interface JobView {
     notes: Array<{
         code: string;
         item: string;
+        faults?: string[];
         reason?: string;
         failedItem?: string;
     }>;
@@ -109,5 +110,6 @@ export interface RetriedFailure {
     next: JobStepRow;
 }
 export declare function retriedFailures(steps: readonly JobStepRow[]): RetriedFailure[];
+export declare function formatPersonRowValue(value: string): string;
 export declare function jobLines(job: JobView, sheetUrl?: string): string[];
 export declare function jobListLines(jobs: readonly JobListRow[], dashboardUrl?: string): string[];

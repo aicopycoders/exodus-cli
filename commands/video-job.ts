@@ -123,8 +123,16 @@ interface Quote {
   fake: boolean;
   /** "Prep it" only: what the format sets, each locked or yours to change (COP-583). */
   formatSets?: string[];
+  /** "Prep it" on a swipe only: plain style notes read from their saved ad breakdown. */
+  warnings?: string[];
+  /** "Prep it" on a swipe only: their ad's duration in seconds. */
+  theirAdSeconds?: number;
+  /** "Prep it" only: planned picture-track duration in seconds. */
+  plannedSeconds?: number;
   quoteId: string;
 }
+
+const fmtSeconds = (seconds: number): string => (Number.isInteger(seconds) ? `${seconds} s` : `${seconds.toFixed(1)} s`);
 
 interface Answer {
   job?: JobView;
@@ -142,6 +150,16 @@ function answerLines(body: Answer, again: (flag: string, id: string) => string, 
   const lines: string[] = [];
   if (body.quote) {
     lines.push(`${consoleDot(body.quote.line)}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`);
+    if (body.quote.theirAdSeconds !== undefined && body.quote.plannedSeconds !== undefined) {
+      lines.push(`Length: their ad is ${fmtSeconds(body.quote.theirAdSeconds)}; planned film is about ${fmtSeconds(body.quote.plannedSeconds)}.`);
+    } else if (body.quote.theirAdSeconds !== undefined) {
+      lines.push(`Length: their ad is ${fmtSeconds(body.quote.theirAdSeconds)}.`);
+    } else if (body.quote.plannedSeconds !== undefined) {
+      lines.push(`Length: planned film is about ${fmtSeconds(body.quote.plannedSeconds)}.`);
+    }
+    if (body.quote.warnings && body.quote.warnings.length > 0) {
+      for (const warning of body.quote.warnings) lines.push(`Warning: ${warning}`);
+    }
     if (body.quote.formatSets && body.quote.formatSets.length > 0) lines.push("The format sets:", ...body.quote.formatSets.map((line) => `  ${line}`));
     lines.push(`To press it: ${again("--quote", body.quote.quoteId)}`);
     return lines;

@@ -79,6 +79,13 @@ export function breakdownPriceLine(row, made) {
         return "The breakdown's cost was not reported.";
     return `The breakdown cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""}, on ${whoseKeys(made)}.`;
 }
+export function failedBreakdownSpentLine(row, made) {
+    if (row.spentUsd === null)
+        return "Spent: unknown (the server did not report what was spent before it failed).";
+    if (row.spentUsd === 0)
+        return "Spent: $0.00.";
+    return `Spent: ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on ${whoseKeys(made)}.`;
+}
 const resumeLine = (id) => `Their ad is still being read (breakdown ${id}). It goes on without you: run the same command again to pick it up, at no new cost.`;
 async function waitFor(id, deps, errorLine, made = false) {
     const said = new Set();
@@ -109,8 +116,14 @@ async function waitFor(id, deps, errorLine, made = false) {
                 return { kind: "ref", ref: id };
             }
             if (row.status === "failed") {
-                const spent = (told || made) && row.spentUsd ? [`It had cost ${dollars(row.spentUsd)}${row.costIsEstimate ? " (partly an estimate)" : ""} on ${whoseKeys(made)} before it failed.`] : [];
-                return { kind: "stop", lines: [`The breakdown failed: ${row.error ?? "no reason was given."}`, ...spent, "Nothing was quoted. To read it again: the same command with --make-breakdown."] };
+                return {
+                    kind: "stop",
+                    lines: [
+                        `The breakdown failed: ${row.error ?? "no reason was given."}`,
+                        failedBreakdownSpentLine(row, made),
+                        "Nothing was quoted. To read it again: the same command with --make-breakdown.",
+                    ],
+                };
             }
             if (deps.now() >= until)
                 return { kind: "stop", lines: [`Still reading after ${BREAKDOWN_WAIT_MS / 60_000} minutes.`, resumeLine(id)] };
@@ -141,7 +154,7 @@ export async function adLinkRef(link, make, withMake, deps, errorLine) {
     }
     const made = await deps.post(BREAKDOWNS_PATH, { url: link });
     if (!made.ok)
-        return { kind: "stop", lines: [errorLine(made)] };
+        return { kind: "stop", lines: [errorLine(made), ...(made.status >= 400 && made.status < 500 ? ["Spent: $0.00."] : [])] };
     const id = isRecord(made.data) ? made.data.breakdownId : undefined;
     if (typeof id !== "string" || !id)
         return { kind: "stop", lines: ["The server did not say which breakdown it started. Run the same command again: it finds it, at no new cost."] };

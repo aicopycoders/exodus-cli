@@ -1,6 +1,8 @@
 import type { FlagOccurrence } from "../lib/args.js";
 import { type RunProvenance } from "./workflow.js";
 import { type FaceBox } from "../lib/faceBox.js";
+import { parsePositional } from "./video-args.js";
+export { parsePositional };
 import { type AuditionReview } from "../lib/template-audition.js";
 import { type ClipFinding, type ClipQc, type FilmCutawayLines, type NodeItem, type RunShots, type SongCallInPoint, type SpeechSummary, type StopCutaways, type StopEndCard, type StopPictureCheck, type VideoRun } from "./workflow-video-read.js";
 export { type NodeItem, type VideoRun } from "./workflow-video-read.js";
@@ -333,6 +335,5 @@ export declare function planCustomerPull(run: CustomerRun, items: CustomerItem[]
     downloads: PullDownload[];
     manifest: CustomerManifest;
 };
-export declare function parsePositional(args?: string[]): string[];
 export declare function subcommandHelp(words?: readonly string[]): string | null;
 export declare function run(_flags: Record<string, string | boolean>, _occurrences: FlagOccurrence[]): Promise<void>;

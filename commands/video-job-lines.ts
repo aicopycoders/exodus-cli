@@ -47,7 +47,7 @@ export interface JobView {
   /** `usedIsMost`: `usedCents` counts a cost at its most, a ceiling (COP-610 item 12). Absent from an older server. */
   presses: Array<{ pressId: string; kind: string; line: string; maxCents: number; usedCents: number; usedIsMost?: boolean; fake: boolean }>;
   steps: JobStepRow[];
-  notes: Array<{ code: string; item: string; reason?: string; failedItem?: string }>;
+  notes: Array<{ code: string; item: string; faults?: string[]; reason?: string; failedItem?: string }>;
   film: { file: string; url?: string | null; seconds: number | null } | null;
   can: string[];
   pricesFake: boolean;
@@ -214,7 +214,7 @@ function stepDetailLines(job: JobView): string[] {
   }
   const seenReason = new Set<string>();
   for (const row of rows) {
-    if (row.state !== "failed" || !row.why) continue;
+    if ((row.state !== "failed" && row.state !== "released") || !row.why) continue;
     const line = `  Reason (${stepLabel(row)}): ${row.why}`;
     if (seenReason.has(line)) continue;
     seenReason.add(line);
@@ -242,6 +242,51 @@ function nextLine(job: JobView, press: string): string | null {
   return lines[press] ?? null;
 }
 
+/** Turns an internal face id like "n3", "e2", or "maya-n2" into plain member words ("3", "2 (exaggerated)"). */
+function faceIdWords(raw: string): { kind: "number"; text: string } | { kind: "custom" } | null {
+  if (raw === "custom") return { kind: "custom" };
+  const match = /^(?:[a-z0-9-]+-)?([ne])(\d+)$/i.exec(raw);
+  if (!match) return null;
+  const look = match[1].toLowerCase() === "e" ? " (exaggerated)" : "";
+  return { kind: "number", text: `${match[2]}${look}` };
+}
+
+/** Formats a `person <castId>` sheet row value so raw face ids (`n3`, `n2`, `e1`) and "none picked" never appear in human CLI output. */
+export function formatPersonRowValue(value: string): string {
+  let out = value.replace(
+    /\bface none picked of (\d+), Recommended (\S+?)(?=[;,]|$)/,
+    (_full, total: string, rawRec: string) => {
+      const parsed = faceIdWords(rawRec);
+      if (!parsed) return `face ${rawRec} of ${total} (recommended; used unless you pick another)`;
+      if (parsed.kind === "custom") return `custom face of ${total} (recommended; used unless you pick another)`;
+      return `face ${parsed.text} of ${total} (recommended; used unless you pick another)`;
+    },
+  );
+  out = out.replace(/\bface none picked of (\d+)/, (_full, total: string) =>
+    total === "0" ? "no face drawn yet" : `${total} faces ready (pick one)`,
+  );
+  out = out.replace(/\bface (\S+) of (\d+)/, (full, rawFace: string, total: string) => {
+    const parsed = faceIdWords(rawFace);
+    if (!parsed) return full;
+    if (parsed.kind === "custom") return `custom face of ${total}`;
+    return `face ${parsed.text} of ${total}`;
+  });
+  out = out.replace(/, Recommended (\S+?)(?=[;,]|$)/, (_full, rawRec: string) => {
+    const parsed = faceIdWords(rawRec);
+    if (!parsed) return `, recommended: ${rawRec}`;
+    if (parsed.kind === "custom") return ", recommended: custom face";
+    return `, recommended: face ${parsed.text}`;
+  });
+  return out;
+}
+
+/** Formats one sheet row for human CLI output: plain face numbers and a clear "in their ad" label for reference actors. */
+function sheetRowLine(row: { row: string; value: string; from: string; locked?: boolean }): string {
+  const label = row.row === "actor" && row.from === "their-ad" ? "in their ad" : row.row;
+  const value = row.row.startsWith("person ") ? formatPersonRowValue(row.value) : row.value;
+  return `  ${label}: ${value} (${FROM_WORDS[row.from] ?? row.from}${row.locked ? ", locked" : ""})`;
+}
+
 /** The job in plain lines. */
 export function jobLines(job: JobView, sheetUrl?: string): string[] {
   const lines = [`Job ${job.jobId}: ${job.name} (${job.mode}). It is ${job.state}.`];
@@ -252,7 +297,7 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
   if (job.outOfDate) lines.push("The plan is out of date: update it before Shoot it.");
   if (job.sheet) {
     lines.push("The sheet:");
-    for (const row of job.sheet.rows) lines.push(`  ${row.row}: ${row.value} (${FROM_WORDS[row.from] ?? row.from}${row.locked ? ", locked" : ""})`);
+    for (const row of job.sheet.rows) lines.push(sheetRowLine(row));
     for (const line of job.sheet.script) lines.push(`  line ${line.lineId}, ${line.speaker}: ${line.text}`);
     for (const shot of job.sheet.shots) {
       const who = shot.people.length > 0 ? `, ${shot.people.join(" and ")}` : "";

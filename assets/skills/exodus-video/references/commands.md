@@ -5,14 +5,14 @@ All commands run via `npx @aicopycoders/exodus` (shortened to `exodus` below). E
 ## Free brand reads (for product, audience, and mechanism options)
 
 ```bash
-# Active brand's products (id, name, pack photo yes/no). Free.
-npx @aicopycoders/exodus video products [--json]
+# All setup data in one free call: active brand, available brands, products (pack photo yes/no),
+# saved personas, segment map, and brand primer. Use this first.
+npx @aicopycoders/exodus video setup-context [--json]
 
-# Active saved personas and segment map. Free.
+# Individual free reads when only one piece is needed:
+npx @aicopycoders/exodus video products [--json]
 npx @aicopycoders/exodus segment personas [--json]
 npx @aicopycoders/exodus segment show [--json]
-
-# Saved brand primer (product facts, buyers, mechanism). Free.
 npx @aicopycoders/exodus primer show
 ```
 
@@ -82,7 +82,7 @@ Always pass `--version <n>` from the latest `get`.
 |---|---|---|
 | Captions, music, speed, pauses, ending | `--captions`, `--caption-look`, `--caption-words`, `--music`, `--speed`, `--pauses`, `--ending` | No (ready to shoot or recut) |
 | Film quality (when enabled on this brand; 1080p when switched on) | `--quality 480p\|720p\|1080p` (default `480p`; locked once Shoot it starts or on `--one-shot`) | No (re-quotes Shoot it) |
-| Pick a drawn face | `--face <castId>=<faceId>` | No (already drawn) |
+| Pick a drawn face | `--face <castId>=<faceId>` (the plain `get` lines hide face ids; read them from the `person <castId>` row of `video job get <jobId> --json`) | No (already drawn) |
 | Member notes (any job) | `--notes "..."` or `--clear-notes` | Marks a song's plan out of date; on other jobs, marks nothing |
 | Script or voice (`v1` to `v6`) | `--script-file <script.json>`, `--voice <castId>=<voiceId>` | Yes: run `redo <jobId> --plan` first |
 

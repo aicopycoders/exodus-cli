@@ -149,7 +149,7 @@ function stepDetailLines(job) {
     }
     const seenReason = new Set();
     for (const row of rows) {
-        if (row.state !== "failed" || !row.why)
+        if ((row.state !== "failed" && row.state !== "released") || !row.why)
             continue;
         const line = `  Reason (${stepLabel(row)}): ${row.why}`;
         if (seenReason.has(line))
@@ -176,6 +176,48 @@ function nextLine(job, press) {
     };
     return lines[press] ?? null;
 }
+function faceIdWords(raw) {
+    if (raw === "custom")
+        return { kind: "custom" };
+    const match = /^(?:[a-z0-9-]+-)?([ne])(\d+)$/i.exec(raw);
+    if (!match)
+        return null;
+    const look = match[1].toLowerCase() === "e" ? " (exaggerated)" : "";
+    return { kind: "number", text: `${match[2]}${look}` };
+}
+export function formatPersonRowValue(value) {
+    let out = value.replace(/\bface none picked of (\d+), Recommended (\S+?)(?=[;,]|$)/, (_full, total, rawRec) => {
+        const parsed = faceIdWords(rawRec);
+        if (!parsed)
+            return `face ${rawRec} of ${total} (recommended; used unless you pick another)`;
+        if (parsed.kind === "custom")
+            return `custom face of ${total} (recommended; used unless you pick another)`;
+        return `face ${parsed.text} of ${total} (recommended; used unless you pick another)`;
+    });
+    out = out.replace(/\bface none picked of (\d+)/, (_full, total) => total === "0" ? "no face drawn yet" : `${total} faces ready (pick one)`);
+    out = out.replace(/\bface (\S+) of (\d+)/, (full, rawFace, total) => {
+        const parsed = faceIdWords(rawFace);
+        if (!parsed)
+            return full;
+        if (parsed.kind === "custom")
+            return `custom face of ${total}`;
+        return `face ${parsed.text} of ${total}`;
+    });
+    out = out.replace(/, Recommended (\S+?)(?=[;,]|$)/, (_full, rawRec) => {
+        const parsed = faceIdWords(rawRec);
+        if (!parsed)
+            return `, recommended: ${rawRec}`;
+        if (parsed.kind === "custom")
+            return ", recommended: custom face";
+        return `, recommended: face ${parsed.text}`;
+    });
+    return out;
+}
+function sheetRowLine(row) {
+    const label = row.row === "actor" && row.from === "their-ad" ? "in their ad" : row.row;
+    const value = row.row.startsWith("person ") ? formatPersonRowValue(row.value) : row.value;
+    return `  ${label}: ${value} (${FROM_WORDS[row.from] ?? row.from}${row.locked ? ", locked" : ""})`;
+}
 export function jobLines(job, sheetUrl) {
     const lines = [`Job ${job.jobId}: ${job.name} (${job.mode}). It is ${job.state}.`];
     if (sheetUrl && job.state !== "cancelled")
@@ -190,7 +232,7 @@ export function jobLines(job, sheetUrl) {
     if (job.sheet) {
         lines.push("The sheet:");
         for (const row of job.sheet.rows)
-            lines.push(`  ${row.row}: ${row.value} (${FROM_WORDS[row.from] ?? row.from}${row.locked ? ", locked" : ""})`);
+            lines.push(sheetRowLine(row));
         for (const line of job.sheet.script)
             lines.push(`  line ${line.lineId}, ${line.speaker}: ${line.text}`);
         for (const shot of job.sheet.shots) {

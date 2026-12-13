@@ -1,5 +1,8 @@
 # Exodus video command reference
 
+A sung swipe keeps its recorded lyric. Leave `--script-file` out. Use `--first-take` or `--cut-without` only when `job get` offers it. Narrated, words-on-screen and sung swipes need every shot. Redoing a voice source also remakes shots that use its voice, including kept shots. A first-take preview still covers only the first shot.
+
+
 All commands run via `npx @aicopycoders/exodus` (shortened to `exodus` below). Every video job command accepts `--json`.
 
 ## Free brand reads (for product, audience, and mechanism options)

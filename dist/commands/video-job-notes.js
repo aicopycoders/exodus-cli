@@ -74,6 +74,10 @@ export const CLI_NOTE_WORDS = {
         title: "The person cast is an adult.",
         text: "Your audience or the ad names young people, and only adults are cast, so the person on screen is 18 or older.",
     },
+    "first-voice-unavailable": {
+        title: "The opening had no clear voice sample.",
+        text: "This take used the voice choice from the opening because the first take had no clear stretch of speech to reuse.",
+    },
     "voice-nearest": {
         title: "A voice may not fit its person.",
         text: "None of your voices fits the person, so the film uses the closest one you have. Add a voice that fits to change it.",

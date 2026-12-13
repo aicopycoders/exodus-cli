@@ -149,7 +149,7 @@ interface Answer {
 function answerLines(body: Answer, again: (flag: string, id: string) => string, requestId?: string, dashboardUrl?: string): string[] {
   const lines: string[] = [];
   if (body.quote) {
-    lines.push(`${consoleDot(body.quote.line)}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`);
+    lines.push(`${consoleDot(body.quote.line)}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`, ...(body.quote.fake ? [] : ["This is the most it can cost if every step is retried. You pay only what your providers bill."]));
     if (body.quote.theirAdSeconds !== undefined && body.quote.plannedSeconds !== undefined) {
       lines.push(`Length: their ad is ${fmtSeconds(body.quote.theirAdSeconds)}; planned film is about ${fmtSeconds(body.quote.plannedSeconds)}.`);
     } else if (body.quote.theirAdSeconds !== undefined) {

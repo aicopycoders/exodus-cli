@@ -1,11 +1,13 @@
 ---
 name: swipe
-description: Swipe pasted ad copy, a transcript, or a static image ad (words, picture, or both) for the active brand at a chosen closeness, L1 to L5, with the dashboard's own swipe on the member's own keys (`exodus swipe text`, `image` or `whole`). Only invoke when the member has explicitly invoked Exodus ("exodus, swipe this copy", "exodus, swipe this image ad for my brand", "exodus, L3 of this one", "exodus, make this ours"), named this skill or /swipe, ran an `npx @aicopycoders/exodus swipe text|image|whole` command, or the `exodus`, `exodus-top-ads`, or `exodus-video` skill handed a copy or static-image swipe here. Never claim a bare ad link ("swipe this ad <link> for my brand"), an Ad Library id, an ad breakdown or breakdown id ("swipe the ad breakdown <id>"), or a video file: those go to `exodus-video` (`exodus video job prep`), unless the member explicitly asked for copy only or a static image. Takes an ad already in Exodus (mined, in the swipe library, or in Top ads), pasted text, a picture file, or a link explicitly wanted as copy. Asks five quick questions with a recommendation, then runs the command once. A Genesis bot the member names ("use my Genesis bot X", "run swipe-narrative-agent") is `genesis-bots`, not this. Not for writing from scratch (`exodus-write`), not for why an ad works (`anatomy-of-ads`), not for the competitor watch list (`exodus swipe brands|run|mine`), not for video swipes (`exodus-video`), not for UGC talking-to-camera scripts (`ugc-ads`), not for anything that asks how the swipe works inside.
+description: Swipe pasted ad copy, a transcript, or a static image ad (words, picture, or both) for the active brand at a chosen closeness, L1 to L5, with the dashboard's own swipe on the member's own keys (`exodus swipe text`, `image` or `whole`). Only invoke when the member has explicitly invoked Exodus ("exodus, swipe this copy", "exodus, swipe this image ad for my brand", "exodus, L3 of this one", "exodus, make this ours"), named this skill or /swipe, ran an `npx @aicopycoders/exodus swipe text|image|whole` command, or the `exodus`, `exodus-top-ads`, or `exodus-video` skill handed a copy or static-image swipe here. Never claim a bare ad link ("swipe this ad <link> for my brand"), an Ad Library id, an ad breakdown or breakdown id ("swipe the ad breakdown <id>"), or a video file: those go to `exodus-video` (`exodus video job prep`), unless the member explicitly asked for copy only or a static image. Takes an ad already in Exodus (mined, in the swipe library, or in Top ads), pasted text, a picture file, or a link explicitly wanted as copy. Asks its questions in one question tool call with a recommendation, then runs the command once. A Genesis bot the member names ("use my Genesis bot X", "run swipe-narrative-agent") is `genesis-bots`, not this. Not for writing from scratch (`exodus-write`), not for why an ad works (`anatomy-of-ads`), not for the competitor watch list (`exodus swipe brands|run|mine`), not for video swipes (`exodus-video`), not for UGC talking-to-camera scripts (`ugc-ads`), not for anything that asks how the swipe works inside.
 ---
 
 # Swipe
 
-The dashboard's swipe does the swiping: `exodus swipe text` (the words), `exodus swipe image` (the picture, remade for the brand) and `exodus swipe whole` (both, as one whole ad). They run the very swipe the dashboard's Swipe pop-up runs, on the member's own keys, so the same ad at the same level comes out the same in both places. This skill picks the ad, asks five questions, runs the command once, and shows what comes back.
+The dashboard's swipe does the swiping: `exodus swipe text` (the words), `exodus swipe image` (the picture, remade for the brand) and `exodus swipe whole` (both, as one whole ad). They run the very swipe the dashboard's Swipe pop-up runs, on the member's own keys, so the same ad at the same level comes out the same in both places. This skill picks the ad, asks its questions, runs the command once, and shows what comes back.
+
+**Hard rule: every question goes through the question tool.** When your tool list has a question tool (`AskUserQuestion` in Claude Code), every question to the member goes through it: one call, 1 to 4 questions, 2 to 4 options each, the recommended option first. A free answer (pasted copy, an audience, a mechanism, an extra wish) comes back through the tool's own "Other" answer, so never ask for it in chat. Never write a numbered list of questions in chat. A price or cancel question puts its price in the question text and never marks its yes as `(Recommended)`. Only when your tool list has no question tool, ask in chat, one short question at a time.
 
 The member's own Genesis bots are a separate thing: "use my Genesis bot X" or a bot named by its slug goes to the `genesis-bots` skill, never here.
 
@@ -39,40 +41,67 @@ No ad in mind yet? Top ads (the weekly chart of top brands' ads) is a place to f
 
 Either way, say in one line what you've got: brand, words or picture or both, length, sung or spoken.
 
-## 2. Ask the five questions, with a recommendation
+## 2. Ask the questions with the question tool, with a recommendation
 
-Say it like this, all five at once, then stop and wait:
+Ask everything that is still open in ONE question tool call (`AskUserQuestion` in Claude Code), then stop and wait. Never write the questions as a numbered list in chat. Keep any text above the call to at most 2 short lines: what you've got (section 1). Skip a question the member already answered.
 
-> I can swipe that for you. A couple of quick questions:
->
-> 1. **How close?** L1 near-clone (their words, beats and scene, with your brand and product swapped in). L2 close (a new hook, then the same beats). L3 reinterpreted (same skeleton and conceit, new drama). L4 loose (same skeleton only). L5 inspired (only the idea). You can mix them, like one L1 and two L3.
-> 2. **How many, and of what?** One per level is the default, up to 10 a level and 20 in all. The words, the picture, or both (a "whole ad")? For the words: the spoken script, the body copy, the headline, the hook, or all of them.
-> 3. **Who is it for?** One of your saved personas, or I can suggest one.
-> 4. **Which mechanism?** One of your saved ones, or type a new one.
-> 5. **Anything else?** No discount talk, keep the country feel, open on the wife, how aware the buyer already is, a look for the picture ("warmer light"), that kind of thing.
->
-> **My recommendation:** <one line, e.g. "L1 and one L2, Night-Shift Nina, the Slow-Release Coating, because the source already speaks from the tired worker and your biggest segment is the one who can't sleep after a late shift."> I'll wait for you.
+```text
+Q (header "Closeness", multiSelect) | How close to their ad? Pick one or more levels: one swipe each. Type a mix like "L1=1, L3=2" as your own answer.
+- L1 near-clone (Recommended) | Their words, beats and scene, with your brand and product swapped in.
+- L2 close | A new hook, then the same beats.
+- L3 reinterpreted | Same skeleton and conceit, new drama.
+- Looser (L4 / L5) | L4 loose: same skeleton only. L5 inspired: only the idea.
+Q (header "Piece") | What do we swipe?
+- The words (Recommended) | The piece the dashboard opens on. Type "script", "body", "headline", "hook" or "all" as your own answer for another.
+- The picture | Their picture, remade for your brand.
+- Both, one whole ad | The words and the picture together.
+Q (header "Audience") | Who is it for? Pick one or type your own.
+- <best-fit saved persona> (Recommended) | <one line on why it fits this ad>
+- <saved persona 2> | ...
+- Build it with me | A longer side trip: I make a persona from your brand info with you and save it in Exodus, then we come back to this swipe.
+Q (header "Mechanism") | Which mechanism? Pick one or type your own.
+- <best-fit saved mechanism> (Recommended) | From your brand info.
+- Build it with me | A longer side trip: I find one with you, with your Genesis mechanism bots if you want; any bot run shows its price first.
+```
+
+**The extra wish.** An "Other" answer replaces the pick of its question, so the wish gets its own question. When 3 or fewer of the questions above are open, add it to the same call as a 4th question:
+
+```text
+Q (header "Extra") | Anything to add? Type it as your own answer (for example: no discount talk, keep the country feel, how aware the buyer already is, a look for the picture).
+- Nothing to add (Recommended) | Swipe it as picked.
+- Only swap the name | Leave your brand info out and swap in only your brand's name.
+```
+
+When all 4 questions are open, ask the wish after their answers, as one short question tool call with the same question.
+
+- Put your recommendation on the options, as `(Recommended)` on the first option of each question, never as a "my recommendation" line in chat. Order the personas and mechanisms best fit first.
+- One per level is the default, up to 10 a level and 20 in all: a member who wants more types it as their own answer.
+- Audience and Mechanism always end with `Build it with me`, so each shows at most 3 saved options and at most 4 options in all: with more than 3 saved, show the 2 best fits, then `Show more personas` (or `Show more mechanisms`), then `Build it with me`. Never invent or pad options. 0 saved: `Build it with me (Recommended)`, then `I type it` (the member types it as their own answer). 1 saved: that option `(Recommended)`, then `Build it with me`, then `I type it`. 2 or 3 saved: the best fit `(Recommended)` first, `Build it with me` last. `Build it with me` loads `odf` (its PERSONAS step, saved with `npx @aicopycoders/exodus segment`) for the audience and `mechanism` for the mechanism (it says the price of any bot run and waits for a yes before it runs one). When it is done, come back here and ask only what is still open.
+- If the member picks `Looser (L4 / L5)`, ask one more question with the tool: `L4 loose`, `L5 inspired`, or `Both`.
+- Only when your tool list has no question tool: ask in chat one short question at a time, recommended option first, and wait for each answer. Never a numbered list of questions.
 
 Where the lists come from (read, don't invent): personas from `npx @aicopycoders/exodus segment personas`, only the ones without "[archived]" (the swipe takes a saved persona by its name, and an archived one is refused); mechanisms from the brand primer (`npx @aicopycoders/exodus primer show`, the MECHANISM section) and from the brand folder. The swipe writes from the brand primer on the server; if the brand has no primer, say so once: the swipe either waits for one or runs with brand info off, which only swaps in the brand's name.
 
-If they say "just do it", do **not** run without confirmation: propose the default spec (L1, 1 copy, the words, the piece the dashboard opens on, primer defaults) along with the cost ceiling (section 4) and wait for an explicit **yes** before running.
+If they say "just do it", do **not** run without confirmation: put the default spec (L1, 1 copy, the words, the piece the dashboard opens on, primer defaults) and the cost ceiling inside the price question of section 4, and wait for an explicit **yes** before running.
 
 ## 3. What the swipe is given
 
 Nothing to build by hand: the server reads the brand primer, the same as the dashboard. The member's answers become flags:
 
-- Question 1 and 2: `--levels "L1=1,L3=2"`; for the words, `--piece transcript|body|headline|hook|all` (or two of them, `--piece body,hook`). Leave `--piece` out for the piece the dashboard opens on.
-- Question 3: `--persona "<saved persona's name>"`.
-- Question 4: `--mechanism "<the mechanism>"` (or `@file`).
-- Question 5: `--direction "<their words, verbatim>"` steers the words; on a whole ad, `--image-direction "<…>"` steers the picture (on `swipe image` alone, `--direction` steers the picture). How aware the buyer is: `--awareness unaware|problem-aware|solution-aware|product-aware|most-aware` (left out: the same as their ad). "Don't use my brand info, just swap the name": `--no-brand-info`. The picture's shape: `--aspect 1:1|9:16`.
+- Closeness and piece: `--levels "L1=1,L3=2"`; for the words, `--piece transcript|body|headline|hook|all` (or two of them, `--piece body,hook`). Leave `--piece` out for the piece the dashboard opens on.
+- Audience: `--persona "<saved persona's name>"`.
+- Mechanism: `--mechanism "<the mechanism>"` (or `@file`).
+- An extra wish: `--direction "<their words, verbatim>"` steers the words; on a whole ad, `--image-direction "<…>"` steers the picture (on `swipe image` alone, `--direction` steers the picture). How aware the buyer is: `--awareness unaware|problem-aware|solution-aware|product-aware|most-aware` (left out: the same as their ad). "Don't use my brand info, just swap the name": `--no-brand-info`. The picture's shape: `--aspect 1:1|9:16`.
 
 ## 4. Confirm cost, then run the swipe
 
-**Always show the price ceiling and wait for an explicit yes before running** `swipe text`, `swipe image`, or `swipe whole` (`swipe add` and `swipe result` are free). Tell the member:
+**Always show the price ceiling and wait for an explicit yes before running** `swipe text`, `swipe image`, or `swipe whole` (`swipe add` and `swipe result` are free). Ask it with the question tool, alone in its own call, and never mark the yes as `(Recommended)`. Put all of this inside the question text:
 
-1. Exact scope: `text`, `image`, or `whole`, levels and copy/image count, persona/mechanism/direction.
-2. Which keys it bills: OpenRouter and Genesis keys for `text`; Kie.ai and OpenRouter keys for `image`; all three for `whole`.
-3. Cost ceiling: `at most ~$0.25` per text swipe, `at most ~$0.15` per rendered image plus `~$0.15` vision description (note that the CLI does not return a live server quote for swipes, so provider rates apply).
+- Exact scope: `text`, `image`, or `whole`, levels and copy/image count, persona/mechanism/direction.
+- Which keys it bills: OpenRouter and Genesis keys for `text`; Kie.ai and OpenRouter keys for `image`; all three for `whole`.
+- Cost ceiling: `at most ~$0.25` per text swipe, `at most ~$0.15` per rendered image plus `~$0.15` vision description (note that the CLI does not return a live server quote for swipes, so provider rates apply).
+
+Options: `Yes, run it (at most ~$<total>)` and `No, stop`.
 
 Wait for an explicit **yes**. Only after yes, run one command on the ad from section 1 (`<id>`, `--top-ad`, or the paste/picture flags):
 
@@ -94,12 +123,12 @@ If it refuses (a missing key, no primer, an ad with no words for the piece asked
 ## 5. Read what came back
 
 - Show each swipe in full, under its level. Identical lines at a headline or hook level are normal: a short piece often has one natural swap for a brand.
-- A swipe that came back marked as partly failed says how many didn't come out; offer to run just those again, confirming the re-run cost ceiling (no live quote; provider rates apply) and waiting for **yes** first.
+- A swipe that came back marked as partly failed says how many didn't come out; offer to run just those again with the question tool, alone, with the re-run cost ceiling in the question text (no live quote; provider rates apply), and wait for **yes** first.
 - The picture comes back as links on the run's dashboard page; give the member the run's page, not the file links.
 
 ## 6. Output
 
-`swipes/<slug>/<case>/swipe.md` per swipe, where case is like `L1`, `L2-nina`, `L1-coating` (use `--json` to save them exactly). Show each one in full. Then offer, in one line: another at this level, one level looser or tighter, a different persona or mechanism, the picture or the words too, a new ad, or make this a video. Each is a fresh run.
+`swipes/<slug>/<case>/swipe.md` per swipe, where case is like `L1`, `L2-nina`, `L1-coating` (use `--json` to save them exactly). Show each one in full. Then ask what is next with the question tool (up to 4 options, for example: another at this level, one level looser or tighter, the picture or the words too, make this a video; a different persona or mechanism, or a new ad, is typed as the member's own answer). Each is a fresh run with its own price question.
 
 ## 7. Make it a video
 

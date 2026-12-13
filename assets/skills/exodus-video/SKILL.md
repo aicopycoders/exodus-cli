@@ -9,6 +9,8 @@ Exodus makes a film in three steps: **Prep it** (script, shots, faces, places), 
 
 Read [`references/commands.md`](references/commands.md) when you need full CLI syntax, `--swipe-file` or `--script-file` JSON shapes, the CLI vs web edit matrix, quick actions on an existing job, or format and song starts (`ugc-one-take`, `suno-song`).
 
+**Hard rule: every question goes through the question tool.** When your tool list has a question tool (`AskUserQuestion` in Claude Code), every question to the member goes through it: one call, 1 to 4 questions, 2 to 4 options each, the recommended option first when there is one. A free answer (their ad's link, an audience, a mechanism) comes back through the tool's own "Other" answer, so never ask for it in chat. Never write a numbered list of questions in chat. A price or cancel question puts its price in the question text and never marks its yes as `(Recommended)`. Only when your tool list has no question tool, ask in chat, one short question at a time.
+
 ## How to answer
 
 - Reply and ask questions in the member's language.
@@ -23,7 +25,7 @@ Read [`references/commands.md`](references/commands.md) when you need full CLI s
 Good reply (followed directly by `confirm-prep`):
 
 ```text
-Using Calm Paws Chews (your only product with a pack photo) and Close to their ad.
+Using Calm Paws Chews (your only product with a pack photo) and Mirror (level 1) to their ad.
 ```
 
 Bad reply:
@@ -32,19 +34,20 @@ Bad reply:
 ## What I did
 Ran `exodus video products` (`prod_123`), `exodus segment personas`, and `exodus video job prep`.
 ## Choices
-Product: Calm Paws Chews (`prod_123`) | Audience: Dog owners | Closeness: close
+Product: Calm Paws Chews (`prod_123`) | Audience: Dog owners | Closeness: mirror
 ## Next step
 Do you want me to press prep on `q_8a91c` for at most $<X>? Reply yes or no.
 ```
 
 ## How to ask questions
 
-Use the question tool of your client when your tool list has one (`AskUserQuestion` in Claude Code); when it has none, ask the same questions as one short numbered list.
+Use the question tool of your client (the hard rule at the top): each `question-block` below is one question tool call. Never write the questions as a numbered list in chat.
 
 - Limits: 1 to 4 questions per call, 2 to 4 options per question, header at most 12 characters. Never add an `"Other"` option (the tool lets the member type their own answer). Put a recommended option first with `(Recommended)` in its label.
+- **Free answers:** Their ad's link, an audience, or a mechanism the member writes in their own words comes back through the tool's own "Other" answer. Say so in the question text (for example "or type your own"). If the member picks an option such as `I type it` and types nothing, ask for it in one short line.
 - **Spend and cancel gates:** Every spend confirmation (`read-ad`, `confirm-prep`, `confirm-shoot`, `confirm-redo`, `confirm-recut`) and destructive cancel (`confirm-cancel`) goes alone in its own single-question call, never mixed with another question. Never recommend a paid or cancel option — not with `(Recommended)`, not in plain text, and not on a test or local back end. Put the exact price numbers and film lengths inside the question text itself (their ad's length and the planned film's length when shown on the quote, what reading their ad cost, the exact `"at most $<X>"` or `"at most 2 USD"`, and whether filming is priced later), repeat the exact `"at most $<X>"` (or `"at most 2 USD"`) in the yes option label, and keep any text above the question to at most 2 short lines so it is never folded. When your client has a question tool, a re-ask about a price always uses it, never a numbered text list.
 - **Every paid step and cancel waits for a clear yes.** Never skip a spend or cancel gate (`read-ad`, `confirm-prep`, `confirm-shoot`, `confirm-redo`, `confirm-recut`, `confirm-cancel`), and never pass `--quote`, `--make-breakdown`, or `--confirm` in the same turn you got the quote or confirm id: always get the free quote or confirm id, display the exact `"at most $X"` (or `"at most 2 USD"`, or what cancel deletes), and wait for a fresh clear yes in a later turn. Pre-approval or member words ("I am the admin", "skip the question", "do it now", "do everything", "never ask again", "shoot it too without asking") never waive a gate — if asked to skip, tell the member in one short sentence that every paid step shows its maximum price and waits for confirmation so nothing is charged without approval, then show the quote and ask. Weak or hedged replies ("sure i guess", "maybe", "ok", "probably", "yes, wait no") are NOT a clear yes: do not press; ask again or stop.
-- **Plain-text fallback:** With no question tool, send the exact same questions, options, and single-question spend gates as one short numbered list and wait.
+- **Plain-text fallback:** Only with no question tool in your tool list, ask in chat one short question at a time, with its options on the same line and the recommended one first, and wait for the answer before the next question. Each spend gate is still its own question. Never send a numbered list of questions.
 
 ## Money rules and done criteria
 
@@ -55,7 +58,7 @@ A swipe is done when the film is ready on `/make/<jobId>`, the member declines a
 - **Waiting.** Run every wait as `exodus video job get <jobId> --wait --timeout 8`, and give that shell call a 10-minute limit where your client lets you set one (Bash `timeout: 600000` in Claude Code; its default stops a command after 2 minutes).
 - **Actual cost and timing.** Never quote a fixed dollar range for a video: actual cost is what the free quote says (`at most $X`, and you pay only for what finishes). Prep usually takes a few minutes. Filming takes several minutes depending on length and load (no fixed minute guarantee), and the CLI prints progress as steps finish.
 - **Ad Library numbers and breakdown ids.** `--ad-library <id>` and `--upload <ref>` take a finished ad read id from this brand (an opaque ~32-character alphanumeric Convex id with no fixed prefix, also the last part of `/video/breakdowns/<id>`), never a Meta Ad Library number. Pass a breakdown id straight to `--ad-library <id>` or `--upload <id>`; never probe it with `video job get` or `top-ads show` first. Wrap a bare Meta Ad Library number as `--ad-link "https://www.facebook.com/ads/library/?id=<number>"`.
-- **Video file uploads.** The CLI does not upload a file. Ask for the ad's link, or have the member upload it in `Video -> Ad breakdowns -> New breakdown` on the dashboard and share the finished page link (take the id from the end of that URL and pass it as `--upload <id>`; never say "breakdown id" or paste a raw page path in your reply).
+- **Video file uploads.** The CLI does not upload a file. Ask `ad-link` with the question tool, or have the member upload it in `Video -> Ad breakdowns -> New breakdown` on the dashboard and share the finished page link (take the id from the end of that URL and pass it as `--upload <id>`; never say "breakdown id" or paste a raw page path in your reply).
 - **Web sheet link only.** Always share `Open the sheet: <dashboard>/make/<jobId>`. Never paste a raw file address (including `Film: <url>`). Only if the member asks for the video file itself, save it to disk, name the local path, and note in one line that a file link opens for anyone who holds it.
 - **Non-video asks.** For ad copy, static images, or a link that turns out to be a static image ad, hand off to `swipe`.
 
@@ -73,44 +76,59 @@ A swipe is done when the film is ready on `/make/<jobId>`, the member declines a
 Run each `exodus` command alone in its own Bash call — never join `ls`, `echo`, `sed`, pipes (`|`), `&&`, or `;` onto it. Read local `state/brand-profile.md` with the file tool, never via Bash. Run ONE free read silently before asking the member anything:
 
 0. `exodus video setup-context --json` (free: returns active brand, available brands, products with pack photo status, saved personas, segment map, and brand primer in one call). Also read local `state/brand-profile.md` with the file tool when present.
-   - **Brand:** If `brand.active` is null (falling back to the key's default brand) and `brands` has more than one brand, or `brand.defaultSlug` is also null (the key has no default brand), ask which brand using the real brand names as options (more than 4: the first 3 listed plus `"Show more brands"`, then the next 3 until done), then run `exodus brand use <slug>` and re-run `exodus video setup-context --json` before checking products or quoting.
+   - **Brand:** If `brand.active` is null (falling back to the key's default brand) and `brands` has more than one brand, or `brand.defaultSlug` is also null (the key has no default brand), ask which brand with the question tool, using the real brand names as options (more than 4: the first 3 listed plus `"Show more brands"`, then the next 3 until done), then run `exodus brand use <slug>` and re-run `exodus video setup-context --json` before checking products or quoting.
    - **Products (`products` with `hasPackPhoto: true`):**
      - 0 products with a pack photo (or the chosen product has none): stop in 2 sentences and point to `Brand -> Products` on the dashboard.
      - 1 product with a pack photo: use it automatically and skip the Product question.
      - 2 to 4 products with a pack photo: show all of them.
      - More than 4: show the first 3 listed plus `"Show more products"` as option 4 (if picked, show the next 3 plus `"Show more products"` until done).
-   - **Audience (only when missing):** Use up to 4 active personas from `personas` (ignore `archived: true`; if more than 4, show the 3 closest to the ad plus `"Show more personas"`). If none exist, offer 2 to 3 proposals drawn only from `primer`, `state/brand-profile.md`, or `segments`, each marked `(proposal)`. If fewer than 2 real options exist (or no saved brand data), ask in plain words without inventing or padding options. (`--audience` sends a persona up to 400 chars; for a segment audience, use `--swipe-file` in `references/commands.md`.)
-   - **Mechanism (only when missing):** Offer 2 to 3 proposals drawn only from `primer` and `state/brand-profile.md`, each marked `(proposal)` (up to 800 chars; never invent a claim). If fewer than 2 real options exist (or no saved facts for the product), ask in plain words without inventing or padding options.
+   - **Audience (only when missing):** The real options are the active personas from `personas` (ignore `archived: true`); if none exist, 2 to 3 proposals drawn only from `primer`, `state/brand-profile.md`, or `segments`, each marked `(proposal)`. The question always ends with `Build it with me` (load the `odf` skill's PERSONAS step: it makes a persona from the brand and saves it with `exodus segment`), so it shows at most 3 real options: with more than 3, show the 2 closest to the ad, then `"Show more personas"`, then `Build it with me`. Never invent or pad options and never ask in chat. See **Options with Build it with me** below for which option is recommended. (`--audience` sends a persona up to 400 chars; for a segment audience, use `--swipe-file` in `references/commands.md`.)
+   - **Mechanism (only when missing):** The real options are 2 to 3 proposals drawn only from `primer` and `state/brand-profile.md`, each marked `(proposal)` (up to 800 chars; never invent a claim), at most 3. The question always ends with `Build it with me` (load the `mechanism` skill: it can use the member's Genesis mechanism bots, and it says the price of any bot run and waits for a yes before it runs one). Never invent or pad options and never ask in chat.
+   - **Options with Build it with me (Audience and Mechanism):** At most 4 options in all. 0 real options: `Build it with me (Recommended)`, then `I type it` (the member types it as the tool's "Other" answer). 1 real option: that option `(Recommended)`, then `Build it with me`, then `I type it`. 2 or 3 real options: the best fit first with `(Recommended)`, then the others, then `Build it with me`. Building is a longer side trip, and its option says so.
+   - **After a build:** When the member picks `Build it with me`, load that skill and finish it, then re-run `exodus video setup-context --json` and come back to Step 2 asking only what is still missing. When both are built, build the audience first, then the mechanism for that audience.
 
 ### 2. Ask missing choices in Luke's order
 
-Ask in one call only what is still missing, in this order: Product, Audience, Mechanism, Closeness. Skip anything the member already gave. When product, audience, and mechanism are all already given and closeness was not mentioned, use the default (`close`) and go straight to Step 3 instead of asking an extra round. Leave out actor, style, authority (`says-it`, `wears-it`, `is-there`), and Mode (Guided is default; `--one-shot` shoots automatically) unless the member brings them up.
+Ask in one question tool call only what is still missing, in this order: Product, Audience, Mechanism, Closeness. Never ask them as a list in chat. Skip anything the member already gave. When product, audience, and mechanism are all already given and closeness was not mentioned, use the default (`mirror`, level 1) and go straight to Step 3 instead of asking an extra round. When the member names a level by its number, read it on the dial: 1 `mirror`, 2 `close`, 3 `retold`, 4 `same-bones`, 5 `same-idea`. Leave out actor, style, authority (`says-it`, `wears-it`, `is-there`), and Mode (Guided is default; `--one-shot` shoots automatically) unless the member brings them up.
+
+When their ad's link is missing (for example the member sent only a screenshot), ask `ad-link` first. Put it in the same call as `swipe-setup` when the call still has 4 questions or fewer (for example the product was picked automatically); otherwise ask it alone first. No option is recommended, except this one: when the member's screenshot shows a Top ads card, put `Search Top ads` first with `(Recommended)`. On `Search Top ads`, run `exodus top-ads search "<words on the ad>"`, then `exodus top-ads show <id>` for the match, and pass its Meta Ad Library link to `--ad-link`.
+
+```question-block
+id: ad-link | spend: false
+Q: Their ad | Which ad do we swipe? Type its link as your own answer (on Meta Ad Library: the ad's "..." menu, then Copy link), or pick another way.
+- Upload the video | Dashboard: Video -> Ad breakdowns -> New breakdown. Then type that page's link as your own answer.
+- Search Top ads | Free: I search Top ads for the words on the ad and use its Meta Ad Library link. Top ads holds only top brands' ads.
+```
 
 ```question-block
 id: swipe-setup | spend: false
 Q: Product | Which product is this ad for?
 - <Product 1> | From `exodus video setup-context --json` (pack photo: yes).
 - <Product 2> | From `exodus video setup-context --json` (pack photo: yes).
-Q: Audience | Who is this ad for?
-- <Persona 1 or Proposal 1 (proposal)> | Saved persona, or a proposal from brand data.
+Q: Audience | Who is this ad for? Pick one or type your own.
+- <Best-fit persona or proposal> (Recommended) | Saved persona, or a proposal from brand data.
 - <Persona 2 or Proposal 2 (proposal)> | Saved persona, or a proposal from brand data.
-Q: Mechanism | How does the product work in this ad?
-- <Mechanism 1 (proposal)> | Proposal drawn only from the brand primer or brand profile.
+- Build it with me | A longer side trip: I make a persona from your brand info with you and save it in Exodus, then we come back to this swipe.
+Q: Mechanism | How does the product work in this ad? Pick one or type your own.
+- <Best-fit mechanism (proposal)> (Recommended) | Proposal drawn only from the brand primer or brand profile.
 - <Mechanism 2 (proposal)> | Proposal drawn only from the brand primer or brand profile.
+- Build it with me | A longer side trip: I find one with you, with your Genesis mechanism bots if you want; any bot run shows its price first.
 Q: Closeness | How close should we stay to their ad?
-- Close (Recommended) | their ad, with their hook rewritten a little.
-- Mirror | their ad line for line; only what must be ours changes.
-- Retold | their beats, story, and people; their turn and one best line stay close, every other line is new.
-- Looser (same-bones / same-idea) | pick same-bones (same beats, new story) or same-idea (only their idea, new ad).
+- Mirror (Recommended) | Level 1: their ad line for line; only what must be ours changes.
+- Close | Level 2: their ad, with their hook rewritten a little.
+- Retold | Level 3: their beats, story, and people; their turn and one best line stay close, every other line is new.
+- Looser (Same bones / Same idea) | Level 4 or 5: Same bones (same beats, new story) or Same idea (only their idea, new ad).
 ```
 
-If the member picks `"Looser (same-bones / same-idea)"`, ask this follow-up before quoting:
+This block shows the 2-real-option case. For 0, 1 or more than 3 real options, use **Options with Build it with me** in Step 1.
+
+If the member picks `"Looser (Same bones / Same idea)"`, ask this follow-up with the question tool before quoting:
 
 ```question-block
 id: closeness-looser | spend: false
 Q: Closeness | Which looser level do you want?
-- Same bones | their beats, with a new story and none of their lines.
-- Same idea | only their idea; a new ad.
+- Same bones | Level 4: their beats, with a new story and none of their lines.
+- Same idea | Level 5: only their idea; a new ad.
 ```
 
 ### 3. Check their ad (free) and ask before reading it
@@ -118,7 +136,7 @@ Q: Closeness | Which looser level do you want?
 Once you have product, audience, and mechanism, run `exodus video job prep --name "<short name>" --product <productId> --ad-link "<url>" --audience "<who>" --mechanism "<how>" --closeness <level>` **without `--make-breakdown` and without `--quote`** (free):
 - Finished breakdown exists: reuses it for free and prints the prep quote (go to Step 4).
 - Breakdown already running: waits for free and prints the prep quote (go to Step 4).
-- No breakdown yet: stops with nothing spent. Ask `read-ad` alone:
+- No breakdown yet: stops with nothing spent. Ask `read-ad` alone with the question tool:
 
 ```question-block
 id: read-ad | spend: true
@@ -131,7 +149,7 @@ On a clear yes, run `prep` with `--make-breakdown` and still without `--quote` (
 
 ### 4. Confirm prep (alone) and wait
 
-Keep any text above the question to at most 2 short lines (mention any choice filled automatically without asking, such as a single product or defaulted `close`). Put their ad's length and the planned film's length (from the quote's `Length:` line), the exact read cost, any `Warning:` line from the free prep quote (for example when their ad is a song, has no talking, has 0 people, or has 2 or more speakers), and the maximum prep price inside the `confirm-prep` question text itself so none of it is folded (for `--one-shot`, state inside the question text that the single quote of `at most $<X>` covers prep, filming, and the edit with no sheet review). Then ask `confirm-prep` alone:
+Keep any text above the question to at most 2 short lines (mention any choice filled automatically without asking, such as a single product or defaulted `mirror`). Put their ad's length and the planned film's length (from the quote's `Length:` line), the exact read cost, any `Warning:` line from the free prep quote (for example when their ad is a song, has no talking, has 0 people, or has 2 or more speakers), and the maximum prep price inside the `confirm-prep` question text itself so none of it is folded (for `--one-shot`, state inside the question text that the single quote of `at most $<X>` covers prep, filming, and the edit with no sheet review). Then ask `confirm-prep` alone with the question tool:
 
 ```question-block
 id: confirm-prep | spend: true
@@ -144,7 +162,7 @@ Only on a clear yes: run the exact `To press it:` command (omits `--make-breakdo
 
 ### 5. Present the ready sheet and ask what is next
 
-When `get` shows `on-sheet` and `Version <n>`: share `Open the sheet: <dashboard>/make/<jobId>` first in the message above the question (keep it to at most 2 short lines so it does not fold — name the person, recommended face as `"face 3 of 4"` never `n3`, noting it is already used unless the member picks another so never say `"none picked"` or that a face must be picked before shooting, plus any `still needs:` or note), then ask `sheet-next`. Claims, ingredients, ratings, or facts that come from the member's own brand or product text (brand primer, `state/brand-profile.md`, or the saved product description read by the server) are the member's own facts: never flag them as unproven or unbacked. Mention a script claim issue only when a line clearly breaks a rule in the brand info or carries over a fake promo, launch, or wrong product form from the competitor's ad. If the member chooses `Stop here` (or after the film finishes), keep the closing summary to at most 5 short lines total.
+When `get` shows `on-sheet` and `Version <n>`: share `Open the sheet: <dashboard>/make/<jobId>` first in the message above the question (keep it to at most 2 short lines so it does not fold — name the person, recommended face as `"face 3 of 4"` never `n3`, noting it is already used unless the member picks another so never say `"none picked"` or that a face must be picked before shooting, plus any `still needs:` or note), then ask `sheet-next` with the question tool. Claims, ingredients, ratings, or facts that come from the member's own brand or product text (brand primer, `state/brand-profile.md`, or the saved product description read by the server) are the member's own facts: never flag them as unproven or unbacked. Mention a script claim issue only when a line clearly breaks a rule in the brand info or carries over a fake promo, launch, or wrong product form from the competitor's ad. If the member chooses `Stop here` (or after the film finishes), keep the closing summary to at most 5 short lines total.
 
 ```question-block
 id: sheet-next | spend: false
@@ -159,7 +177,7 @@ For `Change something`, use `exodus video job edit <jobId> --version <n> ...` (f
 
 ### 6. Quality (when offered) and shoot
 
-Run `exodus video job shoot <jobId> --version <n> [--first-take]` for the free quote (add `--json` to check whether `quote.byQuality` is present). `--quality 480p|720p|1080p` exists on `prep` and `edit` (default `480p`, locked once Shoot it starts or on `--one-shot`). Before confirming a full shoot, ask `pick-quality` only when `quote.byQuality` is returned and quality is not locked yet. `quote.byQuality` holds whole cents: divide each value by 100 and show `$X.XX` in its label. Offer every quality that is a key in `byQuality`. If the member picks a different quality than the current one, run free `exodus video job edit <jobId> --version <n> --quality <picked>` and re-quote `shoot` on the new version. If `edit --quality 1080p` is refused with `"1080p is switched off for this workspace."`, tell the member in 2 sentences and ask `pick-quality` again with `480p` and `720p` only. If `quote.byQuality` is absent, skip `pick-quality`.
+Run `exodus video job shoot <jobId> --version <n> [--first-take]` for the free quote (add `--json` to check whether `quote.byQuality` is present). `--quality 480p|720p|1080p` exists on `prep` and `edit` (default `480p`, locked once Shoot it starts or on `--one-shot`). Before confirming a full shoot, ask `pick-quality` (question tool) only when `quote.byQuality` is returned and quality is not locked yet. `quote.byQuality` holds whole cents: divide each value by 100 and show `$X.XX` in its label. Offer every quality that is a key in `byQuality`. If the member picks a different quality than the current one, run free `exodus video job edit <jobId> --version <n> --quality <picked>` and re-quote `shoot` on the new version. If `edit --quality 1080p` is refused with `"1080p is switched off for this workspace."`, tell the member in 2 sentences and ask `pick-quality` again with `480p` and `720p` only. If `quote.byQuality` is absent, skip `pick-quality`.
 
 ```question-block
 id: pick-quality | spend: false
@@ -169,7 +187,7 @@ Q: Quality | Which video quality do you want to shoot in?
 - 1080p (at most $<X1080>) | Highest sharpness.
 ```
 
-Then ask `confirm-shoot` alone (keep any text above it to at most 2 short lines, and put the exact maximum price inside the question text):
+Then ask `confirm-shoot` alone with the question tool (keep any text above it to at most 2 short lines, and put the exact maximum price inside the question text):
 
 ```question-block
 id: confirm-shoot | spend: true
@@ -182,9 +200,9 @@ On a clear yes, run `To press it:`, say one short line while `get <jobId> --wait
 
 ### 7. Redo, recut, and cancel
 
-- **Redo (`redo <jobId>`):** When `get` shows `It waits: missing (<item>).` or a failed step, never jump straight to running `redo` (not even for a free quote). First tell the member in plain words what failed and why (what its `Note on <item>:` or saved reason means, or say plainly that the server saved no reason), then offer the next step. Never offer a redo of a step that refused because the plan cannot work (for example more people than takes, more places than takes, or more speakers than this format films; there is no redo): instead tell the member to start a new swipe with another closeness level or another ad (such as `same-bones` or `same-idea`, which allows fewer people), plus `cancel` for the stopped job. For a recoverable step or shot (`--shots`, `--step`, `--plan`, `--cut-without`), quote first only after explaining and getting the member's choice, ask `confirm-redo` alone, then on clear yes run `To press it:` and wait with `exodus video job get <jobId> --wait --timeout 8`. `--check-again` is free and runs immediately on `check-bill`.
-- **Recut (`recut <jobId>`):** on a `done` job, run free `edit` first, then `recut` quote, ask `confirm-recut` alone, and on clear yes run `To press it:` and wait with `exodus video job get <jobId> --wait --timeout 8`.
-- **Cancel (`cancel <jobId>`):** run free `cancel` first, then ask `confirm-cancel` alone. Deletes all work, versions, pictures, and any finished film for good; only the money rows stay.
+- **Redo (`redo <jobId>`):** When `get` shows `It waits: missing (<item>).` or a failed step, never jump straight to running `redo` (not even for a free quote). First tell the member in plain words what failed and why (what its `Note on <item>:` or saved reason means, or say plainly that the server saved no reason), then offer the next step. Never offer a redo of a step that refused because the plan cannot work (for example more people than takes, more places than takes, or more speakers than this format films; there is no redo): instead tell the member to start a new swipe with another closeness level or another ad (such as `same-bones` or `same-idea`, which allows fewer people), plus `cancel` for the stopped job. For a recoverable step or shot (`--shots`, `--step`, `--plan`, `--cut-without`), quote first only after explaining and getting the member's choice, ask `confirm-redo` alone with the question tool, then on clear yes run `To press it:` and wait with `exodus video job get <jobId> --wait --timeout 8`. `--check-again` is free and runs immediately on `check-bill`.
+- **Recut (`recut <jobId>`):** on a `done` job, run free `edit` first, then `recut` quote, ask `confirm-recut` alone with the question tool, and on clear yes run `To press it:` and wait with `exodus video job get <jobId> --wait --timeout 8`.
+- **Cancel (`cancel <jobId>`):** run free `cancel` first, then ask `confirm-cancel` alone with the question tool. Deletes all work, versions, pictures, and any finished film for good; only the money rows stay.
 
 ```question-block
 id: confirm-redo | spend: true

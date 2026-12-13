@@ -37,14 +37,19 @@ Three doors, all driven by `python3 -I .claude/skills/ugc-ads/scripts/run.py`:
 2. **Template** (`template`): pick from 19 proven UGC script types (`references/types.md`) and a hook.
 3. **Write** (`write`): build a brief from brand files, pull 8 angles, and write scripts for the picks.
 
-If the member's request already names the door (they pasted a transcript -> Swipe; named a script type -> Template; asked for fresh UGC angles -> Write), jump straight to that door. Otherwise ask in one short message with a recommendation:
+If the member's request already names the door (they pasted a transcript -> Swipe; named a script type -> Template; asked for fresh UGC angles -> Write), jump straight to that door. Otherwise ask with the question tool (`AskUserQuestion` in Claude Code), one question, with your recommended door first and `(Recommended)` in its label, never as a list or a "my recommendation" line in chat (only with no question tool, ask the same one short question in chat):
 
-> Three ways to write UGC scripts for **<product>**:
-> 1. **Swipe** a UGC ad transcript that already ran (paste it or pull one from Top ads).
-> 2. **Template**: pick from 19 proven UGC script types and a hook.
-> 3. **Write** from scratch: fill the brief, pull 8 angles, write the ones you pick.
->
-> Which door do you want? My recommendation is <door> because <one clause>.
+```text
+Q (header "Door") | Which way do we write UGC scripts for <product>?
+- <recommended door> (Recommended) | <its line below>, plus one clause on why it fits.
+- <second door> | <its line below>
+- <third door> | <its line below>
+```
+
+The three doors, each listed once:
+- Swipe: rewrite a UGC ad transcript that already ran (paste it or pull one from Top ads).
+- Template: pick from 19 proven UGC script types and a hook.
+- Write: from scratch, fill the brief, pull 8 angles, write the ones you pick.
 
 ---
 

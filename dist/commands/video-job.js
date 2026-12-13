@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getChannel } from "../lib/channel.js";
 import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
-import { missingRouteLine } from "../lib/route-support.js";
+import { missingRouteLine, olderServerWords } from "../lib/route-support.js";
 import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault } from "../lib/video-job-flags.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord } from "./video-job-ad.js";
 import { editOf, one } from "./video-job-edit.js";
@@ -63,7 +63,7 @@ const usageResult = (line) => ({ code: 1, lines: [line], usage: true });
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
 export const BETA_ADMINS_ONLY_LINE = "Video is for admins for now.";
 export function jobApiError(res, command = "exodus video job", channel = getChannel()) {
-    const behind = missingRouteLine(res, command, channel);
+    const behind = missingRouteLine(res, command, channel) ?? olderServerWords(res);
     if (behind)
         return behind;
     const rawErr = res.data?.error;

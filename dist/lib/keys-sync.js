@@ -43,8 +43,9 @@ export function upsertEnvVars(filePath, vars) {
     try {
         content = fs.readFileSync(filePath, "utf8");
     }
-    catch {
-        content = "";
+    catch (e) {
+        if (e.code !== "ENOENT")
+            throw e;
     }
     const lines = content.length ? content.split(/\r?\n/) : [];
     const results = [];
@@ -104,3 +105,52 @@ function formatEnvValue(value) {
     }
     return value;
 }
+export const DEFAULT_GENESIS_BASE_URL = "https://gas.copycoders.ai/api/v1";
+export function readEnvValue(filePath, name) {
+    let content;
+    try {
+        content = fs.readFileSync(filePath, "utf8");
+    }
+    catch {
+        return undefined;
+    }
+    for (const line of content.split(/\r?\n/)) {
+        const t = line.trim();
+        if (!t || t.startsWith("#"))
+            continue;
+        const eq = t.indexOf("=");
+        if (eq <= 0 || t.slice(0, eq).trim() !== name)
+            continue;
+        let value = t.slice(eq + 1).trim();
+        if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+            value = value.slice(1, -1).replace(/\\"/g, '"');
+        }
+        return value;
+    }
+    return undefined;
+}
+export function genesisBaseUrlToAdd(filePath) {
+    return readEnvValue(filePath, "GENESIS_BASE_URL") ? {} : { GENESIS_BASE_URL: DEFAULT_GENESIS_BASE_URL };
+}
+export async function checkGenesisKey(baseUrl, key, fetchImpl = fetch) {
+    try {
+        const res = await fetchImpl(`${baseUrl.replace(/\/+$/, "")}/models`, {
+            headers: { Authorization: `Bearer ${key}` },
+            signal: AbortSignal.timeout(10_000),
+        });
+        if (res.ok)
+            return "accepted";
+        if (res.status !== 401 && res.status !== 403)
+            return "unchecked";
+        const body = (await res.json());
+        return body?.error?.type === "auth_error" ? "refused" : "unchecked";
+    }
+    catch {
+        return "unchecked";
+    }
+}
+export const GENESIS_KEY_REFUSED_LINES = [
+    "Genesis did not accept the Genesis key from your dashboard, so the Genesis bots will not run with it.",
+    "Get a new key: on the dashboard, open Settings → Claude Code and press Refresh (or Connect Genesis) next to Genesis.",
+    "Then run exodus keys pull again.",
+];

@@ -3,6 +3,7 @@ import path from "node:path";
 import { resolveActiveBrand } from "./layout.js";
 import { getCliTelemetryHeaders } from "./telemetry.js";
 import { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE, apiConfigError, dashboardConfigError, formatNetworkError, formatNonJsonError, } from "./client-errors.js";
+import { noteServer } from "./server-notice.js";
 export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
 let cachedConfig = null;
 function parseEnvFile(content) {
@@ -107,6 +108,7 @@ export async function apiGet(path, opts) {
     if (cfgErr) {
         return { ok: false, status: 0, data: { error: cfgErr } };
     }
+    noteServer(apiUrl);
     const url = `${apiUrl}${path}`;
     let res;
     try {
@@ -152,6 +154,7 @@ export async function apiGetText(path, opts) {
     if (cfgErr) {
         return { ok: false, status: 0, data: cfgErr };
     }
+    noteServer(apiUrl);
     const url = `${apiUrl}${path}`;
     let res;
     try {
@@ -172,6 +175,7 @@ export async function apiPost(path, body, opts) {
     if (cfgErr) {
         return { ok: false, status: 0, data: { error: cfgErr } };
     }
+    noteServer(apiUrl);
     const url = `${apiUrl}${path}`;
     let res;
     try {

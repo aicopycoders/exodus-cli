@@ -37,6 +37,8 @@ interface State {
   managedSkills?: string[];
   /** Per-workspace crash reporting switch toggled by `exodus telemetry on|off`. */
   crashReporting?: boolean;
+  /** N6: the server host of this folder's last call, so a changed EXODUS_API_URL is said (lib/server-notice.ts). */
+  lastServerHost?: string;
 }
 
 /**

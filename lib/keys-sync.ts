@@ -109,8 +109,9 @@ export function upsertEnvVars(
   let content = "";
   try {
     content = fs.readFileSync(filePath, "utf8");
-  } catch {
-    content = "";
+  } catch (e) {
+    // Only a missing file starts empty; an unreadable one must not be overwritten with just our lines.
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
   const lines = content.length ? content.split(/\r?\n/) : [];
   const results: UpsertResult[] = [];
@@ -179,3 +180,72 @@ function formatEnvValue(value: string): string {
   }
   return value;
 }
+
+/**
+ * N7 (Dani's member test, Dec 13): `keys pull` wrote GENESIS_API_KEY but not GENESIS_BASE_URL, so the genesis-bots
+ * helper stopped with "GENESIS_BASE_URL is not set". The dashboard's .env block writes this same address
+ * (src/lib/install-sentence.ts GENESIS_BASE_URL; keys-sync.test.ts checks they match). Genesis is one server for
+ * live and dev.
+ */
+export const DEFAULT_GENESIS_BASE_URL = "https://gas.copycoders.ai/api/v1";
+
+/** The value of one KEY in an .env file (quotes taken off), or undefined when the file or the line is missing. */
+export function readEnvValue(filePath: string, name: string): string | undefined {
+  let content: string;
+  try {
+    content = fs.readFileSync(filePath, "utf8");
+  } catch {
+    return undefined;
+  }
+  for (const line of content.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) continue;
+    const eq = t.indexOf("=");
+    if (eq <= 0 || t.slice(0, eq).trim() !== name) continue;
+    let value = t.slice(eq + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1).replace(/\\"/g, '"');
+    }
+    return value;
+  }
+  return undefined;
+}
+
+/** GENESIS_BASE_URL to add to the .env: none when the file already has one (a member's own value always stays). */
+export function genesisBaseUrlToAdd(filePath: string): Record<string, string> {
+  return readEnvValue(filePath, "GENESIS_BASE_URL") ? {} : { GENESIS_BASE_URL: DEFAULT_GENESIS_BASE_URL };
+}
+
+export type GenesisKeyAnswer = "accepted" | "refused" | "unchecked";
+
+/**
+ * Genesis's word on the pulled Genesis key. GET <base>/models checks the key and lists the bots without calling a
+ * model, so it costs nothing (the same check Settings runs when it saves a key: src/lib/genesis-key-check.ts).
+ * "refused" only for its 401/403 with `error.type: "auth_error"`, as Settings reads it; anything else (no answer, slow,
+ * 5xx, 429, a 401 from something in front of Genesis) is "unchecked" and says nothing.
+ */
+export async function checkGenesisKey(
+  baseUrl: string,
+  key: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GenesisKeyAnswer> {
+  try {
+    const res = await fetchImpl(`${baseUrl.replace(/\/+$/, "")}/models`, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) return "accepted";
+    if (res.status !== 401 && res.status !== 403) return "unchecked";
+    const body = (await res.json()) as { error?: { type?: unknown } } | null;
+    return body?.error?.type === "auth_error" ? "refused" : "unchecked";
+  } catch {
+    return "unchecked";
+  }
+}
+
+/** What the member reads when Genesis refuses the dashboard's Genesis key. No status number, no key. */
+export const GENESIS_KEY_REFUSED_LINES = [
+  "Genesis did not accept the Genesis key from your dashboard, so the Genesis bots will not run with it.",
+  "Get a new key: on the dashboard, open Settings → Claude Code and press Refresh (or Connect Genesis) next to Genesis.",
+  "Then run exodus keys pull again.",
+];

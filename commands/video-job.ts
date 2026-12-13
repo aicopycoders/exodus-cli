@@ -17,7 +17,7 @@ import { getChannel, type Channel } from "../lib/channel.js";
 import type { ApiResponse } from "../lib/client.js";
 import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
-import { missingRouteLine } from "../lib/route-support.js";
+import { missingRouteLine, olderServerWords } from "../lib/route-support.js";
 import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault } from "../lib/video-job-flags.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord, type AdLinkDeps } from "./video-job-ad.js";
 import { editOf, one, type Parsed } from "./video-job-edit.js";
@@ -94,7 +94,7 @@ export const BETA_ADMINS_ONLY_LINE = "Video is for admins for now.";
 
 /** The server's own sentence for a refused call, or an honest line for a missing route, ENGINE_OFF on beta, or a closed feature gate. */
 export function jobApiError(res: ApiResponse<unknown>, command = "exodus video job", channel: Channel = getChannel()): string {
-  const behind = missingRouteLine(res, command, channel);
+  const behind = missingRouteLine(res, command, channel) ?? olderServerWords(res);
   if (behind) return behind;
   const rawErr = (res.data as { error?: unknown } | null)?.error;
   if (typeof rawErr === "string") return rawErr;

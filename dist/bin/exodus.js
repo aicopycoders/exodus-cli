@@ -10,6 +10,7 @@ import { helpRows } from "../lib/help-summary.js";
 import { setActiveCliCommand } from "../lib/telemetry.js";
 import { CLI_CRASH_REPORTS_SWITCHED_ON, CLI_CRASH_SENT_NOTICE, reportCliCrash } from "../lib/crash-report.js";
 import { takeNoTelemetryFlag } from "../lib/telemetry-opt-out.js";
+import { enableServerNotice } from "../lib/server-notice.js";
 const OTHER_COMMANDS = new Set([
     "browse",
     "status",
@@ -138,6 +139,7 @@ async function main() {
         console.log(await buildHelp());
         return;
     }
+    enableServerNotice();
     let commandModule;
     try {
         commandModule = await import(`../commands/${command}.js`);

@@ -1,4 +1,4 @@
-import { PROVIDER_ENV_MAP, SERVER_RESOLVED_PROVIDERS, fetchRemoteKeys, mapKeysToEnvVars, resolveEnvFilePath, upsertEnvVars, } from "../lib/keys-sync.js";
+import { GENESIS_KEY_REFUSED_LINES, PROVIDER_ENV_MAP, SERVER_RESOLVED_PROVIDERS, checkGenesisKey, fetchRemoteKeys, genesisBaseUrlToAdd, mapKeysToEnvVars, readEnvValue, resolveEnvFilePath, upsertEnvVars, } from "../lib/keys-sync.js";
 export const helpText = `
 exodus keys — sync your provider API keys from the dashboard to local .env
 
@@ -17,6 +17,8 @@ Notes:
     if you're unsure which account you're on.
   • Values are never printed. Only key names and statuses are shown.
   • 'pull' preserves every other line in your .env and only upserts the keys.
+    It also adds GENESIS_BASE_URL (the Genesis server address) when your .env
+    has none, and asks Genesis (free) whether it takes your Genesis key.
 `.trim();
 const PROVIDER_LABEL = {
     genesis: "Genesis",
@@ -110,9 +112,19 @@ async function pull() {
     }
     const { vars, serverResolved, skipped } = mapKeysToEnvVars(remote.keys);
     const envPath = resolveEnvFilePath();
-    const results = upsertEnvVars(envPath, vars);
-    const added = results.filter((r) => r.action === "added").map((r) => r.name);
-    const updated = results.filter((r) => r.action === "updated").map((r) => r.name);
+    let written;
+    try {
+        written = upsertEnvVars(envPath, { ...vars, ...genesisBaseUrlToAdd(envPath) });
+    }
+    catch (e) {
+        const code = e.code ?? e.message;
+        console.error(`Could not update ${envPath} (${code}). Check that you can read and write it, then run this again.`);
+        process.exit(1);
+        return;
+    }
+    const results = written.filter((r) => r.name in vars);
+    const added = written.filter((r) => r.action === "added").map((r) => r.name);
+    const updated = written.filter((r) => r.action === "updated").map((r) => r.name);
     const unchanged = results.filter((r) => r.action === "unchanged").map((r) => r.name);
     console.log(`Synced ${results.length} key(s) → ${envPath}\n`);
     if (added.length)
@@ -129,6 +141,11 @@ async function pull() {
     }
     if (remote.failed.length) {
         console.log(`\n⚠ Could not decrypt: ${remote.failed.join(", ")} — re-save in the dashboard.`);
+    }
+    const genesisKey = vars["GENESIS_API_KEY"];
+    const genesisBase = readEnvValue(envPath, "GENESIS_BASE_URL");
+    if (genesisKey && genesisBase && (await checkGenesisKey(genesisBase, genesisKey)) === "refused") {
+        console.log(`\n⚠ ${GENESIS_KEY_REFUSED_LINES.join("\n  ")}`);
     }
 }
 export async function run(flags = {}) {

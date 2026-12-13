@@ -10,6 +10,7 @@ import {
   formatNetworkError,
   formatNonJsonError,
 } from "./client-errors.js";
+import { noteServer } from "./server-notice.js";
 
 export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
 
@@ -182,6 +183,7 @@ export async function apiGet<T>(
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
+  noteServer(apiUrl);
   const url = `${apiUrl}${path}`;
   let res: Response;
   try {
@@ -239,6 +241,7 @@ export async function apiGetText(
   if (cfgErr) {
     return { ok: false, status: 0, data: cfgErr };
   }
+  noteServer(apiUrl);
   const url = `${apiUrl}${path}`;
   let res: Response;
   try {
@@ -263,6 +266,7 @@ export async function apiPost<T>(
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
+  noteServer(apiUrl);
   const url = `${apiUrl}${path}`;
   let res: Response;
   try {

@@ -96,6 +96,7 @@ export interface StateFile {
   scaffoldVersion?: string;
   managedSkills?: string[];
   crashReporting?: boolean;
+  lastServerHost?: string;
 }
 
 const warnedCorruptStatePaths = new Set<string>();

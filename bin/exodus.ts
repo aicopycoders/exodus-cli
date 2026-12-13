@@ -17,6 +17,7 @@ import { helpRows } from "../lib/help-summary.js";
 import { setActiveCliCommand } from "../lib/telemetry.js";
 import { CLI_CRASH_REPORTS_SWITCHED_ON, CLI_CRASH_SENT_NOTICE, reportCliCrash } from "../lib/crash-report.js";
 import { takeNoTelemetryFlag } from "../lib/telemetry-opt-out.js";
+import { enableServerNotice } from "../lib/server-notice.js";
 
 // Commands that are utilities rather than generative pipelines. Everything else
 // present on disk is grouped under "Pipeline Commands".
@@ -191,6 +192,9 @@ async function main() {
     console.log(await buildHelp());
     return;
   }
+
+  // N6: a real run says which server it talks to when that is not the live one, or when it changed.
+  enableServerNotice();
 
   let commandModule: {
     run: (

@@ -1,8 +1,12 @@
 import {
+  GENESIS_KEY_REFUSED_LINES,
   PROVIDER_ENV_MAP,
   SERVER_RESOLVED_PROVIDERS,
+  checkGenesisKey,
   fetchRemoteKeys,
+  genesisBaseUrlToAdd,
   mapKeysToEnvVars,
+  readEnvValue,
   resolveEnvFilePath,
   upsertEnvVars,
 } from "../lib/keys-sync.js";
@@ -25,6 +29,8 @@ Notes:
     if you're unsure which account you're on.
   • Values are never printed. Only key names and statuses are shown.
   • 'pull' preserves every other line in your .env and only upserts the keys.
+    It also adds GENESIS_BASE_URL (the Genesis server address) when your .env
+    has none, and asks Genesis (free) whether it takes your Genesis key.
 `.trim();
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -131,10 +137,20 @@ async function pull(): Promise<void> {
 
   const { vars, serverResolved, skipped } = mapKeysToEnvVars(remote.keys);
   const envPath = resolveEnvFilePath();
-  const results = upsertEnvVars(envPath, vars);
+  // N7: the genesis-bots helper needs GENESIS_BASE_URL too; add the default when the .env has none.
+  let written;
+  try {
+    written = upsertEnvVars(envPath, { ...vars, ...genesisBaseUrlToAdd(envPath) });
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code ?? (e as Error).message;
+    console.error(`Could not update ${envPath} (${code}). Check that you can read and write it, then run this again.`);
+    process.exit(1);
+    return;
+  }
+  const results = written.filter((r) => r.name in vars);
 
-  const added = results.filter((r) => r.action === "added").map((r) => r.name);
-  const updated = results.filter((r) => r.action === "updated").map((r) => r.name);
+  const added = written.filter((r) => r.action === "added").map((r) => r.name);
+  const updated = written.filter((r) => r.action === "updated").map((r) => r.name);
   const unchanged = results.filter((r) => r.action === "unchanged").map((r) => r.name);
 
   console.log(`Synced ${results.length} key(s) → ${envPath}\n`);
@@ -153,6 +169,12 @@ async function pull(): Promise<void> {
     console.log(
       `\n⚠ Could not decrypt: ${remote.failed.join(", ")} — re-save in the dashboard.`,
     );
+  }
+  // N7: a Genesis key Genesis refuses fails later inside the bots helper as a bare status number. Say it here.
+  const genesisKey = vars["GENESIS_API_KEY"];
+  const genesisBase = readEnvValue(envPath, "GENESIS_BASE_URL");
+  if (genesisKey && genesisBase && (await checkGenesisKey(genesisBase, genesisKey)) === "refused") {
+    console.log(`\n⚠ ${GENESIS_KEY_REFUSED_LINES.join("\n  ")}`);
   }
 }
 

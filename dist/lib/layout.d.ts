@@ -16,6 +16,7 @@ export interface StateFile {
     scaffoldVersion?: string;
     managedSkills?: string[];
     crashReporting?: boolean;
+    lastServerHost?: string;
 }
 export declare function resetStateWarningsForTest(): void;
 export declare function readStateFile(root: string): StateFile;

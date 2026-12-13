@@ -1,4 +1,5 @@
-import type { ApiResponse } from "./client.js";
+import { getApiUrl, type ApiResponse } from "./client.js";
+import { serverName } from "./server-notice.js";
 import { getChannel, type Channel } from "./channel.js";
 
 // ── #896: the missing-route helper ────────────────────────────────────────
@@ -53,4 +54,19 @@ export function missingRouteLine(
     `this server does not support ${verb} yet — ` +
     `your backend has not been updated (channel: ${channel})`
   );
+}
+
+const OLD_NO_PRODUCT_LINE = "The job has no product: name one of this brand's products.";
+
+/**
+ * N6 (Dani's member test, Dec 13): an older server says "The job has no product" for a product id it does not hold,
+ * most often one from another server's .env. The same words also cover an archived product, so the CLI names the server
+ * and what to check, and says no more than is true. Code and status stay.
+ */
+export function olderServerWords(res: ApiResponse<unknown>, apiUrl?: string): string | undefined {
+  const err = (res.data as { error?: unknown } | null)?.error;
+  if (typeof err !== "object" || err === null) return undefined;
+  const { code, message } = err as { code?: unknown; message?: unknown };
+  if (code !== "NO_PRODUCT" || message !== OLD_NO_PRODUCT_LINE) return undefined;
+  return `This product is not one of this brand's products on this server (${serverName(apiUrl ?? getApiUrl())}). If you copied it from another server, check EXODUS_API_URL in your folder's .env.`;
 }

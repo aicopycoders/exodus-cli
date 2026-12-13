@@ -9,6 +9,12 @@ const FROM_WORDS = {
     ai: "picked by the prep",
 };
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
+function pressUsedLine(press, steps) {
+    const unknown = press.usedUnknown ?? steps.some((row) => row.press === press.pressId && row.item === "study-ad" && (row.state === "paid" || row.state === "failed") && row.costUnknown);
+    if (unknown)
+        return `The cost is not known; you pay at most ${money(press.usedCents)}.`;
+    return `Used ${pressUsedIsUpTo(press, steps) ? "up to " : ""}${money(press.usedCents)}.`;
+}
 const PREP_TITLES = {
     "study-ad": "Study their ad",
     write: "Write your script",
@@ -223,7 +229,7 @@ export function jobLines(job, sheetUrl) {
     if (sheetUrl && job.state !== "cancelled")
         lines.push(`Open the sheet: ${sheetUrl}`);
     if (job.wait)
-        lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`);
+        lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`, ...(job.wait.why ? [job.wait.why] : []));
     if (job.blocker)
         lines.push(`It is blocked: ${job.blocker.why}`);
     lines.push(`Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.`);
@@ -245,7 +251,7 @@ export function jobLines(job, sheetUrl) {
             lines.push(`  still needs: a ${need.kind} for ${need.id}`);
     }
     for (const press of job.presses) {
-        lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${pressUsedIsUpTo(press, job.steps) ? "up to " : ""}${money(press.usedCents)}.`);
+        lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. ${pressUsedLine(press, job.steps)}`);
     }
     const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
     if (job.steps.length > 0) {

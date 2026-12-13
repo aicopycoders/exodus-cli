@@ -70,6 +70,10 @@ export const CLI_NOTE_WORDS = {
         title: "The script may not be its last version.",
         text: "The writing stopped before its end, so the film uses the last script it kept. Read it on the sheet before you film.",
     },
+    "cast-adult": {
+        title: "The person cast is an adult.",
+        text: "Your audience or the ad names young people, and only adults are cast, so the person on screen is 18 or older.",
+    },
     "voice-nearest": {
         title: "A voice may not fit its person.",
         text: "None of your voices fits the person, so the film uses the closest one you have. Add a voice that fits to change it.",
@@ -106,6 +110,7 @@ export const CLI_NOTE_WORDS = {
 const NOTE_REASON_WORDS = {
     "too-many-speakers": "This format films one speaker per take. Pick a closeness that allows fewer people (such as Same bones or Same idea), or swipe another ad.",
     "too-many-people": "This plan has more people or places than takes, so casting cannot run. Pick a closeness that allows fewer people (such as Same bones or Same idea), or swipe another ad.",
+    "under-18": "The person cast was under 18. Only adults are cast, so no face was drawn. Redo the step to cast someone else.",
 };
 export const CLI_CHECK_FAULT_WORDS = {
     "place-car-wrong": {

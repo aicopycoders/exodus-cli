@@ -20,6 +20,7 @@ export interface JobView {
     wait: {
         reason: string;
         item: string;
+        why?: string;
     } | null;
     blocker: {
         code: string;
@@ -73,6 +74,7 @@ export interface JobView {
         maxCents: number;
         usedCents: number;
         usedIsMost?: boolean;
+        usedUnknown?: boolean;
         fake: boolean;
     }>;
     steps: JobStepRow[];

@@ -31,7 +31,8 @@ export interface JobView {
   name: string;
   mode: string;
   state: string;
-  wait: { reason: string; item: string } | null;
+  /** `why`: on a `missing` wait, why it did not come out, in plain words. Absent from an older server. */
+  wait: { reason: string; item: string; why?: string } | null;
   blocker: { code: string; why: string } | null;
   version: number;
   lockedVersion: number | null;
@@ -44,8 +45,11 @@ export interface JobView {
     broll: Array<{ itemId: string; seconds: number; on: string }>;
     needs: Array<{ kind: string; id: string }>;
   } | null;
-  /** `usedIsMost`: `usedCents` counts a cost at its most, a ceiling (COP-610 item 12). Absent from an older server. */
-  presses: Array<{ pressId: string; kind: string; line: string; maxCents: number; usedCents: number; usedIsMost?: boolean; fake: boolean }>;
+  /**
+   * `usedIsMost`: `usedCents` counts a cost at its most, a ceiling (COP-610 item 12). `usedUnknown`: the study read's cost is
+   * not known, so `usedCents` is the most it can be. Both absent from an older server.
+   */
+  presses: Array<{ pressId: string; kind: string; line: string; maxCents: number; usedCents: number; usedIsMost?: boolean; usedUnknown?: boolean; fake: boolean }>;
   steps: JobStepRow[];
   notes: Array<{ code: string; item: string; faults?: string[]; reason?: string; failedItem?: string }>;
   film: { file: string; url?: string | null; seconds: number | null } | null;
@@ -72,6 +76,17 @@ const FROM_WORDS: Record<string, string> = {
 };
 
 const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
+
+/**
+ * What a press used, in plain words: "Used $0.35.", "Used up to $0.56.", or, when the study's read has no known cost
+ * (long ads, Dec 13), "The cost is not known; you pay at most $20.00." An older server's press is read from its steps.
+ */
+function pressUsedLine(press: JobView["presses"][number], steps: readonly JobStepRow[]): string {
+  const unknown =
+    press.usedUnknown ?? steps.some((row) => row.press === press.pressId && row.item === "study-ad" && (row.state === "paid" || row.state === "failed") && row.costUnknown);
+  if (unknown) return `The cost is not known; you pay at most ${money(press.usedCents)}.`;
+  return `Used ${pressUsedIsUpTo(press, steps) ? "up to " : ""}${money(press.usedCents)}.`;
+}
 
 const PREP_TITLES: Readonly<Record<string, string>> = {
   "study-ad": "Study their ad",
@@ -291,7 +306,7 @@ function sheetRowLine(row: { row: string; value: string; from: string; locked?: 
 export function jobLines(job: JobView, sheetUrl?: string): string[] {
   const lines = [`Job ${job.jobId}: ${job.name} (${job.mode}). It is ${job.state}.`];
   if (sheetUrl && job.state !== "cancelled") lines.push(`Open the sheet: ${sheetUrl}`);
-  if (job.wait) lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`);
+  if (job.wait) lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`, ...(job.wait.why ? [job.wait.why] : []));
   if (job.blocker) lines.push(`It is blocked: ${job.blocker.why}`);
   lines.push(`Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.`);
   if (job.outOfDate) lines.push("The plan is out of date: update it before Shoot it.");
@@ -307,7 +322,7 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
     for (const need of job.sheet.needs) lines.push(`  still needs: a ${need.kind} for ${need.id}`);
   }
   for (const press of job.presses) {
-    lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. Used ${pressUsedIsUpTo(press, job.steps) ? "up to " : ""}${money(press.usedCents)}.`);
+    lines.push(`Press ${press.pressId}: ${consoleDot(press.line)}. ${pressUsedLine(press, job.steps)}`);
   }
   const written = job.steps.filter((step) => step.costCents !== null || step.costUnknown).length;
   if (job.steps.length > 0) {

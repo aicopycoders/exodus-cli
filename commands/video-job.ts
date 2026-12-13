@@ -55,7 +55,7 @@ const isVerb = (word: string | undefined): word is Verb => word !== undefined &&
 
 const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations", "direct"];
 /** Registered video model ids accepted by `--video-model` (mirrors `video/engine/videoModels.ts` VIDEO_MODEL_IDS; server re-validates). */
-export const VIDEO_MODEL_CLI_IDS = ["seedance-2-5", "fal-seedance-2-5", "fal-seedance-2-5-flash"] as const;
+export const VIDEO_MODEL_CLI_IDS = ["seedance-2-5", "fal-seedance-2-5", "fal-seedance-2-5-flash", "happywan"] as const;
 const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes", "make-breakdown", "wait"]);
 
 /** What the commands use: the routes, the files, the dashboard URL, and for waits a clock and two printers. */

@@ -32,7 +32,7 @@ ${SWIPE_USAGE}
 export const JOB_VERBS = ["prep", "get", "edit", "shoot", "cancel", "redo", "recut"];
 const isVerb = (word) => word !== undefined && JOB_VERBS.includes(word);
 const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations", "direct"];
-export const VIDEO_MODEL_CLI_IDS = ["seedance-2-5", "fal-seedance-2-5", "fal-seedance-2-5-flash"];
+export const VIDEO_MODEL_CLI_IDS = ["seedance-2-5", "fal-seedance-2-5", "fal-seedance-2-5-flash", "happywan"];
 const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes", "make-breakdown", "wait"]);
 export function parseJobArgs(args) {
     const parsed = { positional: [], flags: new Map(), bools: new Set() };

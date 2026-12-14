@@ -16,6 +16,65 @@ export function sniffImageType(buf) {
     }
     return null;
 }
+const pngCrc = Uint32Array.from({ length: 256 }, (_, value) => {
+    for (let bit = 0; bit < 8; bit++)
+        value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+    return value;
+});
+export function elementPhotoType(bytes) {
+    const type = sniffImageType(bytes);
+    if (!type || bytes.length < 24)
+        return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (type.ext === "jpg") {
+        for (let i = 2; i + 4 <= bytes.length;) {
+            if (bytes[i] !== 0xff)
+                return null;
+            const marker = bytes[i + 1];
+            if (marker === 0xff) {
+                i++;
+                continue;
+            }
+            const length = view.getUint16(i + 2);
+            if (length < 2)
+                return null;
+            if (marker === 0xda) {
+                for (let j = i + 2 + length; j < bytes.length - 1; j++)
+                    if (bytes[j] === 0xff && bytes[j + 1] === 0xd9)
+                        return type;
+                return null;
+            }
+            i += 2 + length;
+        }
+        return null;
+    }
+    const png = type.ext === "png";
+    if (png && (view.getUint32(12) !== 0x49484452 || !view.getUint32(16) || !view.getUint32(20)))
+        return null;
+    if (!png && view.getUint32(4, true) + 8 !== bytes.length)
+        return null;
+    let data = false;
+    for (let i = png ? 8 : 12; i + 8 <= bytes.length;) {
+        const size = view.getUint32(png ? i : i + 4, !png);
+        const tag = String.fromCharCode(...bytes.subarray(png ? i + 4 : i, png ? i + 8 : i + 4));
+        const start = i;
+        i += size + (png ? 12 : 8 + size % 2);
+        if (i > bytes.length)
+            return null;
+        if (png) {
+            let crc = 0xffffffff;
+            for (let j = start + 4; j < i - 4; j++)
+                crc = pngCrc[(crc ^ bytes[j]) & 255] ^ (crc >>> 8);
+            if ((~crc >>> 0) !== view.getUint32(i - 4))
+                return null;
+        }
+        if (png && tag === "IEND")
+            return data && size === 0 ? type : null;
+        if (size && (png ? tag === "IDAT" : ["VP8 ", "VP8L", "ANMF"].includes(tag)))
+            data = true;
+    }
+    return !png && data ? type : null;
+}
 export const BROLL_KIT_MAX_BYTES = { video: 200 * 1024 * 1024, image: BRAND_IMAGE_MAX_BYTES };
 export function sniffBrollType(buf) {
     const ascii = (from, to) => String.fromCharCode(...buf.subarray(from, to));

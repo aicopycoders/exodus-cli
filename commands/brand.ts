@@ -7,6 +7,7 @@ import { getActiveBrand, setActiveBrand, clearActiveBrand, findWorkspaceRoot } f
 import { detectLayout, ensureBrandDir, resolveActiveBrand, brandStateDir, brandDirFor } from "../lib/layout.js";
 import { promptYesNo } from "../lib/prompts.js";
 import { pkgRef } from "../lib/channel.js";
+import { LIBRARY_HELP, runLibrary } from "./brand/library.js";
 import { INFO_HELP, runInfo } from "./brand/info.js";
 import { PRODUCTS_HELP, runProducts } from "./brand/products.js";
 import { runImagesAdd, runImagesList } from "./brand/images.js";
@@ -37,7 +38,7 @@ Subcommands:
   exodus brand delete <slug>    Delete a brand you own (asks before removing the local folder)
   exodus brand images add <files...> --kind founder|product|reference
                                 Upload brand-identity images (png/jpg/webp, max 15MB each)
-  exodus brand images list      Show the active brand's uploaded identity images${INFO_HELP}${PRODUCTS_HELP}
+  exodus brand images list      Show the active brand's uploaded identity images${INFO_HELP}${PRODUCTS_HELP}${LIBRARY_HELP}
   exodus brand broll add <file> --kind <kind> --what "<what it shows>" [--permission]
                                 Add a clip or picture to the brand's B-roll kit
                                 (mp4/mov/webm up to 200MB, png/jpg/webp up to 15MB).
@@ -798,6 +799,7 @@ async function runImages(
 }
 
 export function subcommandHelp(): string | null {
+  if (["elements", "rules"].includes(process.argv[3])) return LIBRARY_HELP.trim();
   if (["info", "knowledge"].includes(process.argv[3])) return INFO_HELP.trim();
   return process.argv[3] === "products" ? PRODUCTS_HELP.trim() : null;
 }
@@ -810,6 +812,9 @@ export async function run(
   const arg = positionals[1];
 
   switch (sub) {
+    case "elements":
+    case "rules":
+      return runLibrary(process.argv.slice(3));
     case "info":
     case "knowledge":
       return runInfo(process.argv.slice(3));

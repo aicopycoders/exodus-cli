@@ -1,6 +1,8 @@
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { CONVEX_STORAGE_URL_RE, KNOWN_KEY_RE, MEMBER_KEY_RE, memberText, redactLinks } from "./redact-links.js";
+export { memberText, redactLinks } from "./redact-links.js";
 
 /**
  * Zero-dependency CLI-side crash scrubber and closed allowlists (COP-863).
@@ -134,14 +136,8 @@ export interface CliScrubOptions {
 }
 
 const SECRET_ENV_KEY_RE = /SECRET|TOKEN|API_KEY|PRIVATE_KEY|PASSWORD|AUTH|COOKIE/i;
-const CONVEX_STORAGE_URL_RE = /https?:\/\/[a-z0-9.-]+\.convex\.(?:cloud|site)\/api\/storage\/[^\s'"<>)}\]]+/gi;
 const URL_WITH_QUERY_RE = /https?:\/\/[^\s'"<>)}\]]+\?[^\s'"<>)}\]]+/gi;
 const AUTH_HEADER_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi;
-
-// Mirrors PR 1 `KEY_PREFIX_BODY` (`src/lib/error-scrub-patterns.ts`), zero lookbehinds.
-const KEY_PREFIX_BODY =
-  "(?:sk-(?:ant|or|proj)-[A-Za-z0-9._-]+|sk[-_][A-Za-z0-9._-]+|vad_[A-Za-z0-9._-]+|tr_(?:prod|stg|dev)_[A-Za-z0-9._-]+|pk_(?:live|test)_[A-Za-z0-9._-]+|apify_api_[A-Za-z0-9._-]+|ph[cx]_[A-Za-z0-9._-]+|aiza[A-Za-z0-9_-]{16,}|(?:akia|asia)[A-Za-z0-9]{16}\\b|(?:ghp|gho|ghs|ghu)_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|eyj[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}|(?:prod|dev|preview):[A-Za-z0-9-]+\\|[A-Za-z0-9+/=_-]{16,})";
-const KNOWN_KEY_RE = new RegExp(`(^|[^A-Za-z0-9])(${KEY_PREFIX_BODY})`, "gi");
 
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
@@ -229,31 +225,12 @@ function maskValues(out: string, opts: CliScrubOptions): string {
   return out;
 }
 
-const LINK_RE = /https?:\/\/[^\s'"<>]+/gi;
-const LINK_USERINFO_RE = /^(https?:\/\/)[^/?#@]+@/i;
-const CREDENTIAL_PARAM_RE = /[?&](?:[\w-]*signature|sig|mac|[\w-]*token|api[_-]?key|key|auth|secret|password)=/i;
-
-/** Drops sign-in details and signed queries from links, keeping the rest of the member's text as written. */
-function redactLink(link: string): string {
-  const url = link.replace(LINK_USERINFO_RE, "$1");
-  if (!CREDENTIAL_PARAM_RE.test(url)) return url;
-  // A link closing a bracket in prose ends in that bracket; keep it once the query goes.
-  const closing = url.includes("#") ? "" : /[)}\]]*$/.exec(url)![0];
-  return url.replace(/\?[^#]*/, "") + closing;
-}
-
-export function redactLinks(raw: string): string {
-  return raw.replace(CONVEX_STORAGE_URL_RE, "[convex-storage-url]").replace(LINK_RE, redactLink);
-}
-
 export function redactSecrets(raw: string): string {
-  return maskValues(redactLinks(raw), {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(KNOWN_KEY_RE, "$1[redacted]");
+  return maskValues(redactLinks(raw), {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(MEMBER_KEY_RE, "$1[redacted]");
 }
 
-/** Names and titles can contain ordinary phrases like "Basic training". These replies need no links. */
-export function memberText(raw: string): string {
-  return raw.replace(LINK_RE, "[link]").replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
-    .replace(KNOWN_KEY_RE, "$1[redacted]");
+export function memberError(value: string) {
+  return memberText(maskValues(value.replace(/(?:\w+:)?\/\/\S+/g, "[link removed]"), {}));
 }
 
 /** Scrubs keys, tokens, signed URLs, emails, IPs, and user/home paths from CLI text. */

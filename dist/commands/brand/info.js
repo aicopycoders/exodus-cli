@@ -17,7 +17,7 @@ export const INFO_HELP = `
   exodus brand knowledge remove <id> [--yes] [--json]`;
 const base = "/api/v2/member/";
 const warning = "Films that used this picture can lose it. Products and a logo that use it keep the file.";
-function terminalText(value) {
+export function terminalText(value) {
     return value.replace(/\p{Cc}/gu, c => c === "\n" || c === "\t" ? c : "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 function readNote(file) {

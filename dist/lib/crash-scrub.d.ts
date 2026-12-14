@@ -1,3 +1,4 @@
+export { memberText, redactLinks } from "./redact-links.js";
 export declare const MAX_CLI_FRAMES = 25;
 export declare const ALLOWED_CLI_ERROR_TYPES: readonly ["AbortError", "AggregateError", "AssertionError", "DOMException", "Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "SystemError", "TimeoutError", "TypeError", "URIError", "YAMLException"];
 export declare const ALLOWED_CLI_ERROR_TYPE_SET: ReadonlySet<string>;
@@ -17,9 +18,8 @@ export interface CliScrubOptions {
     cwd?: string;
     pkgRoot?: string;
 }
-export declare function redactLinks(raw: string): string;
 export declare function redactSecrets(raw: string): string;
-export declare function memberText(raw: string): string;
+export declare function memberError(value: string): string;
 export declare function scrubCliText(raw: string, opts?: CliScrubOptions): string;
 export declare function extractSafeCliFrames(stack: string | undefined, maxFrames?: number, opts?: CliScrubOptions): CliCrashFrame[];
 export declare function extractSafeCliMessageHint(error: unknown, opts?: CliScrubOptions): string | undefined;

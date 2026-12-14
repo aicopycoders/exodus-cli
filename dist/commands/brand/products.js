@@ -94,9 +94,9 @@ function parse(args) {
         throw Error("Choose an id from the product list.");
     return { action, body, photos, all, yes };
 }
-function readFile(file) {
+export function readFile(file, limit = BRAND_IMAGE_MAX_BYTES) {
     const stat = fs.lstatSync(file);
-    if (!stat.isFile() || stat.size > BRAND_IMAGE_MAX_BYTES)
+    if (!stat.isFile() || stat.size > limit)
         throw Error("Choose a regular file up to 15 MB.");
     const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
     try {

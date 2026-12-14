@@ -32,6 +32,7 @@ export declare function resolveDashboardUrl(opts: {
 }): string;
 export declare function knownDashboardFor(apiUrl: string): string | null;
 export declare function getDashboardUrl(): string;
+export declare function getDashboardAttachment(path: string): Promise<Response>;
 export declare function apiGetDashboard<T>(path: string, opts?: {
     timeoutMs?: number;
     activeBrandOverride?: string;
@@ -40,6 +41,7 @@ export declare function apiGetDashboard<T>(path: string, opts?: {
 export declare function apiPostDashboard<T>(path: string, body: unknown, opts?: {
     timeoutMs?: number;
     activeBrandOverride?: string;
+    checkoutMultipart?: true;
 }): Promise<ApiResponse<T>>;
 export declare function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T>>;
 export declare function apiPatchDashboard<T>(path: string, body: unknown): Promise<ApiResponse<T>>;

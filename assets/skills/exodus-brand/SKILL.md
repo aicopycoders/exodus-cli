@@ -1,11 +1,11 @@
 ---
 name: exodus-brand
 description: >-
-  Use for saved buyer or persona requests in an Exodus member folder ("add a buyer", "rename this persona", "archive the old one"). Manage the active Exodus brand and its assets: change the brand name or founder, check logos, manage pictures and customer knowledge notes, list, create, switch, clear, or delete brands, add, edit, archive and restore products, set business-type tags, upload founder/product/reference photos, manage the B-roll kit, and manage pronunciation dictionary entries for video voiceovers. Invoke when the user says "exodus" with a brand or brand-asset request ("switch brand", "exodus brand list", "create brand", "delete brand", "change my brand name", "this picture is my logo", "add this note about my customers", "add a product", "upload product photo", "add b-roll to Exodus", "fix how Exodus pronounces <word>", "set business type"), names this skill or `/exodus-brand`, runs `npx @aicopycoders/exodus brand`, or when the `exodus` hub routes here. Never claim generic brand strategy or design requests without Exodus context.
+  Use for saved buyer or persona requests in an Exodus member folder ("add a buyer", "rename this persona", "archive the old one"). Manage the active Exodus brand and its assets: change the brand name or founder, check logos, manage pictures and customer knowledge notes, list, create, switch, clear, or delete brands, add, edit, archive and restore products, set business-type tags, upload founder/product/reference photos, manage the B-roll kit, and manage pronunciation dictionary entries for video voiceovers. Invoke when the user says "exodus" with a brand or brand-asset request ("switch brand", "exodus brand list", "create brand", "delete brand", "add this woman as a character", "add our kitchen as a place", "never say cheap", "change my brand name", "this picture is my logo", "add this note about my customers", "add a product", "upload product photo", "add b-roll to Exodus", "fix how Exodus pronounces <word>", "set business type"), names this skill or `/exodus-brand`, runs `npx @aicopycoders/exodus brand`, or when the `exodus` hub routes here. Never claim generic brand strategy or design requests without Exodus context.
 ---
 
 ```operator-guide
-All commands are free (no AI provider spend). Confirm with the question tool before `brand products remove`, `brand images remove`, `brand knowledge remove`, `segment personas remove`, `brand delete`, `broll remove`, or `dictionary remove`.
+All commands are free (no AI provider spend). Confirm with the question tool before `brand elements archive`, `brand rules remove`, `brand products remove`, `brand images remove`, `brand knowledge remove`, `segment personas remove`, `brand delete`, `broll remove`, or `dictionary remove`.
 
 Brand switching and lifecycle:
   npx @aicopycoders/exodus brand list
@@ -18,6 +18,24 @@ Brand switching and lifecycle:
 Business-type tags (used for B-roll selection):
   npx @aicopycoders/exodus brand show
   npx @aicopycoders/exodus brand set --sells <product|service|app|expertise|finance|other> --promise <body|money|neither>
+
+Cast and places
+  exodus brand elements list --json
+  exodus brand elements add --kind character --name 'Jo' --photo 'portrait.jpg' --json
+  exodus brand elements add --kind location --name 'Kitchen' --photo 'kitchen.jpg' --json
+  exodus brand elements rename ID --name 'Back room' --expected-updated-at STAMP --json
+  exodus brand elements archive ID --expected-updated-at STAMP --yes --json
+Use character, location or prop and a local PNG, JPEG or WebP up to 15 MB. Uploaded characters cannot act in videos.
+Renaming changes the @handle. Archiving stops scripts using the handle from running.
+
+Writing rules
+  exodus brand rules list --json
+  exodus brand rules add --scope brand --file 'rule.json' --json
+  exodus brand rules edit ID --file 'changes.json' --expected-updated-at STAMP --json
+  exodus brand rules remove ID --expected-updated-at STAMP --yes --json
+For “never say cheap”, save {"directive":"never","text":"cheap"} in rule.json and add it to this brand.
+Edit only the fields requested. Locked rules stay locked. Workspace rules affect all the owner's brands.
+For both lists, use the reviewed id and updatedAt for ID and STAMP. Confirm before archive or remove. Review changes before retrying.
 
 Brand details, pictures and knowledge notes
   exodus brand info show --json

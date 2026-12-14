@@ -251,6 +251,10 @@ async function readDashboardJson(res, path) {
         };
     }
 }
+export function getDashboardAttachment(path) {
+    return fetch(`${getDashboardUrl()}${path}`, { method: "GET", redirect: "error",
+        headers: buildHeaders(getConfig().apiKey, undefined, { activeBrandOverride: "" }) });
+}
 export async function apiGetDashboard(path, opts) {
     const { apiUrl, apiKey } = getConfig();
     const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
@@ -296,6 +300,13 @@ export async function apiPostDashboard(path, body, opts) {
     const headers = buildHeaders(apiKey, undefined, {
         activeBrandOverride: opts?.activeBrandOverride,
     });
+    const multipart = opts?.checkoutMultipart === true;
+    if (multipart) {
+        if (path !== "/api/v2/landers/image-plan" || !(body instanceof FormData)) {
+            throw new Error("Expected the private checkout Build form on the Landers image-plan route.");
+        }
+        delete headers["Content-Type"];
+    }
     const controller = opts?.timeoutMs ? new AbortController() : undefined;
     const timer = controller
         ? setTimeout(() => controller.abort(), opts.timeoutMs)
@@ -305,7 +316,7 @@ export async function apiPostDashboard(path, body, opts) {
         res = await fetch(url, {
             method: "POST",
             headers,
-            body: JSON.stringify(body),
+            ...(multipart ? { body: body, redirect: "error" } : { body: JSON.stringify(body) }),
             signal: controller?.signal,
         });
     }

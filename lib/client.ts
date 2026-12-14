@@ -363,6 +363,12 @@ async function readDashboardJson<T>(res: Response, path: string): Promise<T> {
   }
 }
 
+/** Authenticated dashboard attachment. Never send the member's key to a storage URL or redirect. */
+export function getDashboardAttachment(path: string) {
+  return fetch(`${getDashboardUrl()}${path}`, { method: "GET", redirect: "error",
+    headers: buildHeaders(getConfig().apiKey, undefined, { activeBrandOverride: "" }) });
+}
+
 export async function apiGetDashboard<T>(
   path: string,
   opts?: { timeoutMs?: number; activeBrandOverride?: string; poll?: boolean },
@@ -405,7 +411,7 @@ export async function apiGetDashboard<T>(
 export async function apiPostDashboard<T>(
   path: string,
   body: unknown,
-  opts?: { timeoutMs?: number; activeBrandOverride?: string },
+  opts?: { timeoutMs?: number; activeBrandOverride?: string; checkoutMultipart?: true },
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey } = getConfig();
   const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
@@ -416,6 +422,13 @@ export async function apiPostDashboard<T>(
   const headers = buildHeaders(apiKey, undefined, {
     activeBrandOverride: opts?.activeBrandOverride,
   });
+  const multipart = opts?.checkoutMultipart === true;
+  if (multipart) {
+    if (path !== "/api/v2/landers/image-plan" || !(body instanceof FormData)) {
+      throw new Error("Expected the private checkout Build form on the Landers image-plan route.");
+    }
+    delete headers["Content-Type"]; // Fetch supplies the boundary for this exact form.
+  }
   // Optional abort timeout so callers can bound a long-running dashboard route
   // (e.g. the sessions chat route's 300s maxDuration). Omitted elsewhere =
   // unchanged: no signal, so existing call sites behave exactly as before.
@@ -428,7 +441,7 @@ export async function apiPostDashboard<T>(
     res = await fetch(url, {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      ...(multipart ? { body: body as FormData, redirect: "error" } : { body: JSON.stringify(body) }),
       signal: controller?.signal,
     });
   } catch {

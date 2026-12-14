@@ -1,6 +1,8 @@
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { CONVEX_STORAGE_URL_RE, KNOWN_KEY_RE, MEMBER_KEY_RE, memberText, redactLinks } from "./redact-links.js";
+export { memberText, redactLinks } from "./redact-links.js";
 export const MAX_CLI_FRAMES = 25;
 export const ALLOWED_CLI_ERROR_TYPES = [
     "AbortError",
@@ -102,11 +104,8 @@ export const ALLOWED_NODE_FRAME_FILES = [
 ];
 export const ALLOWED_NODE_FRAME_FILE_SET = new Set(ALLOWED_NODE_FRAME_FILES);
 const SECRET_ENV_KEY_RE = /SECRET|TOKEN|API_KEY|PRIVATE_KEY|PASSWORD|AUTH|COOKIE/i;
-const CONVEX_STORAGE_URL_RE = /https?:\/\/[a-z0-9.-]+\.convex\.(?:cloud|site)\/api\/storage\/[^\s'"<>)}\]]+/gi;
 const URL_WITH_QUERY_RE = /https?:\/\/[^\s'"<>)}\]]+\?[^\s'"<>)}\]]+/gi;
 const AUTH_HEADER_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi;
-const KEY_PREFIX_BODY = "(?:sk-(?:ant|or|proj)-[A-Za-z0-9._-]+|sk[-_][A-Za-z0-9._-]+|vad_[A-Za-z0-9._-]+|tr_(?:prod|stg|dev)_[A-Za-z0-9._-]+|pk_(?:live|test)_[A-Za-z0-9._-]+|apify_api_[A-Za-z0-9._-]+|ph[cx]_[A-Za-z0-9._-]+|aiza[A-Za-z0-9_-]{16,}|(?:akia|asia)[A-Za-z0-9]{16}\\b|(?:ghp|gho|ghs|ghu)_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|eyj[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}|(?:prod|dev|preview):[A-Za-z0-9-]+\\|[A-Za-z0-9+/=_-]{16,})";
-const KNOWN_KEY_RE = new RegExp(`(^|[^A-Za-z0-9])(${KEY_PREFIX_BODY})`, "gi");
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const POSIX_HOME_RE = /(?:\/Users|\/home)\/[^/\s:)\]'"]+/g;
@@ -186,25 +185,11 @@ function maskValues(out, opts) {
     }
     return out;
 }
-const LINK_RE = /https?:\/\/[^\s'"<>]+/gi;
-const LINK_USERINFO_RE = /^(https?:\/\/)[^/?#@]+@/i;
-const CREDENTIAL_PARAM_RE = /[?&](?:[\w-]*signature|sig|mac|[\w-]*token|api[_-]?key|key|auth|secret|password)=/i;
-function redactLink(link) {
-    const url = link.replace(LINK_USERINFO_RE, "$1");
-    if (!CREDENTIAL_PARAM_RE.test(url))
-        return url;
-    const closing = url.includes("#") ? "" : /[)}\]]*$/.exec(url)[0];
-    return url.replace(/\?[^#]*/, "") + closing;
-}
-export function redactLinks(raw) {
-    return raw.replace(CONVEX_STORAGE_URL_RE, "[convex-storage-url]").replace(LINK_RE, redactLink);
-}
 export function redactSecrets(raw) {
-    return maskValues(redactLinks(raw), {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(KNOWN_KEY_RE, "$1[redacted]");
+    return maskValues(redactLinks(raw), {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(MEMBER_KEY_RE, "$1[redacted]");
 }
-export function memberText(raw) {
-    return raw.replace(LINK_RE, "[link]").replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
-        .replace(KNOWN_KEY_RE, "$1[redacted]");
+export function memberError(value) {
+    return memberText(maskValues(value.replace(/(?:\w+:)?\/\/\S+/g, "[link removed]"), {}));
 }
 export function scrubCliText(raw, opts = {}) {
     let out = raw.slice(0, 16_384);

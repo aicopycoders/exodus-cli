@@ -89,9 +89,9 @@ function parse(args: string[]) {
   return { action, body, photos, all, yes };
 }
 
-function readFile(file: string) {
+export function readFile(file: string, limit = BRAND_IMAGE_MAX_BYTES) {
   const stat = fs.lstatSync(file);
-  if (!stat.isFile() || stat.size > BRAND_IMAGE_MAX_BYTES) throw Error("Choose a regular file up to 15 MB.");
+  if (!stat.isFile() || stat.size > limit) throw Error("Choose a regular file up to 15 MB.");
   const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   try {
     const current = fs.fstatSync(fd);

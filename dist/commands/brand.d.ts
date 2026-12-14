@@ -32,5 +32,6 @@ export type DictionaryAddArgs = {
     error: string;
 };
 export declare function parseDictionaryAdd(words: string[], flags: Record<string, string | boolean>): DictionaryAddArgs;
+export declare function subcommandHelp(): string | null;
 export declare function run(flags: Record<string, string | boolean>): Promise<void>;
 export {};

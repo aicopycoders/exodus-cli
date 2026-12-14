@@ -212,9 +212,8 @@ function resolvePackageRelativeFile(filePart: string, pkgRoot: string): string |
   return candidate;
 }
 
-/** Scrubs keys, tokens, signed URLs, emails, IPs, and user/home paths from CLI text. */
-export function scrubCliText(raw: string, opts: CliScrubOptions = {}): string {
-  let out = raw.slice(0, 16_384);
+/** Keep member text and file paths intact while masking credentials. */
+function maskValues(out: string, opts: CliScrubOptions): string {
   const env = opts.env ?? process.env;
   const secrets: string[] = [...(opts.extraSecrets ?? [])];
   for (const [key, val] of Object.entries(env)) {
@@ -226,6 +225,32 @@ export function scrubCliText(raw: string, opts: CliScrubOptions = {}): string {
   for (const secret of secrets) {
     if (secret.length >= 6) out = out.replaceAll(secret, "[redacted]");
   }
+
+  return out;
+}
+
+const LINK_RE = /https?:\/\/[^\s'"<>]+/gi;
+const LINK_USERINFO_RE = /^(https?:\/\/)[^/?#@]+@/i;
+const CREDENTIAL_PARAM_RE = /[?&](?:[\w-]*signature|sig|[\w-]*token|api[_-]?key|key|auth|secret|password)=/i;
+
+/** Drops sign-in details and signed queries from links, keeping the rest of the member's text as written. */
+function redactLink(link: string): string {
+  const url = link.replace(LINK_USERINFO_RE, "$1");
+  if (!CREDENTIAL_PARAM_RE.test(url)) return url;
+  // A link closing a bracket in prose ends in that bracket; keep it once the query goes.
+  const closing = url.includes("#") ? "" : /[)}\]]*$/.exec(url)![0];
+  return url.replace(/\?[^#]*/, "") + closing;
+}
+
+export function redactSecrets(raw: string): string {
+  const text = raw.replace(CONVEX_STORAGE_URL_RE, "[convex-storage-url]").replace(LINK_RE, redactLink);
+  return maskValues(text, {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(KNOWN_KEY_RE, "$1[redacted]");
+}
+
+/** Scrubs keys, tokens, signed URLs, emails, IPs, and user/home paths from CLI text. */
+export function scrubCliText(raw: string, opts: CliScrubOptions = {}): string {
+  let out = raw.slice(0, 16_384);
+  out = maskValues(out, opts);
 
   const homeDir = opts.homeDir ?? os.homedir();
   const cwd = opts.cwd ?? process.cwd();

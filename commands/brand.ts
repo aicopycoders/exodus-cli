@@ -18,6 +18,7 @@ import {
 } from "../lib/layout.js";
 import { promptYesNo } from "../lib/prompts.js";
 import { pkgRef } from "../lib/channel.js";
+import { PRODUCTS_HELP, runProducts } from "./brand/products.js";
 import { runImagesAdd, runImagesList } from "./brand/images.js";
 import { MECHANISMS_HELP, runMechanisms } from "./brand/mechanisms.js";
 import { failBrand, printBrandListJson, type BrandMinePayload } from "../lib/brand-list-json.js";
@@ -46,7 +47,7 @@ Subcommands:
   exodus brand delete <slug>    Delete a brand you own (asks before removing the local folder)
   exodus brand images add <files...> --kind founder|product|reference
                                 Upload brand-identity images (png/jpg/webp, max 15MB each)
-  exodus brand images list      Show the active brand's uploaded identity images
+  exodus brand images list      Show the active brand's uploaded identity images${PRODUCTS_HELP}
   exodus brand broll add <file> --kind <kind> --what "<what it shows>" [--permission]
                                 Add a clip or picture to the brand's B-roll kit
                                 (mp4/mov/webm up to 200MB, png/jpg/webp up to 15MB).
@@ -806,6 +807,10 @@ async function runImages(
   process.exit(1);
 }
 
+export function subcommandHelp(): string | null {
+  return process.argv[3] === "products" ? PRODUCTS_HELP.trim() : null;
+}
+
 export async function run(
   flags: Record<string, string | boolean>,
 ): Promise<void> {
@@ -814,6 +819,8 @@ export async function run(
   const arg = positionals[1];
 
   switch (sub) {
+    case "products":
+      return runProducts(process.argv.slice(4));
     case "images":
       await runImages(imagesPositionals().slice(1), flags);
       return;

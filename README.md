@@ -40,6 +40,13 @@ npx -y @aicopycoders/exodus@beta doctor
 `doctor` diagnoses local and dashboard-side issues in one shot — keys, workspace
 health, CLI currency — and tells you exactly what to fix.
 
+### Brand products
+
+Run `exodus brand products list --all --json` to find an id. Add a product with
+`exodus brand products add "Tea" --photo tin.jpg --role packaging`. To change it or retry a photo,
+use `exodus brand products edit <id>` with just the fields or photos to add. Use `remove <id>`
+to archive and `restore <id>` to undo. See `exodus brand products --help` for options.
+
 ### Template video inputs
 
 Native-audio template final cuts use the measured, post-trim clip length when an

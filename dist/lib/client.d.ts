@@ -24,6 +24,7 @@ export declare function apiGetText(path: string, opts?: {
 }): Promise<ApiResponse<string>>;
 export declare function apiPost<T>(path: string, body: unknown, opts?: {
     ccCommand?: string;
+    activeBrandOverride?: string;
 }): Promise<ApiResponse<T>>;
 export declare function resolveDashboardUrl(opts: {
     override?: string;

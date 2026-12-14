@@ -270,7 +270,7 @@ export async function apiGetText(
 export async function apiPost<T>(
   path: string,
   body: unknown,
-  opts?: { ccCommand?: string }
+  opts?: { ccCommand?: string; activeBrandOverride?: string }
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey } = getConfig();
   const cfgErr = apiConfigError(apiUrl, apiKey);
@@ -283,7 +283,7 @@ export async function apiPost<T>(
   try {
     res = await fetch(url, {
       method: "POST",
-      headers: buildHeaders(apiKey, opts?.ccCommand),
+      headers: buildHeaders(apiKey, opts?.ccCommand, opts),
       body: JSON.stringify(body),
     });
   } catch {

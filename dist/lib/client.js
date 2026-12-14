@@ -190,7 +190,7 @@ export async function apiPost(path, body, opts) {
     try {
         res = await fetch(url, {
             method: "POST",
-            headers: buildHeaders(apiKey, opts?.ccCommand),
+            headers: buildHeaders(apiKey, opts?.ccCommand, opts),
             body: JSON.stringify(body),
         });
     }

@@ -200,6 +200,8 @@ Flag: **missing inputs** ("no way to force a specific CASH.Angle — had to embe
 
 How: at the end of a session where you hit gaps, surface a short bulleted list titled "Tool gaps this run" and/or append a `## Tool Feedback` section to the run's Doc. Cite the pipeline, the command, and the framework concept that couldn't be applied cleanly. Describe the gap; don't editorialize.
 
+Then offer to send the list to the Exodus team: follow **Send feedback to the Exodus team** in the workspace guide, `AGENTS.md` (the summary, shown first, then one yes with the question tool).
+
 ---
 
 ## When to reach for other skills

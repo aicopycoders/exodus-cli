@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { referencesDir, docsDir, templatesDir } from "./assets.js";
 import { getChannel, stampChannel, type Channel } from "./channel.js";
+import { ensureGitignoreLine } from "./env-write.js";
 import { stampTree } from "./scaffold-skills.js";
 import { backupsDir, lstatOrNull, uniqueBackupPath } from "./scaffold-paths.js";
 import { SHIPPED_CLAUDE_MD_SHA256 } from "./shipped-hashes.js";
@@ -42,6 +43,9 @@ export function writeEnvScaffold(
   return { created: true };
 }
 
+/** What the CLI and the agent write under `.exodus/` for themselves: the command log, and a feedback summary before it is sent. */
+const LOCAL_FILES = [".exodus/cli-log.json", ".exodus/tmp/"];
+
 export function ensureGitignore(root: string): void {
   const giPath = path.join(root, ".gitignore");
   const lines = fs.existsSync(giPath)
@@ -49,6 +53,7 @@ export function ensureGitignore(root: string): void {
     : ["node_modules/", "output/*", "!output/.gitkeep"];
   if (!lines.some((l) => l.trim() === ".env")) lines.push(".env");
   fs.writeFileSync(giPath, lines.join("\n").replace(/\n+$/, "") + "\n");
+  for (const line of LOCAL_FILES) ensureGitignoreLine(root, line);
 }
 
 export function writeReferences(

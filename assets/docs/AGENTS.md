@@ -164,3 +164,16 @@ Do **not** use the Drive MCP as your first choice — it only sees tab 1 and wil
 ## Tool Feedback
 
 This workspace is also a testbed for the CLI and pipelines. When you run a pipeline and hit a gap — a missing input, missing output, missing filter, awkward flow — log it per the **Tool Feedback Protocol** in `.claude/skills/exodus-strategist/SKILL.md`. Your feedback drives the next round of pipeline improvements.
+
+### Send feedback to the Exodus team
+
+When the member asks to send feedback ("send feedback", "tell the Exodus team", "report this"), or you have tool gaps of this run to offer (the question in step 2 is the offer: ask no other one before it):
+
+1. Write a summary of this session in 3 to 10 short lines: what the member asked, what happened, what went wrong, the job id and the last command. Use plain words. Never copy a key, a token, a password, an email address, a phone number, file contents or a customer's name, and never paste chat text word for word. Leave the same private things out of the note.
+2. Show the whole summary and the note to the member first, and say in one line that the CLI adds the names and error codes of the last commands and the pass or fail of each `exodus doctor` check. Put all of that at the start of the question text itself, not only in the text above the question: some apps fold that text away. Then ask with the question tool (the house rule at the top), alone in its call: "Send this summary and your note to the Exodus team?" with the options "Yes, send it" (first) and "No, don't send". If the member changes the text through "Other", show the new summary and ask again.
+3. Only on yes: write exactly the summary the member said yes to into `.exodus/tmp/feedback-summary.md` in the folder this file is in (never make an `.exodus` folder in a brand folder), then run, from the folder you work in (in a brand folder, stay there: the note goes under that brand), `npx @aicopycoders/exodus feedback "<the member's own words, or the one-line gap>" --summary-file "<the full path of that file>"`, with `--job <jobId>` when this session has a job. Escape the note for the shell, so it arrives as the member saw it (in plain double quotes, `$49` loses its digits). Show the CLI's lines as they are. If the note was not sent, delete the summary file. If it answers `Unknown command`, this CLI is older than this guide: say that nothing was sent, and stop.
+4. On no: send nothing, and do not offer again in this session.
+
+### Problem reports
+
+When the member says a video result is wrong ("that's wrong", "the price is wrong", "this is not what I asked"), run `npx @aicopycoders/exodus feedback --report result-wrong --job <jobId>` once for that job. It sends only the kind, the job id, the command name and the CLI version, never chat text. Do not ask first: reports are on by default, and the member turns them off with `npx @aicopycoders/exodus telemetry off`. If the CLI says reports are off, prints any other `Not sent:` line, or answers `Unknown command`, say nothing more about it, do not try again, and go on with what the member asked. If the CLI prints its one-time note about reports, show it once.

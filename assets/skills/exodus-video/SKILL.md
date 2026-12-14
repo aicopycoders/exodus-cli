@@ -216,6 +216,7 @@ On a clear yes, run `To press it:`, say one short line while `get <jobId> --wait
 
 ### 7. Redo, recut, and cancel
 
+- **A wrong result:** When the member asks for a redo or a recut because the film is wrong, first send one problem report (one for each job, not one for each redo) as **Problem reports** in the workspace guide, `AGENTS.md`, says (`exodus feedback --report result-wrong --job <jobId>`, no question, no chat text), then go on below, also when the report is not sent.
 - **Redo (`redo <jobId>`):** When `get` shows `It waits: missing (<item>).` or a failed step, never jump straight to running `redo` (not even for a free quote). First tell the member in plain words what failed and why (what its `Note on <item>:` or saved reason means, or say plainly that the server saved no reason), then offer the next step. Never offer a redo of a step that refused because the plan cannot work (for example more people than takes, more places than takes, or more speakers than this format films; there is no redo): instead tell the member to start a new swipe with another closeness level or another ad (such as `same-bones` or `same-idea`, which allows fewer people), plus `cancel` for the stopped job. For a recoverable step or shot (`--shots`, `--step`, `--plan`, `--cut-without`), quote first only after explaining and getting the member's choice, ask `confirm-redo` alone with the question tool, then on clear yes run `To press it:` and wait with `exodus video job get <jobId> --wait --timeout 8`. `--check-again` is free and runs immediately on `check-bill`.
 - **Recut (`recut <jobId>`):** on a `done` job, run free `edit` first, then `recut` quote, ask `confirm-recut` alone with the question tool, and on clear yes run `To press it:` and wait with `exodus video job get <jobId> --wait --timeout 8`.
 - **Cancel (`cancel <jobId>`):** run free `cancel` first, then ask `confirm-cancel` alone with the question tool. Deletes all work, versions, pictures, and any finished film for good; only the money rows stay.
@@ -266,6 +267,7 @@ Q: Cancel job | Delete this job and all of its work, versions, pictures, and any
 | `It waits: check-bill (<item>).` | A paid call's receipt was lost. | Run `exodus video job redo <jobId> --check-again` (free) before any other redo. |
 | `Note on <item>: The film has no music.` | The film finished without music (often ElevenLabs out of credit). | Point to Settings -> API Keys if they want to top up and `recut`. |
 | `This price is fake: no real call is paid.` / `These prices are fake: no real call is paid.` | This environment returned a fake quote; no real call is billed. | Warn the member before pressing. |
+| The member wants to tell the Exodus team about a problem | I can send a short summary of this session and your note to the Exodus team. You see the summary first. | Follow **Send feedback to the Exodus team** in the workspace guide, `AGENTS.md`. Show the whole summary inside the question text, even when it is longer than 5 lines, so the client does not fold it. |
 
 ## Retired commands
 

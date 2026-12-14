@@ -166,8 +166,8 @@ function answerLines(body: Answer, again: (flag: string, id: string) => string, 
   }
   if (body.cancel) {
     if (body.cancel.cancelled) lines.push("The job is cancelled already. Confirming changes nothing.");
-    else if (body.cancel.film) lines.push("Cancelling deletes this job's film for good, with its versions and pictures. Only the money rows stay.");
-    else lines.push("Cancelling stops the job and deletes its work for good, its versions and pictures. Only the money rows stay.");
+    else if (body.cancel.film) lines.push("Cancelling deletes this job's film for good, with its versions, script and pictures. Only the job name, step status and money rows stay.");
+    else lines.push("Cancelling stops the job and deletes its work for good, its versions, script and pictures. Only the job name, step status and money rows stay.");
     lines.push(`To confirm: ${again("--confirm", body.cancel.confirmId)}`);
     return lines;
   }

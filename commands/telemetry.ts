@@ -14,6 +14,8 @@ ${CLI_CRASH_REPORTS_SWITCHED_ON
     ? `Crash reports are on by default once signed in with a CLI key, and send only
 scrubbed error metadata and package stack frames through the Exodus back end.`
     : "Crash reports are not switched on in this CLI version: none are sent."}
+Problem reports follow the same switch. Once signed in with a CLI key they send only the kind of problem,
+an error code, the command name, a job id and the CLI version: never your chat or your words.
 The saved setting applies to this workspace folder only (.exodus/state.json).
 To turn CLI telemetry off everywhere, set EXODUS_NO_TELEMETRY=1 (or DO_NOT_TRACK=1) in your shell,
 or add --no-telemetry to one command.
@@ -62,6 +64,7 @@ export function runTelemetry(
     log(`${what}: ${optOutReason ? `off (${optOutReason})` : "on"}.`);
     if (!optOutReason && !switchedOn) log(notYet);
     log(`Saved workspace setting: ${saved === null ? "default (on)" : saved ? "on" : "off"} (${filePath}).`);
+    log(`Problem reports: ${optOutReason ? `off (${optOutReason})` : "on"}.`);
     log("This setting is for this folder only. Set EXODUS_NO_TELEMETRY=1 to turn CLI telemetry off everywhere.");
     return true;
   }

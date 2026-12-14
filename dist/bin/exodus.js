@@ -3,6 +3,7 @@ import { loadWorkspaceEnv } from "../lib/load-env.js";
 loadWorkspaceEnv();
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { inspect } from "node:util";
 import { dirname, join } from "node:path";
 import { getVersion } from "../lib/version.js";
 import { parseArgs } from "../lib/args.js";
@@ -13,6 +14,7 @@ import { takeNoTelemetryFlag } from "../lib/telemetry-opt-out.js";
 import { enableServerNotice } from "../lib/server-notice.js";
 import { findParentRoot } from "../lib/layout.js";
 import { SKILLS_AGE_QUIET_COMMANDS, olderSkillsLine } from "../lib/skills-age.js";
+import { recordRunAtExit, sendCrashReport, sendPendingReports } from "../lib/problem-report.js";
 const OTHER_COMMANDS = new Set([
     "browse",
     "status",
@@ -38,6 +40,7 @@ const OTHER_COMMANDS = new Set([
     "top-ads",
     "top-brands",
     "ad-templates",
+    "feedback",
 ]);
 const HIDDEN_COMMANDS = new Set([
     "creative",
@@ -113,25 +116,37 @@ async function buildHelp() {
 }
 const noTelemetryFlag = takeNoTelemetryFlag();
 let crashHandled = false;
-async function handleFatalCrash(err) {
+function printLikeNode(err) {
+    process.stderr.write(`${inspect(err)}\n\nNode.js ${process.version}\n`);
+}
+async function handleFatalCrash(err, origin = "main") {
     if (crashHandled)
         process.exit(1);
     crashHandled = true;
-    console.error("Fatal error:", err instanceof Error ? err.message : String(err));
-    const res = await reportCliCrash(err, { noTelemetryFlag });
-    if (res.reported) {
-        console.error(CLI_CRASH_SENT_NOTICE);
+    if (origin === "main" || CLI_CRASH_REPORTS_SWITCHED_ON) {
+        console.error("Fatal error:", err instanceof Error ? err.message : String(err));
     }
+    else {
+        printLikeNode(err);
+    }
+    if (CLI_CRASH_REPORTS_SWITCHED_ON) {
+        const res = await reportCliCrash(err, { noTelemetryFlag });
+        if (res.reported) {
+            console.error(CLI_CRASH_SENT_NOTICE);
+        }
+    }
+    await sendCrashReport(err);
     process.exit(1);
 }
-if (CLI_CRASH_REPORTS_SWITCHED_ON) {
-    process.on("uncaughtException", (err) => {
-        void handleFatalCrash(err);
-    });
-    process.on("unhandledRejection", (reason) => {
-        void handleFatalCrash(reason);
-    });
-}
+process.on("uncaughtException", (err) => {
+    void handleFatalCrash(err, "uncaught");
+});
+process.on("unhandledRejection", (reason) => {
+    void handleFatalCrash(reason, "uncaught");
+});
+process.on("exit", (code) => {
+    recordRunAtExit(code);
+});
 async function main() {
     const { command, flags, occurrences } = parseArgs(process.argv);
     if (["--version", "-v", "-V", "version"].includes(command)) {
@@ -177,6 +192,8 @@ async function main() {
         }
     }
     setActiveCliCommand(command);
+    if (command !== "telemetry")
+        void sendPendingReports();
     await commandModule.run(flags, occurrences);
 }
 main().catch((err) => {

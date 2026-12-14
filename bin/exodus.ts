@@ -10,6 +10,7 @@ loadWorkspaceEnv();
 
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { inspect } from "node:util";
 import { dirname, join } from "node:path";
 import { getVersion } from "../lib/version.js";
 import { parseArgs, type FlagOccurrence } from "../lib/args.js";
@@ -20,6 +21,7 @@ import { takeNoTelemetryFlag } from "../lib/telemetry-opt-out.js";
 import { enableServerNotice } from "../lib/server-notice.js";
 import { findParentRoot } from "../lib/layout.js";
 import { SKILLS_AGE_QUIET_COMMANDS, olderSkillsLine } from "../lib/skills-age.js";
+import { recordRunAtExit, sendCrashReport, sendPendingReports } from "../lib/problem-report.js";
 
 // Commands that are utilities rather than generative pipelines. Everything else
 // present on disk is grouped under "Pipeline Commands".
@@ -51,6 +53,8 @@ const OTHER_COMMANDS = new Set([
   "top-ads",
   "top-brands",
   "ad-templates",
+  // Feedback: a note to the Exodus team, or a problem report from the skill.
+  "feedback",
 ]);
 
 // Commands kept runnable (back-compat / power users) but hidden from the
@@ -156,27 +160,47 @@ async function buildHelp(): Promise<string> {
 const noTelemetryFlag = takeNoTelemetryFlag();
 let crashHandled = false;
 
-async function handleFatalCrash(err: unknown): Promise<never> {
+/** A stray uncaught error, printed the way Node's own handler prints it: the error, then the Node.js version. */
+function printLikeNode(err: unknown): void {
+  process.stderr.write(`${inspect(err)}\n\nNode.js ${process.version}\n`);
+}
+
+/**
+ * `main` errors print "Fatal error: <message>" as before. A stray uncaught error is printed first, in Node's own
+ * format (the old Sentry relay path, while switched on, keeps its "Fatal error" line). Both then send a short
+ * `cli-crash` problem report (2 s cap; off with the telemetry switch) and exit 1, the exit code Node gives an
+ * uncaught error.
+ */
+async function handleFatalCrash(err: unknown, origin: "main" | "uncaught" = "main"): Promise<never> {
   if (crashHandled) process.exit(1);
   crashHandled = true;
-  console.error("Fatal error:", err instanceof Error ? err.message : String(err));
-  const res = await reportCliCrash(err, { noTelemetryFlag });
-  if (res.reported) {
-    console.error(CLI_CRASH_SENT_NOTICE);
+  if (origin === "main" || CLI_CRASH_REPORTS_SWITCHED_ON) {
+    console.error("Fatal error:", err instanceof Error ? err.message : String(err));
+  } else {
+    printLikeNode(err);
   }
+  if (CLI_CRASH_REPORTS_SWITCHED_ON) {
+    const res = await reportCliCrash(err, { noTelemetryFlag });
+    if (res.reported) {
+      console.error(CLI_CRASH_SENT_NOTICE);
+    }
+  }
+  await sendCrashReport(err);
   process.exit(1);
 }
 
-// Only while crash reports are switched on: otherwise Node keeps handling a stray error exactly as before (full trace).
-if (CLI_CRASH_REPORTS_SWITCHED_ON) {
-  process.on("uncaughtException", (err: unknown) => {
-    void handleFatalCrash(err);
-  });
+process.on("uncaughtException", (err: unknown) => {
+  void handleFatalCrash(err, "uncaught");
+});
 
-  process.on("unhandledRejection", (reason: unknown) => {
-    void handleFatalCrash(reason);
-  });
-}
+process.on("unhandledRejection", (reason: unknown) => {
+  void handleFatalCrash(reason, "uncaught");
+});
+
+// The command log: one line per run, written as the process ends, also when a command calls process.exit itself.
+process.on("exit", (code: number) => {
+  recordRunAtExit(code);
+});
 
 async function main() {
   const { command, flags, occurrences } = parseArgs(process.argv);
@@ -244,6 +268,10 @@ async function main() {
   }
 
   setActiveCliCommand(command);
+  // Problem reports a failed run left in the log: sent in the background, in parallel, under one 2 s cap whose
+  // timer never keeps the process open by itself. Each is tried once.
+  // Not for `exodus telemetry`: a run that turns reports off must not send the waiting ones first.
+  if (command !== "telemetry") void sendPendingReports();
   await commandModule.run(flags, occurrences);
 }
 

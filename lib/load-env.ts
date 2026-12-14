@@ -26,16 +26,23 @@ import path from "node:path";
  * actually needs them.
  */
 export function loadWorkspaceEnv(startDir: string = process.cwd()): void {
-  const envPath = findEnvFile(startDir, 8);
-  if (!envPath) return;
+  for (const [key, value] of readWorkspaceEnv(startDir)) {
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
 
+/** Every KEY=value pair of the nearest workspace `.env`, in file order; empty when there is none or it cannot be read. */
+export function readWorkspaceEnv(startDir: string = process.cwd()): Array<[string, string]> {
   let contents: string;
   try {
+    const envPath = findEnvFile(startDir, 8);
+    if (!envPath) return [];
     contents = fs.readFileSync(envPath, "utf8");
   } catch {
-    return;
+    return [];
   }
 
+  const pairs: Array<[string, string]> = [];
   for (const rawLine of contents.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
@@ -43,7 +50,6 @@ export function loadWorkspaceEnv(startDir: string = process.cwd()): void {
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim();
     if (!key || /[^A-Za-z0-9_]/.test(key)) continue;
-    if (process.env[key] !== undefined) continue;
     let value = line.slice(eq + 1).trim();
     // Strip a single matching pair of surrounding quotes.
     if (
@@ -52,8 +58,9 @@ export function loadWorkspaceEnv(startDir: string = process.cwd()): void {
     ) {
       value = value.slice(1, -1);
     }
-    process.env[key] = value;
+    pairs.push([key, value]);
   }
+  return pairs;
 }
 
 function findEnvFile(startDir: string, maxLevels: number): string | null {

@@ -45,6 +45,8 @@ interface State {
   crashReporting?: boolean;
   /** N6: the server host of this folder's last call, so a changed EXODUS_API_URL is said (lib/server-notice.ts). */
   lastServerHost?: string;
+  /** When the one-time problem-report note was printed in this folder (ms since epoch). */
+  reportsNoticeAt?: number;
 }
 
 /**
@@ -181,5 +183,16 @@ export function getCrashReporting(root?: string): boolean | null {
 export function setCrashReporting(enabled: boolean, root?: string): void {
   const s = readState(root);
   s.crashReporting = enabled;
+  writeState(s, root);
+}
+
+export function getReportsNoticeAt(root?: string): number | null {
+  const val = readState(root).reportsNoticeAt;
+  return typeof val === "number" && Number.isFinite(val) ? val : null;
+}
+
+export function setReportsNoticeAt(at: number, root?: string): void {
+  const s = readState(root);
+  s.reportsNoticeAt = at;
   writeState(s, root);
 }

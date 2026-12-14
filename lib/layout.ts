@@ -98,6 +98,7 @@ export interface StateFile {
   skillHashes?: Record<string, string>;
   crashReporting?: boolean;
   lastServerHost?: string;
+  reportsNoticeAt?: number;
 }
 
 const warnedCorruptStatePaths = new Set<string>();

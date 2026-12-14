@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveActiveBrand } from "./layout.js";
 import { getCliTelemetryHeaders } from "./telemetry.js";
+import { recordApiAnswer, recordApiNoAnswer } from "./api-outcome.js";
 import {
   MISSING_API_KEY_MESSAGE,
   SETUP_REQUIRED_MESSAGE,
@@ -197,11 +198,13 @@ export async function apiGet<T>(
       headers: buildHeaders(apiKey, undefined, opts),
     });
   } catch {
+    recordApiNoAnswer(path, undefined);
     return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };
   }
 
   const etag = res.headers?.get("etag") ?? undefined;
   if (res.status === 304 && opts?.ifNoneMatch) {
+    recordApiAnswer(path, undefined, res.status, undefined);
     return {
       ok: true,
       status: 304,
@@ -221,6 +224,7 @@ export async function apiGet<T>(
       httpStatus: res.status,
     };
   }
+  recordApiAnswer(path, undefined, res.status, data);
   return {
     ok: res.ok,
     status: res.status,
@@ -255,9 +259,11 @@ export async function apiGetText(
       headers: buildHeaders(apiKey, undefined, opts),
     });
   } catch {
+    recordApiNoAnswer(path, undefined);
     return { ok: false, status: 0, data: formatNetworkError(url) };
   }
   const text = await res.text();
+  recordApiAnswer(path, undefined, res.status, undefined);
   return { ok: res.ok, status: res.status, data: text };
 }
 
@@ -281,6 +287,7 @@ export async function apiPost<T>(
       body: JSON.stringify(body),
     });
   } catch {
+    recordApiNoAnswer(path, body);
     return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };
   }
 
@@ -294,6 +301,7 @@ export async function apiPost<T>(
       httpStatus: res.status,
     };
   }
+  recordApiAnswer(path, body, res.status, data);
   return { ok: res.ok, status: res.status, data: data as T };
 }
 
@@ -383,12 +391,15 @@ export async function apiGetDashboard<T>(
       signal: controller?.signal,
     });
   } catch {
+    recordApiNoAnswer(path, undefined);
     return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };
   } finally {
     if (timer) clearTimeout(timer);
   }
 
-  return { ok: res.ok, status: res.status, data: await readDashboardJson<T>(res, path) };
+  const data = await readDashboardJson<T>(res, path);
+  recordApiAnswer(path, undefined, res.status, data);
+  return { ok: res.ok, status: res.status, data };
 }
 
 export async function apiPostDashboard<T>(
@@ -421,12 +432,15 @@ export async function apiPostDashboard<T>(
       signal: controller?.signal,
     });
   } catch {
+    recordApiNoAnswer(path, body);
     return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };
   } finally {
     if (timer) clearTimeout(timer);
   }
 
-  return { ok: res.ok, status: res.status, data: await readDashboardJson<T>(res, path) };
+  const data = await readDashboardJson<T>(res, path);
+  recordApiAnswer(path, body, res.status, data);
+  return { ok: res.ok, status: res.status, data };
 }
 
 export async function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T>> {
@@ -443,9 +457,12 @@ export async function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T
       headers: buildHeaders(apiKey),
     });
   } catch {
+    recordApiNoAnswer(path, undefined);
     return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };
   }
-  return { ok: res.ok, status: res.status, data: await readDashboardJson<T>(res, path) };
+  const data = await readDashboardJson<T>(res, path);
+  recordApiAnswer(path, undefined, res.status, data);
+  return { ok: res.ok, status: res.status, data };
 }
 
 /** PATCH a dashboard route with a JSON body (`exodus brand mechanisms edit`). Same headers and errors as the POST. */
@@ -460,7 +477,10 @@ export async function apiPatchDashboard<T>(path: string, body: unknown): Promise
   try {
     res = await fetch(url, { method: "PATCH", headers: buildHeaders(apiKey), body: JSON.stringify(body) });
   } catch {
+    recordApiNoAnswer(path, body);
     return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };
   }
-  return { ok: res.ok, status: res.status, data: await readDashboardJson<T>(res, path) };
+  const data = await readDashboardJson<T>(res, path);
+  recordApiAnswer(path, body, res.status, data);
+  return { ok: res.ok, status: res.status, data };
 }

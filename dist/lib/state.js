@@ -107,3 +107,12 @@ export function setCrashReporting(enabled, root) {
     s.crashReporting = enabled;
     writeState(s, root);
 }
+export function getReportsNoticeAt(root) {
+    const val = readState(root).reportsNoticeAt;
+    return typeof val === "number" && Number.isFinite(val) ? val : null;
+}
+export function setReportsNoticeAt(at, root) {
+    const s = readState(root);
+    s.reportsNoticeAt = at;
+    writeState(s, root);
+}

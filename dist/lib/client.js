@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveActiveBrand } from "./layout.js";
 import { getCliTelemetryHeaders } from "./telemetry.js";
+import { recordApiAnswer, recordApiNoAnswer } from "./api-outcome.js";
 import { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE, apiConfigError, dashboardConfigError, formatNetworkError, formatNonJsonError, } from "./client-errors.js";
 import { noteServer } from "./server-notice.js";
 export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
@@ -121,10 +122,12 @@ export async function apiGet(path, opts) {
         });
     }
     catch {
+        recordApiNoAnswer(path, undefined);
         return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
     }
     const etag = res.headers?.get("etag") ?? undefined;
     if (res.status === 304 && opts?.ifNoneMatch) {
+        recordApiAnswer(path, undefined, res.status, undefined);
         return {
             ok: true,
             status: 304,
@@ -144,6 +147,7 @@ export async function apiGet(path, opts) {
             httpStatus: res.status,
         };
     }
+    recordApiAnswer(path, undefined, res.status, data);
     return {
         ok: res.ok,
         status: res.status,
@@ -167,9 +171,11 @@ export async function apiGetText(path, opts) {
         });
     }
     catch {
+        recordApiNoAnswer(path, undefined);
         return { ok: false, status: 0, data: formatNetworkError(url) };
     }
     const text = await res.text();
+    recordApiAnswer(path, undefined, res.status, undefined);
     return { ok: res.ok, status: res.status, data: text };
 }
 export async function apiPost(path, body, opts) {
@@ -189,6 +195,7 @@ export async function apiPost(path, body, opts) {
         });
     }
     catch {
+        recordApiNoAnswer(path, body);
         return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
     }
     const text = await res.text();
@@ -202,6 +209,7 @@ export async function apiPost(path, body, opts) {
             httpStatus: res.status,
         };
     }
+    recordApiAnswer(path, body, res.status, data);
     return { ok: res.ok, status: res.status, data: data };
 }
 const DEV_BACKEND_DASHBOARDS = [
@@ -267,13 +275,16 @@ export async function apiGetDashboard(path, opts) {
         });
     }
     catch {
+        recordApiNoAnswer(path, undefined);
         return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
     }
     finally {
         if (timer)
             clearTimeout(timer);
     }
-    return { ok: res.ok, status: res.status, data: await readDashboardJson(res, path) };
+    const data = await readDashboardJson(res, path);
+    recordApiAnswer(path, undefined, res.status, data);
+    return { ok: res.ok, status: res.status, data };
 }
 export async function apiPostDashboard(path, body, opts) {
     const { apiUrl, apiKey } = getConfig();
@@ -299,13 +310,16 @@ export async function apiPostDashboard(path, body, opts) {
         });
     }
     catch {
+        recordApiNoAnswer(path, body);
         return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
     }
     finally {
         if (timer)
             clearTimeout(timer);
     }
-    return { ok: res.ok, status: res.status, data: await readDashboardJson(res, path) };
+    const data = await readDashboardJson(res, path);
+    recordApiAnswer(path, body, res.status, data);
+    return { ok: res.ok, status: res.status, data };
 }
 export async function apiDeleteDashboard(path) {
     const { apiUrl, apiKey } = getConfig();
@@ -322,9 +336,12 @@ export async function apiDeleteDashboard(path) {
         });
     }
     catch {
+        recordApiNoAnswer(path, undefined);
         return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
     }
-    return { ok: res.ok, status: res.status, data: await readDashboardJson(res, path) };
+    const data = await readDashboardJson(res, path);
+    recordApiAnswer(path, undefined, res.status, data);
+    return { ok: res.ok, status: res.status, data };
 }
 export async function apiPatchDashboard(path, body) {
     const { apiUrl, apiKey } = getConfig();
@@ -338,7 +355,10 @@ export async function apiPatchDashboard(path, body) {
         res = await fetch(url, { method: "PATCH", headers: buildHeaders(apiKey), body: JSON.stringify(body) });
     }
     catch {
+        recordApiNoAnswer(path, body);
         return { ok: false, status: 0, data: { error: formatNetworkError(url) } };
     }
-    return { ok: res.ok, status: res.status, data: await readDashboardJson(res, path) };
+    const data = await readDashboardJson(res, path);
+    recordApiAnswer(path, body, res.status, data);
+    return { ok: res.ok, status: res.status, data };
 }

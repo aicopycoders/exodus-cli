@@ -18,6 +18,7 @@ export interface StateFile {
     skillHashes?: Record<string, string>;
     crashReporting?: boolean;
     lastServerHost?: string;
+    reportsNoticeAt?: number;
 }
 export declare function resetStateWarningsForTest(): void;
 export declare function readStateFile(root: string): StateFile;

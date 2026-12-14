@@ -21,3 +21,5 @@ export declare function setSkillHashes(hashes: Record<string, string>, root?: st
 export declare function getCrashReportingPath(root?: string): string;
 export declare function getCrashReporting(root?: string): boolean | null;
 export declare function setCrashReporting(enabled: boolean, root?: string): void;
+export declare function getReportsNoticeAt(root?: string): number | null;
+export declare function setReportsNoticeAt(at: number, root?: string): void;

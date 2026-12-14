@@ -5,7 +5,7 @@ import { getChannel, stampChannel } from "./channel.js";
 import { ensureGitignoreLine } from "./env-write.js";
 import { stampTree } from "./scaffold-skills.js";
 import { backupsDir, lstatOrNull, uniqueBackupPath } from "./scaffold-paths.js";
-import { SHIPPED_CLAUDE_MD_SHA256 } from "./shipped-hashes.js";
+import { SHIPPED_CLAUDE_MD_SHA256, SHIPPED_PIPELINES_MD_SHA256 } from "./shipped-hashes.js";
 import { sha256Text } from "./skill-hash.js";
 export { LEGACY_RETIRED_SKILLS, writeSkills, writeSkillsWithReport, } from "./scaffold-skills.js";
 export const ENV_SCAFFOLD = `# Exodus config — paste your dashboard .env block below this line.
@@ -61,6 +61,7 @@ function isBundledDoc(existing, bundledRaw) {
 }
 const GUIDE_FILES = {
     "CLAUDE.md": { written: path.join(".exodus", "claude-md-written.sha256"), shipped: SHIPPED_CLAUDE_MD_SHA256 },
+    "PIPELINES.md": { written: path.join(".exodus", "pipelines-md-written.sha256"), shipped: SHIPPED_PIPELINES_MD_SHA256 },
     "AGENTS.md": { written: path.join(".exodus", "agents-md-written.sha256"), shipped: new Set() },
 };
 function lastWritten(root, hashFile) {

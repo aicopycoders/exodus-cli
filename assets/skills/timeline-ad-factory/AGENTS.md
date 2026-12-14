@@ -1,6 +1,6 @@
 # Agent instructions (Codex)
 
-When the user asks for a timeline ad, a Day 1 / Week 2 / Month 3 ad, a skeleton or Pixar timeline ad, or to turn a winning ad (brief, sales page link, or transcript) into timeline ads:
+In an Exodus workspace, follow **Timeline routing** in the workspace root `AGENTS.md` before running any scripts.
 
 1. Read `timeline-ad-factory/SKILL.md` in full and follow it exactly, stage by stage.
 2. Read each `timeline-ad-factory/reference/*.md` file at the stage where SKILL.md tells you to.

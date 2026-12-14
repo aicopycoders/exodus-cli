@@ -54,11 +54,11 @@ async function main() {
       headers,
       body: req.method === "POST" ? raw : undefined,
     });
-    const fakeCtx = {
+    const fakeCtx: Pick<ActionCtx, "runMutation" | "runQuery"> = {
       runMutation: async () => ({ allowed: true, remaining: 9, retryAfterSeconds: 0 }),
       runQuery: async () => false,
-    } as unknown as ActionCtx;
-    const reply = await handleCliCrashRequest(fakeCtx, webReq, {
+    };
+    const reply = await handleCliCrashRequest(fakeCtx as ActionCtx, webReq, {
       env: { SENTRY_DSN: fakeDsn, SENTRY_ENVIRONMENT: "dev" },
       allowLoopback: true,
       authenticate: async (_ctx, r) =>

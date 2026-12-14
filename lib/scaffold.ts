@@ -5,7 +5,7 @@ import { getChannel, stampChannel, type Channel } from "./channel.js";
 import { ensureGitignoreLine } from "./env-write.js";
 import { stampTree } from "./scaffold-skills.js";
 import { backupsDir, lstatOrNull, uniqueBackupPath } from "./scaffold-paths.js";
-import { SHIPPED_CLAUDE_MD_SHA256 } from "./shipped-hashes.js";
+import { SHIPPED_CLAUDE_MD_SHA256, SHIPPED_PIPELINES_MD_SHA256 } from "./shipped-hashes.js";
 import { sha256Text } from "./skill-hash.js";
 
 // The skill writer lives in scaffold-skills.ts; these names stay importable from here.
@@ -101,6 +101,7 @@ function isBundledDoc(existing: string, bundledRaw: string): boolean {
  */
 const GUIDE_FILES: Readonly<Record<string, { written: string; shipped: ReadonlySet<string> }>> = {
   "CLAUDE.md": { written: path.join(".exodus", "claude-md-written.sha256"), shipped: SHIPPED_CLAUDE_MD_SHA256 },
+  "PIPELINES.md": { written: path.join(".exodus", "pipelines-md-written.sha256"), shipped: SHIPPED_PIPELINES_MD_SHA256 },
   "AGENTS.md": { written: path.join(".exodus", "agents-md-written.sha256"), shipped: new Set() },
 };
 
@@ -144,7 +145,7 @@ function linksToGuideHere(destPath: string, realRoot: string): boolean {
 
 // Workspace orientation docs (AGENTS.md, CLAUDE.md, PIPELINES.md) — the in-folder operating
 // context every agent reads while working. Overwrite on refresh, like skills,
-// after backing up a member-customized CLAUDE.md or AGENTS.md under .exodus/backups/.
+// after backing up member-customized guides under .exodus/backups/.
 export function writeDocsWithReport(
   root: string,
   srcOverride?: string,

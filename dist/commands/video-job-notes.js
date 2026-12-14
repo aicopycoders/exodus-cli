@@ -117,6 +117,8 @@ const NOTE_REASON_WORDS = {
     "under-18": "The person cast was under 18. Only adults are cast, so no face was drawn. Redo the step to cast someone else.",
 };
 export const CLI_CHECK_FAULT_WORDS = {
+    "cut-green": { title: "A green background may still show.", text: "Check the small window around the speaker." },
+    "cut-emoji": { title: "An emoji was left out.", text: "The video could not display it." },
     "place-car-wrong": {
         title: "The car in the place may look wrong.",
         text: "The picture of the place may show a car whose seats, steering wheel or windshield are in the wrong place.",

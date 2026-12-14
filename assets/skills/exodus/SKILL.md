@@ -11,6 +11,8 @@ This skill ROUTES. Read what the user wants, name the destination skill, and han
 
 ## Routing map
 
+Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
+
 | The user wants… | Route to |
 |---|---|
 | Write ad copy, has a brief, "where do I start" | `exodus-write` (the copy front door — it sequences onboarding → writing) |
@@ -30,9 +32,9 @@ This skill ROUTES. Read what the user wants, name the destination skill, and han
 | Make a video ad, check or edit a video job, shoot, redo, recut, or cancel one (`exodus video products`, `exodus video job`) | `exodus-video` (prep -> sheet at `/make/<jobId>` -> edit -> shoot; admins only for now) |
 | Swipe pasted ad copy or a transcript for the brand at L1 to L5 — "swipe this copy", "make this ours", "L3 of this one", pasted ad text, or a link explicitly wanted as copy (`exodus swipe text`) | `swipe` (runs the same swipe as the dashboard's Swipe pop-up, on the member's own keys) |
 | Swipe an IMAGE ad: their static's picture remade for the brand, alone or with its words — "swipe this image ad", "remake their picture for my brand", "swipe this static", an ad's picture file, or a Top ad's picture (`exodus swipe image`, or `exodus swipe whole` for picture and words together) | `swipe` (not `exodus-image`: the image engines render from copy and can't remake their picture) |
-| Swipe a competitor's ad from a link (Meta Ad Library, TikTok, Instagram, YouTube), an Ad Library id, or a video file — including bare asks like "swipe this ad <link> for my brand" or "swipe this ad as a UGC video like theirs" | `exodus-video` (`exodus video job prep`, admins only for now) |
+| Swipe a competitor's ad from a link (Meta Ad Library, TikTok, Instagram, YouTube), an Ad Library id, a saved read or a video file (timeline, skeleton, cartoon and narrated ads included) — even bare asks like "swipe this ad <link> for my brand" or "swipe this ad as a UGC video like theirs" | `exodus-video` (`exodus video job prep`, admins only for now) |
 | Write UGC talking-to-camera ad SCRIPTS, no video yet — "write me a UGC script", "swipe this UGC ad's script", "write me a yapper script", "use a UGC template" (their ad as a video or ad link is the video swipe row above) | `ugc-ads` (all three UGC script doors — swipe, 19 templates, and write from scratch — in one skill; calls the UGC bots on Genesis using `GENESIS_API_KEY` plus a provider key in `.env`). Turning a finished script into a video is `exodus-video` |
-| Make an animated TIMELINE video ad on the member's own Kie.ai key — "make me a timeline ad", "a skeleton timeline ad", "a Day 1 / Week 2 / Month 3 ad", "turn this winning ad into timeline ads" | `timeline-ad-factory` (script, storyboard, and video on the member's own `KIE_API_KEY` in `.env`, with explicit STOP gates before every paid stage including images, VO, video, re-renders, and music; the Exodus video engine has no skeleton timeline format) |
+| A new timeline ad with no ad to swipe, from a brief or sales page, a kit follow-up, or a request for the kit by name | `timeline-ad-factory` (own Kie key, outside Exodus, no pre-production sheet). Get explicit approval before each paid step. |
 | See past runs / find an output | `exodus-browse` |
 | Open or create Google Docs/Sheets | `exodus-drive` |
 | Read their OWN live Meta ads and their numbers — "what are my cheapest ads", "where is my spend going", "show me that ad", "what are people saying in the comments on my ads" (`exodus ads` / `exodus comments`) | `exodus-ads` (read-only; already synced by the dashboard, no Meta MCP needed) |

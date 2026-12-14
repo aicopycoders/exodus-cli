@@ -26,10 +26,10 @@ export interface SetupBrandInfo {
 export interface SetupContextPayload {
     ok: true;
     brand: SetupBrandInfo;
-    brands: Array<Pick<BrandListItem, "id" | "slug" | "name">>;
+    brands: Array<Partial<Pick<BrandListItem, "id" | "slug" | "name">>>;
     products: ProductRow[];
     personas: SetupPersonaRow[];
-    segments: SegmentMap | null;
+    segments: Partial<SegmentMap> | null;
     primer: string | null;
     warnings?: string[];
 }

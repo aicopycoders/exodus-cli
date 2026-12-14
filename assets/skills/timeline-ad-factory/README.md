@@ -1,6 +1,6 @@
 # Timeline Ad Factory: setup
 
-Turn a brief, a sales page, or the transcript of ANY winning ad into a finished, voiced, captioned timeline video ad. Built for Claude Code or Codex. Runs on one Kie.ai account.
+Turn a brief or a sales page into a finished, voiced, captioned timeline video ad. Built for Claude Code or Codex. Runs on one Kie.ai account.
 
 ## What you need
 
@@ -11,7 +11,7 @@ Turn a brief, a sales page, or the transcript of ANY winning ad into a finished,
 
 ## Install
 
-**Claude Code:** copy this whole `timeline-ad-factory` folder into `~/.claude/skills/` (Mac) or `C:\Users\<you>\.claude\skills\` (Windows). Restart Claude Code. Then just ask: *"Make me a timeline ad for [product]"* or *"Turn this winning ad into timeline ads: [paste transcript]"*.
+**Claude Code:** copy this whole `timeline-ad-factory` folder into `~/.claude/skills/` (Mac) or `C:\Users\<you>\.claude\skills\` (Windows). Restart Claude Code. Then just ask: *"Use timeline-ad-factory with this product brief."*
 
 **Codex:** put this folder inside the project folder you work in, and keep the `AGENTS.md` file from this folder at the top of that project (or paste its contents into your existing `AGENTS.md`). Then ask the same way.
 

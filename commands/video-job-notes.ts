@@ -137,6 +137,8 @@ const NOTE_REASON_WORDS: Readonly<Record<string, string>> = {
 
 /** Plain member words for check faults carried on `check-note` (`video/lib/checks/member-words-shot.ts`, R-F10). */
 export const CLI_CHECK_FAULT_WORDS: Readonly<Record<string, CliNoteWords>> = {
+  "cut-green": { title: "A green background may still show.", text: "Check the small window around the speaker." },
+  "cut-emoji": { title: "An emoji was left out.", text: "The video could not display it." },
   "place-car-wrong": {
     title: "The car in the place may look wrong.",
     text: "The picture of the place may show a car whose seats, steering wheel or windshield are in the wrong place.",

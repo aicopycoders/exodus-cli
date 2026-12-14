@@ -1,5 +1,5 @@
-// Writes exodus/lib/shipped-hashes.ts: the SHA-256 of every workspace CLAUDE.md in git history (as is and as the
-// beta channel stamps it), and of every bundled skill folder in the stable `latest` releases below. `exodus update`
+// Writes exodus/lib/shipped-hashes.ts: the SHA-256 of every workspace CLAUDE.md and PIPELINES.md in git history (as
+// is and as the beta channel stamps it), and of every bundled skill folder in the stable `latest` releases below. `exodus update`
 // uses them to tell a file an old CLI wrote (replaced quietly) from one the member changed (copied to
 // .exodus/backups/ first). Run from the repo root with full git history:
 //   npx tsx exodus/scripts/shipped-hashes.ts
@@ -30,12 +30,12 @@ const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "
 const git = (...args: string[]) =>
   execFileSync("git", args, { cwd: repoRoot, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 
-function claudeMdHashes(): string[] {
+function guideHashes(name: string): string[] {
   const out = new Set<string>();
-  for (const commit of git("log", "--full-history", "--format=%H", "--", "workspace/CLAUDE.md").split("\n").filter(Boolean)) {
+  for (const commit of git("log", "--full-history", "--format=%H", "--", `workspace/${name}`).split("\n").filter(Boolean)) {
     let text: string;
     try {
-      text = git("show", `${commit}:workspace/CLAUDE.md`);
+      text = git("show", `${commit}:workspace/${name}`);
     } catch {
       continue; // the commit removed the file
     }
@@ -92,7 +92,12 @@ ${releases}
 
 /** SHA-256 of every workspace CLAUDE.md in git history, as is and as the beta channel stamps it. */
 export const SHIPPED_CLAUDE_MD_SHA256: ReadonlySet<string> = new Set([
-${list(claudeMdHashes())}
+${list(guideHashes("CLAUDE.md"))}
+]);
+
+/** SHA-256 of every workspace PIPELINES.md in git history, as is and as the beta channel stamps it. */
+export const SHIPPED_PIPELINES_MD_SHA256: ReadonlySet<string> = new Set([
+${list(guideHashes("PIPELINES.md"))}
 ]);
 
 /** hashSkillDir of every bundled skill folder in SHIPPED_RELEASES. */

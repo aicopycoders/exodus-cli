@@ -1,6 +1,6 @@
 # 01: Elements (Trigger Hunting)
 
-Every top-spending ad, in ANY format, is proof of what works on its market right now. Trigger Hunting = pulling the proven variables out of a winner (or a brief, or a sales page) and loading them into a timeline ad. The timeline is the container. The input tells you what goes in it.
+Trigger Hunting means finding the situations and pain points in the brief or sales page that can carry the timeline.
 
 ## The 10 variables
 
@@ -33,7 +33,7 @@ A situation beats a symptom every time. "Cold feet" is a symptom. "His wife yelp
 
 **Sales page:** sales pages are packed with variables. The headline and lead usually hold the segment and outcome. The "story" section holds situations and the wrong suspect. The FAQ holds objections. The mechanism section holds the villain and the mechanism picture. Testimonials hold witnesses and identity payoffs, in real customer words.
 
-**Transcript of another winning ad (any format):** this is the best input. Pull the situation, the pain points and the witness word for word. Note which variables the ad leans on hardest; that's likely why it's spending. **Borrow the moment, never the claim:** situations and pain points transfer to the user's product; another brand's health claims and mechanism do not.
+**If the brief cites an example:** borrow the situation or pain point only. Never transfer another brand's health claims or mechanism to this product.
 
 ## Milestones come from two places
 

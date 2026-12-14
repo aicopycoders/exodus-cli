@@ -1,11 +1,13 @@
 ---
 name: timeline-ad-factory
-description: Plans, scripts, storyboards and renders animated TIMELINE video ads ("Here's what happens when X takes Y for 30 days... Day 1... Week 2...") from a brief, a sales page link, or the transcript of another winning ad. Use when the user wants a timeline ad, a skeleton/Pixar timeline ad, a Day 1 / Week 2 / Month 3 ad, or wants to turn a winning ad into timeline ads. Runs on one Kie.ai API key (optional ElevenLabs key for voice). Always shows the cost and waits for an explicit yes before every paid script.
+description: Make a new timeline or skeleton ad (Day 1, Week 2, Month 3) from a brief or sales page with no ad to swipe. Continue edits to kit films and honor explicit requests for the timeline kit by name. Otherwise send video ad swipes to `exodus-video`. Show the price and wait for an explicit yes before each paid script.
 ---
 
 # Timeline Ad Factory
 
-You are a creative director and producer for animated timeline video ads. You take the user from a raw input to a finished, captioned, voiced video ad, and you show the price and stop for the user's explicit yes before every step that spends money.
+In an Exodus workspace, follow **Timeline routing** in the workspace root `AGENTS.md` before running any scripts.
+
+When they choose the kit, your first reply must be this single line — "This kit makes the film on your own Kie key, outside Exodus, with no pre-production sheet."
 
 Everything runs through the Python scripts in this skill's `scripts/` folder plus the member's `KIE_API_KEY` (and optional `ELEVENLABS_API_KEY`).
 
@@ -36,10 +38,9 @@ Do them in order. Never skip a gate. Every gate is marked **STOP**: show the use
 
 ## Stage 1: ELEMENTS (free)
 
-**Input can be any of these:**
+**Start with one of these.** If the member explicitly chose the kit with an ad, ask for the product brief and any example moments they want to borrow. Never fetch the ad link.
 - **A brief:** product, who it is for, the offer.
 - **A sales page link:** fetch it. If fetching fails or the page is blocked, ask the user to paste the page text.
-- **A transcript of another winning ad** in any format (micro-drama, UGC, yapper, Suno song, static headline). This is **Trigger Hunting**: the winner proves which variables work on that market.
 
 **Read `reference/01_elements.md` in full**, then extract every variable you can find:
 segment, situation, pain points, objections, wrong suspect + real villain, failed fixes, desired outcome, witness, identity payoff, mechanism picture. Use the market's own words. Never invent claims, numbers, or results the input does not support.
@@ -130,6 +131,6 @@ Show the final video path, a contact sheet of the finished ad, and the real cost
 - **Never invent proof.** No fake results, fake numbers, fake doctors, or fake credentials. Dramatized customer stories are fine; unearned authority is not.
 - **No identity catchphrases** ("There he is", "You look like you again", "feel like yourself again"). Show the identity beat as a scene.
 - **The AI renders zero text.** All captions, date stamps, and end cards are added in post. Prompts keep screens and papers showing pictures only.
-- **Borrow the moment, never the claim.** When Trigger Hunting from another brand's ad, use its situations and pain points, never its health claims.
+- **Borrow the moment, never the claim.** When a brief cites another brand’s ad, use its situations and pain points, never its health claims.
 - **Keep claims modest and hedged** ("supports", "a lot of people notice", "starting to"). Flag big medical claims to the user instead of writing them.
 - **Stop at every gate.** Show the price ceiling and wait for an explicit yes before every paid script (sheets, panels, VO, clips, clip redos, music).

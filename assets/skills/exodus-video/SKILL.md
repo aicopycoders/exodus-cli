@@ -1,11 +1,13 @@
 ---
 name: exodus-video
-description: Swipe a competitor's ad into a video or make a video ad in Exodus with `exodus video job` and `exodus video products`. Load this skill first whenever the user wants to swipe, copy, or remake a video ad given as any link — or turn any link into a video (Meta Ad Library, TikTok, Instagram, YouTube, or any site), an Ad Library id, an ad breakdown or breakdown id (for example "swipe the ad breakdown <id>" or "swipe breakdown <id>", with or without the word "video"), or a video file, including bare asks like "swipe this ad <link> for my brand", with or without the word "exodus". Also handles checking, waiting on, editing, shooting, redoing, recutting, or cancelling an Exodus video job, and format or song starts (`--format`). Not for pasted ad copy or static image swipes (`swipe`), UGC talking-head scripts with no video (`ugc-ads`), or animated timeline ads (`timeline-ad-factory`).
+description: Make video ads with `exodus video job` and `exodus video products`. Load this skill first whenever the user wants to swipe, copy, or remake a video ad given as any link — or turn any link into a video (Meta Ad Library, TikTok, Instagram, YouTube, or any site), an Ad Library id, an ad breakdown or breakdown id (for example "swipe the ad breakdown <id>" or "swipe breakdown <id>", with or without the word "video"), a saved read, or a video file, including bare asks like "swipe this ad <link> for my brand", with or without the word "exodus". This includes timeline, skeleton, cartoon and narrated ads. For kit requests, kit edits or timeline and skeleton sales page briefs, see Timeline routing in AGENTS.md. Also handles checking, waiting on, editing, shooting, redoing, recutting, or cancelling an Exodus video job, and format or song starts (`--format`). Not for pasted ad copy or static image swipes (`swipe`) or UGC talking-head scripts with no video (`ugc-ads`).
 ---
 
 # Exodus video: swipe an ad or run a video job
 
 Exodus makes a film in three steps: **Prep it** (script, shots, faces, places), review and edit the sheet (`/make/<jobId>`), and **Shoot it** (film takes and cut the video). All commands run via `npx @aicopycoders/exodus` (shortened to `exodus` below).
+
+Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 
 Read [`references/commands.md`](references/commands.md) when you need full CLI syntax, `--swipe-file` or `--script-file` JSON shapes, the CLI vs web edit matrix, quick actions on an existing job, or format and song starts (`ugc-one-take`, `suno-song`).
 

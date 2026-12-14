@@ -3,7 +3,7 @@
  * video products (with pack photo status), saved personas, segment map, and brand primer so a
  * member only approves one read before the first swipe question.
  */
-import type { BrandListItem, BrandMinePayload } from "../lib/brand-list-json.js";
+import type { BrandListItem } from "../lib/brand-list-json.js";
 import { apiGet, apiGetDashboard, type ApiResponse } from "../lib/client.js";
 import { formatApiError } from "../lib/format.js";
 import { resolveActiveBrand } from "../lib/layout.js";
@@ -41,10 +41,10 @@ export interface SetupBrandInfo {
 export interface SetupContextPayload {
   ok: true;
   brand: SetupBrandInfo;
-  brands: Array<Pick<BrandListItem, "id" | "slug" | "name">>;
+  brands: Array<Partial<Pick<BrandListItem, "id" | "slug" | "name">>>;
   products: ProductRow[];
   personas: SetupPersonaRow[];
-  segments: SegmentMap | null;
+  segments: Partial<SegmentMap> | null;
   primer: string | null;
   warnings?: string[];
 }
@@ -125,7 +125,8 @@ function plainLines(payload: SetupContextPayload): string[] {
     lines.push("  None saved.");
   } else {
     lines.push(`  ${segments.brandLabel} (product: ${segments.productWord})`);
-    for (const outcome of segments.outcomes) {
+    // Keep native iteration for older responses, including its error on missing outcomes.
+    for (const outcome of segments.outcomes!) {
       const subs = outcome.subs.length > 0 ? `: ${outcome.subs.map((s) => s.name).join(", ")}` : "";
       lines.push(`  - ${outcome.name}${subs}`);
     }
@@ -198,10 +199,10 @@ export async function setupContextCommand(
     warnings.push(secondaryError("personas", personasRes));
   }
 
-  let segments: SegmentMap | null = null;
+  let segments: Partial<SegmentMap> | null = null;
   if (segmentsRes.ok) {
     const raw = isRecord(segmentsRes.data) ? segmentsRes.data.map : undefined;
-    segments = isRecord(raw) ? (raw as unknown as SegmentMap) : null;
+    segments = isRecord(raw) ? raw : null;
   } else {
     warnings.push(secondaryError("segments", segmentsRes));
   }
@@ -216,12 +217,12 @@ export async function setupContextCommand(
     warnings.push(secondaryError("primer", primerRes));
   }
 
-  let brands: Array<Pick<BrandListItem, "id" | "slug" | "name">> = [];
+  let brands: Array<Partial<Pick<BrandListItem, "id" | "slug" | "name">>> = [];
   let defaultSlug: string | null = null;
   if (brandsRes.ok) {
-    const data = isRecord(brandsRes.data) ? (brandsRes.data as unknown as BrandMinePayload) : null;
+    const data = isRecord(brandsRes.data) ? brandsRes.data : null;
     if (Array.isArray(data?.brands)) {
-      brands = data.brands.map((b) => ({ id: b.id, slug: b.slug, name: b.name }));
+      brands = data.brands.map((b: Partial<BrandListItem>) => ({ id: b.id, slug: b.slug, name: b.name }));
     }
     if (typeof data?.activeBrandSlug === "string" && data.activeBrandSlug) {
       defaultSlug = data.activeBrandSlug;

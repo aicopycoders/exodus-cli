@@ -17,7 +17,9 @@ export interface CliScrubOptions {
     cwd?: string;
     pkgRoot?: string;
 }
+export declare function redactLinks(raw: string): string;
 export declare function redactSecrets(raw: string): string;
+export declare function memberText(raw: string): string;
 export declare function scrubCliText(raw: string, opts?: CliScrubOptions): string;
 export declare function extractSafeCliFrames(stack: string | undefined, maxFrames?: number, opts?: CliScrubOptions): CliCrashFrame[];
 export declare function extractSafeCliMessageHint(error: unknown, opts?: CliScrubOptions): string | undefined;

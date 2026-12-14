@@ -9,6 +9,8 @@ import { type RunProvenance } from "./workflow.js";
 import { HELPER_LEDGER_BASE, SET_OPTION_LEDGER_BASE } from "../lib/helperLedgerBase.js";
 import { faceBoxOf, type FaceBox } from "../lib/faceBox.js";
 import { parsePositional } from "./video-args.js";
+import { STARTS_USAGE, starts } from "./video-member.js";
+import { printResult } from "../lib/top-library.js";
 import { JOB_USAGE, runJobCommand } from "./video-job.js";
 export { parsePositional };
 import { PRODUCTS_USAGE, runProductsCommand } from "./video-products.js";
@@ -247,6 +249,7 @@ Usage:
 ${SETUP_CONTEXT_USAGE}
 ${PRODUCTS_USAGE}
 ${FIND_USAGE}
+${STARTS_USAGE}
 ${JOB_USAGE}
 
 The old video commands were removed with the old video engine. For one release
@@ -1406,7 +1409,6 @@ export function subcommandHelp(words: readonly string[] = parsePositional()): st
   return null;
 }
 
-
 export async function run(
   _flags: Record<string, string | boolean>,
   _occurrences: FlagOccurrence[],
@@ -1421,6 +1423,7 @@ export async function run(
   if (sub === "setup-context") return runSetupContextCommand(process.argv.slice(3), defaultSetupContextDeps);
   if (sub === "products") return runProductsCommand(process.argv.slice(3), defaultDeps);
   if (sub === "find") return runFindCommand(process.argv.slice(3), defaultDeps);
+  if (sub === "starts") return printResult(await starts(process.argv.slice(4), defaultDeps));
   if (sub === "job") return runJobCommand(process.argv.slice(3), defaultDeps);
 
   // COP-590: the old commands left with the old video engine. For one release each prints the new command and exits 1.

@@ -1,16 +1,19 @@
 ---
 name: exodus-top-ads
-description: Read Exodus's Top ads, Top brands and Ad templates — the weekly chart of the best-performing ads from top brands, the brands behind them, and Luke's proven ad templates with real example ads and their scripts — through the read-only `npx @aicopycoders/exodus top-ads`, `top-brands` and `ad-templates` commands. Use it whenever an Exodus member wants ideas or proof from what's working for other brands right now, "exodus, show me top ads", "exodus, what's working in top ads this week", "exodus, find me a top ad about joint pain", "exodus, which brands are running the most ads", "exodus, find a template for a before-and-after ad", "exodus, show me template 3's scripts", or wants a Top ad swiped for their brand (its words or its picture, which the `swipe` skill runs) or into a video. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-top-ads, ran an `npx @aicopycoders/exodus top-ads`, `top-brands` or `ad-templates` command, or the `exodus` hub skill routed here. Never claim generic "top ads" or "ad library" asks without Exodus context; in shared folders those belong to the user's other tools. The member's OWN live Meta ads are `exodus-ads`; their tracked competitors' ads are the Mining page's swipe list, not this.
+description: Save a Top ad, show or remove bookmarks, or read Exodus's Top ads, Top brands and Ad templates — the weekly chart of the best-performing ads from top brands, the brands behind them, and Luke's proven ad templates with real example ads and their scripts — through the `npx @aicopycoders/exodus top-ads`, `top-brands` and `ad-templates` commands. Use it whenever an Exodus member wants ideas or proof from what's working for other brands right now, "exodus, show me top ads", "exodus, what's working in top ads this week", "exodus, find me a top ad about joint pain", "exodus, which brands are running the most ads", "exodus, find a template for a before-and-after ad", "exodus, show me template 3's scripts", or wants a Top ad swiped for their brand (its words or its picture, which the `swipe` skill runs) or into a video. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-top-ads, ran an `npx @aicopycoders/exodus top-ads`, `top-brands` or `ad-templates` command, or the `exodus` hub skill routed here. Never claim generic "top ads" or "ad library" asks without Exodus context; in shared folders those belong to the user's other tools. The member's OWN live Meta ads are `exodus-ads`; their tracked competitors' ads are the Mining page's swipe list, not this.
 ---
 
 ```operator-guide
-Read-only. Nothing here changes anything or spends the member's money.
+Save and unsave change only your bookmarks for the active brand.
 
   npx @aicopycoders/exodus top-ads list [--list top500|new|trending] [--sort top|newest|longest]
                                         [--brand "<name>"] [--filter "<value>"]... [--limit n] [--json]
   npx @aicopycoders/exodus top-ads search "<words>" [--list top500|new|trending] [--limit n] [--json]
   npx @aicopycoders/exodus top-ads show <id> [--json]
   npx @aicopycoders/exodus top-ads filters [--json]
+  npx @aicopycoders/exodus top-ads save <id> [--json]
+  npx @aicopycoders/exodus top-ads saved [--json]
+  npx @aicopycoders/exodus top-ads unsave <id> [--json]
   npx @aicopycoders/exodus top-brands list [--limit n] [--json]
   npx @aicopycoders/exodus ad-templates list [--json]
   npx @aicopycoders/exodus ad-templates show <number, name or id> [--json]
@@ -26,11 +29,11 @@ Swipe a Top ad into a video (tries Meta first, falls back to the saved Top ads v
   Load exodus-video (exodus video job prep --top-ad <id> ...)
 
 Facts baked into the CLI:
-  • One shared chart for every member, updated once a week. No brand needs to be picked.
+  • Everyone reads the same weekly chart. Bookmarks belong to one member and the active brand.
   • Same lists, sorts, filters and search as the Top ads page on the dashboard.
   • --limit: 1–500, default 40. Ids to type back are in the list's "id" column.
   • Top brands' live-ad counts are estimates and print approximately ("~7.4K").
-  • A 403 means Top ads isn't turned on for this member's account (see below).
+  • On a 403, follow the server's message. Bookmarks also require access to the selected brand.
 ```
 
 # Top ads, Top brands and Ad templates
@@ -43,7 +46,9 @@ Facts baked into the CLI:
 
 **Ad templates** are Luke's proven ad shapes. Each one says what stays fixed in it (its structure, how it's dressed up, its style; the CLI prints these under "Locked in"), its beats (the steps of the ad, in order), and real example ads that follow it, each with its script written as fill-in-the-blanks. A template is how you turn "that ad works" into "here's how to make one like it for this product".
 
-All three are read-only here. Following or hiding brands and making your own copy of a template are done on the dashboard page; nothing in the CLI does them.
+For “save this ad” after a Top ad, use `exodus top-ads save <id>` with its table number or JSON id for the active brand. `exodus top-ads saved` lists visible bookmarks and `exodus top-ads unsave <id>` removes one. Saving twice keeps one bookmark. A bookmark is separate from making a swipe.
+
+Following or hiding brands and making your own copy of a template are done on the dashboard page; nothing in the CLI does them.
 
 ## When to use which command
 

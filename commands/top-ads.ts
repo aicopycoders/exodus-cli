@@ -1,3 +1,5 @@
+import { apiGet, apiPost } from "../lib/client.js";
+import { memberError, memberFailure, memberJson, noAnswer, validId } from "./video-member.js";
 import type { FlagOccurrence } from "../lib/args.js";
 import {
   clock,
@@ -18,16 +20,19 @@ import {
 } from "../lib/top-library.js";
 
 export const helpText = `
-exodus top-ads — read Top ads: this week's chart of top ads from top brands (read-only)
+exodus top-ads — read the weekly chart and save ads for this brand
 
 The same chart, filters and search as the Top ads page on the dashboard
-(Sources → Mining → Top ads). Nothing here changes anything or spends money.
+(Sources → Mining → Top ads). Save and unsave change your bookmarks for the active brand.
 
 Usage:
   exodus top-ads list [--list x] [--sort x] [--brand "<name>"] [--filter "<value>"]... [--limit n] [--json]
   exodus top-ads search "<words>" [--list x] [--limit n] [--json]
   exodus top-ads show <id> [--json]
   exodus top-ads filters [--json]
+  exodus top-ads saved [--json]
+  exodus top-ads save <id> [--json]
+  exodus top-ads unsave <id> [--json]
 
 List flags:
   --list <x>       top500 (the default), new (new this week) or trending
@@ -314,6 +319,29 @@ export async function run(flags: Record<string, string | boolean>, occurrences: 
   const json = flags["json"] === true;
   if (!sub || sub === "help") {
     console.log(helpText);
+    return;
+  }
+  if (sub === "saved" || sub === "save" || sub === "unsave") {
+    const args = process.argv.slice(3);
+    const words = args.filter(a => a !== "--json");
+    const id = words[1];
+    if (words[0] !== sub || (sub === "saved" ? words.length !== 1 : words.length !== 2 || !validId(id))) {
+      return printResult(memberFailure(args, "Use top-ads saved, save <id> or unsave <id>."));
+    }
+    const path = "/api/v2/member/top-ads/"+sub;
+    const res = await (sub === "saved" ? apiGet(path) : apiPost(path, { id })).catch(noAnswer);
+    if (!res.ok) return printResult(memberFailure(args, memberError(res, "top-ads "+sub)));
+    const fields = ["ok", "brand", "count", "id", "saved", "ads", "metaAdId", "page", "oneLine", "format", "lengthSec"];
+    const answer = memberJson(res.data ?? null, fields);
+    const data = JSON.parse(answer) as { brand: string; count: number; ads: TopAd[]; saved: boolean };
+    if (!data?.brand || (sub === "saved" ? !Array.isArray(data.ads) : data.saved !== (sub === "save"))) {
+      return printResult(memberFailure(args, "Could not confirm your saved ads. Check Find in the dashboard."));
+    }
+    if (args.includes("--json")) return console.log(answer);
+    if (sub === "saved") {
+      console.log(`${safeText(data.brand)} · showing ${data.ads.length} of ${data.count} saved ads`);
+      if (data.ads.length) console.log(adsTable(data.ads));
+    } else console.log(`${data.saved ? "Saved" : "Removed"} ${id} · ${safeText(data.brand)} · ${data.count} saved`);
     return;
   }
   if (sub === "list") {

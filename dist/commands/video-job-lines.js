@@ -195,10 +195,10 @@ function nextLine(job, press) {
 function faceIdWords(raw) {
     if (raw === "custom")
         return { kind: "custom" };
-    const match = /^(?:[a-z0-9-]+-)?([ne])(\d+)$/i.exec(raw);
+    const match = /^(?:[a-z0-9-]+-)?([nex])(\d+)$/i.exec(raw);
     if (!match)
         return null;
-    const look = match[1].toLowerCase() === "e" ? " (exaggerated)" : "";
+    const look = match[1].toLowerCase() !== "n" ? " (different look)" : "";
     return { kind: "number", text: `${match[2]}${look}` };
 }
 export function formatPersonRowValue(value) {

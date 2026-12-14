@@ -1,9 +1,12 @@
 ---
 name: odf
-description: Luke's ODF method (Outcome × Demographic × Facet) for finding who to sell to, one axis at a time, in a recursive think-mode loop. Use it whenever someone wants segments, sub-outcomes, personas, a segment grid or map, "who else is out there", "map the market", "find the pockets", "build personas from the comments", "horizontal scaling", "ODF", or wants to aim an existing winning ad at a new segment. Three entry points: MAP (no winners yet, build the grid and focus order), PERSONAS (turn chosen segments into named humans that live in Exodus), HORIZONTAL (a winner exists, swipe it into each new persona, Mad Libs not rewrites). Trigger even when the user only names one axis ("let's list the outcomes", "what are the facets here", "add menopause as a segment") because the axes change each other. Runs with nothing installed: a conversation, whatever data they have, this file. Pushes into Exodus with `npx @aicopycoders/exodus segment`.
+description: >-
+  Luke's ODF method (Outcome × Demographic × Facet) for finding who to sell to, one axis at a time, in a recursive think-mode loop. Use it whenever someone wants segments, sub-outcomes, personas, a segment grid or map, "who else is out there", "map the market", "find the pockets", "build personas from the comments", "horizontal scaling", "ODF", or wants to aim an existing winning ad at a new segment. Three entry points: MAP (no winners yet, build the grid and focus order), PERSONAS (turn chosen segments into named humans that live in Exodus), HORIZONTAL (a winner exists, swipe it into each new persona, Mad Libs not rewrites). Trigger even when the user only names one axis ("let's list the outcomes", "what are the facets here", "add menopause as a segment") because the axes change each other. Pushes into Exodus with `npx @aicopycoders/exodus segment`.
 ---
 
 # ODF
+
+For a request to add, change or archive one buyer or persona, go straight to the Exodus commands below. Skip the mapping interview.
 
 There are two ways an ad account grows with creative. Vertical is same people, more to say to them. Horizontal is new people. A segment is not a vibe. It is one outcome, one demographic, and a facet or two: "3AM · women 45 to 60 · on HRT and still". Change any part and it is a different human and usually a different ad. Most accounts slice on outcome and demographic. The gold is in the facets and the sub-outcomes.
 
@@ -78,7 +81,7 @@ Use when the grid is agreed and the user wants humans to write for. Personas liv
    - Ingredient story for this cell
    - First transplant: which existing winner to aim at them, and the only things that change
    - Quote bank: five to ten exact quotes with source, kept in the active brand's folder at `<brand>/state/personas/<slug>.md`, referenced from the card
-3. **Push to Exodus.** Export first, then add personas to the contract, then import.
+3. **Push to Exodus.** Use `segment personas add` for each buyer.
 
 ## Entry point 3: HORIZONTAL
 
@@ -90,7 +93,27 @@ Hand the swipes to the writing pipeline; this skill does not write finished ads.
 
 ## Exodus
 
-The dashboard map is Plan → Map. The CLI is the edit surface and the JSON contract is the document:
+Brand → Buyers → Personas lists saved buyers. Change one buyer by id. Never send the whole list for one change.
+Check the active brand first. Use list to identify the buyer. If more than one buyer could match ("the old one"), ask which one with the question tool.
+Use add for a new buyer, rename to change a name, and archive to hide one you might need again.
+```
+  exodus segment personas list --json
+  exodus segment personas add --file 'buyer.json' --json
+  exodus segment personas edit <id> --file 'changes.json' --json
+  exodus segment personas rename <id> --file 'name.json' --json
+  exodus segment personas hook <id> --file 'hook.json' --json
+  exodus segment personas archive <id> --json
+  exodus segment personas restore <id> --json
+  exodus segment personas remove <id> --yes --json
+```
+For "add a buyer, tired mothers of twins", a minimal buyer.json is
+`{"name":"Tired mothers of twins","type":"Persona","description":"","code":"","coordinates":{"outcomes":[],"demoValues":[],"facetValues":[]}}`.
+Use real map slugs for known coordinates. Edit only the fields you want to change.
+Before --yes, confirm the buyer and brand with the question tool. Removal deletes its hook drafts too. Check workflows and swipes for lost targeting.
+Rename takes name. Hook takes level (such as problem-aware) and text. Empty text clears that draft.
+For edit, rename or hook, show the current and new text and ask for a yes with the question tool. With --json, include expectedUpdatedAt from that buyer's listed updatedAt. If it changed, review the new text before retrying.
+
+Only use import to replace the map. A supplied personas array replaces the roster and its IDs. For map-only changes, omit personas and review the preview for archives.
 
 ```
 npx @aicopycoders/exodus brand current                       # right brand first

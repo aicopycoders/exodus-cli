@@ -4,6 +4,7 @@ import { formatApiError } from "../lib/format.js";
 import { missingRouteLine, olderServerWords } from "../lib/route-support.js";
 import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault, videoModelBody, videoModelFlagFault } from "../lib/video-job-flags.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord } from "./video-job-ad.js";
+import { download } from "./video-job-download.js";
 import { editOf, one } from "./video-job-edit.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
 import { money, quoteLines } from "./video-job-quote.js";
@@ -18,6 +19,8 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
     ]}
 ${SWIPE_USAGE}
+  exodus video job download <jobId> --out <path> [--editor] [--force] [--json]
+    Save the finished film, or its editor ZIP with --editor. Only --force can replace a file.
   exodus video job get [<jobId>] [--wait [--timeout <minutes>]] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film. --wait polls every 3 s (every 10 s while a paid call runs) until the job stops prepping, shooting or editing (default timeout 30 minutes).
   exodus video job edit <jobId> --version <n> [--quality 480p|720p|1080p] [--tier light|ultra] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
@@ -30,7 +33,7 @@ ${SWIPE_USAGE}
     Shots again, a prep step again, "Update the plan", or the cut without a missing shot: a quote, then --quote <id>. --check-again is free and presses at once.
   exodus video job recut <jobId> [--quote <id>] [--json]
     The kept takes cut again with the newest edit settings: a quote, then --quote <id>.`;
-export const JOB_VERBS = ["prep", "get", "edit", "shoot", "cancel", "redo", "recut"];
+export const JOB_VERBS = ["prep", "get", "download", "edit", "shoot", "cancel", "redo", "recut"];
 const isVerb = (word) => word !== undefined && JOB_VERBS.includes(word);
 const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations", "direct"];
 export const VIDEO_MODEL_CLI_IDS = ["seedance-2-5", "fal-seedance-2-5", "fal-seedance-2-5-flash", "happywan", "happywan-prime"];
@@ -190,6 +193,8 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
     const [verb, ...rest] = args;
     if (!isVerb(verb))
         return usageResult(`video job takes one of: ${JOB_VERBS.join(", ")}. See: exodus video job --help`);
+    if (verb === "download")
+        return download(rest, deps);
     const p = parseJobArgs(rest);
     if (typeof p === "string")
         return usageResult(p);

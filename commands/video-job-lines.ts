@@ -285,12 +285,12 @@ function nextLine(job: JobView, press: string): string | null {
   return lines[press] ?? null;
 }
 
-/** Turns an internal face id like "n3", "e2", or "maya-n2" into plain member words ("3", "2 (exaggerated)"). */
+/** Turns an internal face id like "n3", "e2", or "maya-n2" into plain member words ("3", "2 (different look)"). */
 function faceIdWords(raw: string): { kind: "number"; text: string } | { kind: "custom" } | null {
   if (raw === "custom") return { kind: "custom" };
-  const match = /^(?:[a-z0-9-]+-)?([ne])(\d+)$/i.exec(raw);
+  const match = /^(?:[a-z0-9-]+-)?([nex])(\d+)$/i.exec(raw);
   if (!match) return null;
-  const look = match[1].toLowerCase() === "e" ? " (exaggerated)" : "";
+  const look = match[1].toLowerCase() !== "n" ? " (different look)" : "";
   return { kind: "number", text: `${match[2]}${look}` };
 }
 

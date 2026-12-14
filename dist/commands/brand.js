@@ -3,10 +3,11 @@ import path from "node:path";
 import { apiDeleteDashboard, apiGetDashboard, apiPostDashboard } from "../lib/client.js";
 import { sniffBrollType, BROLL_KIT_MAX_BYTES } from "../lib/image-sniff.js";
 import { probeDurationSec } from "../lib/preflight.js";
-import { getActiveBrand, setActiveBrand, clearActiveBrand, findWorkspaceRoot, } from "../lib/state.js";
-import { detectLayout, ensureBrandDir, resolveActiveBrand, brandStateDir, brandDirFor, } from "../lib/layout.js";
+import { getActiveBrand, setActiveBrand, clearActiveBrand, findWorkspaceRoot } from "../lib/state.js";
+import { detectLayout, ensureBrandDir, resolveActiveBrand, brandStateDir, brandDirFor } from "../lib/layout.js";
 import { promptYesNo } from "../lib/prompts.js";
 import { pkgRef } from "../lib/channel.js";
+import { INFO_HELP, runInfo } from "./brand/info.js";
 import { PRODUCTS_HELP, runProducts } from "./brand/products.js";
 import { runImagesAdd, runImagesList } from "./brand/images.js";
 import { MECHANISMS_HELP, runMechanisms } from "./brand/mechanisms.js";
@@ -28,7 +29,7 @@ Subcommands:
   exodus brand delete <slug>    Delete a brand you own (asks before removing the local folder)
   exodus brand images add <files...> --kind founder|product|reference
                                 Upload brand-identity images (png/jpg/webp, max 15MB each)
-  exodus brand images list      Show the active brand's uploaded identity images${PRODUCTS_HELP}
+  exodus brand images list      Show the active brand's uploaded identity images${INFO_HELP}${PRODUCTS_HELP}
   exodus brand broll add <file> --kind <kind> --what "<what it shows>" [--permission]
                                 Add a clip or picture to the brand's B-roll kit
                                 (mp4/mov/webm up to 200MB, png/jpg/webp up to 15MB).
@@ -588,6 +589,8 @@ async function runImages(args, flags) {
     process.exit(1);
 }
 export function subcommandHelp() {
+    if (["info", "knowledge"].includes(process.argv[3]))
+        return INFO_HELP.trim();
     return process.argv[3] === "products" ? PRODUCTS_HELP.trim() : null;
 }
 export async function run(flags) {
@@ -595,9 +598,14 @@ export async function run(flags) {
     const sub = positionals[0];
     const arg = positionals[1];
     switch (sub) {
+        case "info":
+        case "knowledge":
+            return runInfo(process.argv.slice(3));
         case "products":
             return runProducts(process.argv.slice(4));
         case "images":
+            if (["type", "remove"].includes(arg))
+                return runInfo(process.argv.slice(3));
             await runImages(imagesPositionals().slice(1), flags);
             return;
         case "broll":

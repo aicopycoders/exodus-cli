@@ -1,13 +1,12 @@
+import { changePersona } from "./segment-personas.js";
 import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 export const helpText = `
 exodus segment — Segment map + personas (WHAT / WHO / WHY), agentic I/O
 
-The JSON contract is the edit surface: export the map, edit the file, import it
-back. Import is a FULL REPLACE, slug-stable by name-match — existing outcomes and
-values keep their slugs, new names get new ones, and names absent from the file
-are deleted. Personas the new map orphans are ARCHIVED (never deleted).
+Import is a FULL REPLACE. Missing names are deleted and matching names keep their slugs.
+Change one buyer with personas edit by id. Never send the whole list for one change.
 
 Usage:
   exodus segment show                       Human-readable summary of the map
@@ -16,9 +15,14 @@ Usage:
   exodus segment import <file> [--yes]      Import a contract JSON file (dry-run first)
   exodus segment personas                   List saved personas (incl. archived)
   exodus segment personas --json            Raw persona list JSON
+  exodus segment personas list [--json]     Include buyer ids and timestamps
+  exodus segment personas add --file buyer.json
+  exodus segment personas edit|rename|hook <id> --file changes.json
+  exodus segment personas archive|restore|remove <id> [--yes for remove]
 
 Flags:
-  --json                 Machine-readable JSON output (show / personas)
+  --json                 Machine-readable output. For edit, rename and hook in scripts,
+                         include the listed updatedAt as expectedUpdatedAt in the file.
   --out <file>           Write export to a file instead of stdout
   --yes                  Apply a destructive import (deletes segments / archives personas)
 
@@ -164,8 +168,10 @@ export async function run(flags) {
         return runExport(flags);
     if (sub === "import")
         return runImport(rest, flags);
-    if (sub === "personas")
-        return runPersonas(flags);
+    if (sub === "personas") {
+        return process.argv.slice(4).some(a => a !== "--json")
+            ? changePersona(process.argv.slice(4)) : runPersonas(flags);
+    }
     console.error(`Unknown subcommand: "${sub}"\n`);
     console.log(helpText);
     process.exit(1);

@@ -1,3 +1,4 @@
+import { readBytes } from "../../lib/read-bytes.js";
 import { createHash } from "node:crypto";
 import { redactSecrets } from "../../lib/crash-scrub.js";
 import fs from "node:fs";
@@ -103,13 +104,7 @@ function readFile(file) {
         if (!current.isFile() || current.dev !== stat.dev || current.ino !== stat.ino || current.size !== stat.size) {
             throw Error("File changed. Try again.");
         }
-        const bytes = Buffer.alloc(stat.size);
-        for (let read = 0, got = 1; read < stat.size; read += got) {
-            got = fs.readSync(fd, bytes, read, stat.size - read, read);
-            if (!got)
-                throw Error("Could not read the file.");
-        }
-        return bytes;
+        return readBytes(fd, stat.size);
     }
     finally {
         fs.closeSync(fd);

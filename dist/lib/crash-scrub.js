@@ -188,7 +188,7 @@ function maskValues(out, opts) {
 }
 const LINK_RE = /https?:\/\/[^\s'"<>]+/gi;
 const LINK_USERINFO_RE = /^(https?:\/\/)[^/?#@]+@/i;
-const CREDENTIAL_PARAM_RE = /[?&](?:[\w-]*signature|sig|[\w-]*token|api[_-]?key|key|auth|secret|password)=/i;
+const CREDENTIAL_PARAM_RE = /[?&](?:[\w-]*signature|sig|mac|[\w-]*token|api[_-]?key|key|auth|secret|password)=/i;
 function redactLink(link) {
     const url = link.replace(LINK_USERINFO_RE, "$1");
     if (!CREDENTIAL_PARAM_RE.test(url))
@@ -196,9 +196,15 @@ function redactLink(link) {
     const closing = url.includes("#") ? "" : /[)}\]]*$/.exec(url)[0];
     return url.replace(/\?[^#]*/, "") + closing;
 }
+export function redactLinks(raw) {
+    return raw.replace(CONVEX_STORAGE_URL_RE, "[convex-storage-url]").replace(LINK_RE, redactLink);
+}
 export function redactSecrets(raw) {
-    const text = raw.replace(CONVEX_STORAGE_URL_RE, "[convex-storage-url]").replace(LINK_RE, redactLink);
-    return maskValues(text, {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(KNOWN_KEY_RE, "$1[redacted]");
+    return maskValues(redactLinks(raw), {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(KNOWN_KEY_RE, "$1[redacted]");
+}
+export function memberText(raw) {
+    return raw.replace(LINK_RE, "[link]").replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+        .replace(KNOWN_KEY_RE, "$1[redacted]");
 }
 export function scrubCliText(raw, opts = {}) {
     let out = raw.slice(0, 16_384);

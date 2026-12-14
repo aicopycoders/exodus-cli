@@ -231,7 +231,7 @@ function maskValues(out: string, opts: CliScrubOptions): string {
 
 const LINK_RE = /https?:\/\/[^\s'"<>]+/gi;
 const LINK_USERINFO_RE = /^(https?:\/\/)[^/?#@]+@/i;
-const CREDENTIAL_PARAM_RE = /[?&](?:[\w-]*signature|sig|[\w-]*token|api[_-]?key|key|auth|secret|password)=/i;
+const CREDENTIAL_PARAM_RE = /[?&](?:[\w-]*signature|sig|mac|[\w-]*token|api[_-]?key|key|auth|secret|password)=/i;
 
 /** Drops sign-in details and signed queries from links, keeping the rest of the member's text as written. */
 function redactLink(link: string): string {
@@ -242,9 +242,18 @@ function redactLink(link: string): string {
   return url.replace(/\?[^#]*/, "") + closing;
 }
 
+export function redactLinks(raw: string): string {
+  return raw.replace(CONVEX_STORAGE_URL_RE, "[convex-storage-url]").replace(LINK_RE, redactLink);
+}
+
 export function redactSecrets(raw: string): string {
-  const text = raw.replace(CONVEX_STORAGE_URL_RE, "[convex-storage-url]").replace(LINK_RE, redactLink);
-  return maskValues(text, {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(KNOWN_KEY_RE, "$1[redacted]");
+  return maskValues(redactLinks(raw), {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(KNOWN_KEY_RE, "$1[redacted]");
+}
+
+/** Names and titles can contain ordinary phrases like "Basic training". These replies need no links. */
+export function memberText(raw: string): string {
+  return raw.replace(LINK_RE, "[link]").replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(KNOWN_KEY_RE, "$1[redacted]");
 }
 
 /** Scrubs keys, tokens, signed URLs, emails, IPs, and user/home paths from CLI text. */

@@ -4,6 +4,7 @@ import { parsePositional } from "./video-args.js";
 import { JOB_USAGE, runJobCommand } from "./video-job.js";
 export { parsePositional };
 import { PRODUCTS_USAGE, runProductsCommand } from "./video-products.js";
+import { FIND_USAGE, runFindCommand } from "./video-find.js";
 import { SETUP_CONTEXT_USAGE, defaultSetupContextDeps, runSetupContextCommand } from "./video-setup-context.js";
 import { retiredVideoCommand } from "./video-retired.js";
 import { defaultDeps } from "./video-job-deps.js";
@@ -14,6 +15,7 @@ exodus video — make a video ad with the new video engine (admins)
 Usage:
 ${SETUP_CONTEXT_USAGE}
 ${PRODUCTS_USAGE}
+${FIND_USAGE}
 ${JOB_USAGE}
 
 The old video commands were removed with the old video engine. For one release
@@ -720,6 +722,8 @@ export async function run(_flags, _occurrences) {
         return runSetupContextCommand(process.argv.slice(3), defaultSetupContextDeps);
     if (sub === "products")
         return runProductsCommand(process.argv.slice(3), defaultDeps);
+    if (sub === "find")
+        return runFindCommand(process.argv.slice(3), defaultDeps);
     if (sub === "job")
         return runJobCommand(process.argv.slice(3), defaultDeps);
     if (sub === "template")

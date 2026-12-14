@@ -21,9 +21,9 @@ Swipe a Top ad's words or its picture for the brand (the dashboard's swipe, L1�
   npx @aicopycoders/exodus swipe image --top-ad <id> --levels "L1=1"   → the picture, remade for the brand
   npx @aicopycoders/exodus swipe whole --top-ad <id> --levels "L1=1"   → both, as one whole ad
 
-Swipe a Top ad (or a template's example ad) into a video:
-  npx @aicopycoders/exodus top-ads show <id>                  → prints its Meta Ad Library link
-  Load exodus-video (exodus video job prep --ad-link "<that link>")
+Swipe a Top ad into a video (tries Meta first, falls back to the saved Top ads video if Meta dropped it):
+  npx @aicopycoders/exodus top-ads show <id>                  → prints its direct Video link and Meta Ad Library link
+  Load exodus-video (exodus video job prep --top-ad <id> ...)
 
 Facts baked into the CLI:
   • One shared chart for every member, updated once a week. No brand needs to be picked.
@@ -66,14 +66,15 @@ When you're going to analyze rather than skim (comparing hooks across 20 ads, gr
 
 ## Swiping a Top ad into a video
 
-Get its Meta Ad Library link from `top-ads show`, then load `exodus-video` to run `exodus video job prep`:
+Show the ad with `top-ads show <id>` (sharing its direct `Video:` link so the member can watch it even if Meta dropped the Ad Library page), then load `exodus-video` to run `exodus video job prep --top-ad <id>`:
 
 ```bash
 npx @aicopycoders/exodus top-ads show 120210000000000
+# … Video: https://...
 # … Meta Ad Library: https://www.facebook.com/ads/library/?id=120210000000000
 ```
 
-Keep the link in quotes when passing `--ad-link "<url>"`: the `?` in it trips some shells. Hand over to `exodus-video` for product lookup, choices, breakdown and prep quotes, approvals, and shooting. A template's example ads print their links the same way in `ad-templates show`.
+Passing `--top-ad <id>` tries Meta Ad Library first and automatically falls back to the saved Top ads video when Meta drops the link. Hand over to `exodus-video` for product lookup, choices, ad read and prep quotes, approvals, and shooting. A template's example ads print their Meta links in `ad-templates show` (keep `--ad-link "<url>"` in quotes because `?` trips some shells).
 
 ## Reading a template's scripts
 
@@ -109,6 +110,6 @@ Tell the member that plainly, in your own words: Top ads, Top brands and Ad temp
 - **The member's own live Meta ads and their numbers**: `exodus-ads`.
 - **Importing the member's own winning ads**: `exodus-winners`.
 - **Swiping its words or picture for the brand**: `swipe` (`exodus swipe text` or `exodus swipe image` with `--top-ad <id>`).
-- **Making the video**: `exodus-video` (`exodus video job prep --ad-link "<link>"`).
+- **Making the video**: `exodus-video` (`exodus video job prep --top-ad <id>` for Top ads, or `--ad-link "<link>"` for other links).
 - **Static image templates** (`exodus template`) and **video formats** (`exodus video job prep --format <slug>`): different things that happen to share the word "template".
 - **Following, hiding, or copying a template**: done on the dashboard page.

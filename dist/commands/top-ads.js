@@ -37,7 +37,7 @@ Show:
 
 To make a video from a Top ad:
   exodus top-ads show <id>
-  exodus video job prep --name "<name>" --product <productId> --ad-link "<its Meta Ad Library link>" --swipe-file <choices.json>
+  exodus video job prep --name "<name>" --product <productId> --top-ad <id> --audience "<who>" --mechanism "<how>"
 
 Notes:
   • Top ads is one chart for every member; it is updated once a week.
@@ -202,8 +202,10 @@ export function formatShow(data) {
     const tags = (ad.tags ?? []).map((tag) => `${safeText(tag.field)}: ${safeText(tag.value)}`).filter((tag) => tag !== ": ");
     if (tags.length > 0)
         lines.push("", "Tags:", ...tags.map((tag) => `  ${tag}`));
-    if (safeText(ad.adLibraryUrl))
-        lines.push("", `To make a video from this ad:  exodus video job prep --name "<name>" --product <productId> --ad-link "${safeText(ad.adLibraryUrl)}" --swipe-file <choices.json>`);
+    const topId = idOf(ad);
+    if (topId !== "—" && (safeText(ad.adLibraryUrl) || safeText(ad.videoUrl))) {
+        lines.push("", `To make a video from this ad:  exodus video job prep --name "<name>" --product <productId> --top-ad ${topId} --audience "<who>" --mechanism "<how>"`);
+    }
     return lines;
 }
 export function formatFilters(data) {

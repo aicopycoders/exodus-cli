@@ -1,18 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { getChannel } from "../lib/channel.js";
-import { consoleDot } from "../lib/console-dot.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine, olderServerWords } from "../lib/route-support.js";
 import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault, videoModelBody, videoModelFlagFault } from "../lib/video-job-flags.js";
 import { adLinkDeps, adLinkOf, adLinkRef, shellWord } from "./video-job-ad.js";
 import { editOf, one } from "./video-job-edit.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
+import { money, quoteLines } from "./video-job-quote.js";
+import { replaceSourceFlag, resolvePrepSource } from "./video-job-source.js";
 import { startOf } from "./video-job-start.js";
 import { SWIPE_USAGE } from "./video-job-swipe.js";
 import { JOB_WAIT_MAX_MINUTES, waitForJob } from "./video-job-wait.js";
 export const JOB_PATH = "/api/v2/video/job";
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot] [--notes "..."] [--quote <id>] [--json]
-    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --upload takes a finished breakdown id from Video → Breakdowns (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file <path> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --top-ad takes a Top ads id (tries Meta first, and falls back to the saved Top ads video when Meta drops the link). --competitor-ad takes a mined competitor video ad id from exodus video find. --video-file uploads a local video (MP4/MOV/WebM/MKV, up to 300 MB) and reads it with --make-breakdown. --upload takes a finished breakdown id from Video → Breakdowns (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
     ]}
@@ -60,7 +61,6 @@ export function parseJobArgs(args) {
     return parsed;
 }
 const usageResult = (line) => ({ code: 1, lines: [line], usage: true });
-const money = (cents) => `$${(cents / 100).toFixed(2)}`;
 export const BETA_ADMINS_ONLY_LINE = "Video is for admins for now.";
 export function jobApiError(res, command = "exodus video job", channel = getChannel()) {
     const behind = missingRouteLine(res, command, channel) ?? olderServerWords(res);
@@ -86,29 +86,10 @@ function sheetUrlOf(job, dashboardUrl) {
         return undefined;
     return `${dashboardUrl.replace(/\/+$/, "")}/make/${job.jobId}`;
 }
-const fmtSeconds = (seconds) => (Number.isInteger(seconds) ? `${seconds} s` : `${seconds.toFixed(1)} s`);
 function answerLines(body, again, requestId, dashboardUrl) {
     const lines = [];
-    if (body.quote) {
-        lines.push(`${consoleDot(body.quote.line)}.${body.quote.fake ? " This price is fake: no real call is paid." : ""}`, ...(body.quote.fake ? [] : ["This is the most it can cost if every step is retried. You pay only what your providers bill."]));
-        if (body.quote.theirAdSeconds !== undefined && body.quote.plannedSeconds !== undefined) {
-            lines.push(`Length: their ad is ${fmtSeconds(body.quote.theirAdSeconds)}; planned film is about ${fmtSeconds(body.quote.plannedSeconds)}.`);
-        }
-        else if (body.quote.theirAdSeconds !== undefined) {
-            lines.push(`Length: their ad is ${fmtSeconds(body.quote.theirAdSeconds)}.`);
-        }
-        else if (body.quote.plannedSeconds !== undefined) {
-            lines.push(`Length: planned film is about ${fmtSeconds(body.quote.plannedSeconds)}.`);
-        }
-        if (body.quote.warnings && body.quote.warnings.length > 0) {
-            for (const warning of body.quote.warnings)
-                lines.push(`Warning: ${warning}`);
-        }
-        if (body.quote.formatSets && body.quote.formatSets.length > 0)
-            lines.push("The format sets:", ...body.quote.formatSets.map((line) => `  ${line}`));
-        lines.push(`To press it: ${again("--quote", body.quote.quoteId)}`);
-        return lines;
-    }
+    if (body.quote)
+        return quoteLines(body.quote, again);
     if (body.cancel) {
         if (body.cancel.cancelled)
             lines.push("The job is cancelled already. Confirming changes nothing.");
@@ -139,7 +120,7 @@ function answerLines(body, again, requestId, dashboardUrl) {
         lines.push(`Request id: ${requestId}. Sent again with --request ${requestId}, it is one press.`);
     return lines;
 }
-async function answer(res, json, again, requestId, dashboardUrl) {
+async function answer(res, json, again, requestId, dashboardUrl, resolvedSource) {
     if (!res.ok) {
         const line = jobApiError(res);
         return {
@@ -152,10 +133,9 @@ async function answer(res, json, again, requestId, dashboardUrl) {
     const body = (res.data ?? {});
     const sheetUrl = sheetUrlOf(body.job, dashboardUrl);
     if (json) {
-        return {
-            code: 0,
-            lines: [JSON.stringify({ ok: true, ...body, ...(sheetUrl ? { sheetUrl } : {}), ...(requestId && body.pressed ? { requestId } : {}) })],
-        };
+        const pressCommand = resolvedSource && body.quote ? again("--quote", body.quote.quoteId) : undefined;
+        const payload = { ok: true, ...body, ...(sheetUrl ? { sheetUrl } : {}), ...(requestId && body.pressed ? { requestId } : {}), ...(resolvedSource ? { resolvedSource } : {}), ...(pressCommand ? { pressCommand } : {}) };
+        return { code: 0, lines: [JSON.stringify(payload)] };
     }
     const lines = answerLines(body, again, requestId, dashboardUrl);
     if (lines.length === 0)
@@ -245,10 +225,14 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
         const press = pressPart(p, newId);
         if ("usage" in press)
             return usageResult(press.usage);
-        if (p.bools.has("make-breakdown") && !p.flags.has("ad-link"))
-            return usageResult("--make-breakdown is for --ad-link <url>.");
-        if (p.bools.has("make-breakdown") && press.requestId)
+        const canMakeBreakdown = p.flags.has("ad-link") || p.flags.has("top-ad") || p.flags.has("competitor-ad") || p.flags.has("video-file");
+        if (p.bools.has("make-breakdown") && !canMakeBreakdown) {
+            return usageResult("--make-breakdown is for --ad-link, --top-ad, --competitor-ad, or --video-file.");
+        }
+        if (p.bools.has("make-breakdown") && press.requestId) {
             return usageResult("--make-breakdown goes with the first command, the quote: leave it out with --quote.");
+        }
+        let pressAgain = again;
         const typed = one(p, "ad-link");
         if (typed !== undefined) {
             const value = adLinkOf(typed);
@@ -267,6 +251,21 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
                 start.ref = ref.ref;
             }
         }
+        const prepSource = await resolvePrepSource(p, Boolean(press.requestId), again("--make-breakdown", "").trimEnd(), JOB_PATH, deps, jobApiError);
+        if (prepSource.kind === "usage")
+            return usageResult(prepSource.line);
+        if (prepSource.kind === "api-error")
+            return answer(prepSource.res, json, again);
+        if (prepSource.kind === "stop")
+            return { code: 1, lines: json ? [JSON.stringify({ ok: false, error: prepSource.lines.join(" ") })] : prepSource.lines };
+        let resolvedSource;
+        if (prepSource.kind === "ref") {
+            const start = choices.start;
+            start.source = prepSource.source;
+            start.ref = prepSource.ref;
+            resolvedSource = { source: prepSource.source, ref: prepSource.ref };
+            pressAgain = againLine(replaceSourceFlag(args, prepSource.fromFlag, one(p, prepSource.fromFlag) ?? "", prepSource.rewriteFlag, prepSource.ref));
+        }
         const res = await deps.post(`${JOB_PATH}/prep`, {
             name,
             mode: p.bools.has("one-shot") ? "one-shot" : "guided",
@@ -275,7 +274,7 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
             ...videoModelBody(videoModel, one(p, "tier")),
             ...press.body,
         });
-        const done = await answer(res, json, again, press.requestId, deps.dashboardUrl);
+        const done = await answer(res, json, pressAgain, press.requestId, deps.dashboardUrl, resolvedSource);
         if (!res.ok && !json && /^Only a song takes your own lines/.test(done.lines[0] ?? ""))
             done.lines.push(p.flags.has("lines-file") ? "Leave --lines-file out." : "Leave the choices file's script out.");
         return done;

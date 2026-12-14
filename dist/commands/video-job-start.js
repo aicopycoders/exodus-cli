@@ -35,10 +35,11 @@ function scriptOf(p, choices, readFile) {
     return { lines, formatChoices };
 }
 export function startOf(p, readFile) {
-    const ads = ["ad-link", "ad-library", "upload"].filter((name) => p.flags.has(name));
+    const ads = ["ad-link", "ad-library", "upload", "top-ad", "competitor-ad", "video-file"].filter((name) => p.flags.has(name));
     const format = one(p, "format");
-    if (ads.length + (format ? 1 : 0) !== 1)
-        return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <breakdownId>.";
+    if (ads.length + (format ? 1 : 0) !== 1) {
+        return "video job prep needs one of --format <slug>, --ad-link <url>, --top-ad <id>, --competitor-ad <id>, --video-file <path>, --ad-library <id>, --upload <breakdownId>.";
+    }
     const notes = one(p, "notes");
     const badNotes = notesFault(notes);
     if (badNotes)
@@ -60,9 +61,16 @@ export function startOf(p, readFile) {
         return "--choices-file is for a format start: a swipe's choices go in its --swipe-file.";
     if (p.flags.has("lines-file"))
         return "--lines-file is for a song's format start: a swipe takes no lines of yours.";
-    const source = ads[0] === "ad-link" ? "link" : ads[0];
-    const ref = one(p, ads[0]);
-    if (source === "upload") {
+    const picked = ads[0];
+    const source = picked === "ad-link" || picked === "top-ad"
+        ? "link"
+        : picked === "competitor-ad"
+            ? "ad-library"
+            : picked === "video-file"
+                ? "upload"
+                : picked;
+    const ref = one(p, picked);
+    if (picked === "upload") {
         const badUpload = uploadRefFault(ref);
         if (badUpload)
             return badUpload;

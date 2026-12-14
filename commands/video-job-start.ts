@@ -39,10 +39,12 @@ function scriptOf(p: Parsed, choices: unknown, readFile: (path: string) => strin
 }
 
 export function startOf(p: Parsed, readFile: (path: string) => string): Record<string, unknown> | string {
-  const ads = (["ad-link", "ad-library", "upload"] as const).filter((name) => p.flags.has(name));
+  const ads = (["ad-link", "ad-library", "upload", "top-ad", "competitor-ad", "video-file"] as const).filter((name) => p.flags.has(name));
   const format = one(p, "format");
   // One start: a format beside their ad is a later item (the main session, Dec 6: U4).
-  if (ads.length + (format ? 1 : 0) !== 1) return "video job prep needs one of --format <slug>, --ad-link <url>, --ad-library <id>, --upload <breakdownId>.";
+  if (ads.length + (format ? 1 : 0) !== 1) {
+    return "video job prep needs one of --format <slug>, --ad-link <url>, --top-ad <id>, --competitor-ad <id>, --video-file <path>, --ad-library <id>, --upload <breakdownId>.";
+  }
   const notes = one(p, "notes");
   const badNotes = notesFault(notes);
   if (badNotes) return badNotes;
@@ -58,9 +60,17 @@ export function startOf(p: Parsed, readFile: (path: string) => string): Record<s
   }
   if (p.flags.has("choices-file")) return "--choices-file is for a format start: a swipe's choices go in its --swipe-file.";
   if (p.flags.has("lines-file")) return "--lines-file is for a song's format start: a swipe takes no lines of yours.";
-  const source = ads[0] === "ad-link" ? "link" : ads[0];
-  const ref = one(p, ads[0]);
-  if (source === "upload") {
+  const picked = ads[0];
+  const source =
+    picked === "ad-link" || picked === "top-ad"
+      ? "link"
+      : picked === "competitor-ad"
+        ? "ad-library"
+        : picked === "video-file"
+          ? "upload"
+          : picked;
+  const ref = one(p, picked);
+  if (picked === "upload") {
     const badUpload = uploadRefFault(ref);
     if (badUpload) return badUpload;
   }

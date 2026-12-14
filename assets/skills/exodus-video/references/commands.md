@@ -34,20 +34,34 @@ npx @aicopycoders/exodus brand mechanisms read-primer --yes [--again]
 
 Also check `state/brand-profile.md` inside the active brand folder when present (free local read).
 
+## Free ad discovery (Top ads, Top brands, and competitor video ads)
+
+```bash
+# Browse this brand's mined competitor video ads (free). Pass any id to --competitor-ad.
+npx @aicopycoders/exodus video find [--brand "<name>"] [--limit <n>] [--json]
+
+# Browse or search Top ads and Top brands (free). Use top-ads show <id> for the watchable Video link,
+# then swipe with --top-ad <id> (tries Meta first, falls back to the saved Top ads video if Meta dropped it).
+npx @aicopycoders/exodus top-ads list [--list top500|new|trending] [--sort top|newest|longest] [--brand "<name>"] [--filter "<value>"] [--limit <n>] [--json]
+npx @aicopycoders/exodus top-ads search "<words>" [--list top500|new|trending] [--limit <n>] [--json]
+npx @aicopycoders/exodus top-ads show <id> [--json]
+npx @aicopycoders/exodus top-brands list [--limit <n>] [--json]
+```
+
 ## Video job commands
 
 ```bash
 # Swipe an ad: free quote first (omit --quote), then run the printed "To press it:" command after yes.
 # Pass EITHER flags (with optional --swipe-file holding only actor/style/authority) OR a full --swipe-file with no flags.
 npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
-  (--ad-link "<url>" [--make-breakdown] | --ad-library <id> | --upload <ref>) \
+  (--ad-link "<url>" [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file "<path>" [--make-breakdown] | --ad-library <id> | --upload <ref>) \
   (--audience "<who>" --mechanism "<how it works>" [--closeness mirror|close|retold|same-bones|same-idea] [--swipe-file <overrides.json>] | --swipe-file <choices.json>) \
-  [--quality 480p|720p|1080p] [--one-shot] [--notes "..."] [--quote <id>] [--request <id>] [--json]
+  [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot] [--notes "..."] [--quote <id>] [--request <id>] [--json]
 
 # Format or song start (shipped slugs: ugc-one-take, suno-song): free quote first, then "To press it:".
 npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
   --format <ugc-one-take|suno-song> [--choices-file <choices.json>] [--lines-file <lines.json>] \
-  [--quality 480p|720p|1080p] [--one-shot (not on a song)] [--notes "..."] [--quote <id>] [--request <id>] [--json]
+  [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot (not on a song)] [--notes "..."] [--quote <id>] [--request <id>] [--json]
 
 # List jobs or read one job. Free.
 npx @aicopycoders/exodus video job get [<jobId>] [--json]
@@ -56,12 +70,13 @@ npx @aicopycoders/exodus video job get <jobId> --wait [--timeout <minutes>] [--j
 
 # Edit the sheet (creates a new version). Free.
 npx @aicopycoders/exodus video job edit <jobId> --version <n> \
-  [--quality 480p|720p|1080p] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words 1-8] \
+  [--quality 480p|720p|1080p] [--tier light|ultra] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words 1-8] \
   [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] \
   [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] \
   [--script-file <script.json>] [--json]
 
-# Shoot it: free quote first, then "To press it:". --first-take films shot 1 only.
+# Shoot it: free quote first (prints By quality / By video model when offered), then "To press it:".
+# --first-take films shot 1 only.
 npx @aicopycoders/exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
 
 # Redo shots, a prep step, Update the plan, cut without a missing shot, or check a lost bill (free).
@@ -81,7 +96,7 @@ npx @aicopycoders/exodus video job cancel <jobId> [--confirm <id>] [--json]
 | What the member wants | Command | Paid? |
 |---|---|---|
 | List jobs or read a sheet | `exodus video job get [<jobId>] [--wait]` | Free |
-| Edit captions, music, speed, pauses, ending, quality (before shooting), notes, face, voice, or script | `exodus video job edit <jobId> --version <n> ...` | Free |
+| Edit captions, music, speed, pauses, ending, quality or tier (before shooting), notes, face, voice, or script | `exodus video job edit <jobId> --version <n> ...` | Free |
 | Update the plan after a script or voice edit (or engine bump) | `exodus video job redo <jobId> --plan` | Quote first, ask yes |
 | Film shot 1 only or shoot the whole film | `exodus video job shoot <jobId> --version <n> [--first-take]` | Quote first, ask yes |
 | Redo one or more bad shots, or a failed prep step | `exodus video job redo <jobId> --shots <id,id>` or `--step <step>` | Quote first, ask yes |
@@ -98,6 +113,7 @@ Always pass `--version <n>` from the latest `get`.
 |---|---|---|
 | Captions, music, speed, pauses, ending | `--captions`, `--caption-look`, `--caption-words`, `--music`, `--speed`, `--pauses`, `--ending` | No (ready to shoot or recut) |
 | Film quality (when enabled on this brand; 1080p when switched on) | `--quality 480p\|720p\|1080p` (default `480p`; locked once Shoot it starts or on `--one-shot`) | No (re-quotes Shoot it) |
+| Video model tier (when Light and Ultra are offered on this brand) | `--tier light\|ultra` (locked once Shoot it starts or on `--one-shot`) | No (re-quotes Shoot it) |
 | Pick a drawn face | `--face <castId>=<faceId>` (the plain `get` lines hide face ids; read them from the `person <castId>` row of `video job get <jobId> --json`) | No (already drawn) |
 | Member notes (any job) | `--notes "..."` or `--clear-notes` | Marks a song's plan out of date; on other jobs, marks nothing |
 | Script or voice (`v1` to `v6`) | `--script-file <script.json>`, `--voice <castId>=<voiceId>` | Yes: run `redo <jobId> --plan` first |
@@ -106,7 +122,7 @@ Some sheet edits exist only in the browser. Direct the member to `/make/<jobId>`
 
 | Edit | Where it happens |
 |---|---|
-| Captions, music, speed, pauses, ending, quality (before shooting), notes | CLI (`exodus video job edit`) or web sheet |
+| Captions, music, speed, pauses, ending, quality, tier (before shooting), notes | CLI (`exodus video job edit`) or web sheet |
 | Pick a drawn face (`--face`), pick voice (`--voice`), edit script (`--script-file`) | CLI (`exodus video job edit`) or web sheet |
 | Swap a place, upload a custom face or place photo, draw more faces | Web sheet (`/make/<jobId>`) only |
 | Pick preset actor or style cards when starting a swipe | Dashboard set-up (`/make/pick`) only |

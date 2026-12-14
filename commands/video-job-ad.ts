@@ -100,10 +100,12 @@ export function swipeFileFault(swipe: unknown): string | null {
   const extra = Object.keys(swipe).find((key) => !SWIPE_FIELDS.includes(key));
   if (extra) return `--swipe-file has "${extra}", which a swipe's choices do not take (they are ${SWIPE_FIELDS.join(", ")}).`;
   const { audience, mechanism, closeness } = swipe as { audience?: { kind?: unknown; words?: unknown }; mechanism?: unknown; closeness?: unknown };
-  if (!audience || !["segment", "persona"].includes(audience.kind as string) || !text(audience.words, 400)) {
-    return '--swipe-file needs "audience": {"kind": "segment" or "persona", "words": "..."}, at most 400 characters.';
+  if (audience !== undefined && (!audience || !["segment", "persona"].includes(audience.kind as string) || !text(audience.words, 400))) {
+    return '--swipe-file "audience" must be {"kind": "segment" or "persona", "words": "..."}, at most 400 characters.';
   }
-  if (!text(mechanism, 800)) return '--swipe-file needs "mechanism": how our product works, in words, at most 800 characters.';
+  if (mechanism !== undefined && !text(mechanism, 800)) {
+    return '--swipe-file "mechanism" must be how our product works, in words, at most 800 characters.';
+  }
   return closeness === undefined ? null : closenessFault(closeness);
 }
 

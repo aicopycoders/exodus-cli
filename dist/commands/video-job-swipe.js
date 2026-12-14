@@ -1,7 +1,7 @@
 import { CLOSENESS_FAULT, CLOSENESS_LEVELS, closenessFault, swipeFileFault } from "./video-job-ad.js";
 import { one } from "./video-job-edit.js";
 export { CLOSENESS_FAULT, CLOSENESS_LEVELS, closenessFault };
-export const SWIPE_USAGE = `    For a swipe (--ad-link, --ad-library, --upload): pass --audience "<who>" (a persona, 1 to 400 characters) and --mechanism "<how our product works>" (1 to 800 characters), plus optional --closeness <mirror|close|retold|same-bones|same-idea> (defaults to mirror). Or put choices in --swipe-file <choices.json> (needed for actor, style, authority or a segment audience); a choice given both ways is refused, and only audience and mechanism are needed:
+export const SWIPE_USAGE = `    For a swipe (--ad-link, --ad-library, --upload): all swipe flags are optional — pass --mechanism "<how our product works>" (1 to 800 characters; omit to use the product's own info/use), --audience "<who>" (a persona, 1 to 400 characters; omit to swipe for your brand primer without forcing a persona), and --closeness <mirror|close|retold|same-bones|same-idea> (defaults to mirror). Or put choices in --swipe-file <choices.json> (needed for actor, style, authority or a segment audience); a choice given both ways is refused:
     {"audience": {"kind": "persona", "words": "Dog owners whose old dog wakes at night"},
      "mechanism": "Calms the gut so the dog sleeps through",
      "closeness": {"levelId": "mirror"},
@@ -53,9 +53,6 @@ export function swipeOf(p, readFile) {
         ...(mechanismFlag !== undefined ? { mechanism: mechanismFlag } : {}),
         ...(closenessFlag !== undefined ? { closeness: { levelId: closenessFlag } } : {}),
     };
-    if (merged.audience === undefined || merged.mechanism === undefined) {
-        return 'A swipe needs --audience "<who the ad is for>" and --mechanism "<how our product works>" (or both in --swipe-file).';
-    }
     const fault = swipeFileFault(merged);
     return fault ?? merged;
 }

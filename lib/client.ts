@@ -182,6 +182,7 @@ export async function apiGet<T>(
     activeBrandOverride?: string;
     ifNoneMatch?: string;
     poll?: boolean;
+    redirect?: "error";
   },
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey } = getConfig();
@@ -195,6 +196,7 @@ export async function apiGet<T>(
   try {
     res = await fetch(url, {
       method: "GET",
+      ...(opts?.redirect ? { redirect: opts.redirect } : {}),
       headers: buildHeaders(apiKey, undefined, opts),
     });
   } catch {

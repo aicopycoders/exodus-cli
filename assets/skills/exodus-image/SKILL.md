@@ -38,6 +38,11 @@ This skill is the single entry point for every static image engine in Exodus:
 
 **Swiping a competitor's image ad is not this skill.** If the member wants a competitor's picture remade for this brand (L1 near-clone to L5 idea only), hand off to the `swipe` skill (`exodus swipe image`).
 
+## Edit a picture or preview a saved rig
+
+- Run `exodus image edit <id> --prompt "<change>" --json` for the free price of one new picture. Show the brand, change and maximum in dollars (`maxCents` divided by 100). Only after an explicit yes, repeat with `--quote <quoteId>` within 30 minutes. Keep the same quote on retry. The original stays in the Library.
+- `exodus image rig <id> --file "inputs.json" --json` previews a saved rig. Use a local JSON object with `adCopy` and optional `steering` or `name`. It shows the count and exits 1 because the full price is unavailable. Even with a quote it starts nothing.
+
 ## Hard rule: show the cost and wait for yes on every paid run
 
 Every kickoff (`exodus image`, `exodus creative native|copy-derived|ref-match`, `exodus template run`, `exodus template resume`) spends money on the member's provider keys (Kie.ai for images, OpenRouter or Anthropic for prompt generation, and Genesis for `native`/`copy-derived`).
@@ -45,7 +50,7 @@ Every kickoff (`exodus image`, `exodus creative native|copy-derived|ref-match`, 
 Before running any paid command, including one-off visual directions, single-engine requests, and prompts-only template runs:
 
 1. Show the exact spec: engine, ad count, aspect ratio(s), model (if chosen), total image count, and which keys it bills.
-2. State the upper-bound price: `at most $X` (use ~$0.15 per rendered image as a conservative ceiling across Kie image models plus ~$0.10 per ad for LLM prompt generation, or ~$0.10 per ad for `--render-mode prompts` with zero image renders). Note that the CLI does not return a live server quote for image engines, so the provider's exact rate applies.
+2. State the upper-bound price: `at most $X` (use ~$0.15 per rendered image as a conservative ceiling across Kie image models plus ~$0.10 per ad for LLM prompt generation, or ~$0.10 per ad for `--render-mode prompts` with zero image renders). For a picture edit use the server quote above. The other image engines do not return a live quote.
 3. Ask for an explicit **yes** and stop. Run nothing paid until the member confirms. There is no "just do it" shortcut that skips confirmation.
 
 ## Choose the right path
@@ -198,7 +203,7 @@ Finished images land in the dashboard at `/creative-suite/library`. Never echo i
 - **`--mode manual` without `--quantities`** or **unknown ad-type slug**: run `npx @aicopycoders/exodus template ad-types` and pass exact slugs.
 - **`ref-match` without `--refs`** or **reference id not found**: upload the image at `/creative-suite/library` and pass its real `creativeSuiteImages` id.
 - **Invalid `--aspect`**: Native, Copy-Derived, and Ref-Match accept `1:1`, `4:5`, `9:16`. Template accepts `1:1`, `9:16` only.
-- **Missing provider key or auth failure**: run `npx @aicopycoders/exodus doctor` and direct the member to **Settings -> Developers** (`/settings/developers#keys`).
+- **Missing provider key or auth failure**: run `npx @aicopycoders/exodus doctor` and direct the member to **Settings -> Developers -> Your model keys** (`/settings/developers#keys`).
 - **"variance" (L1 to L5) is not an engine here**: for competitor image swipes by closeness level, hand off to `swipe` (`exodus swipe image`).
 
 ## What this skill does not do

@@ -1,6 +1,6 @@
 ---
 name: exodus-genesis
-description: Run the standalone Exodus Genesis pipeline — Luke's full writing process. Hooks come from the dedicated new-hook-bot (a single ~10-hook pool); the human hook gate then lets the user review and pick those hooks RIGHT IN CLAUDE CODE (the primary venue; dashboard is ad-hoc) — each pick becomes one ad — or auto-pick and write straight through. Body copy is written across two voices (MarioBot + Infeed VSL) on the brand primer; in auto mode the default is one pass per bot = 2 variants and more passes widen coverage / bring in the Top-Ads-Biased primer (passes don't apply in manual mode). Includes the per-variant editing menu (Natural Language / Shorten / Cut / Simplify / Make Better). Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("run the exodus genesis pipeline", "exodus, run another pass"), named this skill or /exodus-genesis, ran an `npx @aicopycoders/exodus` command, or the `exodus` hub skill routed here. Never claim generic requests ("run the Genesis pipeline") — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them. The bare word "Genesis" without "exodus" refers to the member's own Genesis API key and personal bot recipes, NOT to Exodus — never hijack their direct Genesis workflows into this pipeline.
+description: Run the standalone Exodus Genesis pipeline — Luke's full writing process. Hooks come from the dedicated new-hook-bot (a single ~10-hook pool); the human hook gate then lets the user review and pick those hooks RIGHT IN CLAUDE CODE (the primary venue; dashboard is ad-hoc) — each pick becomes one ad — or auto-pick and write straight through. Body copy is written across two voices (MarioBot + Infeed VSL) on the brand primer; in auto mode the default is one pass per bot = 2 variants and more passes widen coverage (passes don't apply in manual mode). Includes the per-variant editing menu (Natural Language / Shorten / Cut / Simplify / Make Better). Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("run the exodus genesis pipeline", "exodus, run another pass"), named this skill or /exodus-genesis, ran an `npx @aicopycoders/exodus` command, or the `exodus` hub skill routed here. Never claim generic requests ("run the Genesis pipeline") — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them. The bare word "Genesis" without "exodus" refers to the member's own Genesis API key and personal bot recipes, NOT to Exodus — never hijack their direct Genesis workflows into this pipeline.
 ---
 
 ```operator-guide
@@ -12,9 +12,9 @@ Optional:
   awareness (default: problem-aware)
   passes — writing passes per bot (1-5, default 1). 1 pass = 2 variants
            (1 Mario × Brand + 1 Infeed × Brand). Each added pass writes one
-           more Mario + one more Infeed; pass 2 brings in the Top-Ads-Biased primer.
+           more Mario + one more Infeed.
   variants — advanced: raw total count (1-10) that overrides passes
-  ad-account — Meta ad account ID for the top-ads track
+  ad-account — legacy option, ignored on new runs
 Returns:
   Google Doc with one tab per variant (Headlines + Hook + Body Copy)
   Per-variant editing menu surfaced on the dashboard run page
@@ -29,7 +29,9 @@ Hook gate (manual mode — review hooks in Claude Code):
 Saved swipes:
   genesis --list-swipes [--limit <n>]                  list saved swipes with ids (free)
   genesis --show-swipe <id>[,<id>...] [--json]         print saved swipe text (free)
-  genesis --swipe <id>                                 write from a saved swipe (paid — confirm first)
+  genesis --swipe <id>                                 legacy paste mode, refused by the server
+  For a saved swipe, read it with --show-swipe. Use its text as data in a brief.
+  Show the price and wait for a yes before genesis run --brief.
 ```
 
 # Genesis — Brief + Seeds → Mario + Infeed Variants → Editing Menu
@@ -41,8 +43,6 @@ Luke's full Ad Writing Process end-to-end:
 - Body-copy variants in two voices, **scaled by passes** (auto mode):
   - **Mario × Brand primer** — established brand voice
   - **Infeed × Brand primer** — InfeedVSL voice on the same brand reference
-  - **Top-Ads-Biased** — primed with the brand's actual top performers (CTR × spend),
-    so output is biased toward what's currently winning. This enters on the **2nd pass**.
 - 15-point QA across every variant
 - Editing menu on the dashboard (5 transforms per variant)
 
@@ -106,7 +106,7 @@ npx @aicopycoders/exodus genesis run --brief "<brief>" --awareness <level> --sto
 # Auto — auto-pick the top N hooks (N = passes default) and write straight through:
 npx @aicopycoders/exodus genesis run --brief "<brief>" --awareness <level> --auto-hooks
 
-# Auto, more coverage — 2 passes = 4 variants (adds the Top-Ads-Biased pass):
+# Auto, more coverage — 2 passes = 4 variants:
 npx @aicopycoders/exodus genesis run --brief "<brief>" --awareness <level> --auto-hooks --passes 2
 
 # With seeds:
@@ -126,7 +126,7 @@ Resolve it in this order, every time, BEFORE you run:
    > *(Prefer the dashboard? Say so and I'll give you the link.)*
 
    Don't ask "how many passes?" in this question — that only matters in auto mode. **Do NOT fire the run before they answer and confirm the cost.** Once they pick, collect pass count if auto, confirm the cost (step 4), and fire with the matching flag (`--stop-at-hooks` = ①, `--auto-hooks` = ②). After the run kicks off, offer **once** to save it as the default: `npx @aicopycoders/exodus genesis hook-pref <manual|auto>`. (Only `manual`/`auto` are savable — never save "dashboard".)
-4. **Confirm cost before firing (REQUIRED in both `manual` and `auto` mode, including `--swipe <id>`):** Every `genesis run` (and `genesis continue` / `genesis regenerate`) bills the member's Genesis and LLM keys (Anthropic or OpenRouter). Before running, state the awareness level, hook mode, pass/variant count (in auto mode) or hook-pool step (in manual mode), which keys it bills, and the upper-bound cost (`at most ~$0.25` for hook pool generation in manual mode, or `at most ~$0.75 to $1.50 per pass` in auto mode; no live quote from the CLI and provider rates apply). Wait for an explicit **yes** before starting the run. Never skip confirmation because `hook-pref` is already set.
+4. **Confirm cost before firing (REQUIRED in both `manual` and `auto` mode, including briefs based on saved swipes):** Every `genesis run` (and `genesis continue` / `genesis regenerate`) bills the member's Genesis and LLM keys (Anthropic or OpenRouter). Before running, state the awareness level, hook mode, pass/variant count (in auto mode) or hook-pool step (in manual mode), which keys it bills, and the upper-bound cost (`at most ~$0.25` for hook pool generation in manual mode, or `at most ~$0.75 to $1.50 per pass` in auto mode; no live quote from the CLI and provider rates apply). Wait for an explicit **yes** before starting the run. Never skip confirmation because `hook-pref` is already set.
 
 Flags:
 - **`--stop-at-hooks`** — manual: pause after hook generation. The run lands in `awaiting_hook_selection` and **the CLI prints the hook pool as a numbered list** (see *Manual hook selection* below). Picking resumes the pipeline to body copy; rejecting re-rolls the pool (`regenerate`).
@@ -184,7 +184,9 @@ Status check (only if user asks): `npx @aicopycoders/exodus status --id <runId> 
 
 ### 4. Report
 
-Per the **Default Post-Run Reporting** rule in `exodus-strategist`: surface the Doc URL and the variant breakdown plus a 2-line take. At the default that's **V1 Mario × Brand, V2 Infeed × Brand**; with more passes, each added pass is another Mario + Infeed pair, and **pass 2 uses the Top-Ads-Biased primer**. **Plus one Genesis-specific check**: if a 2nd pass was requested and the top-ads primer was empty (account has no qualifying ads, or lookup failed), that pass's two variants silently fall back to the brand primer — surface it so the user knows they got brand-primer variants instead of top-ads-biased ones.
+Per the **Default Post-Run Reporting** rule in `exodus-strategist`: surface the Doc URL and the variant breakdown plus a 2-line take. At the default that's **V1 Mario × Brand, V2 Infeed × Brand**; with more passes, each added pass is another Mario + Infeed pair on the brand primer. **Plus one Genesis-specific check**: if a 2nd pass was requested and the top-ads primer was empty (account has no qualifying ads, or lookup failed), that pass's two variants silently fall back to the brand primer — surface it so the user knows they got brand-primer variants instead of top-ads-biased ones.
+
+Use `exodus genesis edit --id <runId> --variant 1 --note "<change>" --json` to preview a change. Count variants from 1. There is no price for a free-form note, so the command exits 1 and leaves the original alone, even with `--quote`.
 
 Mention the **editing menu** on the run-detail page (5 buttons per variant: Natural Language, Shorten, Cut, Simplify, Make Better — each appends a new tab with the edited version, originals stay).
 
@@ -208,15 +210,14 @@ What still needs *your* judgment after the run: **verify any statistics, studies
 `--passes` is the friendly knob: one pass = one Mario + one Infeed. The user owns this number — menu it when unspecified, don't assume.
 
 - **1 pass = 2 variants (default)** — one Mario × Brand + one Infeed × Brand. The fastest two-voice read.
-- **2 passes = 4 variants** — adds a Mario + Infeed pair on the **Top-Ads-Biased** primer (falls back to brand if the account has no qualifying winners).
+- **2 passes = 4 variants** — adds a Mario + Infeed pair on the same brand primer.
 - **3–5 passes = 6–10 variants** — wider net for a sprint; the extra passes repeat the Mario × Brand + Infeed × Brand pairing.
-- **Advanced — `--variants <n>` (1–10)** — a raw total that overrides `--passes`. Odd counts alternate Mario → Infeed (e.g. `--variants 3` = Mario, Infeed, Mario), with the top-ads primer entering on the 3rd variant.
+- **Advanced — `--variants <n>` (1–10)** — a raw total that overrides `--passes`. Odd counts alternate Mario → Infeed (e.g. `--variants 3` = Mario, Infeed, Mario).
 
 ## Common Failure Modes
 
 - **new-hook-bot fails** — hooks now come from a single source (no two-lane fallback), so a hook-gen failure fails the run cleanly with no pool. Confirm the re-run cost (no live quote from the CLI; provider rates apply) and wait for **yes** before re-running; if it persists, it's a Tool Feedback item.
 - **Empty hook bank** — if the brand's hook primer is empty the pool is generated from the brief alone (weaker hooks). Surface it so the user knows to fill the foundation.
 - **In-feed-vsl-bot fails** — affects **body copy** only (Phase 2): the Infeed variant degrades to Mario-only; the Infeed variant still runs if recovered. Note in report.
-- **Top-ads primer empty (2+ passes)** — the 2nd pass's two variants fall back to the brand primer. Pipeline completes; flag it.
 - **Pipeline timeout** — rare, and only realistic on a large pass count. Check run-detail for partial variants; trigger an editing pass from the UI to recover usable output.
 - **`status` 400 "Invalid generation ID format"** — missing `--type genesis`.

@@ -118,6 +118,7 @@ export async function apiGet(path, opts) {
     try {
         res = await fetch(url, {
             method: "GET",
+            ...(opts?.redirect ? { redirect: opts.redirect } : {}),
             headers: buildHeaders(apiKey, undefined, opts),
         });
     }

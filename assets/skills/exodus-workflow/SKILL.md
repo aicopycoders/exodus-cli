@@ -4,12 +4,34 @@ description: Run, chain, build, edit, and automate saved Exodus Workflows — th
 ---
 
 ```operator-guide
+Before any paid run, test fire, resume, retry or session turn, show the price and wait for a fresh yes through the question tool.
+Check all matching triggers before promoting a winner. Get separate approval for their total cost.
+For recurring spend, follow section 4 before enabling or importing a trigger.
+
+Saved workflow files (selected brand):
+  exodus files list --json    or    exodus files search "name" --json
+  exodus files add --file "path" --json    Upload once. Use file.assetId unchanged in --input key=<id>.
+  exodus files show <id> --json    or    exodus files get <id> --out "dir" --json    Save a size-checked copy with get.
+
 Core — discover & run:
+  exodus workflow starters [--json]                 List built-ins and, for admins, saved starters
+  exodus workflow init <starter> --name <text> [--json]   Create a copy with triggers off. Choose an unused name.
+  exodus workflow folder <id> <folder|--none> [--json]   Add a folder or clear all folders with --none
   exodus workflow list [--json]                              List the brand's saved workflows
+  exodus workflow presets list|show|save|edit [id] --kind fill|brief|schema [--file config.json] [--yes] [--json]
+  exodus workflow presets remove <id> --kind fill|schema [--yes --updated-at <updatedAt>] [--json]
+    Plans, cast values and rigs come later. Save a name and fields array for a brief or schema, or a name, workflowId and string values map for a fill.
+    For edit, include only changes and expectedUpdatedAt copied from the reviewed preset's updatedAt. Fields and values replace the whole array or map.
+    Only fills and schemas can be removed. Removal is permanent; repeat it with --yes and the --updated-at the preview printed. Use the dashboard to edit masked fields.
+    Preview save, edit or remove first. Review the brand and changes before repeating with --yes.
   exodus workflow describe <workflowId|name> [--json]        Inputs, prerequisites, outputs
   exodus workflow bots [--category <cat>] [--slug <slug>] [--json]   Bot catalog / one bot's spec
   exodus workflow run <workflowId|name> [--input key=value ...] [--fill <name>] [--rig-overrides <json|@file>] [--auto-approve] [--wait] [--out <dir>] [--json]   Run it
   exodus workflow status [--id <runId>] [--out <dir>] [--json]   Poll a run / read its outputs (no --id → the brand's 25 newest runs + their ids)
+  exodus workflow inspect <run> [--node <id>] [--json]   List a run's steps, child runs and frozen settings. Add --node for one step's transcript and rejected draft. Use --json for full text.
+  exodus workflow rename <id> --name <text> --expected-updated-at <updatedAt> [--json]   Use the timestamp from the copy you reviewed in workflow list --json.
+  exodus workflow archive <id> [--json]   Hide from the default dashboard list. Trigger settings stay as they are.
+  exodus workflow restore <id> [--version <n> [--apply <preview>]] [--json]   Without a version, unarchive. With a version, show both copies first. Repeat with --apply only after review.
   exodus workflow cancel <runId> [--reason "..."] [--json]   Stop a run that hasn't finished — queued, running, or parked
   exodus workflow export <workflowId|name> [--version <n>] [--out <file>] [--json]   Dump the contract (YAML)
 
@@ -104,9 +126,9 @@ An Exodus **Workflow** is a saved graph the member builds on the dashboard canva
   - `taste` — **frozen legacy**: a run that parked at the Gate box, which retired in 2.0. Nothing writes it any more, but old rows still carry it. It cannot be resumed — cancel the run and run the workflow again.
   - **absent** — an old cost-gate park, from before parks recorded a reason. The run is still alive and still approvable, but **no CLI verb resolves it**: the checkpoint/repair/answer verbs all refuse it by name ("parked at the cost gate (legacy)"). Send the user to the dashboard run page to approve it there, or cancel it.
 
-Run `status --json` with **no** `--id` and you get `{ "runs": [...] }` instead — a lighter row per recent run, each carrying `_id`, `workflowName`, `status`, `pauseReason`, and `createdAt`. That is the list to search when you need a run's id.
+Run `exodus workflow status --json` with **no** `--id` and you get `{ "runs": [...] }` instead — a lighter row per recent run, each carrying `_id`, `workflowName`, `status`, `pauseReason`, and `createdAt`. That is the list to search when you need a run's id.
 
-**That list is capped at the 25 newest runs, and it never says so.** Nothing in the output marks the cut-off, so a run that exists but is older than the last 25 simply isn't in it. Never read an absence there as "it didn't run" on a busy brand — say "not in the 25 most recent" and, if you have the run id, check it directly with `status --id <runId>`.
+**That list is capped at the 25 newest runs.** The table warns when it reaches 25. The `--json` list has no warning. Never read an absence there as "it didn't run" on a busy brand — say "not in the 25 most recent" and, if you have the run id, check it directly with `status --id <runId>`.
 
 **Auth is one bearer key.** `EXODUS_API_KEY` from `.env` authorizes every verb; there are no scoped tokens. If a call 401s, run `npx @aicopycoders/exodus doctor`.
 
@@ -203,6 +225,8 @@ Report the outputs plus a short take: text inline, and for an image, a video, au
 
 ## 2. Runs that park
 
+Before checkpoint approval, skipping a failed input or submitting slot answers, check what will run next. If it can spend, follow Step 4 above. Show the price and wait for an explicit **yes** before resuming.
+
 A run doesn't always finish on its own — it can **park** and wait for a human decision. There are three actionable park kinds:
 
 - **checkpoint** — the run reached a **Checkpoint** box on the canvas and is holding there until you approve what's flowing through it.
@@ -226,7 +250,7 @@ Two limits worth knowing before you treat an empty inbox as proof of anything:
 
 Two things about that list you have to know before you answer a question with it:
 
-- **It stops at the 25 newest runs and says nothing about the ones it dropped.** On a brand that runs a lot, "did my promote start a run?" can read as *no* when the honest answer is "yes, but more than 25 runs ago". Treat a miss as "not in the last 25", not as "never happened".
+- **It stops at the 25 newest runs.** On a brand that runs a lot, "did my promote start a run?" can read as *no* when the honest answer is "yes, but more than 25 runs ago". Treat a miss as "not in the last 25", not as "never happened".
 - **The `created` column is a date with no clock time** (`2026-08-15`). Every run started today looks identical, so it cannot tell you whether a run started before or after something else you did a few minutes ago. Use the ordering instead — the list is newest-first, so a run kicked off by your promote is at or near the top.
 
 ```bash
@@ -288,7 +312,7 @@ npx @aicopycoders/exodus workflow checkpoint <runId> cancel --reason "wrong dire
 ```
 
 - **`edit`** takes `--text`, `--file <path>`, or piped stdin. It does **not** resume the run — edit first, then `approve`.
-- **`retry`** discards what's waiting and re-runs the step **feeding** the checkpoint (re-running the checkpoint itself would hand back the identical text, since it only passes things through). **Because `retry` makes new paid LLM or image calls on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image or ~$0.25 per LLM/Genesis step), state the cost ceiling and wait for an explicit yes before running `checkpoint <runId> retry`.** The run parks right back at the *same* checkpoint with the fresh output — that re-park **is** the success. So `retry --wait` finishes as soon as the new output is ready, prints it, and hands you back the same four choices; it does **not** wait for the run to complete (it never would). Review the fresh output and `approve` when you're happy. Add **`--note "..."`** to say what was wrong: a step that calls a model is given the note on the re-run, and every step records it on the run's review trail either way.
+- **`retry`** discards what's waiting and re-runs the step **feeding** the checkpoint (re-running the checkpoint itself would hand back the identical text, since it only passes things through). **Because `retry` makes new paid LLM or image calls on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image or ~$0.25 per LLM/Genesis step), state the cost ceiling and wait for an explicit yes before running `checkpoint <runId> retry`.** The run parks right back at the *same* checkpoint with the fresh output — that re-park **is** the success. So `retry --wait` finishes as soon as the new output is ready, prints it, and hands you back the same four choices; it does **not** wait for the run to complete (it never would). Review the fresh output. Before `approve`, check remaining costs and get a fresh yes for paid work. Add **`--note "..."`** to say what was wrong: a step that calls a model is given the note on the re-run, and every step records it on the run's review trail either way.
 - **`cancel`** stops the run for good, recording your reason — the same audit trail the web uses. It is the same action as the top-level `workflow cancel <runId>`, so you can use either; the top-level one is the one to remember, because it also works on a run that hasn't parked.
 
 **Authoring one** (when you're building or editing a graph from the CLI): add a `checkpoint` node and put it **on the wire** — producer → checkpoint `in`, checkpoint `out` → whoever used to receive it. `in` accepts any wire type so the box drops onto any wire; `out` is typed by `config.passType`, which must name the **same type as the wire feeding it** (`text` is the default and by far the common case). Get that wrong and `validate` returns `bad-config` naming the wire's real type.
@@ -322,11 +346,11 @@ npx @aicopycoders/exodus workflow checkpoint <runId> approve --reject 2,5 --wait
 
 ### Repair parks — retry / skip / kill
 
-**Confirm cost before `retry`.** `workflow repair <runId> retry` re-runs the failed upstream step on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image or ~$0.25 per LLM/Genesis step). State what will re-run and the cost ceiling, and wait for an explicit **yes** before running `retry`. (`skip` and `kill` spend nothing.)
+**Confirm cost before `retry`.** `workflow repair <runId> retry` re-runs the failed upstream step on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image or ~$0.25 per LLM/Genesis step). State what will re-run and the cost ceiling, and wait for an explicit **yes** before running `retry`. `kill` is free. `skip` resumes the remaining work.
 
 ```bash
 npx @aicopycoders/exodus workflow repair <runId> retry   # re-run the dead input (paid — confirm first)
-npx @aicopycoders/exodus workflow repair <runId> skip    # drop the dead input, continue with the rest (free)
+npx @aicopycoders/exodus workflow repair <runId> skip    # drop the dead input, check remaining costs before resuming
 npx @aicopycoders/exodus workflow repair <runId> kill    # give up on the run (free)
 ```
 
@@ -357,7 +381,9 @@ npx @aicopycoders/exodus session chat sess_123 "make the hook punchier"   # paid
 
 ## 4. Triggers
 
-A **trigger** makes a workflow run itself — on a schedule (cron) or on a platform event (e.g. a promoted winner). Triggers live on the workflow and are addressed by **1-based position**, not by id:
+A **trigger** makes a workflow run itself — on a schedule (cron) or on a platform event (e.g. a promoted winner). Triggers are numbered from **1** on the workflow.
+
+Before enabling a trigger or importing one enabled, show its schedule or event, whose keys it bills and the price per run from Step 4. Explain that it can spend repeatedly without asking again. Wait for an explicit **yes** to the automation.
 
 ```bash
 npx @aicopycoders/exodus workflow triggers "Winner Flywheel"            # numbered list
@@ -366,11 +392,11 @@ npx @aicopycoders/exodus workflow triggers "Winner Flywheel" disable 1 # flip it
 npx @aicopycoders/exodus workflow triggers "Winner Flywheel" fire 1 --text "fake winner copy" --wait
 ```
 
-- **`enable`/`disable` flip exactly one switch** — never rewrite a trigger by re-importing the whole contract to toggle it. The CLI reads the live trigger list and sends a **fingerprint** of the trigger's fields as a guard, so if the workflow changed under you the flip **fails loud** rather than hitting the wrong trigger. If it fails, re-list and retry.
+- **`enable`/`disable` flip exactly one switch** — never rewrite a trigger by re-importing the whole contract to toggle it. The CLI reads the live trigger list and sends a **fingerprint** of the trigger's fields as a guard, so if the workflow changed under you the flip **fails loud** rather than hitting the wrong trigger. If the list changed, re-list and confirm the new target and cost before enabling.
 - **Add or remove triggers by editing the YAML export** (they live in the head export) and re-importing — enable/disable never adds or removes, only toggles.
 - **`fire`** starts a **real** background run on the workflow owner's keys. Always show what the workflow will run, which keys it bills, and the cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before calling `fire`. An event trigger's `fire` needs `--text` (the input the event would carry); a cron trigger's `fire` rejects `--text`. Its checkpoints park into the **inbox** like any other run.
 
-**The ruled test flow:** author the workflow with the trigger **disabled** → `fire <n> --text "fake winner copy"` to dry-fire it and watch the run (checkpoints land in the inbox) → `enable <n>` once you're happy with what it produces.
+Test with the trigger **disabled**. Show the price and wait for a yes before `fire <n>`. Supply `--text` only for an event. Get separate approval for recurring costs before `enable <n>`.
 
 ## 5. Banks + the flywheel
 
@@ -384,7 +410,7 @@ npx @aicopycoders/exodus bank promote hooks "Stop scrolling — your knees will 
 
 `bank promote` lands a winning line **and fires the Winner Flywheel** — it emits the `winner-promoted` event with **exact web parity and no opt-out**. Any workflow with an enabled matching trigger then starts a paid background run on that workflow owner's provider keys (the member's own when they own it).
 
-**Check triggers and confirm cost before running `bank promote`.** First run `npx @aicopycoders/exodus workflow list` and `npx @aicopycoders/exodus workflow triggers "<workflow>"` (free) to see if any workflow has an enabled `winner-promoted` trigger. If one is enabled, describe what that workflow will run, state the cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before running `bank promote`. Promote reads text from an argument, `--file <path>`, or stdin (one of the three), and takes optional flags for awareness tagging (`--awareness`, body bank), win metrics (`--spend`, `--roas`, `--ctr`, `--note`), and provenance (`--run`, `--node`) — see `bank promote --help`.
+**Check triggers and confirm cost before running `bank promote`.** First run `npx @aicopycoders/exodus workflow list` and `npx @aicopycoders/exodus workflow triggers "<workflow>"` (free) to see if any workflow has an enabled `winner-promoted` trigger. If any match, describe each workflow, whose keys it bills and the total cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before running `bank promote`. Promote reads text from an argument, `--file <path>`, or stdin (one of the three), and takes optional flags for awareness tagging (`--awareness`, body bank), win metrics (`--spend`, `--roas`, `--ctr`, `--note`), and provenance (`--run`, `--node`) — see `bank promote --help`.
 
 **Two honest things to tell the user after a promote.**
 
@@ -654,14 +680,14 @@ The same contract is on the v2 API, so a script can skip the CLI:
 - **Export:** `GET /api/v2/workflows/export?id=<workflowId>&format=yaml` returns the canonical YAML (`text/yaml`); drop `format` (or `format=json`) for the legacy JSON body.
 - **Import:** `POST /api/v2/workflows/import`. A JSON object body carries the contract *plus* the control fields inline (`dryRun`, `targetWorkflowId`, `expectedUpdatedAt`). A raw **YAML** body is the contract text alone — pass the control fields as **query params** instead (`?dryRun=true&targetWorkflowId=<id>&expectedUpdatedAt=<ts>`).
 
-The inbox/checkpoint/session/bank verbs have v2 routes too, but the CLI is the maintained path — reach for HTTP only when you're already scripting, and prefer the CLI's `--json` output over hand-rolling routes. Both are Bearer-auth'd (`EXODUS_API_KEY`) like every v2 route.
+The inbox/checkpoint/session/bank verbs have v2 routes too, but the CLI is the maintained path — reach for HTTP only when you're already scripting, and prefer the CLI's `--json` output over hand-rolling routes. Both use `EXODUS_API_KEY` as a bearer token.
 
 ## Failure handling
 
 - **`describe` shows a ✗ prerequisite** — don't run yet. Fill the primer via `exodus-primer`, then re-check `describe`.
 - **Run comes back `Succeeded with warnings` or `Failed`** — read `status --id <runId>` (drop `--json` for a readable view) to see which node failed and why **before re-running**. "Succeeded with warnings" still has usable outputs; harvest them first. `Failed — nothing delivered` means the run produced none of what it promised.
 - **A verb refuses because the run isn't in that state** — the checkpoint/repair/answer verbs check the run first and name its **actual** state (e.g. "parked for repair" when you tried a checkpoint verb). Read the state it reports and switch to the matching verb, or check `inbox` for what's actually pending. **`cancel` is the exception on purpose**: it doesn't care what state the run is in, only that it hasn't finished.
-- **Trigger fingerprint mismatch** — the workflow changed since you listed its triggers. Re-list (`workflow triggers <wf>`) and retry the enable/disable/fire against the fresh numbering.
+- **Trigger fingerprint mismatch** — the workflow changed since you listed its triggers. Re-list (`workflow triggers <wf>`). Verify the intended trigger, show the updated price and get a fresh yes before enabling or firing.
 - **`validate` / `import` errors** — fix the exact node/port each issue names using its remedy; don't guess. `validate` needs network + login — there is no offline check.
 - **`import --update` 409** — re-export, reapply, re-import. This is a conflict, not a bug.
 - **After a promote, and no run appeared** — first check the trigger is actually enabled (`workflow triggers "<workflow>"`); the Winner Flywheel starter ships **disabled**. If it is on, look in the **recent-run list** (`workflow status`, no `--id`), not in `inbox` — a flywheel run has no approval step, so it finishes without ever appearing in the inbox.

@@ -1,3 +1,5 @@
+import { pictureHelp } from "./picture-edits.js";
+export { pictureHelp as subcommandHelp };
 export declare const helpText: string;
 export interface GenesisOpts {
     awarenessLevel: string;

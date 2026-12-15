@@ -72,7 +72,7 @@ A brand with winners wants new segments and needs to know who already sells to t
 
 ## The tools and their quirks
 
-Carry these into every run. Both tools are the member's own paid accounts: add `ATRIA_API_KEY` and `APIFY_API_TOKEN` to `.env` by hand (`exodus keys pull` does not sync Atria or Apify keys, and leaves lines it does not own untouched). Never print `.env` or ask for keys in chat; the scripts stop with a clear message when a key is missing.
+Carry these into every run. Both tools are the member's own paid accounts. Have the member enter `ATRIA_API_KEY` and `APIFY_API_TOKEN` privately in `.env` (`exodus keys pull` does not sync Atria or Apify keys, and leaves lines it does not own untouched). Never print `.env` or ask for keys in chat; the scripts stop with a clear message when a key is missing.
 
 **Atria** (`https://api.tryatria.com/open/v1`, header `X-API-Key`, key in `.env` as `ATRIA_API_KEY`).
 - Brand search: `/brand-library/search?keyword=` (the parameter is `keyword`, not `q`). Do not take the first result blindly; match the name or report the candidates.

@@ -1,9 +1,13 @@
 import { apiGet, apiPost, getDashboardUrl } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
+import { pictureCommand, pictureHelp } from "./picture-edits.js";
+export { pictureHelp as subcommandHelp };
 export const helpText = `
 exodus image — Front door for static image ads (routes to creative / template)
 
 Usage:
+  exodus image edit <id> --prompt <text> [--quote <id>] [--json]   Quote one edit, then confirm
+  exodus image rig <id> --file inputs.json [--quote <id>] [--json] Preview only
   exodus image --ad "<finished copy>"                    Infer + run (default: native)
   exodus image --type native --ad "<copy>"               Literal render from copy
   exodus image --type copy-derived --ad "<copy>"         Variations derived off copy
@@ -208,6 +212,10 @@ async function runTemplate(text, flags, who) {
     console.log("Status updates render live in the dashboard (no CLI status endpoint for template yet).");
 }
 export async function run(flags) {
+    if (process.argv[3] === "edit")
+        return pictureCommand("image/edit", flags);
+    if (process.argv[3] === "rig")
+        return pictureCommand("image/rig", flags);
     const from = flagString(flags, "from");
     if (from === "idea") {
         console.error("image needs finished copy to render. You only have an idea — write copy first:");

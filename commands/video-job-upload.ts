@@ -4,6 +4,7 @@
  */
 import path from "node:path";
 import type { ApiResponse } from "../lib/client.js";
+import { looksLikeVideoFile } from "../lib/file-sniff.js";
 import { runInCliPollScope } from "../lib/telemetry.js";
 import {
   BREAKDOWNS_PATH,
@@ -35,16 +36,6 @@ const EXT_BY_MIME: Readonly<Record<string, string>> = {
   "video/webm": ".webm",
   "video/x-matroska": ".mkv",
 };
-
-const ISO_MEDIA_BOXES = new Set(["ftyp", "moov", "mdat", "free", "skip", "wide", "pnot"]);
-const EBML_MAGIC = [0x1a, 0x45, 0xdf, 0xa3];
-
-/** True when the bytes open like an MP4/MOV (an ISO media box) or a WebM/MKV (EBML) file, whatever the file is named. */
-export function looksLikeVideoFile(bytes: Uint8Array): boolean {
-  if (bytes.length < 12) return false;
-  if (EBML_MAGIC.every((byte, i) => bytes[i] === byte)) return true;
-  return ISO_MEDIA_BOXES.has(String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]));
-}
 
 export interface DownloadedVideo {
   bytes: Uint8Array;

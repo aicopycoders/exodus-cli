@@ -1,3 +1,4 @@
+import { handlesGuide, memberHelp, runGuide } from "./primer-member.js";
 import fs from "node:fs";
 import path from "node:path";
 import { apiGetDashboard, apiPostDashboard } from "../lib/client.js";
@@ -13,16 +14,16 @@ builder reads your winning ads + product facts and writes a modular primer
 document the writers use to construct new ads. Once it's saved, the brand is
 ready for Genesis.
 
-Every save (the interactive build, \`set\`, or \`add\`) adds a new primer to
-your list and makes it your default — the old one stays in your list. To
-switch back to an older one, use Make default on the dashboard's
-Brand → Writing guide (/brand/writing-guide).
+New primers become your default. Older ones stay in the list. A build or
+\`set\` can reuse saved text. To switch back, use \`primer default <id>\` or
+choose Make default under Brand → Writing guide (/brand/writing-guide).
 
 The build also seeds a HOOK BANK from the primer's HOOK section. Add a HEADLINE
 BANK separately with \`exodus primer headlines\`. Both banks are injected into the
 hook/headline writing stages as brand-specific examples.
 
 Subcommands:
+${memberHelp}
   exodus primer                 Interactive build (paste ads → review → save)
   exodus primer list            List this brand's primers (id, name, size, default/archived)
   exodus primer add --name <n> --file <path>
@@ -37,8 +38,7 @@ Subcommands:
   exodus primer steering        Set a primer's "always use / don't use" steering
   exodus primer steering show   Print the steering saved for all four primers
 
-Add --name <n> to any save (the interactive build, set, or add) to name it.
-Default name when omitted: "Brand primer <date>".
+Add requires --name <n>. A build or set can omit it for "Brand primer <date>".
 
 Steering picks one of the four primers and sets the brand's guidance for it —
 the same "always use / don't use" the dashboard Primer editor writes. The
@@ -574,6 +574,10 @@ function readPositionals() {
     let i = 0;
     while (i < argv.length) {
         const a = argv[i];
+        if (a === "--json" || a.startsWith("--no-")) {
+            i++;
+            continue;
+        }
         if (a.startsWith("--")) {
             const next = argv[i + 1];
             i += next !== undefined && !next.startsWith("--") ? 2 : 1;
@@ -585,7 +589,10 @@ function readPositionals() {
     return out;
 }
 export async function run(flags) {
-    const sub = readPositionals()[0];
+    const args = readPositionals();
+    if (handlesGuide(args, flags))
+        return runGuide(args, flags);
+    const sub = args[0];
     if (sub === "status") {
         await runStatus();
         return;

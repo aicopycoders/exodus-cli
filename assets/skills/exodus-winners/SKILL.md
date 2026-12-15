@@ -18,7 +18,7 @@ Key flags:
 
 Facts baked into the CLI:
   • Scopes to your active brand (exodus brand current). Switch with the exodus-brand skill.
-  • Requires the member's Scrape Creators key (Settings -> Developers) — the own-page match scrape bills them.
+  • Requires the member's Scrape Creators key (Settings -> Developers -> Your model keys) — the own-page match scrape bills them.
   • asset paths in the package resolve RELATIVE TO THE JSON FILE'S FOLDER.
   • Re-push never duplicates rows: verdict snapshots replace wholesale; gap-filled rows
     upgrade in place; winners absent from a re-push are untouched. It DOES re-run the
@@ -114,7 +114,7 @@ The defaults behind this rule (`window: "maximum"`, `resultsFloor: 10`, `contrib
 
 ## 3. Mining mechanics — the MCP facts that make or break this
 
-**Connected brand (§0): skip this whole section.** The daily sync already did it. `npx @aicopycoders/exodus ads list --sort spend --limit 200 --json` gives you every synced ad with its copy, format, campaign/ad set, and both windows' numbers in one call — no paging, no 500s, no compact-tuple discipline to hold. Apply §2c's rule to those rows and go to §4.
+**Connected brand (§0): skip this whole section.** The daily sync already did it. Run `npx @aicopycoders/exodus ads list --account <id> --sort spend --limit 200 --json` for the pinned account. `count` is the number returned. At 200 rows, warn that more ads may exist. If `truncated` is true, the ranking covers only the scanned part of the account. Say so even with fewer than 200 rows. Apply §2c's rule to those rows and go to §4.
 
 **Unconnected brand:** mine on `ads_get_ad_entities`. These are hard-won live-probe facts; encode them into how you call, not into a doc you can look up later:
 
@@ -224,7 +224,7 @@ Run these in this exact order.
 npx @aicopycoders/exodus winners import state/own-brand-winners/import-<date>.json --dry-run --json
 ```
 
-Show the user the would-create vs would-update split. **If the dry-run reports the Scrape Creators key missing, surface it now** — a real import will fail without it; route them to **Settings -> Developers** (`/settings/developers#keys`, scrapecreators.com). **If it warns that a video winner has no posterPath, go back and grab the poster (§3) before pushing** — that warning is the difference between a gallery of ads and a wall of blank placeholders. Fix any would-reject rows.
+Show the user the would-create vs would-update split. **If the dry-run reports the Scrape Creators key missing, surface it now** — a real import will fail without it; route them to **Settings -> Developers -> Your model keys** (`/settings/developers#keys`, scrapecreators.com). **If it warns that a video winner has no posterPath, go back and grab the poster (§3) before pushing** — that warning is the difference between a gallery of ads and a wall of blank placeholders. Fix any would-reject rows.
 
 **Confirm spend before the real push.** Every live `winners import` push bills the member's Scrape Creators key for the own-page match scrape plus their LLM key for enrichment (and transcription for videos). The CLI returns no live price quote for winner imports, so the providers' own rates apply. Tell the member how many winners will be created/updated, which keys get billed, and the rough ceiling (at most ~$0.10 to $0.25 per winner for LLM enrichment plus Scrape Creators credits for the page match scrape), and wait for their explicit **yes** before running the real import:
 
@@ -259,7 +259,7 @@ npx @aicopycoders/exodus winners definition            # one connected account
 npx @aicopycoders/exodus winners definition --account act_1234567890
 ```
 
-That command reads the confirmed answers a human gave on the dashboard: the pinned account, the campaign-role map (§2b), the rule variant, the dials, and the last run's summary. It is **read-only, and there is no CLI write** — you do not create, patch, or mirror `state/own-brand-winners.json` for these brands, and you never re-run the §2 interview to "fill in" anything. Changes are made on the dashboard (winner setup at `/settings/connections?section=meta&view=full`); a second copy in a local file is exactly how the CLI and the dashboard would drift into two different answers for one account.
+That command reads the confirmed answers a human gave on the dashboard: the pinned account, the campaign-role map (§2b), the rule variant, the dials, and the last run's summary. It is **read-only, and there is no CLI write** — you do not create, patch, or mirror `state/own-brand-winners.json` for these brands, and you never re-run the §2 interview to "fill in" anything. Changes are made on the dashboard ([full Meta settings](/settings/connections?section=meta&view=full) -> winner setup); a second copy in a local file is exactly how the CLI and the dashboard would drift into two different answers for one account.
 
 If it answers with a list of accounts instead of a definition, the brand has several connected — ask which one the member means and pass `--account`. If it says no definition exists yet, point them at the dashboard's winner setup; don't improvise one locally.
 
@@ -278,14 +278,14 @@ Re-running re-asks **nothing already pinned** — only genuinely new campaigns g
 - **Meta `ads_*` tools not in the session** — first check §0: if the brand has a Meta integration you don't need them at all. Only a brand WITHOUT one needs the MCP; then stop and point at `https://mcp.facebook.com/ads`. No other workaround exists.
 - **"The Meta integration isn't available on your account. Ask an admin…", "No Meta ad account is connected to this brand", or "No synced ads for this brand yet" with no accounts listed** — no integration (§0). Switch to the MCP path silently; never pass the "ask an admin" or "connect on the dashboard" line on to the user.
 - **`exodus winners definition` lists ad accounts instead of a definition** — the brand has several connected. Ask which one, then re-run with `--account act_…`. Never pick for them silently.
-- **`exodus winners definition` says no definition exists** — nobody has finished winner setup for that account. Point at the dashboard (winner setup at `/settings/connections?section=meta&view=full`); do not build a local one for an integrated brand (§9).
+- **`exodus winners definition` says no definition exists** — nobody has finished winner setup for that account. Point at the dashboard ([full Meta settings](/settings/connections?section=meta&view=full) -> winner setup); do not build a local one for an integrated brand (§9).
 - **`ads_get_ad_entities` 500 with a metric `filtering`** — that's the known filter bug, not a transient. Drop the filter, sort instead, threshold agent-side (§3).
 - **`ads_get_ad_entities` 500 on an account-wide (or campaign-level) `results` pull** — structural, not transient; retries never help. Scope to one campaign per call and aggregate agent-side (§3).
 - **Any tool 500s once on a scoped call** — retry the identical call once before reporting it.
 - **Dry-run warns "video winner has no posterPath"** — stop and grab the poster via `ads_get_ad_videos` (§3); pushing without it leaves a blank placeholder in the gallery.
 - **A by-id lookup returns only `{id}`** — you omitted `fields`. Re-call with explicit `fields` (§3).
 - **Signed image URL 403 / expired** — it lapsed since the interview. Re-fetch `ads_get_ad_images` and download again immediately.
-- **Dry-run says Scrape Creators key missing** — real import will fail; Settings -> Developers (`/settings/developers#keys`) first.
+- **Dry-run says Scrape Creators key missing** — real import will fail; Settings -> Developers -> Your model keys (`/settings/developers#keys`) first.
 - **`partial (missing: video-file)`** — expected for video winners; run the §8 gap-filler.
 - **Import poll timed out** — the import is still running server-side; re-poll with `npx @aicopycoders/exodus winners status <importId>` rather than re-pushing.
 - **Import auth / wrong brand** — `npx @aicopycoders/exodus doctor`, then confirm `npx @aicopycoders/exodus brand current` is the brand you mean (switch via the `exodus-brand` skill). Winners scope to the active brand.

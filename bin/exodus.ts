@@ -27,9 +27,11 @@ import { recordRunAtExit, sendCrashReport, sendPendingReports } from "../lib/pro
 // present on disk is grouped under "Pipeline Commands".
 const OTHER_COMMANDS = new Set([
   "browse",
+  "runs",
   "status",
   "read-doc",
   "whoami",
+  "settings",
   "brand",
   "primer",
   "foundation",
@@ -41,6 +43,7 @@ const OTHER_COMMANDS = new Set([
   "update",
   "migrate",
   "segment",
+  "files",
   "workflow",
   "session",
   "bank",
@@ -79,6 +82,8 @@ const HIDDEN_COMMANDS = new Set([
 
 // Curated examples; each is shown only if its leading command is installed.
 const EXAMPLES = [
+  "exodus files list --json",
+  "exodus settings status --json",
   'exodus genesis run --brief "joint pain relief in 30 days" --variants 6',
   'exodus genesis run --brief brief.txt --seeds seeds.txt',
   'exodus image --ad "grounding sheets reduce inflammation"',
@@ -88,6 +93,7 @@ const EXAMPLES = [
   'exodus meme recommend --brief "grounding sheets reduce inflammation"',
   'exodus meme run --brief "grounding sheets reduce inflammation" --formats \'[...]\'',
   'exodus browse',
+  "exodus runs list --json",
   'exodus hooks list --min-score 10',
   'exodus ads list --sort cost-per-result',
   'exodus comments list --ad <adId>',
@@ -158,6 +164,8 @@ async function buildHelp(): Promise<string> {
 
 // Taken out of argv before any parsing: commands with strict parsers never see it.
 const noTelemetryFlag = takeNoTelemetryFlag();
+// A Settings check must not change the member folder or send queued reports.
+const settingsRead = process.argv[2] === "settings";
 let crashHandled = false;
 
 /** A stray uncaught error, printed the way Node's own handler prints it: the error, then the Node.js version. */
@@ -174,6 +182,12 @@ function printLikeNode(err: unknown): void {
 async function handleFatalCrash(err: unknown, origin: "main" | "uncaught" = "main"): Promise<never> {
   if (crashHandled) process.exit(1);
   crashHandled = true;
+  if (settingsRead) {
+    const error = "Could not read Settings. Try again.";
+    if (process.argv.includes("--json")) console.log(JSON.stringify({ ok: false, error }));
+    else console.error(error);
+    process.exit(1);
+  }
   if (origin === "main" || CLI_CRASH_REPORTS_SWITCHED_ON) {
     console.error("Fatal error:", err instanceof Error ? err.message : String(err));
   } else {
@@ -199,7 +213,7 @@ process.on("unhandledRejection", (reason: unknown) => {
 
 // The command log: one line per run, written as the process ends, also when a command calls process.exit itself.
 process.on("exit", (code: number) => {
-  recordRunAtExit(code);
+  if (!settingsRead) recordRunAtExit(code);
 });
 
 async function main() {
@@ -221,7 +235,7 @@ async function main() {
   }
 
   // N6: a real run says which server it talks to when that is not the live one, or when it changed.
-  enableServerNotice();
+  enableServerNotice({ readOnly: settingsRead });
 
   let commandModule: {
     run: (
@@ -258,7 +272,7 @@ async function main() {
   }
 
   // Skills written by an older CLI than this one: one line on stderr, so the agent runs `update` (AGENTS.md says to).
-  if (!SKILLS_AGE_QUIET_COMMANDS.has(command)) {
+  if (!settingsRead && !SKILLS_AGE_QUIET_COMMANDS.has(command)) {
     try {
       const line = olderSkillsLine(findParentRoot());
       if (line) console.error(line);
@@ -271,7 +285,7 @@ async function main() {
   // Problem reports a failed run left in the log: sent in the background, in parallel, under one 2 s cap whose
   // timer never keeps the process open by itself. Each is tried once.
   // Not for `exodus telemetry`: a run that turns reports off must not send the waiting ones first.
-  if (command !== "telemetry") void sendPendingReports();
+  if (!settingsRead && command !== "telemetry") void sendPendingReports();
   await commandModule.run(flags, occurrences);
 }
 

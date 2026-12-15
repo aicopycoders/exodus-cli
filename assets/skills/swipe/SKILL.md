@@ -7,7 +7,7 @@ description: Swipe pasted ad copy, a transcript, or a static image ad (words, pi
 
 The dashboard's swipe does the swiping: `exodus swipe text` (the words), `exodus swipe image` (the picture, remade for the brand) and `exodus swipe whole` (both, as one whole ad). They run the very swipe the dashboard's Swipe pop-up runs, on the member's own keys, so the same ad at the same level comes out the same in both places. This skill picks the ad, asks its questions, runs the command once, and shows what comes back.
 
-**Hard rule: every question goes through the question tool.** When your tool list has a question tool (`AskUserQuestion` in Claude Code), every question to the member goes through it: one call, 1 to 4 questions, 2 to 4 options each, the recommended option first. A free answer (pasted copy, an audience, a mechanism, an extra wish) comes back through the tool's own "Other" answer, so never ask for it in chat. Never write a numbered list of questions in chat. A price or cancel question puts its price in the question text and never marks its yes as `(Recommended)`. Only when your tool list has no question tool, ask in chat, one short question at a time.
+**Hard rule: every choice and every price question goes through the question tool.** Open conversation and thinking talk stay in chat. For choices, use `AskUserQuestion` in Claude Code or your client's question tool. Ask 1 to 4 questions per call with 2 to 4 options each, recommendation first when there is one. Use "Other" for a free answer. Never write a numbered list of questions in chat. A price or cancel question goes alone, includes the price in the question text and never marks its yes as `(Recommended)`. Wait for an explicit yes. Only when there is no question tool, ask in chat, one short question at a time.
 
 The member's own Genesis bots are a separate thing: "use my Genesis bot X" or a bot named by its slug goes to the `genesis-bots` skill, never here.
 
@@ -35,15 +35,15 @@ The swipe takes that `id:` as it is (section 4: `exodus swipe text <id>`). If it
 - An image ad: its picture file goes in `--image <file>` (PNG, JPEG or WebP, up to 15 MB), with its words beside it when you have them. That's what `exodus swipe image` remakes.
 - A Meta Ad Library link to a Top ads ad goes straight in: `--top-ad "<link>"`.
 - To save a Top ad or pasted ad into the brand's swipe library first (free, returns a reusable `swipeAdId`), run `npx @aicopycoders/exodus swipe add <ad>` (for example `--top-ad <id>` or `--body @swipes/<slug>/source.md --brand-name "<their brand>"`).
-- Any other video link: if the member wants a video ad, hand off to `exodus-video` (`npx @aicopycoders/exodus video job prep --ad-link "<url>"`). If they want a copy-only swipe from a video link that is not in Top ads, ask them to paste the transcript (this skill has no local video downloader or transcriber).
+- Any other video link: if the member wants a video ad, hand off to `exodus-video` with `--ad-link "<url>"` as the source. If they want a copy-only swipe from a video link that is not in Top ads, ask them to paste the transcript (this skill has no local video downloader or transcriber).
 
-No ad in mind yet? Top ads (the weekly chart of top brands' ads) is a place to find one: `npx @aicopycoders/exodus top-ads search "<words>"`, then `npx @aicopycoders/exodus top-ads show <id>` to read it. Swipe it with `--top-ad <id>` (its words, its picture, or both, section 4); to make a video of it instead, load `exodus-video` (`npx @aicopycoders/exodus video job prep --ad-link "<its Meta Ad Library link>"`). See the `exodus-top-ads` skill.
+No ad in mind yet? Top ads (the weekly chart of top brands' ads) is a place to find one: `npx @aicopycoders/exodus top-ads search "<words>"`, then `npx @aicopycoders/exodus top-ads show <id>` to read it. Swipe it with `--top-ad <id>` (its words, its picture, or both, section 4); to make a video of it instead, load `exodus-video` with `--top-ad <id>` as the source. See the `exodus-top-ads` skill.
 
 Either way, say in one line what you've got: brand, words or picture or both, length, sung or spoken.
 
 ## 2. Ask the questions with the question tool, with a recommendation
 
-Ask everything that is still open in ONE question tool call (`AskUserQuestion` in Claude Code), then stop and wait. Never write the questions as a numbered list in chat. Keep any text above the call to at most 2 short lines: what you've got (section 1). Skip a question the member already answered.
+Ask the remaining setup choices in ONE question tool call (`AskUserQuestion` in Claude Code), then stop and wait. Never write the questions as a numbered list in chat. Keep any text above the call to at most 2 short lines: what you've got (section 1). Skip a question the member already answered.
 
 ```text
 Q (header "Closeness", multiSelect) | How close to their ad? Pick one or more levels: one swipe each. Type a mix like "L1=1, L3=2" as your own answer.
@@ -132,7 +132,7 @@ If it refuses (a missing key, no primer, an ad with no words for the piece asked
 
 ## 7. Make it a video
 
-On "make this a video", load `exodus-video`. If you started from a competitor's ad link, pass that link to `exodus video job prep --ad-link "<url>"`. If you want to film the swiped lines from a format start, run `exodus video job prep --format <slug>`, then replace the script on the sheet with `exodus video job edit <jobId> --version <n> --script-file <script.json>` before shooting. Follow `exodus-video` for product lookup, quotes, approvals, and shooting.
+On "make this a video", load `exodus-video`. If you started from a competitor's ad link, use `--ad-link "<url>"` during prep. If you want to film the swiped lines from a format start, use `--format ugc-one-take` during prep, then replace the script on the sheet with `exodus video job edit <jobId> --version <n> --script-file <script.json>` before shooting. Follow `exodus-video` for product lookup, quotes, approvals, and shooting.
 
 ## Security
 

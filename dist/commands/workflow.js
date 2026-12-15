@@ -1,3 +1,4 @@
+import { runMemberEdit } from "./member-edits.js";
 import { defaultDeps } from "./workflow/deps.js";
 export { resolveWorkflowId } from "./workflow/shared.js";
 import { listFlow, describeFlow } from "./workflow/describe.js";
@@ -23,9 +24,11 @@ import { checkpointShowFlow } from "./workflow/checkpointShow.js";
 export { checkpointShowFlow } from "./workflow/checkpointShow.js";
 import { checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
 export { parseRejectItems, checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
+import { presetsFlow } from "./workflow/presets.js";
 import { recoveryFlow } from "./workflow/recovery.js";
-import { helpText } from "./workflow/help.js";
-export { helpText } from "./workflow/help.js";
+import { helpText, RETIRED_GATE_VERB_POINTER } from "./workflow/help.js";
+export { helpText };
+import { organize } from "./workflow/organization.js";
 export { triggerExpect, formatTriggers, triggersListFlow, triggersSetEnabledFlow, triggersFireFlow } from "./workflow/triggers.js";
 export { runFlow } from "./workflow/run.js";
 export { formatWorkflowVersions, formatImportSummary, exportFlow, parseVersionFlag, versionsFlow, importFlow, validateFlow } from "./workflow/importExport.js";
@@ -53,8 +56,6 @@ const VALUE_FLAGS = new Set([
     "voice-treatment",
     "note",
 ]);
-const RETIRED_GATE_VERB_POINTER = "The Gate node retired in 2.0 — runs now pause at a Checkpoint box on the canvas. " +
-    "Use: exodus workflow checkpoint <runId> [approve|edit|retry|cancel]";
 function flagString(flags, name) {
     const v = flags[name];
     return typeof v === "string" ? v : undefined;
@@ -101,13 +102,17 @@ async function maybeReadStdin(flags) {
     return raw.endsWith("\n") ? raw.slice(0, -1) : raw;
 }
 export async function run(flags, occurrences) {
-    const positional = parsePositional();
-    const [sub, ...rest] = positional;
-    const json = !!flags["json"];
-    if (!sub) {
-        console.log(helpText);
-        return;
+    const [sub, ...rest] = parsePositional();
+    if (["inspect", "rename", "archive", "restore"].includes(sub)) {
+        return runMemberEdit("workflow/" + sub, process.argv.slice(3));
     }
+    const json = !!flags["json"];
+    if (!sub)
+        return console.log(helpText);
+    if (["folder", "starters", "init"].includes(sub))
+        return organize(json);
+    if (sub === "presets")
+        return printResult(await presetsFlow(process.argv.slice(4)));
     if (sub === "retry" || (sub === "checkpoint" && rest[1] === "replace")) {
         return printResult(await recoveryFlow(process.argv.slice(3)));
     }

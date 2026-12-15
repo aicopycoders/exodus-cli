@@ -3,7 +3,6 @@ import { type AdLinkDeps, type AdRef } from "./video-job-ad.js";
 import { type VideoDeps } from "./video-job-deps.js";
 export declare const MAX_VIDEO_FILE_BYTES: number;
 export declare const VIDEO_MIME_BY_EXT: Readonly<Record<string, string>>;
-export declare function looksLikeVideoFile(bytes: Uint8Array): boolean;
 export interface DownloadedVideo {
     bytes: Uint8Array;
     contentType: string;

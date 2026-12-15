@@ -31,7 +31,7 @@ Do them in order. Never skip a gate. Every gate is marked **STOP**: show the use
 
 1. Run `python3 <skill>/scripts/setup_check.py`. It checks Python 3.9+, Pillow, and ffmpeg, then checks for `KIE_API_KEY` in `.env` in the project folder. If it is missing, tell the user to run `npx @aicopycoders/exodus keys pull` or paste it into `.env` themselves (never ask for the key in chat, never print `.env`, never commit it).
    - If ffmpeg is missing, walk the user through installing it in plain English (Mac: `brew install ffmpeg`; Windows: `winget install Gyan.FFmpeg`, then reopen the terminal).
-   - Where to get a key: kie.ai, sign in, then API Keys (or **Settings -> Developers** on Exodus if already saved there).
+   - Where to get a key: kie.ai, sign in, then API Keys (or **Settings -> Developers -> Your model keys** on Exodus if already saved there).
 2. Create a project folder for this ad: `projects/<short-name>/`. Copy `<skill>/templates/project.json` into it.
 
 ---

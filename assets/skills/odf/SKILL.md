@@ -115,6 +115,11 @@ For edit, rename or hook, show the current and new text and ask for a yes with t
 
 Only use import to replace the map. A supplied personas array replaces the roster and its IDs. For map-only changes, omit personas and review the preview for archives.
 
+To change one entry on an existing map, run `exodus segment show --json`. Copy `_id` to `mapId` and `updatedAt` to `expectedUpdatedAt` in change.json.
+Preview with `exodus segment map add|remove|restore|lens --file change.json --json`. Show the entries, affected buyers and anything that will drop out of history. After approval, repeat the command with `--apply <code>`.
+Use `kind` outcome (slug), sub (outcomeSlug and subSlug), group (groupName), or value (layer demo or facet, groupName and slug). For add, replace the final identifier with name.
+Restore one entry from `removed`. Adding a removed name brings back its saved children. For lens, give an outcome slug and lens (Type, Location, Function, Moment, Severity or null to clear).
+
 ```
 npx @aicopycoders/exodus brand current                       # right brand first
 npx @aicopycoders/exodus segment export --out segments.json   # pull the current map (empty is fine)

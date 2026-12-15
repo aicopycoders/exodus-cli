@@ -7,6 +7,8 @@ import { formatCcCommand } from "../lib/cc-command.js";
 import { resolveActiveBrand } from "../lib/layout.js";
 import { captureReelAndWrite } from "../lib/reel-write.js";
 import { captureSwipeAndWrite } from "../lib/ad-library-write.js";
+import { pictureCommand, pictureHelp } from "./picture-edits.js";
+export { pictureHelp as subcommandHelp };
 export const helpText = `
 exodus genesis — write ads with the Genesis writer (Mario + Infeed, 1 pass each by default)
 
@@ -14,17 +16,14 @@ Genesis is the one writing pipeline (Mario + Infeed voices → body copy → QA 
 Google Doc). Write from a typed brief.
 
 Usage:
+  exodus genesis edit --id <runId> --variant <n> --note <text> [--quote <id>] [--json]   Preview only
   exodus genesis run --brief <file|"text">   Write from a typed brief
-  exodus genesis hook-pref [manual|auto]     Read (no arg) or save your default
-                                             hook-gate choice
-  exodus genesis hooks --id <runId>          Show the hook pool of a run paused
-                                             at the hook gate
+  exodus genesis hook-pref [manual|auto]     Read or save your default hook-gate choice
+  exodus genesis hooks --id <runId>          Show the hook pool of a run paused at the hook gate
   exodus genesis continue --id <runId> --hooks 1,3,5   Pick hooks and resume
   exodus genesis regenerate --id <runId> [--steering "…"]   Re-roll the hook pool
   exodus genesis --list-swipes [--limit <n>]  List saved swipes with their ids
-  exodus genesis --show-swipe <id>[,<id>…] [--json]
-                                             Print a saved swipe's words (read only,
-                                             writes nothing)
+  exodus genesis --show-swipe <id>[,<id>…] [--json]   Print a saved swipe's words (read only, writes nothing)
   exodus genesis --swipe <id>                Write from a saved swipe
 
 Every run must know whether you review hooks: pass --stop-at-hooks or
@@ -278,6 +277,8 @@ export async function run(flags) {
         return runReject(flags, cc);
     if (sub === "hooks")
         return runHooks(flags);
+    if (sub === "edit")
+        return pictureCommand("genesis/edit", flags);
     const action = resolveGenesisAction(flags);
     const noWait = flags["wait"] === false || flags["no-wait"] === true;
     switch (action.kind) {

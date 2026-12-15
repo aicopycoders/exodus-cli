@@ -1,3 +1,4 @@
+import { runMemberEdit } from "./member-edits.js";
 import type { FlagOccurrence } from "../lib/args.js";
 // #1788: the video park classifier and its next-step lines, so `--wait` stops
 // at a storyboard gate / final watch with the SAME words the old `exodus video
@@ -32,9 +33,11 @@ import { checkpointShowFlow } from "./workflow/checkpointShow.js";
 export { checkpointShowFlow } from "./workflow/checkpointShow.js";
 import { checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
 export { parseRejectItems, checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
+import { presetsFlow } from "./workflow/presets.js";
 import { recoveryFlow } from "./workflow/recovery.js";
-import { helpText } from "./workflow/help.js";
-export { helpText } from "./workflow/help.js";
+import { helpText, RETIRED_GATE_VERB_POINTER } from "./workflow/help.js";
+export { helpText };
+import { organize } from "./workflow/organization.js";
 export { triggerExpect, formatTriggers, triggersListFlow, triggersSetEnabledFlow, triggersFireFlow } from "./workflow/triggers.js";
 export { runFlow } from "./workflow/run.js";
 export { formatWorkflowVersions, formatImportSummary, exportFlow, parseVersionFlag, versionsFlow, importFlow, validateFlow } from "./workflow/importExport.js";
@@ -78,14 +81,6 @@ const VALUE_FLAGS = new Set([
   // #1144: `workflow checkpoint <runId> retry --note "..."` takes a value.
   "note",
 ]);
-
-/**
- * The one-line pointer every retired-Gate surface prints (#1012). Kept as a
- * single constant so the CLI verb, the pause banner, and the docs never drift.
- */
-const RETIRED_GATE_VERB_POINTER =
-  "The Gate node retired in 2.0 — runs now pause at a Checkpoint box on the canvas. " +
-  "Use: exodus workflow checkpoint <runId> [approve|edit|retry|cancel]";
 
 // ── Command dispatch ─────────────────────────────────────────────────────
 
@@ -139,15 +134,16 @@ async function maybeReadStdin(flags: Record<string, string | boolean>): Promise<
 }
 
 export async function run(flags: Record<string, string | boolean>, occurrences: FlagOccurrence[]): Promise<void> {
-  const positional = parsePositional();
-  const [sub, ...rest] = positional;
+  const [sub, ...rest] = parsePositional();
+  if (["inspect", "rename", "archive", "restore"].includes(sub)) {
+    return runMemberEdit("workflow/" + sub, process.argv.slice(3));
+  }
   const json = !!flags["json"];
 
-  if (!sub) {
-    console.log(helpText);
-    return;
-  }
+  if (!sub) return console.log(helpText);
+  if (["folder", "starters", "init"].includes(sub)) return organize(json);
 
+  if (sub === "presets") return printResult(await presetsFlow(process.argv.slice(4)));
   if (sub === "retry" || (sub === "checkpoint" && rest[1] === "replace")) {
     return printResult(await recoveryFlow(process.argv.slice(3)));
   }

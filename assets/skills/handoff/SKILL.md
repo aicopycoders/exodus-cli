@@ -36,7 +36,7 @@ Read the session back for three kinds of signal and turn each into a proposed en
 - **Edited.** Any place the user changed a draft: what was there, what they made it, the principle in one line. These are before-and-after pairs; record them as pairs.
 - **Picked.** Any place the user chose from a set (three hooks out of twenty, one option of four): what they kept, what they rejected, the pattern in one line.
 
-Present them as a numbered list, at most ten, strongest first. The user answers by number. Write only the approved ones, exactly as `remember-that` would (section, log line, bank promote for approved winning lines, offer for anything that touches a workflow or primer). If "How I give feedback" says no proposals, skip this step and say so.
+Present them as a numbered list, at most ten, strongest first. Ask which numbers to keep through the question tool. Write only the approved ones, exactly as `remember-that` would (section, log line, for approved winning lines check triggers before `bank promote` and, if it starts paid work, show the total price for all matching triggers and wait for a separate yes through the question tool, offer for anything that touches a workflow or primer). If "How I give feedback" says no proposals, skip this step and say so.
 
 ### Step 3. Write the resume prompt
 

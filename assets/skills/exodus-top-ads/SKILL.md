@@ -1,10 +1,16 @@
 ---
 name: exodus-top-ads
-description: Save a Top ad, show or remove bookmarks, or read Exodus's Top ads, Top brands and Ad templates — the weekly chart of the best-performing ads from top brands, the brands behind them, and Luke's proven ad templates with real example ads and their scripts — through the `npx @aicopycoders/exodus top-ads`, `top-brands` and `ad-templates` commands. Use it whenever an Exodus member wants ideas or proof from what's working for other brands right now, "exodus, show me top ads", "exodus, what's working in top ads this week", "exodus, find me a top ad about joint pain", "exodus, which brands are running the most ads", "exodus, find a template for a before-and-after ad", "exodus, show me template 3's scripts", or wants a Top ad swiped for their brand (its words or its picture, which the `swipe` skill runs) or into a video. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-top-ads, ran an `npx @aicopycoders/exodus top-ads`, `top-brands` or `ad-templates` command, or the `exodus` hub skill routed here. Never claim generic "top ads" or "ad library" asks without Exodus context; in shared folders those belong to the user's other tools. The member's OWN live Meta ads are `exodus-ads`; their tracked competitors' ads are the swipe list in Find → Competitors, not this.
+description: Save a Top ad, show or remove bookmarks, or read Exodus's Top ads, Top brands and Ad templates — the weekly chart of the best-performing ads from top brands, the brands behind them, and Luke's proven ad templates with real example ads and their scripts — through the `npx @aicopycoders/exodus top-ads`, `top-brands` and `ad-templates` commands. Use it whenever an Exodus member wants ideas or proof from what's working for other brands right now, "exodus, show me top ads", "exodus, what's working in top ads this week", "exodus, find me a top ad about joint pain", "exodus, which brands are running the most ads", "exodus, find a template for a before-and-after ad", "exodus, show me template 3's scripts", or wants a Top ad swiped for their brand (its words or its picture, which the `swipe` skill runs) or into a video. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-top-ads, ran an `npx @aicopycoders/exodus top-ads`, `top-brands` or `ad-templates` command, or the `exodus` hub skill routed here. Never claim generic "top ads" or "ad library" asks without Exodus context; in shared folders those belong to the user's other tools. The member's OWN live Meta ads are `exodus-ads`; their tracked competitors' ads are in Find → Competitors, not this.
 ---
 
 ```operator-guide
 Save and unsave change only your bookmarks for the active brand.
+Use `top-brands pages [brand-id]` first for current follows. Include a brand ID to see followed ad IDs. Use the brand ID or the full brand:page ID for `top-brands hide|show|unfollow <id>`.
+A hide applies to you on every brand. Hiding a brand removes its follow on this brand and leaves its pages in Competitors. Use Find to hide a brand you also follow on another brand, or to show one if that would restore a follow.
+Unfollowing a page releases it across brands in this workspace. Use Find if a competitor would be removed. `top-brands follow <id>` explains the possible research cost and stops without making a request.
+Use `top-brands suggestions` for ranked brands and `top-brands dismiss <brand-id>` to skip one. Add `--restore` to undo a dismissal. Continue either list with `--cursor <nextCursor>`.
+Use `top-ads ready <ad-id>` for media status, swipe access and brand setup. Open the same brand on the dashboard for the swipe check.
+Use `brand niche --json` to read this week’s choices. To select one for this brand, run `brand niche "<name>" --updated-at <updatedAt>`.
 
   npx @aicopycoders/exodus top-ads list [--list top500|new|trending] [--sort top|newest|longest]
                                         [--brand "<name>"] [--filter "<value>"]... [--limit n] [--json]
@@ -19,14 +25,14 @@ Save and unsave change only your bookmarks for the active brand.
   npx @aicopycoders/exodus ad-templates show <number, name or id> [--json]
   npx @aicopycoders/exodus ad-templates search "<words>" [--json]
 
-Swipe a Top ad's words or its picture for the brand (the dashboard's swipe, L1–L5, on the member's keys):
+Before swiping words or pictures, use the swipe skill to show the price and wait for an explicit yes.
   npx @aicopycoders/exodus swipe text  --top-ad <id> --levels "L1=1"   → the words; see the swipe skill
   npx @aicopycoders/exodus swipe image --top-ad <id> --levels "L1=1"   → the picture, remade for the brand
   npx @aicopycoders/exodus swipe whole --top-ad <id> --levels "L1=1"   → both, as one whole ad
 
 Swipe a Top ad into a video (tries Meta first, falls back to the saved Top ads video if Meta dropped it):
   npx @aicopycoders/exodus top-ads show <id>                  → prints its direct Video link and Meta Ad Library link
-  Load exodus-video (exodus video job prep --top-ad <id> ...)
+  Load exodus-video and pass --top-ad <id> with the name and product during prep.
 
 Facts baked into the CLI:
   • Everyone reads the same weekly chart. Bookmarks belong to one member and the active brand.
@@ -48,7 +54,7 @@ Facts baked into the CLI:
 
 For “save this ad” after a Top ad, use `exodus top-ads save <id>` with its table number or JSON id for the active brand. `exodus top-ads saved` lists visible bookmarks and `exodus top-ads unsave <id>` removes one. Saving twice keeps one bookmark. A bookmark is separate from making a swipe.
 
-Following or hiding brands and making your own copy of a template are done on the dashboard page; nothing in the CLI does them.
+Use the dashboard to follow a brand or page or make your own copy of a template.
 
 ## When to use which command
 
@@ -67,11 +73,11 @@ When you're going to analyze rather than skim (comparing hooks across 20 ads, gr
 
 ## Swiping a Top ad's words or picture
 
-"Swipe this one for my brand", its copy or its image: hand over to the `swipe` skill with the ad's id. It asks its five questions, then runs `npx @aicopycoders/exodus swipe text --top-ad <id>` (the words), `swipe image --top-ad <id>` (the picture, remade for the brand) or `swipe whole --top-ad <id>` (both), the same swipe as the dashboard's Swipe button on a Top ad, on the member's own keys. The id from the list's "id" column, the Meta ad id, or the Meta Ad Library link all work. A template's example ad goes by its link the same way.
+"Swipe this one for my brand", its copy or its image: hand over to the `swipe` skill with the ad's id. It collects choices, shows the price and waits for an explicit yes before running `npx @aicopycoders/exodus swipe text --top-ad <id>` (the words), `swipe image --top-ad <id> --levels "L1=1"` (the picture, remade for the brand) or `swipe whole --top-ad <id> --levels "L1=1"` (both), the same swipe as the dashboard's Swipe button on a Top ad, on the member's own keys. The id from the list's "id" column, the Meta ad id, or the Meta Ad Library link all work. A template's example ad goes by its link the same way.
 
 ## Swiping a Top ad into a video
 
-Show the ad with `top-ads show <id>` (sharing its direct `Video:` link so the member can watch it even if Meta dropped the Ad Library page), then load `exodus-video` to run `exodus video job prep --top-ad <id>`:
+Show the ad with `top-ads show <id>` (sharing its direct `Video:` link so the member can watch it even if Meta dropped the Ad Library page), then load `exodus-video` to run `exodus video job prep --name "<name>" --product <productId> --top-ad <id>`:
 
 ```bash
 npx @aicopycoders/exodus top-ads show 120210000000000
@@ -112,9 +118,9 @@ Tell the member that plainly, in your own words: Top ads, Top brands and Ad temp
 
 ## Not the right skill for
 
-- **The member's own live Meta ads and their numbers**: `exodus-ads`.
+- **The member's own synced Meta ads and their numbers**: `exodus-ads`.
 - **Importing the member's own winning ads**: `exodus-winners`.
 - **Swiping its words or picture for the brand**: `swipe` (`exodus swipe text` or `exodus swipe image` with `--top-ad <id>`).
-- **Making the video**: `exodus-video` (`exodus video job prep --top-ad <id>` for Top ads, or `--ad-link "<link>"` for other links).
-- **Static image templates** (`exodus template`) and **video formats** (`exodus video job prep --format <slug>`): different things that happen to share the word "template".
-- **Following, hiding, or copying a template**: done on the dashboard page.
+- **Making the video**: `exodus-video` (`exodus video job prep --name "<name>" --product <productId> --top-ad <id>` for Top ads, or `--ad-link "<link>"` for other links).
+- **Static image templates** (`exodus template`) and **video formats** (`--format <slug>` during video prep): different things that happen to share the word "template".
+- **Following a brand or page, or copying a template**: done on the dashboard page.

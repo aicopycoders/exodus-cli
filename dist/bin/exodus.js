@@ -17,9 +17,11 @@ import { SKILLS_AGE_QUIET_COMMANDS, olderSkillsLine } from "../lib/skills-age.js
 import { recordRunAtExit, sendCrashReport, sendPendingReports } from "../lib/problem-report.js";
 const OTHER_COMMANDS = new Set([
     "browse",
+    "runs",
     "status",
     "read-doc",
     "whoami",
+    "settings",
     "brand",
     "primer",
     "foundation",
@@ -31,6 +33,7 @@ const OTHER_COMMANDS = new Set([
     "update",
     "migrate",
     "segment",
+    "files",
     "workflow",
     "session",
     "bank",
@@ -50,6 +53,8 @@ const HIDDEN_COMMANDS = new Set([
     "video",
 ]);
 const EXAMPLES = [
+    "exodus files list --json",
+    "exodus settings status --json",
     'exodus genesis run --brief "joint pain relief in 30 days" --variants 6',
     'exodus genesis run --brief brief.txt --seeds seeds.txt',
     'exodus image --ad "grounding sheets reduce inflammation"',
@@ -59,6 +64,7 @@ const EXAMPLES = [
     'exodus meme recommend --brief "grounding sheets reduce inflammation"',
     'exodus meme run --brief "grounding sheets reduce inflammation" --formats \'[...]\'',
     'exodus browse',
+    "exodus runs list --json",
     'exodus hooks list --min-score 10',
     'exodus ads list --sort cost-per-result',
     'exodus comments list --ad <adId>',
@@ -115,6 +121,7 @@ async function buildHelp() {
     return sections.filter((s) => s.trim() !== "").join("\n\n");
 }
 const noTelemetryFlag = takeNoTelemetryFlag();
+const settingsRead = process.argv[2] === "settings";
 let crashHandled = false;
 function printLikeNode(err) {
     process.stderr.write(`${inspect(err)}\n\nNode.js ${process.version}\n`);
@@ -123,6 +130,14 @@ async function handleFatalCrash(err, origin = "main") {
     if (crashHandled)
         process.exit(1);
     crashHandled = true;
+    if (settingsRead) {
+        const error = "Could not read Settings. Try again.";
+        if (process.argv.includes("--json"))
+            console.log(JSON.stringify({ ok: false, error }));
+        else
+            console.error(error);
+        process.exit(1);
+    }
     if (origin === "main" || CLI_CRASH_REPORTS_SWITCHED_ON) {
         console.error("Fatal error:", err instanceof Error ? err.message : String(err));
     }
@@ -145,7 +160,8 @@ process.on("unhandledRejection", (reason) => {
     void handleFatalCrash(reason, "uncaught");
 });
 process.on("exit", (code) => {
-    recordRunAtExit(code);
+    if (!settingsRead)
+        recordRunAtExit(code);
 });
 async function main() {
     const { command, flags, occurrences } = parseArgs(process.argv);
@@ -157,7 +173,7 @@ async function main() {
         console.log(await buildHelp());
         return;
     }
-    enableServerNotice();
+    enableServerNotice({ readOnly: settingsRead });
     let commandModule;
     try {
         commandModule = await import(`../commands/${command}.js`);
@@ -182,7 +198,7 @@ async function main() {
         console.error(`Command "${command}" does not export a run() function.`);
         process.exit(1);
     }
-    if (!SKILLS_AGE_QUIET_COMMANDS.has(command)) {
+    if (!settingsRead && !SKILLS_AGE_QUIET_COMMANDS.has(command)) {
         try {
             const line = olderSkillsLine(findParentRoot());
             if (line)
@@ -192,7 +208,7 @@ async function main() {
         }
     }
     setActiveCliCommand(command);
-    if (command !== "telemetry")
+    if (!settingsRead && command !== "telemetry")
         void sendPendingReports();
     await commandModule.run(flags, occurrences);
 }

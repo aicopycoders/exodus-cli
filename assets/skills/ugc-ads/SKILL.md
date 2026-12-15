@@ -59,7 +59,7 @@ The three doors, each listed once:
 
 - **Pasted transcript**: save to `ugc/<brand>/ad-<id>.txt`.
 - **Top ads**: search with `npx @aicopycoders/exodus top-ads search "<words>"` and read the transcript with `npx @aicopycoders/exodus top-ads show <id>` (see `exodus-top-ads`).
-- **Video link or video file**: if they want a video ad, hand off to `exodus-video` (`exodus video job prep --ad-link "<url>"`). If they want a UGC script only from a link that is not in Top ads, ask them to paste the transcript.
+- **Video link or video file**: if they want a video ad, hand off to `exodus-video` with `--ad-link "<url>"` for a link or `--video-file "<path>"` for a file. If they want a UGC script only from a link that is not in Top ads, ask them to paste the transcript.
 
 ### 2. Confirm choices and cost
 

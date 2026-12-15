@@ -4,12 +4,15 @@ import { describeServer } from "./backend-hint.js";
 import { findParentRoot, readStateFile } from "./layout.js";
 const LIVE_HOST = "accomplished-tapir-106.convex.site";
 let enabled = false;
+let readOnly = false;
 let said = false;
-export function enableServerNotice() {
+export function enableServerNotice(options) {
+    readOnly = options?.readOnly ?? false;
     enabled = true;
 }
 export function resetServerNoticeForTest() {
     enabled = false;
+    readOnly = false;
     said = false;
 }
 function hostOf(apiUrl) {
@@ -48,6 +51,13 @@ export function noteServer(apiUrl, write = (line) => console.error(line)) {
         lastHost = undefined;
     }
     const line = serverNoticeLine(apiUrl, lastHost);
+    if (readOnly) {
+        if (line)
+            write(lastHost && lastHost !== hostOf(apiUrl)
+                ? "This folder now talks to a different Exodus server."
+                : "This folder uses a custom or development Exodus server.");
+        return;
+    }
     if (line)
         write(line);
     const host = hostOf(apiUrl);

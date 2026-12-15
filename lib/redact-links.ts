@@ -45,3 +45,39 @@ export function memberText(raw: string, keepLinks = false): string {
   return text.replace(/\b(Bearer|Authorization:\s*Basic)\s+[^\s"',}]+/gi, "$1 [redacted]")
     .replace(MEMBER_KEY_RE, "$1[redacted]");
 }
+
+/** A confirmation must show the exact change. Check nested entries before offering it. */
+export function hasPrivateText(value: unknown): boolean {
+  if (typeof value === "string") return memberText(value, true) !== value;
+  return !!value && typeof value === "object" && Object.values(value).some(hasPrivateText);
+}
+
+// Frozen workflow settings can also occur as JSON inside a transcript or draft.
+const PRIVATE_FIELD = /storage_?ids?$|encrypted([_-]?keys?)?$|api[_-]?keys?$|token$|secrets?$|passwords?$|private[_-]?key$|cookies?$|^(recipeInputs|userKeys|authorization|_storage)$/i;
+const INLINE_VALUE = /(?:\[[^\]]*\]|"(?:\\.|[^"\\])*"|'[^']*'|[^\s,}]+)/;
+const INLINE_PRIVATE = new RegExp(
+  /(\bAuthorization:\s*(?:[A-Za-z]+\s+)?|(\\?["'])(?:[\w-]{0,64}(?:storage_?ids?|api[_-]?keys?|token|secrets?|passwords?)|authorization)\2\s*:\s*|\b(?:storage_?ids?|api[_-]?keys?|token|secrets?|passwords?)=)/.source
+    + INLINE_VALUE.source, "gi",
+);
+// Require a separator or camelCase join so "The secret:" stays ordinary copy.
+const CODE_PRIVATE = new RegExp(
+  /(\b((?=[\w-]{0,64}(?:[_-]|[a-z][A-Z]))[\w-]{1,128})[:=]\s*)/.source + INLINE_VALUE.source, "g",
+);
+
+export function workflowText(text: string) {
+  return memberText(text, true)
+    .replace(/\/api\/storage\/[^\s'"<>]+/gi, "[link removed]")
+    .replace(INLINE_PRIVATE, "$1[redacted]")
+    .replace(CODE_PRIVATE, (match, prefix, key) => PRIVATE_FIELD.test(key) ? prefix + "[redacted]" : match);
+}
+
+export function workflowField(key: string, value: unknown) {
+  if (PRIVATE_FIELD.test(key) || workflowText(key) !== key) return undefined;
+  return typeof value === "string" ? workflowText(value) : value;
+}
+
+/** Discovery links only to a public Meta ad. Names and other labels need no URLs. */
+export function discoveryText(field: string, value: string): string {
+  if (field === "url" && /^https:\/\/www\.facebook\.com\/ads\/library\/\?id=\d+$/.test(value)) return value;
+  return memberText(value.replace(SAVED_LINK_RE, "[link removed]"));
+}

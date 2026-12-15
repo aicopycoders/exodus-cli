@@ -11,9 +11,9 @@ Read-only / free commands:
   npx @aicopycoders/exodus primer steering show
   npx @aicopycoders/exodus foundation status
 
-Direct saves (no LLM call, free):
+Direct saves:
   npx @aicopycoders/exodus primer set (--file <path> | --stdin | --value "<text>") [--name "<n>"]
-  npx @aicopycoders/exodus primer add --name "<n>" --file <path>
+  npx @aicopycoders/exodus primer add --no-follow-up --name "<n>" --file "<path>"
   npx @aicopycoders/exodus primer headlines [--file <path> | --stdin | --value "<text>"]
   npx @aicopycoders/exodus primer steering --lane <lane> [--always "<text>" | --always-file <path>] [--never "<text>" | --never-file <path>]
     <lane>: bodyUnaware | bodyAware | hooks | headlines
@@ -28,7 +28,7 @@ Paid bot builds (SHOW COST AND WAIT FOR YES FIRST):
 
 # Primer: Brand Readiness, Multi-Primer Management, and Steering
 
-A brand needs one ready primer before Exodus copy and creative pipelines run well. The primer builder reads winning ads plus product facts and writes the modular primer document (and seeds the hook bank). Every save (`primer`, `primer set`, `primer add`) adds a primer to the brand's list and makes it the default; older primers stay in the list and can be made default again in the dashboard under **Brand -> Writing guide (/brand/writing-guide)**.
+The builder uses winning ads and product facts to write a primer and seed the hook bank. New primers become the default. A build or `primer set` can reuse saved text. To switch back to an older primer, choose **Make default** under **Brand -> Writing guide (/brand/writing-guide)**.
 
 ## Hard rule: confirm cost before any paid build
 
@@ -37,10 +37,18 @@ A brand needs one ready primer before Exodus copy and creative pipelines run wel
 Before running a paid build:
 
 1. Tell the member what submission/source is going in and which provider keys it bills.
-2. State the cost ceiling: `at most ~$0.50 to $1.00` for a primer build (`at most ~$0.30 to $0.60` for legacy foundation extraction). Note that the CLI gives no live quote for primer builds and provider rates apply.
+2. Explain that the estimates are $0.50 to $1.00 for a primer build and $0.30 to $0.60 for legacy foundation extraction. Provider rates apply. The CLI gives no live quote or guaranteed maximum.
 3. Wait for an explicit **yes** before running.
 
-Read commands (`status`, `list`, `show`, `steering show`) and direct saves (`primer set`, `primer add`, `primer headlines`, `primer steering`, `foundation save`, `foundation set`) call no LLM and spend nothing.
+## Manage saved guides
+
+Check that `primer --help` lists `--no-follow-up` before using these commands. Older CLIs can ignore that flag. Use a personal key for a brand you own or administer.
+Use `primer list --json` then `primer show <id> --json` to read one guide. Keep its `updatedAt` with that copy.
+Save only after review with `primer edit <id> --file "text.md" --expected-updated-at <updatedAt> --json`. If it changed or is masked, stop and review the original.
+Use `primer default <id>`, `primer archive <id>` or `primer restore <id>` with `--json`. Choose another default before archiving the current one.
+Plain `primer set` and `primer add` automatically refresh the brand summary with your own AI key and suggest tags with the brand owner’s key. This can cost money.
+`primer edit`, `primer default` and `primer add --no-follow-up --name "<name>" --file "text.md" --json` skip refresh. Repeating that add with the same name and text leaves the default alone.
+If the CLI reports a pending refresh (`"summaryRefresh": "pending"`), runs use the old summary until you press "Refresh summary and tags" under **Brand -> Writing guide**. If the server lacks these commands, use the dashboard.
 
 ## Main workflow: build a primer from winning ads
 
@@ -81,7 +89,7 @@ Write the filled intake verbatim to the active brand's `state/primer-submission.
 
 ### Step 3: Confirm cost, then build and save
 
-Show the submission summary (ad count, brand slug, optional `--name`) and cost ceiling (`at most ~$1.00` on their LLM key; no live quote from the CLI, provider rates apply). Wait for an explicit **yes**, then run:
+Show the ad count, brand slug, optional `--name` and cost estimate above. Wait for an explicit **yes**, then run:
 
 ```bash
 npx @aicopycoders/exodus primer --file state/primer-submission.md --yes [--name "<name>"]
@@ -97,15 +105,15 @@ npx @aicopycoders/exodus primer status
 
 Confirm status flipped to Ready before moving on to `exodus-write` or `exodus-genesis`.
 
-## Direct primer saves, headline bank, and per-lane steering (free)
+## Direct primer saves, headline bank, and per-lane steering
 
-### Save an already-written primer (no bot call)
+### Save an already-written primer
 
 ```bash
 npx @aicopycoders/exodus primer set --file <path> [--name "<name>"]
 npx @aicopycoders/exodus primer set --stdin [--name "<name>"]
 npx @aicopycoders/exodus primer set --value "<text>" [--name "<name>"]
-npx @aicopycoders/exodus primer add --name "<name>" --file <path>
+npx @aicopycoders/exodus primer add --no-follow-up --name "<name>" --file "<path>"
 ```
 
 ### Save the headline bank
@@ -142,7 +150,7 @@ When a brand has **no winning ads** to paste, or needs a surgical edit on a lega
    echo "<content>" | npx @aicopycoders/exodus foundation set <field> --stdin
    npx @aicopycoders/exodus foundation set <field> --value "<inline string>"
    ```
-4. **Extract from a raw source** (Google Doc, web URL, local file, or raw notes): this calls an LLM bot on the member's own OpenRouter key, and stops with "add your key" if they have none (`at most ~$0.60`; no live quote from the CLI, provider rates apply). Confirm cost and wait for yes first, then run:
+4. **Extract from a raw source** (Google Doc, web URL, local file, or raw notes). This uses the member's OpenRouter key. Share the estimate above and wait for yes first, then run:
    ```bash
    npx @aicopycoders/exodus foundation --doc <url>
    npx @aicopycoders/exodus foundation --url <url>

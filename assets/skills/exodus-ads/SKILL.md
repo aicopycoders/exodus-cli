@@ -1,6 +1,6 @@
 ---
 name: exodus-ads
-description: Read the brand's OWN live Meta ads — the ones already synced into Exodus by the dashboard's Meta integration — through the read-only `npx @aicopycoders/exodus ads` and `npx @aicopycoders/exodus comments` command families. Use it to answer questions about what the account is actually running and what it costs: "exodus, what are my cheapest ads right now?", "exodus, show me my top spenders", "exodus, what's my best CTR this quarter?", "exodus, show me that ad", "exodus, what are people saying in the comments on my ads?". No Meta login, no Meta Ads MCP and no Facebook OAuth is needed — the dashboard already synced this data and these commands only read the stored copy. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-ads, ran an `npx @aicopycoders/exodus ads` or `npx @aicopycoders/exodus comments` command, or the `exodus` hub skill routed here. Never claim generic Meta asks ("pull my Facebook ads", "check my ad spend") without Exodus context — in shared folders those belong to the user's other tools. IMPORTING winning ads as generative fuel is a different job and belongs to `exodus-winners`; a competitor's ads are `exodus swipe` territory, not this.
+description: Read the brand's own synced Meta ads — through the read-only `npx @aicopycoders/exodus ads` and `npx @aicopycoders/exodus comments` command families. Use it to answer questions about what the account is actually running and what it costs: "exodus, what are my cheapest ads right now?", "exodus, show me my top spenders", "exodus, what's my best CTR this quarter?", "exodus, show me that ad", "exodus, what are people saying in the comments on my ads?". No Meta login, no Meta Ads MCP and no Facebook OAuth is needed — the dashboard already synced this data and these commands only read the stored copy. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-ads, ran an `npx @aicopycoders/exodus ads` or `npx @aicopycoders/exodus comments` command, or the `exodus` hub skill routed here. Never claim generic Meta asks ("pull my Facebook ads", "check my ad spend") without Exodus context — in shared folders those belong to the user's other tools. IMPORTING winning ads as generative fuel is a different job and belongs to `exodus-winners`; a competitor's ads are `exodus swipe` territory, not this.
 ---
 
 ```operator-guide
@@ -36,13 +36,13 @@ Facts baked into the CLI:
     listing the connected accounts.
 ```
 
-# Ads — read the brand's own live Meta ads
+# Ads — read the brand's synced Meta ads
 
 ## Strategic context
 
 Once a brand connects its Meta ad account on the dashboard, Exodus pulls that account in **once a day**: every ad's copy and creative, its lifetime and last-90-day numbers, and the comments people left on it. That stored copy is what these commands read.
 
-This is the **live account**, not the swipe file. It answers "what am I running, and how is it doing" — the question a strategist asks before writing anything new. The dashboard shows the same data as a gallery; this is the window where you can sort it, slice it, and reason over it as data.
+This is a snapshot of the connected account. It answers "what am I running, and how is it doing" — the question a strategist asks before writing anything new. The dashboard shows the same data as a gallery; this is the window where you can sort it, slice it, and reason over it as data.
 
 Two things it deliberately is **not**:
 
@@ -63,6 +63,8 @@ If the session happens to hold the official Meta Ads MCP, it can sit alongside f
 - "What counts as a winner for this brand?" → `winners definition`
 
 ## Reading the table
+
+In `ads list --json`, `count` counts the returned rows. A full page may omit ads. When `truncated` is true, tell the member the ranking covers only the metrics scanned.
 
 ```
 Ads (12) — Acme Health (act_1234567890) — lifetime · sorted by cost per result (cheapest first)
@@ -93,7 +95,7 @@ npx @aicopycoders/exodus ads list --since 90d     # the last 90 days
 
 A brand can connect several. With one, everything just works. With several:
 
-- **`exodus ads list`** with no `--account` returns every connected account's ads in one table with an `account` column saying which is which. Pass `--account act_…` to narrow to one account before comparing numbers — different currencies, result types, and baselines should never be merged into one ranking.
+- **`exodus ads list`** with no `--account` ranks ads across connected accounts in one table with an `account` column saying which is which. Pass `--account act_…` to narrow to one account before comparing numbers — different currencies, result types, and baselines should never be merged into one ranking.
 - **`exodus winners definition`** with no `--account` (or any call passing an unknown `--account`) refuses to guess and returns a 400 listing the connected accounts instead:
 
 ```

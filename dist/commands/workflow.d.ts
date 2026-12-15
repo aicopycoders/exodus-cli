@@ -14,7 +14,8 @@ export { type WorkflowInboxRow, type WorkflowInboxResponse, formatAge, parkBadge
 export { cancelRunFlow, repairFlow, parseSlotFlags, answerFlow } from "./workflow/parkActions.js";
 export { checkpointShowFlow } from "./workflow/checkpointShow.js";
 export { parseRejectItems, checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
-export { helpText } from "./workflow/help.js";
+import { helpText } from "./workflow/help.js";
+export { helpText };
 export { triggerExpect, formatTriggers, triggersListFlow, triggersSetEnabledFlow, triggersFireFlow } from "./workflow/triggers.js";
 export { runFlow } from "./workflow/run.js";
 export { formatWorkflowVersions, formatImportSummary, exportFlow, parseVersionFlag, versionsFlow, importFlow, validateFlow } from "./workflow/importExport.js";

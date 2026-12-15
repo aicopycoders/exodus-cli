@@ -17,6 +17,7 @@ export declare function apiGet<T>(path: string, opts?: {
     activeBrandOverride?: string;
     ifNoneMatch?: string;
     poll?: boolean;
+    redirect?: "error";
 }): Promise<ApiResponse<T>>;
 export declare function apiGetText(path: string, opts?: {
     skipActiveBrand?: boolean;

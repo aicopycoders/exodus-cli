@@ -1,4 +1,5 @@
 import path from "node:path";
+import { looksLikeVideoFile } from "../lib/file-sniff.js";
 import { runInCliPollScope } from "../lib/telemetry.js";
 import { BREAKDOWNS_PATH, BREAKDOWN_POLL_MS, BREAKDOWN_WAIT_MS, breakdownPriceLine, failedBreakdownSpentLine, } from "./video-job-ad.js";
 import { checkDownloadSize } from "./video-job-deps.js";
@@ -19,15 +20,6 @@ const EXT_BY_MIME = {
     "video/webm": ".webm",
     "video/x-matroska": ".mkv",
 };
-const ISO_MEDIA_BOXES = new Set(["ftyp", "moov", "mdat", "free", "skip", "wide", "pnot"]);
-const EBML_MAGIC = [0x1a, 0x45, 0xdf, 0xa3];
-export function looksLikeVideoFile(bytes) {
-    if (bytes.length < 12)
-        return false;
-    if (EBML_MAGIC.every((byte, i) => bytes[i] === byte))
-        return true;
-    return ISO_MEDIA_BOXES.has(String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]));
-}
 export const isRecord = (value) => typeof value === "object" && value !== null;
 export function safeNonEmpty(value) {
     if (typeof value !== "string")

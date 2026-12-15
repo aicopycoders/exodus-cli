@@ -1,3 +1,4 @@
+import { brandActions, runDiscovery } from "./discovery.js";
 import {
   defaultTopLibraryDeps,
   failureOf,
@@ -13,13 +14,18 @@ import {
 } from "../lib/top-library.js";
 
 export const helpText = `
-exodus top-brands — read Top brands: the brands behind Top ads, by live ads (read-only)
+exodus top-brands — browse Top brands and manage discovery preferences
 
 The same list as Top brands on the dashboard (Find → Top brands): each brand's live ads, how many of its ads are on this week's
-chart, and its pages. Nothing here changes anything or spends money.
+chart, and its pages. A hide applies to you on every brand. Hiding a brand removes its follow on this brand but keeps its pages in Competitors.
 
 Usage:
   exodus top-brands list [--limit n] [--json]
+
+  exodus top-brands pages [brand-id] [--cursor c] [--json]
+  exodus top-brands suggestions [--cursor c] [--json]
+  exodus top-brands follow|unfollow|hide|show <brand-id or page-id> [--json]
+  exodus top-brands dismiss <brand-id> [--restore] [--json]
 
 Flags:
   --limit <n>   How many brands to show, 1–500 (default 40)
@@ -31,7 +37,11 @@ Reading it:
 
 Notes:
   • If Top ads isn't turned on for your account, this says so.
-  • Brands you follow or hide on the page aren't read here.
+  • Use pages for current follows first. Page IDs include the brand ID and a colon.
+  • Follow stops without making a request because research can cost money.
+  • Use Find to hide a brand you also follow on another brand, to show a brand if that restores a follow,
+    or to unfollow if a competitor would be removed.
+  • Unfollowing a page releases it across brands in this workspace.
 
 Examples:
   exodus top-brands list
@@ -39,7 +49,7 @@ Examples:
 `.trim();
 
 export const MAX_LIMIT = 500;
-const VALUE_FLAGS = new Set(["limit"]);
+const VALUE_FLAGS = new Set(["limit", "cursor"]);
 
 const PAGE_KINDS: Record<string, string> = { main: "main page", persona: "persona page", related: "related page" };
 
@@ -87,6 +97,7 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
     console.log(helpText);
     return;
   }
+  if (brandActions.includes(sub)) return runDiscovery();
   if (sub === "list") {
     const limit = parseLimit(flags["limit"], MAX_LIMIT);
     if (!limit.ok) usageError(limit.message, "exodus top-brands list [--limit n] [--json]");

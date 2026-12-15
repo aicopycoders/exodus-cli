@@ -1,3 +1,6 @@
+import { NICHE_HELP, runDiscovery } from "./discovery.js";
+import { runMemberEdit } from "./member-edits.js";
+import { dictionaryUsedLine, type DictionaryRow, type DictionaryListResponse, type DictionarySetResponse } from "./brand/dictionary.js";
 import fs from "node:fs";
 import path from "node:path";
 import { apiDeleteDashboard, apiGetDashboard, apiPostDashboard } from "../lib/client.js";
@@ -8,6 +11,7 @@ import { detectLayout, ensureBrandDir, resolveActiveBrand, brandStateDir, brandD
 import { promptYesNo } from "../lib/prompts.js";
 import { pkgRef } from "../lib/channel.js";
 import { LIBRARY_HELP, runLibrary } from "./brand/library.js";
+import { SITE_HELP, runSite } from "./brand/site.js";
 import { INFO_HELP, runInfo } from "./brand/info.js";
 import { PRODUCTS_HELP, runProducts } from "./brand/products.js";
 import { runImagesAdd, runImagesList } from "./brand/images.js";
@@ -38,7 +42,7 @@ Subcommands:
   exodus brand delete <slug>    Delete a brand you own (asks before removing the local folder)
   exodus brand images add <files...> --kind founder|product|reference
                                 Upload brand-identity images (png/jpg/webp, max 15MB each)
-  exodus brand images list      Show the active brand's uploaded identity images${INFO_HELP}${PRODUCTS_HELP}${LIBRARY_HELP}
+  exodus brand images list      Show the active brand's uploaded identity images${NICHE_HELP}${INFO_HELP}${PRODUCTS_HELP}${LIBRARY_HELP}${SITE_HELP}
   exodus brand broll add <file> --kind <kind> --what "<what it shows>" [--permission]
                                 Add a clip or picture to the brand's B-roll kit
                                 (mp4/mov/webm up to 200MB, png/jpg/webp up to 15MB).
@@ -55,6 +59,8 @@ Subcommands:
                                 A word that is there is changed
   exodus brand dictionary list [--json]
                                 Show the brand's words and how each is said
+  exodus brand dictionary edit "<word>" --word "<new>" --say "<sound>" [--json]
+                                Rename one word and update its pronunciation
   exodus brand dictionary remove "<word>"
                                 Remove one word${MECHANISMS_HELP}
   exodus brand show             Show the active brand's two business-type tags
@@ -651,41 +657,6 @@ export function parseDictionaryAdd(words: string[], flags: Record<string, string
   return { ok: true, word, saidAs };
 }
 
-interface DictionaryRow {
-  word: string;
-  saidAs: string;
-}
-
-interface DictionaryListResponse {
-  brand: string;
-  rows: DictionaryRow[];
-  error?: string;
-}
-
-interface DictionarySetResponse {
-  brand: string;
-  row: DictionaryRow;
-  was: DictionaryRow | null;
-  /** The brand and product names the row is used in, or none (an older server sends no list). */
-  usedFor?: string[];
-  /** COP-387: the row is used as a hard word: "long" (9 letters or more) or "product-text". Absent from older servers. */
-  hardWord?: "long" | "product-text";
-  error?: string;
-}
-
-/**
- * Where the row is used, in one line: the names the server matched, or that none holds the word. COP-387: a row used as
- * a hard word is used wherever the script says it ("long", 9 letters or more), or when the product's text and the
- * script say it ("product-text").
- */
-function dictionaryUsedLine(usedFor: string[] | undefined, hardWord?: "long" | "product-text"): string {
-  if (!usedFor || usedFor.length === 0) {
-    return "Saved, but not used yet. A row is used for a brand or product name or a part of one, or for an uncommon word that your product's text says or that has 9 letters or more.";
-  }
-  const said = usedFor.map((name) => `"${name}"`).join(" or ");
-  if (hardWord === "long") return `Used wherever the script says ${said}.`;
-  return hardWord === "product-text" ? `Used when the product's text and the script say ${said}.` : `Used where the script says ${said}.`;
-}
 
 /**
  * Why a dictionary call failed, in one line: the server's sentence, or, from a server that predates the dictionary
@@ -781,10 +752,7 @@ function imagesPositionals(): string[] {
   return out;
 }
 
-async function runImages(
-  args: string[],
-  flags: Record<string, string | boolean>,
-): Promise<void> {
+async function runImages(args: string[], flags: Record<string, string | boolean>): Promise<void> {
   const sub = args[0];
   if (sub === "add") {
     await runImagesAdd(args.slice(1), flags);
@@ -799,19 +767,20 @@ async function runImages(
 }
 
 export function subcommandHelp(): string | null {
+  if (process.argv[3] === "niche") return NICHE_HELP.trim();
+  if (process.argv[3] === "site") return SITE_HELP.trim();
   if (["elements", "rules"].includes(process.argv[3])) return LIBRARY_HELP.trim();
   if (["info", "knowledge"].includes(process.argv[3])) return INFO_HELP.trim();
   return process.argv[3] === "products" ? PRODUCTS_HELP.trim() : null;
 }
 
-export async function run(
-  flags: Record<string, string | boolean>,
-): Promise<void> {
+export async function run(flags: Record<string, string | boolean>): Promise<void> {
   const positionals = process.argv.slice(3).filter((a) => !a.startsWith("--"));
-  const sub = positionals[0];
-  const arg = positionals[1];
+  const [sub, arg] = positionals;
 
   switch (sub) {
+    case "niche": return runDiscovery();
+    case "site": return runSite(process.argv.slice(3));
     case "elements":
     case "rules":
       return runLibrary(process.argv.slice(3));
@@ -828,6 +797,7 @@ export async function run(
       await runBroll(imagesPositionals().slice(1), flags);
       return;
     case "dictionary":
+      if (imagesPositionals()[1] === "edit") return runMemberEdit("dictionary/edit", process.argv.slice(3));
       await runDictionary(imagesPositionals().slice(1), flags);
       return;
     case "mechanisms":

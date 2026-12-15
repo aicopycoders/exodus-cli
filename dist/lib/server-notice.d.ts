@@ -1,4 +1,6 @@
-export declare function enableServerNotice(): void;
+export declare function enableServerNotice(options?: {
+    readOnly: boolean;
+}): void;
 export declare function resetServerNoticeForTest(): void;
 export declare function serverName(apiUrl: string): string;
 export declare function serverNoticeLine(apiUrl: string, lastHost: string | undefined): string | null;

@@ -583,7 +583,7 @@ Every piece of AI-generated copy gets three specific edits:
 
 ## Image Phase -- SCRAWLS
 
-> Full detail in `references/scrawls-pipeline-reference.md`
+> Full detail in `references/scrawls.md`
 
 SCRAWLS is Luke's framework for static image concept ideation, specifically for **unaware and problem-aware** audiences.
 

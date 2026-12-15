@@ -5,7 +5,7 @@ description: The front door for ALL Exodus requests — the done-for-you ad syst
 
 # Exodus — the front door
 
-Exodus is the done-for-you ad system: pre-built pipelines that run Luke's full creative process (writing, images, onboarding) through the `npx @aicopycoders/exodus` CLI against the member's brand workspace. The member's only setup is the `EXODUS_API_KEY` already in this folder's `.env` — Exodus handles its own Genesis access internally; the user never configures a Genesis key for Exodus.
+Exodus is the done-for-you ad system: pre-built pipelines that run Luke's full creative process (writing, images, onboarding) through the `npx @aicopycoders/exodus` CLI against the member's brand workspace.
 
 This skill ROUTES. Read what the user wants, name the destination skill, and hand off to it. Don't run pipelines from here.
 
@@ -24,7 +24,7 @@ Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 | Continue a bot chat session ("continue that session", "chat with the bot session", "list my sessions") | `exodus-workflow` |
 | Read copy banks or promote a winner ("show my hook bank", "list my banks", "promote this winner") | `exodus-workflow` |
 | Onboard a new brand, build/list/add a primer, save a headline bank, set per-lane steering, or fill legacy no-ads foundation fields | `exodus-primer` |
-| Change a brand name or founder, check a logo, manage saved characters, places, writing rules, pictures and knowledge notes about customers, list, create, switch, or delete brands, set business type (`--sells`/`--promise`), upload founder/product/reference photos, B-roll kit clips, or pronunciation dictionary entries | `exodus-brand` |
+| Change a brand name or founder, check a logo, read a website, review buyer suggestions, manage saved characters, places, writing rules, pictures and knowledge notes about customers, list, create, switch, or delete brands, set business type (`--sells`/`--promise`), upload founder/product/reference photos, B-roll kit clips, or pronunciation dictionary entries | `exodus-brand` |
 | Set up, diagnose, sync API keys (`whoami`, `keys status|pull`, `doctor`), update skills (`update`/`init`), or migrate a legacy single-brand folder (`migrate`) | `exodus-setup` |
 | Capture, list, annotate, or write from the Idea Bank ("save this idea", "what's in my idea bank", "brain dump ideas", "pull ideas from this reel", "write from idea G3") | `exodus-ideas` |
 | Add/import/pause/remove competitors in Find → Competitors, run competitor scraping, or trigger/poll the weekly Swipe pipeline ("add these brands to mining", "show my watchlist", "mine my competitors", "run the weekly swipe pipeline") | `exodus-mining` (there is no `competitors` verb; everything lives under `exodus swipe`) |
@@ -35,7 +35,7 @@ Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 | Swipe a competitor's ad from a link (Meta Ad Library, TikTok, Instagram, YouTube), an Ad Library id, a saved read or a video file (timeline, skeleton, cartoon and narrated ads included) — even bare asks like "swipe this ad <link> for my brand" or "swipe this ad as a UGC video like theirs" | `exodus-video` (`exodus video job prep`, admins only for now) |
 | Write UGC talking-to-camera ad SCRIPTS, no video yet — "write me a UGC script", "swipe this UGC ad's script", "write me a yapper script", "use a UGC template" (their ad as a video or ad link is the video swipe row above) | `ugc-ads` (all three UGC script doors — swipe, 19 templates, and write from scratch — in one skill; calls the UGC bots on Genesis using `GENESIS_API_KEY` plus a provider key in `.env`). Turning a finished script into a video is `exodus-video` |
 | A new timeline ad with no ad to swipe, from a brief or sales page, a kit follow-up, or a request for the kit by name | `timeline-ad-factory` (own Kie key, outside Exodus, no pre-production sheet). Get explicit approval before each paid step. |
-| See past runs / find an output | `exodus-browse` |
+| Find, rename or stop a run (`exodus runs list`, `show`, `rename`, `cancel`) | `exodus-browse` |
 | Open or create Google Docs/Sheets | `exodus-drive` |
 | Read their OWN live Meta ads and their numbers — "what are my cheapest ads", "where is my spend going", "show me that ad", "what are people saying in the comments on my ads" (`exodus ads` / `exodus comments`) | `exodus-ads` (read-only; already synced by the dashboard, no Meta MCP needed) |
 | Save this ad (`top-ads save <id>`), list or remove bookmarks, or see what's working for OTHER brands right now: Top ads, Top brands and Ad templates — "show me top ads", "what's working in top ads this week", "find me a top ad about joint pain", "which brands run the most ads", "find a template for a before-and-after ad", "show me template 3's scripts" (`exodus top-ads` / `exodus top-brands` / `exodus ad-templates`) | `exodus-top-ads` (to swipe a Top ad's words or picture it hands the ad's id to `swipe` (`exodus swipe text` or `exodus swipe image` with `--top-ad <id>`); into a video it hands the ad's link to `exodus-video`) |
@@ -49,7 +49,7 @@ Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 | Build a bot or a workflow prompt node | `bot-builder` |
 | "remember that", "never do that again" | `remember-that` |
 | "handoff", "wrap up", "what did we do today" | `handoff` |
-| Update the CLI + skills ("update exodus", "run an exodus update") | `exodus-setup` (runs `npx @aicopycoders/exodus@latest update` — the ONLY command that refreshes skills; `doctor` checks health but never rewrites them) |
+| Update the CLI + skills ("update exodus", "run an exodus update") | `exodus-setup` (runs `npx @aicopycoders/exodus@latest update` to refresh skills. `doctor` only checks them) |
 
 The method skills above are Luke's thinking as skills; they run as a conversation and are listed in `CLAUDE.md` under **Method skills**. If a custom pipeline skill is installed in this folder (any additional `exodus-*` directory under `.claude/skills/`), it routes the same way — match the user's words to that skill's description.
 
@@ -65,7 +65,7 @@ ads; your job is to put them in the right one.
 
 Members often have TWO ways to use the Genesis bots, and they may both live in this folder:
 
-1. **Exodus (this system)** — automatic. Pre-built pipelines, `npx @aicopycoders/exodus` commands, `EXODUS_API_KEY` in `.env`. Genesis access is internal — there is nothing to configure, fix, or debug about Genesis keys for Exodus. If an Exodus command fails, run `npx @aicopycoders/exodus doctor` first and follow what it prints.
+1. **Exodus (this system)** — automatic. Pre-built pipelines, `npx @aicopycoders/exodus` commands, `EXODUS_API_KEY` in `.env`. For a Genesis access error, point the member to Settings → Connections → Genesis. A different membership email may require them to add their key in Settings → Developers → Your model keys. Follow `exodus-setup` for diagnosis.
 2. **The member's own Genesis API workflow** — manual. Their personal `gen_` key (`GENESIS_API_KEY` in `.env`) calling `gas.copycoders.ai` directly, usually via their own skills/recipes from the workshop. That workflow is NOT Exodus and is not owned by the exodus-* skills.
 
 When the user says "genesis" without "exodus", they mean #2 — leave it to their own tooling. Never paste a `gen_` key into Exodus configuration, never register any of these URLs as an MCP server, and never invent constraints about either system that aren't documented in these skills or printed by the CLI.

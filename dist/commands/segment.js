@@ -1,3 +1,4 @@
+import { changeMap } from "./segment-map.js";
 import { changePersona } from "./segment-personas.js";
 import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
@@ -9,8 +10,8 @@ Import is a FULL REPLACE. Missing names are deleted and matching names keep thei
 Change one buyer with personas edit by id. Never send the whole list for one change.
 
 Usage:
-  exodus segment show                       Human-readable summary of the map
-  exodus segment show --json                Raw normalized map JSON
+  exodus segment show [--json]              Map summary or raw map with _id and updatedAt
+  exodus segment map add|remove|restore|lens [--file change.json] [--apply <preview code>] [--json]
   exodus segment export [--out <file>]      Contract JSON (map + personas) to stdout or a file
   exodus segment import <file> [--yes]      Import a contract JSON file (dry-run first)
   exodus segment personas                   List saved personas (incl. archived)
@@ -36,7 +37,6 @@ Notes:
   • 'export' output imports back unchanged — it is the contract document.
 
 Examples:
-  exodus segment show
   exodus segment export --out segments.json
   exodus segment import segments.json
   exodus segment import segments.json --yes
@@ -168,6 +168,8 @@ export async function run(flags) {
         return runExport(flags);
     if (sub === "import")
         return runImport(rest, flags);
+    if (sub === "map")
+        return changeMap(process.argv.slice(4));
     if (sub === "personas") {
         return process.argv.slice(4).some(a => a !== "--json")
             ? changePersona(process.argv.slice(4)) : runPersonas(flags);

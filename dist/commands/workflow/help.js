@@ -2,7 +2,22 @@ export const helpText = `
 exodus workflow — List, describe, run, inspect, import, and export saved workflows
 
 Usage:
+  exodus workflow starters [--json]                 List built-ins and, for admins, saved starters
+  exodus workflow init <starter> --name <text> [--json]   Create a copy with triggers off. Choose an unused name.
+  exodus workflow folder <id> <folder|--none> [--json]   Add a folder or clear all folders with --none
   exodus workflow list [--json]
+  exodus workflow inspect <run> [--node <id>] [--json]
+    Without --node, lists the steps. With --node, shows that step's transcript and rejected draft.
+  exodus workflow rename <id> --name <text> --expected-updated-at <updatedAt from list --json> [--json]
+  exodus workflow archive <id> [--json]
+  exodus workflow restore <id> [--version <n> [--apply <preview>]] [--json]
+    Restore alone unarchives. With --version, review the preview before repeating with --apply.
+  exodus workflow presets list|show|save|edit [id] --kind fill|brief|schema [--file config.json] [--yes] [--json]
+  exodus workflow presets remove <id> --kind fill|schema [--yes --updated-at <updatedAt>] [--json]
+    Plans, cast values and rigs come later. Save a name and fields array for a brief or schema, or a name, workflowId and string values map for a fill.
+    For edit, include only changes and expectedUpdatedAt copied from the reviewed preset's updatedAt. Fields and values replace the whole array or map.
+    Only fills and schemas can be removed. Removal is permanent; repeat it with --yes and the --updated-at the preview printed. Use the dashboard to edit masked fields.
+    Preview save, edit or remove first. Review the brand and changes before repeating with --yes.
   exodus workflow describe <workflowId|name> [--json]
   exodus workflow bots [--category <cat>] [--slug <slug>] [--json]
   exodus workflow templates [list] [--json]
@@ -353,3 +368,5 @@ Notes:
   with no --slot to list the slot ids it wants). The "gate" verbs retired in 2.0 along with the Gate node — the
   command now prints a pointer at "checkpoint" and exits 1.
 `.trim();
+export const RETIRED_GATE_VERB_POINTER = "The Gate node retired in 2.0 — runs now pause at a Checkpoint box on the canvas. " +
+    "Use: exodus workflow checkpoint <runId> [approve|edit|retry|cancel]";

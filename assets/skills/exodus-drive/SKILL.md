@@ -20,6 +20,8 @@ Returns: structured JSON forwarded from Google's APIs (or markdown for read-doc)
 
 ## Strategic Context
 
+For a read-only check of Drive alongside other connections, a brand owner or admin can use `npx @aicopycoders/exodus settings status [--json]` with a personal key. Follow the Settings link to sign in.
+
 There is no separate Google CLI to install, no keyring to configure, no `gws` env vars to export. The dashboard holds a single OAuth refresh token at Settings → Connections → Google Drive, auto-refreshes it, and `npx @aicopycoders/exodus drive` proxies through with the workspace API key the user already has. One connect, every command works.
 
 If anything's wrong, run `npx @aicopycoders/exodus doctor` first — it probes the dashboard's Drive connection (label: "Google Drive (dashboard)") and tells the user exactly what to click.

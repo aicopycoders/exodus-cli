@@ -16,11 +16,15 @@
 // the detail. This front door stays minimal on purpose.
 import { apiGet, apiPost, getDashboardUrl } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
+import { pictureCommand, pictureHelp } from "./picture-edits.js";
+export { pictureHelp as subcommandHelp };
 
 export const helpText = `
 exodus image — Front door for static image ads (routes to creative / template)
 
 Usage:
+  exodus image edit <id> --prompt <text> [--quote <id>] [--json]   Quote one edit, then confirm
+  exodus image rig <id> --file inputs.json [--quote <id>] [--json] Preview only
   exodus image --ad "<finished copy>"                    Infer + run (default: native)
   exodus image --type native --ad "<copy>"               Literal render from copy
   exodus image --type copy-derived --ad "<copy>"         Variations derived off copy
@@ -282,6 +286,8 @@ async function runTemplate(
 // ── Entry point ───────────────────────────────────────────────────
 
 export async function run(flags: Record<string, string | boolean>): Promise<void> {
+  if (process.argv[3] === "edit") return pictureCommand("image/edit", flags);
+  if (process.argv[3] === "rig") return pictureCommand("image/rig", flags);
   // --from idea: no finished copy yet. Image creation needs copy — there is no
   // concept-mining path (image-ads is retired). Route to writing first.
   const from = flagString(flags, "from");

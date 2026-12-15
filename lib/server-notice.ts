@@ -14,16 +14,19 @@ import { findParentRoot, readStateFile } from "./layout.js";
 const LIVE_HOST = "accomplished-tapir-106.convex.site";
 
 let enabled = false;
+let readOnly = false;
 let said = false;
 
 /** Turned on by bin/exodus.ts for a real run. */
-export function enableServerNotice(): void {
+export function enableServerNotice(options?: { readOnly: boolean }): void {
+  readOnly = options?.readOnly ?? false;
   enabled = true;
 }
 
 /** Tests only: start again as a fresh run. */
 export function resetServerNoticeForTest(): void {
   enabled = false;
+  readOnly = false;
   said = false;
 }
 
@@ -65,6 +68,12 @@ export function noteServer(apiUrl: string, write: (line: string) => void = (line
     lastHost = undefined;
   }
   const line = serverNoticeLine(apiUrl, lastHost);
+  if (readOnly) {
+    if (line) write(lastHost && lastHost !== hostOf(apiUrl)
+      ? "This folder now talks to a different Exodus server."
+      : "This folder uses a custom or development Exodus server.");
+    return;
+  }
   if (line) write(line);
   const host = hostOf(apiUrl);
   if (host === lastHost) return;

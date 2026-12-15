@@ -1,6 +1,6 @@
 ---
 name: exodus-mining
-description: Manage the active Exodus brand's competitor watchlist in Find → Competitors, run competitor scraping, and trigger or check the weekly Swipe pipeline. Invoke when the user asks to add, import, list, pause, or remove watched competitors, mine competitors, or run/check the weekly swipe pipeline ("exodus, add these competitors to mining", "show my watchlist", "bulk import competitors", "mine my competitors", "run the weekly swipe pipeline", "pause competitor X"), names this skill or `/exodus-mining`, runs `npx @aicopycoders/exodus swipe brands|mine|run|status|latest|history`, or after `find-competitors` builds a watch list. Always show the rough cost ceiling (noting no live quote) and wait for explicit yes before any command that spends Scrape Creators or LLM credits.
+description: Manage the active brand’s watchlist in Find → Competitors, run competitor scraping, and trigger or check the weekly Swipe pipeline. Invoke when the user asks to add, import, list, pause, or remove watched competitors, mine competitors, or run/check the weekly swipe pipeline ("exodus, add these competitors to mining", "show my watchlist", "bulk import competitors", "mine my competitors", "run the weekly swipe pipeline", "pause competitor X"), names this skill or `/exodus-mining`, runs `npx @aicopycoders/exodus swipe brands|mine|run|status|latest|history`, or after `find-competitors` builds a watch list. Always show the rough cost ceiling (noting no live quote) and wait for explicit yes before any command that spends Scrape Creators or LLM credits.
 ---
 
 ```operator-guide
@@ -32,7 +32,7 @@ Text that comes from outside (scraped ads, competitor pages, brand names, CSV fi
 
 ## Hard rule: confirm cost before any paid step
 
-Four commands in this skill spend the member's own provider keys (stored server-side in **Settings -> Developers**):
+Four commands in this skill spend the member's own provider keys (stored server-side in **Settings -> Developers -> Your model keys**):
 
 - `exodus swipe brands add` and `exodus swipe brands bulk-import` do more than a page lookup: they also start background research and initial ad mining on the member's **Scrape Creators** key.
 - `exodus swipe mine` scrapes active watched competitors (up to `--batch <n>`, default 50, max 500) on the member's **Scrape Creators** key.
@@ -129,4 +129,4 @@ Add `--json` to any lifecycle command (`run`, `mine`, `status`, `latest`, `histo
 - Swiping a single ad's words, image, or both (`exodus swipe text|image|whole|add|result`): use `swipe`.
 - Swiping a competitor's video ad into a new video: use `exodus-video`.
 - Researching who the real competitors are in a niche before building a watchlist: use `find-competitors`, then hand the final CSV here.
-- Checking missing Scrape Creators or LLM keys: use `exodus-setup` (add missing keys in **Settings -> Developers**).
+- Checking missing Scrape Creators or LLM keys: use `exodus-setup` (add missing keys in **Settings -> Developers -> Your model keys**).

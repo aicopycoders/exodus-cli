@@ -1,3 +1,4 @@
+import { runDiscovery } from "./discovery.js";
 import { apiGet, apiPost } from "../lib/client.js";
 import { memberError, memberFailure, memberJson, noAnswer, validId } from "./video-member.js";
 import { clock, defaultTopLibraryDeps, failureOf, parseChoice, parseLimit, plural, positionals, printResult, safeText, safeTextOr, table, truncate, usageError, } from "../lib/top-library.js";
@@ -8,6 +9,7 @@ The same chart, filters and search as the Top ads page on the dashboard
 (Find → Top ads). Save and unsave change your bookmarks for the active brand.
 
 Usage:
+  exodus top-ads ready <id> [--json]    Check chart media without reading the ad again
   exodus top-ads list [--list x] [--sort x] [--brand "<name>"] [--filter "<value>"]... [--limit n] [--json]
   exodus top-ads search "<words>" [--list x] [--limit n] [--json]
   exodus top-ads show <id> [--json]
@@ -255,6 +257,8 @@ export async function run(flags, occurrences = []) {
         console.log(helpText);
         return;
     }
+    if (sub === "ready")
+        return runDiscovery();
     if (sub === "saved" || sub === "save" || sub === "unsave") {
         const args = process.argv.slice(3);
         const words = args.filter(a => a !== "--json");

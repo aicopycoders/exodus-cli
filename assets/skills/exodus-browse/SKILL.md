@@ -14,6 +14,10 @@ Returns: terminal table of recent runs with timestamps, agents, statuses, and Do
 
 # Browse — View History and Surface the Right Run
 
+Use `exodus runs list [--type kind] [--cursor c] --json` for Your ads. Follow each cursor, even after an empty page. The last page gives the total number of run IDs. Open `exodus runs show <id> --json` for results and paired runs.
+For runs other than video jobs, use the revision from list or show for `exodus runs rename <id> --name text --revision <revision>`. If it changed, review again.
+Run `exodus runs cancel <id>` first. Show the warning and wait for approval before repeating with `--yes --confirm <confirmId>`. Stopping a video job permanently deletes any finished film. Genesis and scraper runs cannot be stopped.
+
 ## Strategic Context
 
 `exodus-browse` (the `npx @aicopycoders/exodus browse` command) is the cheap, fast read on what's happened recently in Exodus. Almost every exodus-invoked "where did that go?" / "what did we run?" question routes here. The mistake to avoid is treating it as a dumb proxy — pasting the full table back to the user is more noise than signal. Your job is to find the run they actually mean and queue up the next move on it.

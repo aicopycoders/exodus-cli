@@ -16,7 +16,7 @@ export declare function noAnswer(res: {
     status: number;
     data?: unknown;
 }): string | null;
-export declare const SETUP_FIX = "check EXODUS_API_URL and EXODUS_API_KEY in .env (or re-run `exodus init`) and your connection";
+export declare const SETUP_FIX: string;
 export interface DoctorNetworkCheckRunner {
     label: string;
     run: () => Promise<DoctorCheckResult | DoctorCheckResult[]>;

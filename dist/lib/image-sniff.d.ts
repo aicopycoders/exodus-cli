@@ -9,6 +9,7 @@ export interface SniffedBrollType {
     mime: "video/mp4" | "video/quicktime" | "video/webm" | SniffedImageType["mime"];
 }
 export declare function elementPhotoType(bytes: Uint8Array): SniffedImageType | null;
+export declare function workflowPictureType(bytes: Uint8Array): SniffedImageType | null;
 export declare const BROLL_KIT_MAX_BYTES: {
     readonly video: number;
     readonly image: number;

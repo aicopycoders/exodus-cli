@@ -17,6 +17,11 @@ export interface JobView {
     name: string;
     mode: string;
     state: string;
+    editProgress?: {
+        part: string;
+        since: number;
+        restarts: number;
+    };
     wait: {
         reason: string;
         item: string;

@@ -1,3 +1,4 @@
+import { pkgRef } from "./channel.js";
 import fs from "node:fs";
 import path from "node:path";
 import { apiGetDashboard } from "./client.js";
@@ -7,7 +8,7 @@ import { apiGetDashboard } from "./client.js";
  * (GET /api/settings/keys, decrypted server-side, scoped to the API key's
  * user) and writes them into the workspace `.env` so the local Pixar host can
  * read them via process.env. The user enters keys once in the dashboard
- * (Settings → Pipeline Keys); this is the bridge to local files.
+ * (Settings → Developers); this is the bridge to local files.
  *
  * Zero-dependency by design — exodus keeps an empty `dependencies` list, so
  * this uses node builtins only (matches lib/load-env.ts, lib/client.ts).
@@ -36,7 +37,7 @@ export const PROVIDER_ENV_MAP: Record<string, string> = {
 // snapshotted onto the scraper run row server-side and decrypted in the
 // Trigger worker — the local host never reads it from .env.
 // `apify` is the same story (#911): the Wild Source Apify scraper key is used
-// server-side per run from Settings → Keys, never from a local .env var. It
+// server-side per run from Settings → Developers, never from a local .env var. It
 // belongs on the "used server-side; no .env entry needed" line with its
 // siblings, not in the ambiguous "no known env var mapping" skip bucket.
 // `browserbase` joins them (#1405): the Organic Scout research-account browser
@@ -246,6 +247,6 @@ export async function checkGenesisKey(
 /** What the member reads when Genesis refuses the dashboard's Genesis key. No status number, no key. */
 export const GENESIS_KEY_REFUSED_LINES = [
   "Genesis did not accept the Genesis key from your dashboard, so the Genesis bots will not run with it.",
-  "Get a new key: on the dashboard, open Settings → Claude Code and press Refresh (or Connect Genesis) next to Genesis.",
-  "Then run exodus keys pull again.",
+  "Get a new key: on the dashboard, open Settings → Developers. For Genesis, choose Refresh or Connect Genesis. Check the row menu if needed.",
+  `Then run npx ${pkgRef()} keys pull again.`,
 ];

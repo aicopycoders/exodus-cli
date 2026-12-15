@@ -99,7 +99,7 @@ export function noAnswer(res) {
     const error = res.data?.error;
     return typeof error === "string" && error.trim() ? error : "No answer from the server.";
 }
-export const SETUP_FIX = "check EXODUS_API_URL and EXODUS_API_KEY in .env (or re-run `exodus init`) and your connection";
+export const SETUP_FIX = `check your connection, EXODUS_API_URL and EXODUS_API_KEY in .env or run npx ${pkgRef()} setup`;
 export async function runDoctorNetworkChecks(runners) {
     const settled = await Promise.allSettled(runners.map((r) => r.run()));
     const out = [];

@@ -270,7 +270,7 @@ export async function apiGetText(
 export async function apiPost<T>(
   path: string,
   body: unknown,
-  opts?: { ccCommand?: string; activeBrandOverride?: string }
+  opts?: { ccCommand?: string; activeBrandOverride?: string; workflowPicture?: Blob }
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey } = getConfig();
   const cfgErr = apiConfigError(apiUrl, apiKey);
@@ -281,10 +281,16 @@ export async function apiPost<T>(
   const url = `${apiUrl}${path}`;
   let res: Response;
   try {
+    const headers = buildHeaders(apiKey, opts?.ccCommand, opts);
+    if (opts?.workflowPicture) {
+      headers["Content-Type"] = opts.workflowPicture.type;
+      headers["X-Workflow-Picture"] = JSON.stringify(body);
+    }
     res = await fetch(url, {
       method: "POST",
-      headers: buildHeaders(apiKey, opts?.ccCommand, opts),
-      body: JSON.stringify(body),
+      headers,
+      body: opts?.workflowPicture ?? JSON.stringify(body),
+      ...(path.startsWith("/api/v2/member/workflow/") ? { redirect: "error" } : {}),
     });
   } catch {
     recordApiNoAnswer(path, body);

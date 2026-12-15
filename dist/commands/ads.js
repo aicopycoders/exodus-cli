@@ -217,7 +217,7 @@ export function formatAdsList(data, options) {
             account
                 ? `No synced ads for ${account} in the ${windowLabel} window.`
                 : `No synced ads for this brand yet.`,
-            "The daily sync fills this in once the ad account is connected on the dashboard (Settings → Meta).",
+            "The daily sync fills this in once the ad account is connected on the dashboard (Settings → Connections → Meta ads).",
         ];
         if (accounts.length > 1) {
             lines.push("");

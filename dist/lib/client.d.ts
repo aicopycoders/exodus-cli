@@ -25,6 +25,7 @@ export declare function apiGetText(path: string, opts?: {
 export declare function apiPost<T>(path: string, body: unknown, opts?: {
     ccCommand?: string;
     activeBrandOverride?: string;
+    workflowPicture?: Blob;
 }): Promise<ApiResponse<T>>;
 export declare function resolveDashboardUrl(opts: {
     override?: string;

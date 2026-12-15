@@ -20,7 +20,7 @@ Returns: structured JSON forwarded from Google's APIs (or markdown for read-doc)
 
 ## Strategic Context
 
-There is no separate Google CLI to install, no keyring to configure, no `gws` env vars to export. The dashboard holds a single OAuth refresh token at Settings → Google Drive, auto-refreshes it, and `npx @aicopycoders/exodus drive` proxies through with the workspace API key the user already has. One connect, every command works.
+There is no separate Google CLI to install, no keyring to configure, no `gws` env vars to export. The dashboard holds a single OAuth refresh token at Settings → Connections → Google Drive, auto-refreshes it, and `npx @aicopycoders/exodus drive` proxies through with the workspace API key the user already has. One connect, every command works.
 
 If anything's wrong, run `npx @aicopycoders/exodus doctor` first — it probes the dashboard's Drive connection (label: "Google Drive (dashboard)") and tells the user exactly what to click.
 
@@ -106,10 +106,10 @@ Batch all `insertText` requests in a single call rather than one per paragraph.
 
 `npx @aicopycoders/exodus drive` exit codes:
 
-- **Exit 2 / `drive_not_connected`** — user hasn't connected Drive on the dashboard. Tell them to visit Settings → Google Drive → Connect, then retry.
-- **Exit 1 / `insufficient_scope`** — they connected before a needed scope was added. Reconnect at Settings → Google Drive.
+- **Exit 2 / `drive_not_connected`** — user hasn't connected Drive on the dashboard. Tell them to visit Settings → Connections → Google Drive → Connect Google, then retry.
+- **Exit 1 / `insufficient_scope`** — they connected before a needed scope was added. Reconnect at Settings → Connections → Google Drive.
 - **Exit 1 / `token_refresh_failed`** — refresh token was revoked. Reconnect.
-- **Permission denied on a specific file** — Google account doesn't have access. Ask them to share the file with the email shown at Settings → Google Drive.
+- **Permission denied on a specific file** — Google account doesn't have access. Ask them to share the file with the email shown at Settings → Connections → Google Drive.
 
 When in doubt, `npx @aicopycoders/exodus doctor` surfaces the same problems with concrete remediations.
 

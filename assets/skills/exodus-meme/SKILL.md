@@ -197,7 +197,7 @@ new meme is on it. A throwaway look (no `--id`) is the file you saved.
 - **400 "Missing required key(s)"** — the strict-BYOK preflight refused before
   anything started. The message names the missing key: Imgflip login (classic
   memes), Kie.ai key (AI memes), or an LLM key (captions, always). Run
-  `npx @aicopycoders/exodus doctor` to confirm, then send the user to **Settings -> API Keys** (`/settings?tab=pipeline-keys`) on
+  `npx @aicopycoders/exodus doctor` to confirm, then send the user to **Settings -> Developers** (`/settings/developers#keys`) on
   the dashboard. A batch with no layer-1 picks doesn't need Imgflip at all — if
   the user lacks an Imgflip login, an AI-only batch is a legitimate fallback.
 - **`succeeded-with-warnings`** — not a failed run; some memes landed. Report the

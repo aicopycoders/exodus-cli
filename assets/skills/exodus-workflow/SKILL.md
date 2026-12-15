@@ -265,6 +265,12 @@ workflow again:
 npx @aicopycoders/exodus workflow cancel <runId> --reason "legacy gate park"
 ```
 
+### Check retry scope and replace a picture
+
+- `exodus workflow retry <runId> [--quote <id>] --json` shows which steps would run again, which stay done and which are waiting. There is no retry price yet. It exits nonzero and starts nothing, even with a quote from another command. Stop there.
+- `exodus workflow checkpoint <runId> replace <n> --file "photo.png" --json` previews picture n at the first held checkpoint. Count pictures from 1 in dashboard order, with shared pictures last. Show the run page and output number. After confirmation, repeat with `--revision <revision>` from that preview. Use a local PNG, JPEG or WebP up to 15 MB.
+- Replacing a picture leaves the run paused. Before resuming, state the price and wait for an explicit yes.
+
 ### Checkpoint parks — show / edit / approve / retry / cancel
 
 A **Checkpoint** is its own box on the canvas, sitting on a wire between two steps: the step before it finishes, the work reaches the Checkpoint, and the whole run stops there until a human signs off. Because it's a box you can see, the diagram tells you exactly where a run will stop. **The park itself waits indefinitely** — nothing on the server expires it, and the sweep that kills stalled runs deliberately skips parked ones, so a run can sit at a Checkpoint for days and lose nothing. **The `--wait` command watching it does not wait that long:** after about an hour of polling it gives up, exits non-zero, and prints `Timed out waiting. Check later: exodus workflow status --id <runId>`. That is the *command* ending, not the run — the run is still parked exactly where it was, and `inbox` or `status --id` picks it back up. A Checkpoint is never approved automatically — not in a background run, not in a triggered one. The single exception is a run someone launched with `run --auto-approve`, which is an explicit "nobody is watching this one" choice made at launch time; those runs approve each Checkpoint as they reach it and mark the stop as auto-approved.

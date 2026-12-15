@@ -28,7 +28,7 @@ Paid bot builds (SHOW COST AND WAIT FOR YES FIRST):
 
 # Primer: Brand Readiness, Multi-Primer Management, and Steering
 
-A brand needs one ready primer before Exodus copy and creative pipelines run well. The primer builder reads winning ads plus product facts and writes the modular primer document (and seeds the hook bank). Every save (`primer`, `primer set`, `primer add`) adds a primer to the brand's list and makes it the default; older primers stay in the list and can be made default again in the dashboard under **Library -> Materials -> Primers**.
+A brand needs one ready primer before Exodus copy and creative pipelines run well. The primer builder reads winning ads plus product facts and writes the modular primer document (and seeds the hook bank). Every save (`primer`, `primer set`, `primer add`) adds a primer to the brand's list and makes it the default; older primers stay in the list and can be made default again in the dashboard under **Brand -> Writing guide (/brand/writing-guide)**.
 
 ## Hard rule: confirm cost before any paid build
 
@@ -150,7 +150,7 @@ When a brand has **no winning ads** to paste, or needs a surgical edit on a lega
    npx @aicopycoders/exodus foundation --text "<brand notes>"
    ```
    Two requirements for raw-source extraction:
-   - `--doc <url>` requires Google Drive connected in the dashboard at **Settings -> Google Drive**.
+   - `--doc <url>` requires Google Drive connected in the dashboard at **Settings -> Connections -> Google Drive**.
    - Extraction is interactive (prompts accept, edit, regenerate, or skip per field; there is no `--yes` flag), so it cannot run unattended in a shell with no terminal, unlike `exodus primer --file ... --yes`.
 
 Remind the member that output sharpens once real winning ads exist and they build a full primer. To verify a new primer or foundation with a real Genesis pass, hand off to `exodus-genesis` (which checks `hook-pref` and confirms spend before running).

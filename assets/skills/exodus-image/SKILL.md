@@ -198,7 +198,7 @@ Finished images land in the dashboard at `/creative-suite/library`. Never echo i
 - **`--mode manual` without `--quantities`** or **unknown ad-type slug**: run `npx @aicopycoders/exodus template ad-types` and pass exact slugs.
 - **`ref-match` without `--refs`** or **reference id not found**: upload the image at `/creative-suite/library` and pass its real `creativeSuiteImages` id.
 - **Invalid `--aspect`**: Native, Copy-Derived, and Ref-Match accept `1:1`, `4:5`, `9:16`. Template accepts `1:1`, `9:16` only.
-- **Missing provider key or auth failure**: run `npx @aicopycoders/exodus doctor` and direct the member to **Settings -> API Keys** (`/settings?tab=pipeline-keys`).
+- **Missing provider key or auth failure**: run `npx @aicopycoders/exodus doctor` and direct the member to **Settings -> Developers** (`/settings/developers#keys`).
 - **"variance" (L1 to L5) is not an engine here**: for competitor image swipes by closeness level, hand off to `swipe` (`exodus swipe image`).
 
 ## What this skill does not do

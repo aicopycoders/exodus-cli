@@ -127,7 +127,7 @@ export function noAnswer(res: { status: number; data?: unknown }): string | null
 
 
 /** What to fix when no request got an answer (COP-894 landing). */
-export const SETUP_FIX = "check EXODUS_API_URL and EXODUS_API_KEY in .env (or re-run `exodus init`) and your connection";
+export const SETUP_FIX = `check your connection, EXODUS_API_URL and EXODUS_API_KEY in .env or run npx ${pkgRef()} setup`;
 
 export interface DoctorNetworkCheckRunner {
   label: string;

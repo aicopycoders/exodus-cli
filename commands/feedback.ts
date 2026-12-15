@@ -40,11 +40,13 @@ Options:
   --no-log                Leave out your last commands (names and error codes only).
   --no-doctor             Leave out the exodus doctor checks (pass or fail per check, no details).
   --json                  Print { "sent": true, "id": "..." } or { "sent": false, "reason": "..." }.
+                          A 204 reply includes "discarded": true. The server kept nothing.
   --report result-wrong   Send a short problem report, not a note: the job id, the command and the CLI version only.
 
 What a note holds: your note, the summary if you give one, the job, your last 20 commands (names, exit and
 error codes only, never arguments) and the doctor checks. Keys, emails and home paths are removed first.
-A note is sent even when CLI telemetry is off. Problem reports follow exodus telemetry.
+The Exodus team reads notes and problem reports in Sentry.
+Turning off telemetry stops problem reports. You can still send a note.
 `.trim();
 
 export interface FeedbackDeps {
@@ -136,6 +138,11 @@ export async function runFeedback(deps: FeedbackDeps): Promise<number> {
   });
   if (!res.ok) return fail(failureReason(res, formatNetworkError(`${creds.creds.apiUrl}${FEEDBACK_PATH}`)));
 
+  if (res.status === 204) {
+    if (json) deps.log(JSON.stringify({ sent: true, discarded: true }));
+    else deps.errorLog("Not sent: The server did not keep this note.");
+    return 0;
+  }
   if (args.summaryFile) deps.removeSummary(args.summaryFile);
   if (json) {
     deps.log(JSON.stringify({ sent: true, ...(res.id ? { id: res.id } : {}) }));
@@ -175,8 +182,9 @@ async function sendHandReport(
             : "the Exodus server did not take the report";
     return fail(reason, res.reason === "off" ? 0 : 1);
   }
-  if (json) deps.log(JSON.stringify({ sent: true }));
-  else deps.log(`Sent a problem report to the Exodus team: result-wrong, job ${shortJobId(job)}.`);
+  if (json) deps.log(JSON.stringify(res));
+  else if (res.discarded) deps.errorLog("Not sent: The server did not keep this report.");
+  else deps.log("Sent to the Exodus team.");
   return 0;
 }
 

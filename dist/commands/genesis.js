@@ -304,11 +304,11 @@ export async function run(flags) {
     }
 }
 async function listBank(_limit) {
-    console.error(`This command has been retired. View the idea bank in the dashboard: ${getDashboardUrl()}/idea-bank`);
+    console.error(`This command has been retired. View the idea bank in the dashboard: ${getDashboardUrl()}/sources/ideas`);
     process.exit(1);
 }
 async function runFromBank(_ideaId, _opts, _rt) {
-    console.error(`This command has been retired. Write from banked ideas in the dashboard: ${getDashboardUrl()}/idea-bank`);
+    console.error(`This command has been retired. Write from banked ideas in the dashboard: ${getDashboardUrl()}/sources/ideas`);
     process.exit(1);
 }
 async function runReel(urls, opts, rt) {
@@ -655,10 +655,10 @@ function requireActiveBrand() {
     return slug;
 }
 async function runConnectInstagram(_flags, _cc) {
-    console.error(`This command has been retired. Connect Instagram accounts in the dashboard: ${getDashboardUrl()}/settings`);
+    console.error(`This command has been retired. Open Settings → Connections for your Scout research account: ${getDashboardUrl()}/settings/connections`);
     process.exit(1);
 }
 async function runScrape(_flags, _cc) {
-    console.error(`This command has been retired. Fill the idea bank from the Mining page in the dashboard: ${getDashboardUrl()}/mining`);
+    console.error(`This command has been retired. Save a hook to the idea bank from Sources → Scout: ${getDashboardUrl()}/sources/scout`);
     process.exit(1);
 }

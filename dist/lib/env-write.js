@@ -1,3 +1,4 @@
+import { pkgRef } from "./channel.js";
 import fs from "node:fs";
 import path from "node:path";
 import { parseEnvFile } from "./client.js";
@@ -100,11 +101,11 @@ export function ensureGitignoreLine(root, line) {
 }
 export function folderProblem(root) {
     if (fs.lstatSync(path.join(root, ".env"), { throwIfNoEntry: false })?.isSymbolicLink()) {
-        return ".env here is a link to another file, so setup does not write a key into it. Make .env a plain file in this folder, then run setup again.";
+        return `.env here is a link to another file, so setup does not write a key into it. Make .env a plain file in this folder, then run npx ${pkgRef()} setup again.`;
     }
     const exodus = fs.lstatSync(path.join(root, ".exodus"), { throwIfNoEntry: false });
     if (exodus && (!exodus.isDirectory() || !pendingDir(root))) {
-        return ".exodus here is a link or not a folder, so setup cannot keep the sign-in. Make it a plain folder, then run setup again.";
+        return `.exodus here is a link or not a folder, so setup cannot keep the sign-in. Make it a plain folder, then run npx ${pkgRef()} setup again.`;
     }
     return null;
 }

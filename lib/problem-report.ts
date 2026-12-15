@@ -71,7 +71,7 @@ export interface ReportContext {
 }
 
 type PostFailure = Extract<FeedbackPostResult, { ok: false }>["reason"];
-export type SendReportResult = { sent: true } | { sent: false; reason: "off" | "no_key" | "child" | PostFailure };
+export type SendReportResult = { sent: true; discarded?: true } | { sent: false; reason: "off" | "no_key" | "child" | PostFailure };
 
 function rootOf(ctx: ReportContext): string | null {
   return ctx.root !== undefined ? ctx.root : findExodusRoot(ctx.cwd);
@@ -184,7 +184,9 @@ export async function sendProblemReport(report: ProblemReport, ctx: ReportContex
       ...(ctx.unrefTimer ? { unrefTimer: true } : {}),
       ...(ctx.activeBrand !== undefined ? { activeBrand: ctx.activeBrand } : {}),
     });
-    return res.ok ? { sent: true } : { sent: false, reason: res.reason };
+    if (!res.ok) return { sent: false, reason: res.reason };
+    // A 204 ends retries just like a receipt, but the server kept nothing.
+    return res.status === 204 ? { sent: true, discarded: true } : { sent: true };
   } catch {
     return { sent: false, reason: "network" };
   }

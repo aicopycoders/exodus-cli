@@ -149,7 +149,7 @@ export async function findCommand(args: readonly string[], deps: Pick<VideoDeps,
       code: 0,
       lines: [
         "No mined competitor video ads for this brand yet.",
-        'Add competitors on the dashboard (Sources -> Mining) or with: exodus swipe brands add "<Name>", then run: exodus swipe mine',
+        'Add competitors on the dashboard (Find -> Competitors) or with: exodus swipe brands add "<Name>", then run: exodus swipe mine',
       ],
     };
   }

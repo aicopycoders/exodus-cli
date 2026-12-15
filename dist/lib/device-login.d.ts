@@ -79,7 +79,11 @@ export declare function pollUntilAnswer(deps: DeviceDeps, pending: PendingLogin,
 }>;
 export declare function pendingPath(root: string): string;
 export declare function pendingDir(root: string): string | null;
-export declare function savePending(root: string, pending: PendingLogin): void;
-export declare function readPending(root: string): PendingLogin | null;
+export declare function savePending(root: string, pending: PendingLogin | {
+    ended: string;
+}): void;
+export declare function readPending(root: string, dashboard: string | null): PendingLogin | null;
+export declare function clearEndedLogin(root: string): void;
+export declare function loginStatus(root: string, now: number, dashboard: string | null, keyWorks?: boolean): string | null;
 export declare function clearPending(root: string): void;
 export declare function openBrowser(link: string, env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform): boolean;

@@ -2,7 +2,7 @@ import { GENESIS_KEY_REFUSED_LINES, PROVIDER_ENV_MAP, SERVER_RESOLVED_PROVIDERS,
 export const helpText = `
 exodus keys — sync your provider API keys from the dashboard to local .env
 
-You enter your keys once in the dashboard (Settings → Claude Code): your provider
+You enter your keys once in the dashboard (Settings → Developers): your provider
 LLM key (Anthropic or OpenRouter) plus Kie.ai. This command pulls them down
 (decrypted, scoped to you) and writes them into the workspace .env so the local
 manual-Genesis path (the genesis-bots skill calls bots with your provider key)
@@ -85,7 +85,7 @@ async function status(json = false) {
         const inDashboard = provider in remote.keys;
         const label = (PROVIDER_LABEL[provider] ?? provider).padEnd(11);
         const dash = inDashboard ? "dashboard ✓" : "dashboard —";
-        console.log(`  ${label} ${dash}   server-side   (Settings → Keys; no .env)`);
+        console.log(`  ${label} ${dash}   server-side   (Settings → Developers; no .env)`);
     }
     if (remote.failed.length) {
         console.log(`\n⚠ Could not decrypt: ${remote.failed.join(", ")} — re-save in the dashboard.`);
@@ -104,7 +104,7 @@ async function pull() {
     }
     const count = Object.keys(remote.keys).length;
     if (count === 0) {
-        console.log("No keys are set in the dashboard yet. Add them at Settings → Pipeline Keys, then run this again.");
+        console.log("No keys are set in the dashboard yet. Add them at Settings → Developers, then run this again.");
         if (remote.failed.length) {
             console.log(`(Could not decrypt: ${remote.failed.join(", ")}.)`);
         }
@@ -134,7 +134,7 @@ async function pull() {
     if (unchanged.length)
         console.log(`  unchanged: ${unchanged.join(", ")}`);
     if (serverResolved.length) {
-        console.log(`  dashboard: ${serverResolved.join(", ")} — used server-side from Settings → Keys; no .env entry needed.`);
+        console.log(`  dashboard: ${serverResolved.join(", ")} — used server-side from Settings → Developers; no .env entry needed.`);
     }
     if (skipped.length) {
         console.log(`  skipped:   ${skipped.join(", ")} (no known env var mapping)`);

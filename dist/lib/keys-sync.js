@@ -1,3 +1,4 @@
+import { pkgRef } from "./channel.js";
 import fs from "node:fs";
 import path from "node:path";
 import { apiGetDashboard } from "./client.js";
@@ -151,6 +152,6 @@ export async function checkGenesisKey(baseUrl, key, fetchImpl = fetch) {
 }
 export const GENESIS_KEY_REFUSED_LINES = [
     "Genesis did not accept the Genesis key from your dashboard, so the Genesis bots will not run with it.",
-    "Get a new key: on the dashboard, open Settings → Claude Code and press Refresh (or Connect Genesis) next to Genesis.",
-    "Then run exodus keys pull again.",
+    "Get a new key: on the dashboard, open Settings → Developers. For Genesis, choose Refresh or Connect Genesis. Check the row menu if needed.",
+    `Then run npx ${pkgRef()} keys pull again.`,
 ];

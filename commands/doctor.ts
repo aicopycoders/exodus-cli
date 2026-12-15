@@ -77,17 +77,10 @@ export function checkClaudeCli(): CheckResult {
 }
 
 export function checkEnvFile(): CheckResult {
-  // Resolve the install root rather than assuming cwd — in the multi-brand
-  // layout doctor often runs from inside a brand subfolder, where there is
-  // (correctly) no .env.
+  const fix = `run \`npx ${pkgRef()} setup\``;
+  // A brand subfolder shares the workspace root's .env.
   const envPath = path.join(findWorkspaceRoot(), ".env");
-  if (!fs.existsSync(envPath)) {
-    return {
-      ok: false,
-      label: ".env",
-      fix: `run \`npx ${pkgRef()} init\`, then paste your dashboard .env block (Settings → Claude Code → Copy .env block)`,
-    };
-  }
+  if (!fs.existsSync(envPath)) return { ok: false, label: ".env", fix };
   const content = fs.readFileSync(envPath, "utf8");
   const hasUrl = /EXODUS_API_URL\s*=/.test(content);
   const hasKey = /EXODUS_API_KEY\s*=/.test(content);
@@ -97,7 +90,7 @@ export function checkEnvFile(): CheckResult {
       ok: false,
       label: ".env",
       detail: "EXODUS_API_URL is still the placeholder / not set",
-      fix: `run \`npx ${pkgRef()} init\`, then paste your dashboard .env block (Settings → Claude Code → Copy .env block)`,
+      fix,
     };
   }
   if (hasUrl && hasKey) {
@@ -107,7 +100,7 @@ export function checkEnvFile(): CheckResult {
     ok: false,
     label: ".env",
     detail: "missing EXODUS_API_URL or EXODUS_API_KEY",
-    fix: `run \`npx ${pkgRef()} init\`, then paste your dashboard .env block (Settings → Claude Code → Copy .env block)`,
+    fix,
   };
 }
 
@@ -118,6 +111,7 @@ export function checkEnvFile(): CheckResult {
  * gate — surfacing it here saves a round-trip through the pipeline.
  */
 export async function checkWhoami(): Promise<CheckResult> {
+  const guide = "Brand → Writing guide (/brand/writing-guide)";
   try {
     const { apiGet } = await import("../lib/client.js");
     const res = await apiGet<{
@@ -155,7 +149,7 @@ export async function checkWhoami(): Promise<CheckResult> {
         ok: false,
         label: "Brand resolution",
         detail: "API key did not resolve to a brand",
-        fix: "pick or create a brand in the dashboard (brand picker, top right); if that's done, ask an admin to mint a brand-scoped API key in Settings → Brands → API keys",
+        fix: `pick or create a brand in the dashboard, then run npx ${pkgRef()} doctor again`,
       };
     }
     if (!d.foundationReady) {
@@ -167,7 +161,7 @@ export async function checkWhoami(): Promise<CheckResult> {
         todo: true,
         label: "Brand primer",
         detail: `${d.workspaceSlug} has no primer yet — set one up to unlock the pipelines`,
-        fix: `say "exodus, set up my brand primer" (or run \`npx ${pkgRef()} foundation\` from a source doc, or paste it in the dashboard at Library → Materials → Primers (/library/materials?section=primer))`,
+        fix: `say "exodus, set up my brand primer" (or run \`npx ${pkgRef()} primer\`, or open ${guide})`,
       };
     }
     return {
@@ -519,6 +513,7 @@ interface PreflightResponse {
 }
 
 export async function checkApiAndDrive(): Promise<CheckResult[]> {
+  const keysPage = "Settings → Developers";
   let res;
   try {
     res = await apiGet<PreflightResponse>("/api/v2/doctor/preflight");
@@ -544,7 +539,7 @@ export async function checkApiAndDrive(): Promise<CheckResult[]> {
         ok: false,
         label: "Dashboard API key",
         detail: noAnswer(res) ?? `HTTP ${res.status}`,
-        fix: noAnswer(res) ? SETUP_FIX : `regenerate at Settings → API Keys, then paste the new .env block (or re-run \`npx ${pkgRef()} init\`)`,
+        fix: noAnswer(res) ? SETUP_FIX : `run npx ${pkgRef()} setup to check your API key`,
       },
       {
         ok: false,
@@ -564,7 +559,7 @@ export async function checkApiAndDrive(): Promise<CheckResult[]> {
         ok: false,
         label: "Dashboard API key",
         detail: "no brand to work in — none selected, or the saved one is gone / not yours",
-        fix: "pick or create a brand in the dashboard (brand picker, top right), then run doctor again",
+        fix: `pick or create a brand in the dashboard, then run npx ${pkgRef()} doctor again`,
       };
 
   const driveResult: CheckResult = drive.connected
@@ -576,7 +571,7 @@ export async function checkApiAndDrive(): Promise<CheckResult[]> {
     : {
         ok: false,
         label: "Google Drive (dashboard)",
-        fix: "go to Settings → Google Drive on the dashboard and click Connect",
+        fix: "go to Settings → Connections → Google Drive and click Connect Google",
       };
 
   const results: CheckResult[] = [apiResult, driveResult];
@@ -599,7 +594,7 @@ export async function checkApiAndDrive(): Promise<CheckResult[]> {
             ok: false,
             label: "kie.ai key (image renders)",
             detail: "no kie.ai key found for the active user",
-            fix: "add it at Settings → Keys on the dashboard (image renders will fail without it)",
+            fix: `add it at ${keysPage} on the dashboard (image renders will fail without it)`,
           },
     );
 
@@ -619,7 +614,7 @@ export async function checkApiAndDrive(): Promise<CheckResult[]> {
             ok: false,
             label: "LLM key (OpenRouter or Anthropic)",
             detail: "no OpenRouter or Anthropic key found for the active user",
-            fix: "add an OpenRouter or Anthropic key at Settings → Keys (copy + image pipelines fail without one)",
+            fix: `add an OpenRouter or Anthropic key at ${keysPage} (copy + image pipelines fail without one)`,
           },
     );
 
@@ -663,7 +658,7 @@ export async function checkApiAndDrive(): Promise<CheckResult[]> {
               warn: true,
               label: "Imgflip login (classic memes — optional)",
               detail: "not set — classic meme formats need it; AI memes are unaffected",
-              fix: "add your Imgflip username/password at Settings → Keys if you want classic meme formats",
+              fix: `add your Imgflip username/password at ${keysPage} if you want classic meme formats`,
             },
       );
     }

@@ -1,6 +1,6 @@
 ---
 name: exodus-winners
-description: Mine the member's OWN Meta ad account for its winning ads and import them into Exodus as generative fuel. There are two ways in and the skill checks which first: a brand whose Meta ad account is CONNECTED on the dashboard needs no Meta MCP at all — its ads, numbers, comments and winner definition are already synced into Exodus and read back with `npx @aicopycoders/exodus ads`, `comments` and `winners definition`; a brand without an integration uses the official Meta Ads MCP (their Facebook login, their machine) alongside the Exodus CLI. Either way this skill orchestrates the whole journey — pick one ad account, settle what a winner means (read the confirmed definition from the server, or run a NO-NUMBERS interview), gather the account's ads, confirm each pick visually, then push a winner-package JSON with `npx @aicopycoders/exodus winners import` and run the two-phase video gap-filler. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("exodus, import my winning ads", "exodus winners", "exodus, mine my ad account for winners", "exodus, which of my own ads are winners"), named this skill or /exodus-winners, ran an `npx @aicopycoders/exodus winners` command, or the `exodus` hub skill routed here. Never claim generic asks ("what are my best ads", "pull my Meta ads", "analyze my Facebook ads") without Exodus context — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them. This is the member's OWN account's winners, NOT competitor swipes — competitor swipe mining lives on the dashboard's Swipe Mining surfaces, not here. The bare word "Genesis" without "exodus" refers to the member's own Genesis API key and personal bot recipes, NOT to Exodus.
+description: Mine the member's OWN Meta ad account for its winning ads and import them into Exodus as generative fuel. There are two ways in and the skill checks which first: a brand whose Meta ad account is CONNECTED on the dashboard needs no Meta MCP at all — its ads, numbers, comments and winner definition are already synced into Exodus and read back with `npx @aicopycoders/exodus ads`, `comments` and `winners definition`; a brand without an integration uses the official Meta Ads MCP (their Facebook login, their machine) alongside the Exodus CLI. Either way this skill orchestrates the whole journey — pick one ad account, settle what a winner means (read the confirmed definition from the server, or run a NO-NUMBERS interview), gather the account's ads, confirm each pick visually, then push a winner-package JSON with `npx @aicopycoders/exodus winners import` and run the two-phase video gap-filler. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request ("exodus, import my winning ads", "exodus winners", "exodus, mine my ad account for winners", "exodus, which of my own ads are winners"), named this skill or /exodus-winners, ran an `npx @aicopycoders/exodus winners` command, or the `exodus` hub skill routed here. Never claim generic asks ("what are my best ads", "pull my Meta ads", "analyze my Facebook ads") without Exodus context — in shared folders those may belong to the user's other tools; if the user did not say exodus, this skill is not for them. This is the member's OWN account's winners, NOT competitor swipes — competitor swipe mining lives on Find → Competitors, not here. The bare word "Genesis" without "exodus" refers to the member's own Genesis API key and personal bot recipes, NOT to Exodus.
 ---
 
 ```operator-guide
@@ -18,7 +18,7 @@ Key flags:
 
 Facts baked into the CLI:
   • Scopes to your active brand (exodus brand current). Switch with the exodus-brand skill.
-  • Requires the member's Scrape Creators key (Settings -> API Keys) — the own-page match scrape bills them.
+  • Requires the member's Scrape Creators key (Settings -> Developers) — the own-page match scrape bills them.
   • asset paths in the package resolve RELATIVE TO THE JSON FILE'S FOLDER.
   • Re-push never duplicates rows: verdict snapshots replace wholesale; gap-filled rows
     upgrade in place; winners absent from a re-push are untouched. It DOES re-run the
@@ -224,7 +224,7 @@ Run these in this exact order.
 npx @aicopycoders/exodus winners import state/own-brand-winners/import-<date>.json --dry-run --json
 ```
 
-Show the user the would-create vs would-update split. **If the dry-run reports the Scrape Creators key missing, surface it now** — a real import will fail without it; route them to **Settings -> API Keys** (`/settings?tab=pipeline-keys`, scrapecreators.com). **If it warns that a video winner has no posterPath, go back and grab the poster (§3) before pushing** — that warning is the difference between a gallery of ads and a wall of blank placeholders. Fix any would-reject rows.
+Show the user the would-create vs would-update split. **If the dry-run reports the Scrape Creators key missing, surface it now** — a real import will fail without it; route them to **Settings -> Developers** (`/settings/developers#keys`, scrapecreators.com). **If it warns that a video winner has no posterPath, go back and grab the poster (§3) before pushing** — that warning is the difference between a gallery of ads and a wall of blank placeholders. Fix any would-reject rows.
 
 **Confirm spend before the real push.** Every live `winners import` push bills the member's Scrape Creators key for the own-page match scrape plus their LLM key for enrichment (and transcription for videos). The CLI returns no live price quote for winner imports, so the providers' own rates apply. Tell the member how many winners will be created/updated, which keys get billed, and the rough ceiling (at most ~$0.10 to $0.25 per winner for LLM enrichment plus Scrape Creators credits for the page match scrape), and wait for their explicit **yes** before running the real import:
 
@@ -259,7 +259,7 @@ npx @aicopycoders/exodus winners definition            # one connected account
 npx @aicopycoders/exodus winners definition --account act_1234567890
 ```
 
-That command reads the confirmed answers a human gave on the dashboard: the pinned account, the campaign-role map (§2b), the rule variant, the dials, and the last run's summary. It is **read-only, and there is no CLI write** — you do not create, patch, or mirror `state/own-brand-winners.json` for these brands, and you never re-run the §2 interview to "fill in" anything. Changes are made on the dashboard (Settings -> Meta integration -> winner setup); a second copy in a local file is exactly how the CLI and the dashboard would drift into two different answers for one account.
+That command reads the confirmed answers a human gave on the dashboard: the pinned account, the campaign-role map (§2b), the rule variant, the dials, and the last run's summary. It is **read-only, and there is no CLI write** — you do not create, patch, or mirror `state/own-brand-winners.json` for these brands, and you never re-run the §2 interview to "fill in" anything. Changes are made on the dashboard (winner setup at `/settings/connections?section=meta&view=full`); a second copy in a local file is exactly how the CLI and the dashboard would drift into two different answers for one account.
 
 If it answers with a list of accounts instead of a definition, the brand has several connected — ask which one the member means and pass `--account`. If it says no definition exists yet, point them at the dashboard's winner setup; don't improvise one locally.
 
@@ -278,21 +278,21 @@ Re-running re-asks **nothing already pinned** — only genuinely new campaigns g
 - **Meta `ads_*` tools not in the session** — first check §0: if the brand has a Meta integration you don't need them at all. Only a brand WITHOUT one needs the MCP; then stop and point at `https://mcp.facebook.com/ads`. No other workaround exists.
 - **"The Meta integration isn't available on your account. Ask an admin…", "No Meta ad account is connected to this brand", or "No synced ads for this brand yet" with no accounts listed** — no integration (§0). Switch to the MCP path silently; never pass the "ask an admin" or "connect on the dashboard" line on to the user.
 - **`exodus winners definition` lists ad accounts instead of a definition** — the brand has several connected. Ask which one, then re-run with `--account act_…`. Never pick for them silently.
-- **`exodus winners definition` says no definition exists** — nobody has finished winner setup for that account. Point at the dashboard (Settings -> Meta integration -> winner setup); do not build a local one for an integrated brand (§9).
+- **`exodus winners definition` says no definition exists** — nobody has finished winner setup for that account. Point at the dashboard (winner setup at `/settings/connections?section=meta&view=full`); do not build a local one for an integrated brand (§9).
 - **`ads_get_ad_entities` 500 with a metric `filtering`** — that's the known filter bug, not a transient. Drop the filter, sort instead, threshold agent-side (§3).
 - **`ads_get_ad_entities` 500 on an account-wide (or campaign-level) `results` pull** — structural, not transient; retries never help. Scope to one campaign per call and aggregate agent-side (§3).
 - **Any tool 500s once on a scoped call** — retry the identical call once before reporting it.
 - **Dry-run warns "video winner has no posterPath"** — stop and grab the poster via `ads_get_ad_videos` (§3); pushing without it leaves a blank placeholder in the gallery.
 - **A by-id lookup returns only `{id}`** — you omitted `fields`. Re-call with explicit `fields` (§3).
 - **Signed image URL 403 / expired** — it lapsed since the interview. Re-fetch `ads_get_ad_images` and download again immediately.
-- **Dry-run says Scrape Creators key missing** — real import will fail; Settings -> API Keys (`/settings?tab=pipeline-keys`) first.
+- **Dry-run says Scrape Creators key missing** — real import will fail; Settings -> Developers (`/settings/developers#keys`) first.
 - **`partial (missing: video-file)`** — expected for video winners; run the §8 gap-filler.
 - **Import poll timed out** — the import is still running server-side; re-poll with `npx @aicopycoders/exodus winners status <importId>` rather than re-pushing.
 - **Import auth / wrong brand** — `npx @aicopycoders/exodus doctor`, then confirm `npx @aicopycoders/exodus brand current` is the brand you mean (switch via the `exodus-brand` skill). Winners scope to the active brand.
 
 ## Not the right skill for
 
-- **Competitor swipe mining** — this skill is the member's OWN ad account only. Mining competitors' ads lives on the dashboard's **Swipe Mining** surfaces (and the CLI swipe commands), not here.
+- **Competitor swipe mining** — this skill is the member's OWN ad account only. For competitors’ ads, use **Find → Competitors** or the CLI swipe commands.
 - **Naming-conventions guidance** — names are read-only inputs; nobody is asked to rename anything.
 - **Designating losers** — winners only at v1.
 - **Scheduled / automated re-mining cadence** — re-run the skill when you want a fresh snapshot; there's no scheduler.

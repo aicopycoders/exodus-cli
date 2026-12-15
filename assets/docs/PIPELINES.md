@@ -21,7 +21,7 @@ In Claude Code you don't click buttons. You say **"exodus"** plus what you want 
 | exodus-primer | Build, list, add, or steer brand primers (`primer status|list|show|set|add|headlines|steering`) and fall back to legacy `foundation` fields when a brand has no winning ads |
 | exodus-brand | List, create, switch, or delete brands, set business type (`brand show|set`), and manage brand images, B-roll kit clips, and pronunciation dictionary |
 | exodus-setup | Check identity (`whoami`), check/sync keys (`keys status|pull`), run health checks (`doctor`), refresh skills (`update`/`init`), and migrate legacy single-brand folders (`migrate`) — all free |
-| exodus-mining | Manage the competitor watchlist behind the Mining page (`swipe brands list|add|bulk-import|toggle|remove`), scrape competitors (`swipe mine`), and trigger/poll the weekly Swipe pipeline (`swipe run|status|latest|history`) |
+| exodus-mining | Manage the competitor watchlist in Find → Competitors (`swipe brands list|add|bulk-import|toggle|remove`), scrape competitors (`swipe mine`), and trigger/poll the weekly Swipe pipeline (`swipe run|status|latest|history`) |
 | exodus-ideas | Capture, curate, annotate, and write ads from the Idea Bank (`exodus idea add|list|note|edit|rm|gambit|organic|swipe|write`) |
 | exodus-ads | Read your own synced Meta ads, spend/CTR/CPR metrics, redacted ad comments, and winner definitions (read-only; no Meta MCP needed) |
 | exodus-top-ads | Browse Top ads, Top brands, and Ad templates across other brands (read-only) |
@@ -160,7 +160,7 @@ Typical flow:
   4. regenerate → confirm cost first, then re-render a single miss (layer 1:
                   --template-id --template-name --boxes; layer 2/3: --format [--hint]).
 
-Keys (Settings → API Keys, strict BYOK): classic memes need your Imgflip login;
+Keys (Settings → Developers, strict BYOK): classic memes need your Imgflip login;
 AI memes need your Kie.ai key; captions always need an LLM key.
 Returns: runId + dashboard URL /runs/<runId> (results land in the library).
 ```
@@ -333,7 +333,7 @@ Returns: structured JSON forwarded from Google's APIs (or markdown for read-doc)
 
 ## exodus-ads, exodus-top-ads, and exodus-winners
 
-**What they do:** Read your own synced Meta ads and redacted comments (`exodus-ads`, read-only), browse Top ads, Top brands, and Ad templates (`exodus-top-ads`, read-only), and mine/import your winning Meta ads into Exodus (`exodus-winners`). When the brand's Meta ad account is connected in **Settings → Meta integration**, `exodus-winners` reads its ads and winner definition straight from Exodus (`exodus ads` and `exodus winners definition`) without needing the Meta Ads MCP; only an unconnected brand needs the Meta Ads MCP.
+**What they do:** Read your own synced Meta ads and redacted comments (`exodus-ads`, read-only), browse Top ads, Top brands, and Ad templates (`exodus-top-ads`, read-only), and mine/import your winning Meta ads into Exodus (`exodus-winners`). When the brand's Meta ad account is connected in **Settings → Connections → Meta ads**, `exodus-winners` reads its ads and winner definition straight from Exodus (`exodus ads` and `exodus winners definition`) without needing the Meta Ads MCP; only an unconnected brand needs the Meta Ads MCP.
 
 ```operator-guide
 Own ads (read-only):
@@ -349,6 +349,6 @@ Winners import (confirm Scrape Creators spend between --dry-run and live push):
   exodus winners status <importId>
   exodus winners list
 
-Requires: your Scrape Creators key in Settings → API Keys for the own-page match
+Requires: your Scrape Creators key in Settings → Developers for the own-page match
 scrape on `winners import`.
 ```

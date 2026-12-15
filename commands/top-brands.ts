@@ -15,8 +15,7 @@ import {
 export const helpText = `
 exodus top-brands — read Top brands: the brands behind Top ads, by live ads (read-only)
 
-The same list as Top brands on the dashboard (Sources → Mining → Top ads →
-Top brands): each brand's live ads, how many of its ads are on this week's
+The same list as Top brands on the dashboard (Find → Top brands): each brand's live ads, how many of its ads are on this week's
 chart, and its pages. Nothing here changes anything or spends money.
 
 Usage:

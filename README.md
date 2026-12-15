@@ -19,8 +19,12 @@ drop it (`@aicopycoders/exodus`) for the stable release channel.
 
 ### Connect your account
 
-1. Open the Exodus dashboard → **Settings → Claude Code**.
-2. Copy the `.env` snippet it shows you (your `EXODUS_API_KEY` + dashboard URL)
+Run `npx -y @aicopycoders/exodus@beta setup` and follow the sign-in instructions.
+
+If sign-in with a code is off:
+
+1. Open the Exodus dashboard → **Settings → Developers**.
+2. Choose **Copy .env block** (or **Make key for this folder** under **Other or shell**)
    and paste it into a `.env` file in your workspace folder.
 3. Pull your provider keys down so the local tools have them:
 

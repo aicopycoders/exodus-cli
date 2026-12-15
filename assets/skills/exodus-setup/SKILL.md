@@ -25,7 +25,7 @@ Use this skill to verify which account and server the workspace targets, sync pr
 
 Never print `.env`, never `cat` or `grep` secret values into chat, and never ask the member to paste an API key into chat. `exodus keys status` and `exodus keys pull` show key names and sync status only.
 
-## Set up a folder: `exodus setup`
+## Set up a folder: `npx @aicopycoders/exodus@latest setup`
 
 When the member asks to set up Exodus here, or pastes "Set up Exodus here: run npx @aicopycoders/exodus@latest setup and do what it says", run `npx @aicopycoders/exodus@latest setup --agent <your id>` (`claude-code`, `codex`, `cursor` or `antigravity`). It writes the skills and guide files, keeps a working key, and otherwise prints a link and a code and opens the browser.
 
@@ -33,8 +33,9 @@ When the member asks to set up Exodus here, or pastes "Set up Exodus here: run n
 - Exit code 2 with "Still waiting for Allow": when the member says they pressed Allow, run `npx @aicopycoders/exodus@latest setup --wait`.
 - Exit code 2 with "a 4-digit number": ask the member for the number on the page, then run `npx @aicopycoders/exodus@latest setup --wait --match <number>`.
 - "Ready" means the key works and the skills are in place. Claude Code: run `/reload-skills` if a skill is missing. Cursor and Antigravity: start a new chat.
-- "Sign-in with a code is not switched on": follow the lines it prints (the `.env` block from Settings -> Claude Code), then run setup again.
-- `setup --status` shows what is in place; `setup --new-key` asks for a new key even when the one in `.env` works.
+- "Sign-in with a code is not switched on": follow the lines it prints (the `.env` block from Settings -> Developers), then run `npx @aicopycoders/exodus@latest setup` again.
+- `npx @aicopycoders/exodus@latest setup --status` shows the saved sign-in request and time left. After Allow, use `npx @aicopycoders/exodus@latest setup --wait` to finish that request.
+- `npx @aicopycoders/exodus@latest setup --new-key` asks for a new key even when the one in `.env` works.
 
 ## Quick diagnostic order
 
@@ -46,7 +47,7 @@ When something fails (401 auth error, missing key, stale skill, wrong brand), ru
 npx @aicopycoders/exodus whoami
 ```
 
-Shows the target server (`EXODUS_API_URL`), bound brand, user email and role, API key prefix, active brand override (if any), and primer/foundation readiness. If this returns 401 or 403, point the member to **Settings -> Claude Code** in the dashboard to copy a fresh `.env` block into their workspace `.env`.
+Shows the target server (`EXODUS_API_URL`), bound brand, user email and role, API key prefix, active brand override (if any), and primer/foundation readiness. If this returns 401 or 403, run `npx @aicopycoders/exodus@latest setup`. If sign-in with a code is off, the member can copy the block from **Settings -> Developers** into `.env` themselves.
 
 ### 2. Check and sync provider keys
 
@@ -57,8 +58,8 @@ npx @aicopycoders/exodus keys pull
 
 - **`keys status`** shows which providers are saved in the dashboard vs present in local `.env`.
 - **`keys pull`** syncs the five local env vars (`GENESIS_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `ELEVENLABS_API_KEY`, `KIE_API_KEY`) into `.env` without printing values and without modifying any other lines in `.env` (such as manually added `ATRIA_API_KEY` or `APIFY_API_TOKEN`).
-- Five additional providers (`imgflip`, `scrapecreators`, `apify`, `browserbase`, `fal`) are resolved server-side from **Settings -> API Keys** (`/settings?tab=pipeline-keys`); `keys pull` intentionally does not write them to `.env`.
-- If a required key is missing in the dashboard, send the member to **Settings -> API Keys** (`/settings?tab=pipeline-keys`) to save it, then run `npx @aicopycoders/exodus keys pull`.
+- Five additional providers (`imgflip`, `scrapecreators`, `apify`, `browserbase`, `fal`) are resolved server-side from **Settings -> Developers** (`/settings/developers#keys`); `keys pull` intentionally does not write them to `.env`.
+- If a required key is missing in the dashboard, send the member to **Settings -> Developers** (`/settings/developers#keys`) to save it, then run `npx @aicopycoders/exodus keys pull`.
 
 ### 3. Run the full workspace preflight
 
@@ -93,4 +94,4 @@ Converts a legacy single-brand workspace (where `state/` and `output/` live at t
 
 - Switching, creating, or deleting brands, or uploading brand media, B-roll, or pronunciation entries: use `exodus-brand`.
 - Building or updating a brand's primer or steering: use `exodus-primer`.
-- Connecting a Meta ad account for ads or winners: point the member to **Settings -> Meta integration** and use `exodus-ads` or `exodus-winners`.
+- Connecting a Meta ad account for ads or winners: point the member to **Settings -> Connections -> Meta ads** and use `exodus-ads` or `exodus-winners`.

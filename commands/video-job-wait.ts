@@ -166,6 +166,8 @@ export async function waitForJob(
   let lastJob: JobView | null = null;
   let lastState: string | null = null;
   let told = false;
+  let lastEdit = "";
+  let restarts = 0;
   let blips = 0;
   try {
     for (;;) {
@@ -227,6 +229,17 @@ export async function waitForJob(
           deps.onStop(resumeLine(jobId, job.state, explicitTimeout));
         }
         reportStepChanges(job.steps, seen, retriedNoted, pollNow, deps.say);
+      }
+      const edit = job.state === "editing" && job.editProgress;
+      if (edit && typeof edit.part === "string" && Number.isFinite(edit.since)) {
+        const elapsed = Math.max(0, pollNow - edit.since);
+        const label = [edit.part, edit.since, Math.floor(elapsed / 30_000)].join(":");
+        if (edit.restarts > restarts) {
+          deps.say("  Restarting the edit with your saved shots. No extra charge.");
+          restarts = edit.restarts;
+        }
+        if (lastEdit !== label) deps.say(`  ${edit.part} · ${formatDuration(elapsed)}`);
+        lastEdit = label;
       }
       if (pollNow >= until) {
         return {

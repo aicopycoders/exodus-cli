@@ -36,6 +36,7 @@ type PostFailure = Extract<FeedbackPostResult, {
 }>["reason"];
 export type SendReportResult = {
     sent: true;
+    discarded?: true;
 } | {
     sent: false;
     reason: "off" | "no_key" | "child" | PostFailure;

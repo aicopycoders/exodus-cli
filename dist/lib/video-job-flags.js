@@ -41,7 +41,7 @@ export const MAX_JOB_NOTES_CHARS = 2000;
 const QUOTE_ID_RE = /^[0-9a-f]{64}$/;
 const BREAKDOWN_ID_RE = /^[a-z0-9]{16,64}$/i;
 export const INVALID_QUOTE_MESSAGE = "That quote id is not valid. Run the command without --quote to get a fresh quote.";
-export const UPLOAD_REF_HELP_MESSAGE = "--upload takes the id of an uploaded video's ad read, not a file path or URL. Upload the video in the dashboard at Video → Breakdowns (/video/breakdowns/new), wait until it is read, then pass the id at the end of its page link to --upload.";
+export const UPLOAD_REF_HELP_MESSAGE = "--upload takes the id of an uploaded video's ad read, not a file path or URL. Upload the video in the dashboard at Video → Ad breakdowns → New breakdown (/video/breakdowns/new), wait until it is read, then pass the id at the end of its page link to --upload.";
 export function nameFault(name) {
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > MAX_JOB_NAME_CHARS) {

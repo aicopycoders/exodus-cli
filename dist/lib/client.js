@@ -188,10 +188,16 @@ export async function apiPost(path, body, opts) {
     const url = `${apiUrl}${path}`;
     let res;
     try {
+        const headers = buildHeaders(apiKey, opts?.ccCommand, opts);
+        if (opts?.workflowPicture) {
+            headers["Content-Type"] = opts.workflowPicture.type;
+            headers["X-Workflow-Picture"] = JSON.stringify(body);
+        }
         res = await fetch(url, {
             method: "POST",
-            headers: buildHeaders(apiKey, opts?.ccCommand, opts),
-            body: JSON.stringify(body),
+            headers,
+            body: opts?.workflowPicture ?? JSON.stringify(body),
+            ...(path.startsWith("/api/v2/member/workflow/") ? { redirect: "error" } : {}),
         });
     }
     catch {

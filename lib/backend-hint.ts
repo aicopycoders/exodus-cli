@@ -1,6 +1,6 @@
+import { pkgRef } from "./channel.js";
 // Stable infra identifiers for the two Exodus stacks. Mirrors the dev marker
-// in client.ts's DEV_BACKEND_DASHBOARDS; kept local so this module stays a
-// dependency-free pure helper that doctor + whoami can both import.
+// in client.ts's DEV_BACKEND_DASHBOARDS; shared by doctor and whoami.
 const PROD_BACKEND = "accomplished-tapir-106";
 const DEV_BACKEND = "good-cod-360";
 const PLACEHOLDER_MARK = "YOUR-EXODUS-BACKEND";
@@ -42,7 +42,7 @@ export function auth401Hint(apiUrl: string): string {
   return [
     `This API key was rejected by the Exodus server (${server}, HTTP 401).`,
     `Keys are environment-bound — this key may belong to another Exodus environment.`,
-    `Run \`exodus init\` and paste your .env block from Settings → Claude Code on the dashboard you signed up on (xo.copycoders.ai or dev.xo.copycoders.ai).`,
-    `Then re-run \`exodus whoami\`.`,
+    `Run npx ${pkgRef()} setup in this folder. For manual setup, open Settings → Developers on the dashboard you signed up on.`,
+    `Then run npx ${pkgRef()} whoami.`,
   ].join("\n");
 }

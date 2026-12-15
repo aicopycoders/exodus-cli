@@ -32,6 +32,7 @@ import { checkpointShowFlow } from "./workflow/checkpointShow.js";
 export { checkpointShowFlow } from "./workflow/checkpointShow.js";
 import { checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
 export { parseRejectItems, checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
+import { recoveryFlow } from "./workflow/recovery.js";
 import { helpText } from "./workflow/help.js";
 export { helpText } from "./workflow/help.js";
 export { triggerExpect, formatTriggers, triggersListFlow, triggersSetEnabledFlow, triggersFireFlow } from "./workflow/triggers.js";
@@ -127,9 +128,7 @@ async function readAllStdin(): Promise<string> {
  * was given AND stdin is not a TTY (i.e. it was piped/redirected). A single
  * trailing newline is stripped. Returns undefined when stdin isn't a source.
  */
-async function maybeReadStdin(
-  flags: Record<string, string | boolean>,
-): Promise<string | undefined> {
+async function maybeReadStdin(flags: Record<string, string | boolean>): Promise<string | undefined> {
   if (flagString(flags, "text") !== undefined || flagString(flags, "file") !== undefined) {
     return undefined;
   }
@@ -139,10 +138,7 @@ async function maybeReadStdin(
   return raw.endsWith("\n") ? raw.slice(0, -1) : raw;
 }
 
-export async function run(
-  flags: Record<string, string | boolean>,
-  occurrences: FlagOccurrence[],
-): Promise<void> {
+export async function run(flags: Record<string, string | boolean>, occurrences: FlagOccurrence[]): Promise<void> {
   const positional = parsePositional();
   const [sub, ...rest] = positional;
   const json = !!flags["json"];
@@ -152,6 +148,9 @@ export async function run(
     return;
   }
 
+  if (sub === "retry" || (sub === "checkpoint" && rest[1] === "replace")) {
+    return printResult(await recoveryFlow(process.argv.slice(3)));
+  }
   if (sub === "list") return printResult(await listFlow(json, defaultDeps));
 
   if (sub === "describe") {

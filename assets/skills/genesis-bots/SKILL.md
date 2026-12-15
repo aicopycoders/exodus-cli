@@ -37,7 +37,7 @@ know the internals just want their ads — your job is to get them into the righ
 
 ## Setup (one time)
 
-**Inside an Exodus workspace** (when `exodus-*` skills are present): `.env` is already scaffolded by `exodus init`. Save your keys on the dashboard under **Settings -> API Keys** (`/settings?tab=pipeline-keys`) and sync `GENESIS_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENROUTER_API_KEY` into `.env` with:
+**Inside an Exodus workspace** (when `exodus-*` skills are present): `.env` is already scaffolded by `exodus init`. Save your keys on the dashboard under **Settings -> Developers** (`/settings/developers#keys`) and sync `GENESIS_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENROUTER_API_KEY` into `.env` with:
 
 ```bash
 npx @aicopycoders/exodus keys pull

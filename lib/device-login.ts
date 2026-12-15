@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { getChannel, type Channel } from "./channel.js";
+import { getChannel, pkgRef, type Channel } from "./channel.js";
 import { knownDashboardFor, resolveDashboardUrl } from "./client.js";
 import { realDir } from "./scaffold-paths.js";
 import { getCliTelemetryHeaders } from "./telemetry.js";
@@ -33,7 +33,7 @@ export interface DeviceStart {
   interval: number;
 }
 
-/** What `.exodus/pending-login.json` holds between `setup` and `setup --wait`. Mode 600; gone after the end. */
+/** What `.exodus/pending-login.json` holds between `setup` and `setup --wait`. Mode 600. Only a reason may remain after a refusal or expiry. */
 export interface PendingLogin {
   deviceCode: string;
   userCode: string;
@@ -41,7 +41,7 @@ export interface PendingLogin {
   dashboard: string;
   interval: number;
   expiresAt: number;
-  /** Started with --new-key while the key in .env worked: the end says the old key still works until revoked. */
+  /** Started with --new-key. Setup does not revoke the previous key. */
   newKey?: boolean;
 }
 
@@ -151,7 +151,7 @@ export async function startDeviceLogin(
       cli_version: getVersion(),
     });
   } catch {
-    return { kind: "failed", message: `Could not reach ${dashboard}. Check the connection, then run exodus setup again.` };
+    return { kind: "failed", message: `Could not reach ${dashboard}. Check the connection, then run npx ${pkgRef()} setup again.` };
   }
   if (res.status === 404) return { kind: "not_here" };
   const d = res.data;
@@ -266,7 +266,7 @@ export function pendingDir(root: string): string | null {
 }
 
 /** Written fresh (mode 600, never through a link left at that name) into a real `.exodus` folder only. */
-export function savePending(root: string, pending: PendingLogin): void {
+export function savePending(root: string, pending: PendingLogin | { ended: string }): void {
   const dir = pendingDir(root);
   if (!dir) throw new Error(".exodus is a link or not a folder");
   const file = path.join(dir, path.basename(PENDING_FILE));
@@ -274,11 +274,15 @@ export function savePending(root: string, pending: PendingLogin): void {
   fs.writeFileSync(file, `${JSON.stringify(pending)}\n`, { mode: 0o600, flag: "wx" });
 }
 
-export function readPending(root: string): PendingLogin | null {
+function readLogin(root: string): PendingLogin | "access_denied" | "expired_token" | "invalid_grant" | null {
   try {
-    const p = JSON.parse(fs.readFileSync(pendingPath(root), "utf8")) as PendingLogin;
+    const file = pendingPath(root);
+    // pendingDir creates a missing directory. Status must be read-only.
+    if (!fs.lstatSync(path.dirname(file)).isDirectory() || !fs.lstatSync(file).isFile()) return null;
+    const p = JSON.parse(fs.readFileSync(file, "utf8")) as PendingLogin & { ended?: string };
+    if (p.ended === "access_denied" || p.ended === "expired_token" || p.ended === "invalid_grant") return p.ended;
     const ok =
-      typeof p.deviceCode === "string" &&
+      typeof p.deviceCode === "string" && p.deviceCode.length > 0 &&
       typeof p.dashboard === "string" &&
       typeof p.userCode === "string" &&
       typeof p.link === "string" &&
@@ -289,6 +293,54 @@ export function readPending(root: string): PendingLogin | null {
   } catch {
     return null;
   }
+}
+
+export function readPending(root: string, dashboard: string | null): PendingLogin | null {
+  const saved = readLogin(root);
+  return saved && typeof saved !== "string" && publicLogin(saved, dashboard) ? saved : null;
+}
+
+/** A successful check supersedes a terminal message. Leave any active --new-key request alone. */
+export function clearEndedLogin(root: string): void {
+  if (typeof readLogin(root) === "string") clearPending(root);
+}
+
+/** Never poll from status. An Allow answer can contain a key that setup may collect only once. */
+export function loginStatus(root: string, now: number, dashboard: string | null, keyWorks = false): string | null {
+  const saved = readLogin(root);
+  if (!saved) return null;
+  const setup = `npx ${pkgRef()} setup`;
+  if (typeof saved === "string") {
+    if (keyWorks) return null;
+    if (saved === "access_denied") return `The sign-in was refused. Run: ${setup}`;
+    if (saved === "invalid_grant") return `The sign-in ended. Run: ${setup}`;
+    return `The sign-in expired. Run: ${setup}`;
+  }
+  const login = publicLogin(saved, dashboard);
+  if (!login) return null;
+  const seconds = Math.ceil((saved.expiresAt - now) / 1000);
+  // A code starts with ten minutes. A clock change can put the saved deadline further away.
+  if (seconds > 600) return `Check this computer’s clock, then run: ${setup} --status`;
+  if (seconds <= 0) {
+    // A member who already pressed Allow may still collect the answer during the grace period.
+    return now < saved.expiresAt + ALLOW_GRACE_MS
+      ? `The code expired. If you already pressed Allow, run: ${setup} --wait. Otherwise run: ${setup}`
+      : `The sign-in expired. Run: ${setup}`;
+  }
+  return `Sign-in request (${seconds} second${seconds === 1 ? "" : "s"} left). Open ${login.link} and check the code ${login.code}. ` +
+    `Press Allow only if you requested this sign-in. After Allow, run: ${setup} --wait`;
+}
+
+/** Validate saved public fields before either showing status or resuming a poll. */
+function publicLogin(saved: PendingLogin, dashboard: string | null) {
+  if (!dashboard || saved.dashboard !== dashboard || !/^https?:\/\//.test(dashboard)) return null;
+  if (!/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/i.test(saved.userCode)) return null;
+  if (!isOwnLink(saved.link, dashboard)) return null;
+  const code = saved.userCode.toUpperCase();
+  const page = `${new URL(dashboard).origin}/connect?code=`;
+  if (saved.link !== page + code && saved.link !== page + saved.userCode) return null;
+  if (saved.deviceCode.toUpperCase() === code) return null;
+  return { code, link: page + code };
 }
 
 export function clearPending(root: string): void {

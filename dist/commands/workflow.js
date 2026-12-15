@@ -23,6 +23,7 @@ import { checkpointShowFlow } from "./workflow/checkpointShow.js";
 export { checkpointShowFlow } from "./workflow/checkpointShow.js";
 import { checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
 export { parseRejectItems, checkpointApproveFlow, checkpointEditFlow, checkpointRetryFlow, checkpointCancelFlow } from "./workflow/checkpointActions.js";
+import { recoveryFlow } from "./workflow/recovery.js";
 import { helpText } from "./workflow/help.js";
 export { helpText } from "./workflow/help.js";
 export { triggerExpect, formatTriggers, triggersListFlow, triggersSetEnabledFlow, triggersFireFlow } from "./workflow/triggers.js";
@@ -106,6 +107,9 @@ export async function run(flags, occurrences) {
     if (!sub) {
         console.log(helpText);
         return;
+    }
+    if (sub === "retry" || (sub === "checkpoint" && rest[1] === "replace")) {
+        return printResult(await recoveryFlow(process.argv.slice(3)));
     }
     if (sub === "list")
         return printResult(await listFlow(json, defaultDeps));

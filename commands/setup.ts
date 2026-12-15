@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { pkgRef } from "../lib/channel.js";
+import { getChannel, pkgRef } from "../lib/channel.js";
 import { findAgents, type FoundAgent } from "../lib/agents.js";
 import { findParentRoot, readStateFile } from "../lib/layout.js";
 import { setCliAgent } from "../lib/telemetry.js";
@@ -9,10 +9,12 @@ import {
   AGENT_WAIT_MS,
   PENDING_FILE,
   SERVER_AGENT_IDS,
+  clearEndedLogin,
   clearPending,
   openBrowser,
   pollUntilAnswer,
   readPending,
+  loginStatus,
   savePending,
   setupDashboardUrl,
   startDeviceLogin,
@@ -57,7 +59,7 @@ code and presses Allow. The key goes into .env (never shown); then it pulls the
 member's model keys, syncs the brand folders and makes one free test call.
 
 Without a terminal (an agent's tool call) it waits 90 seconds for Allow, then stops
-with exit code 2: run \`exodus setup --wait\` to go on. Exit code 1: it stopped.
+with exit code 2: run \`npx ${pkgRef()} setup --wait\` to go on. Exit code 1: it stopped.
 Never press Allow for the member, and never read or print .env.
 `.trim();
 
@@ -88,8 +90,9 @@ export function pickAgent(flag: unknown, agents: readonly FoundAgent[]): string 
 
 const NOT_HERE_LINES = [
   "Sign-in with a code is not switched on for this Exodus yet. Nothing was changed in .env.",
-  "Use a key instead: on the dashboard open Settings → Claude Code, press \"Copy .env block\", paste it into .env here,",
-  `then run: npx ${pkgRef()} setup`,
+  'Open Settings → Developers and choose "Copy .env block" (or "Make key for this folder" under Other or shell).',
+  "Paste the block into .env yourself. Never paste it in chat.",
+  `Then run: npx ${pkgRef()} setup`,
 ];
 
 function stop(deps: SetupDeps, step: string, lines: string[], exitCode: 1 | 2 = 1, extra: Record<string, unknown> = {}): SetupResult {
@@ -104,8 +107,13 @@ export async function runSetup(root: string, flags: Record<string, string | bool
 
   if (flags.status === true) {
     const s = await setupStatus(root, agents, deps.fetch);
-    for (const l of statusLines(s)) deps.out(l);
-    return { exitCode: s.ready ? 0 : 1, json: { ok: true, ...s } };
+    const login = loginStatus(root, deps.now(), setupDashboardUrl({
+      override: process.env.EXODUS_DASHBOARD_URL, apiUrl: readFolderApiUrl(root),
+    }), s.key.works === true);
+    // Without a working key the sign-in is the fix. With one, the folder's own problem still needs saying.
+    if (!s.ready && login) s.problem = s.key.works === true && s.problem ? `${s.problem} ${login}` : login;
+    for (const l of statusLines(s, login)) deps.out(l);
+    return { exitCode: s.ready ? 0 : 1, json: { ok: true, ...s, ...(s.ready && login ? { login } : {}) } };
   }
 
   let match: number | undefined;
@@ -126,13 +134,9 @@ export async function runSetup(root: string, flags: Record<string, string | bool
   // --match goes on with the waiting sign-in: it never starts a new one.
   const wait = flags.wait === true || match !== undefined;
   if (wait) {
-    pending = readPending(root);
+    pending = readPending(root, setupDashboardUrl({ override: process.env.EXODUS_DASHBOARD_URL, apiUrl: readFolderApiUrl(root) }));
     if (!pending) return stop(deps, "no_request", [`No sign-in is waiting in this folder. Run: npx ${pkgRef()} setup`]);
     replaced = readFolderKey(root);
-    if (pending.dashboard !== setupDashboardUrl({ override: process.env.EXODUS_DASHBOARD_URL, apiUrl: readFolderApiUrl(root) })) {
-      clearPending(root);
-      return stop(deps, "other_dashboard", [`The waiting sign-in is on another dashboard than this folder's server. Run: npx ${pkgRef()} setup`]);
-    }
   } else {
     let r: ReturnType<typeof scaffoldInit>;
     try {
@@ -158,7 +162,7 @@ export async function runSetup(root: string, flags: Record<string, string | bool
       const check = await checkKey(deps.fetch, existing.apiUrl, existing.key);
       if (check.kind === "works") return finish(root, existing.key, existing.apiUrl, true, agents, folders, deps);
       if (check.kind === "unreachable") {
-        return stop(deps, "unreachable", [`${check.message} The key in .env was not checked, so it was kept. Run setup again later.`]);
+        return stop(deps, "unreachable", [`${check.message} The key in .env was not checked, so it was kept. Later, run npx ${pkgRef()} setup.`]);
       }
       deps.out(`The key in .env (${lastFour(existing.key)}) is not accepted any more. Signing in for a new one.`);
     }
@@ -168,7 +172,7 @@ export async function runSetup(root: string, flags: Record<string, string | bool
     const dashboard = setupDashboardUrl({ override: process.env.EXODUS_DASHBOARD_URL, apiUrl: folderApiUrl });
     if (!dashboard) {
       return stop(deps, "unknown_server", [
-        `This folder talks to ${folderApiUrl}, whose dashboard this CLI does not know. Set EXODUS_DASHBOARD_URL to it, then run setup again.`,
+        `This folder talks to ${folderApiUrl}, whose dashboard this CLI does not know. Set EXODUS_DASHBOARD_URL to it, then run npx ${pkgRef()} setup again.`,
       ]);
     }
     const started = await startDeviceLogin(deps, dashboard, agent);
@@ -218,7 +222,9 @@ export async function runSetup(root: string, flags: Record<string, string | bool
     case "key":
       break;
     default: {
-      clearPending(root);
+      // Keep only the reason for --status. No device code survives a terminal answer.
+      if (answer.kind === "ended") savePending(root, { ended: answer.error });
+      else clearPending(root);
       if (answer.kind === "not_here") return stop(deps, "not_switched_on", NOT_HERE_LINES);
       if (answer.kind === "failed") return stop(deps, "failed", [`The sign-in stopped: ${answer.message}`]);
       if (answer.kind === "lost") {
@@ -228,10 +234,10 @@ export async function runSetup(root: string, flags: Record<string, string | bool
           `Then run: npx ${pkgRef()} setup`,
         ]);
       }
-      if (answer.kind !== "ended") return stop(deps, "failed", ["The sign-in stopped. Run setup again."]);
+      if (answer.kind !== "ended") return stop(deps, "failed", [`The sign-in stopped. Run: npx ${pkgRef()} setup`]);
       const line =
         answer.error === "access_denied"
-          ? "The member pressed Not me, or the number was wrong too often. Nothing was made."
+          ? `The member pressed Not me, or the number was wrong too often. Nothing was made. Run: npx ${pkgRef()} setup`
           : `This sign-in has ended. Run: npx ${pkgRef()} setup`;
       return stop(deps, answer.error, [line]);
     }
@@ -261,7 +267,7 @@ export async function runSetup(root: string, flags: Record<string, string | bool
   if ((flags["new-key"] === true || pending.newKey) && replaced && replaced.key !== answer.key) {
     // Setup cannot switch a key off: after --new-key the old one stays valid until the member revokes it. A key the
     // server refused needs no such line ("is not accepted any more" already said it).
-    deps.out(`The old key (${lastFour(replaced.key)}) still works until you revoke it: Developers tab, Revoke.`);
+    deps.out(`Setup did not revoke the old key (${lastFour(replaced.key)}). To revoke it, open Settings → Developers and choose Revoke.`);
   }
   return finish(root, answer.key, apiUrl, false, agents, folders, deps);
 }
@@ -275,17 +281,20 @@ async function finish(
   folders: string[],
   deps: SetupDeps,
 ): Promise<SetupResult> {
-  if (kept) deps.out(`The key in .env (${lastFour(key)}) works, so it was kept. No sign-in needed.`);
+  if (kept) {
+    clearEndedLogin(root);
+    deps.out(`The key in .env (${lastFour(key)}) works, so it was kept. No sign-in needed.`);
+  }
   const pulled = await deps.pullKeys(root);
   deps.out(
     pulled === null
       ? `Could not pull the member's model keys now. Later, run: npx ${pkgRef()} keys pull`
       : pulled === 0
-        ? "No model keys on the dashboard yet (Settings → Claude Code)."
+        ? "No model keys to pull into .env (Settings → Developers)."
         : `Pulled ${pulled} of the member's model keys into .env.`,
   );
   if (pulled !== null && !readEnvValue(path.join(root, ".env"), "GENESIS_API_KEY")) {
-    deps.out(`No Genesis key yet: on the dashboard, connect Genesis (Settings → Claude Code), then run: npx ${pkgRef()} keys pull`);
+    deps.out(`No Genesis key yet: on the dashboard, connect Genesis (Settings → Developers), then run: npx ${pkgRef()} keys pull`);
   }
   const brands = await deps.syncBrands(root);
   if (brands?.length) deps.out(`Brand folders: ${brands.join(", ")}`);
@@ -306,11 +315,10 @@ async function finish(
   const brand = check.brand ?? check.brandSlug ?? readStateFile(root).activeBrand ?? null;
   const names = agents.filter((a) => SERVER_AGENT_IDS.has(a.id)).map((a) => a.label);
   deps.out("");
-  deps.out(
-    `Ready. Exodus works in ${names.length ? names.join(", ") : "this folder"}.` +
-      (brand ? ` Try: What do you know about ${brand}?` : ""),
-  );
+  deps.out(`Ready. Exodus works in ${names.length ? names.join(", ") : "this folder"}.`);
   for (const line of restartLines(agents)) deps.out(line);
+  const ref = getChannel() === "latest" ? "@aicopycoders/exodus" : pkgRef();
+  deps.out(`Try: Run npx ${ref} whoami and tell me which brand is active.`);
   return {
     exitCode: 0,
     json: { ok: true, ready: true, step: "ready", key_kept: kept, key: lastFour(key), account: check.email, brand, folders, agents: agents.map((a) => a.id) },

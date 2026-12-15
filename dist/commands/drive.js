@@ -2,7 +2,7 @@ import { apiGetDashboard, apiPostDashboard } from "../lib/client.js";
 export const helpText = `
 exodus drive — Read and write Google Drive / Docs / Sheets via the dashboard
 
-The dashboard's Google OAuth (Settings → Google Drive) is the only auth
+The dashboard's Google OAuth (Settings → Connections → Google Drive) is the only auth
 required. There is no local CLI to install, no keyring, no launchctl.
 
 Usage:
@@ -24,7 +24,7 @@ Examples:
 Exit codes:
   0  Success — JSON response printed to stdout
   1  Error — message printed to stderr
-  2  Drive not connected — user must visit Settings → Google Drive
+  2  Drive not connected — user must visit Settings → Connections → Google Drive
 `.trim();
 function readPositionals() {
     const argv = process.argv.slice(2);

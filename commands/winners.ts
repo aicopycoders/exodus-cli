@@ -46,7 +46,7 @@ Notes:
     never writes, and it never shows a machine guess nobody has confirmed. A
     brand with a Meta integration keeps its definition there, not in a local
     file. Its ads read back with \`exodus ads list\`.
-  • Requires your Scrape Creators API key (Settings → Keys) — the own-page
+  • Requires your Scrape Creators API key (Settings → Developers) — the own-page
     match scrape bills your account.
   • Re-pushing the same file is safe: no duplicate rows, the verdict snapshot
     is replaced wholesale, and previously gap-filled winners that now match
@@ -343,7 +343,7 @@ async function runImport(
       console.log(
         "\nHeads up: no Scrape Creators key on your account — a real import will fail.",
       );
-      console.log("Add it in Settings → Keys (get one at scrapecreators.com).");
+      console.log("Add it in Settings → Developers (get one at scrapecreators.com).");
     }
     return;
   }
@@ -683,7 +683,7 @@ export function formatDefinition(data: WinnerDefinitionResponse): string[] {
     if (accounts.length === 0) {
       return [
         "No Meta ad account is connected to this brand.",
-        "Connect one on the dashboard (Settings → Meta) — then the daily sync fills in the ads and this definition.",
+        "Connect one on the dashboard (Settings → Connections → Meta ads) — then the daily sync fills in the ads and this definition.",
       ];
     }
     const lines = ["Pick which ad account you mean:", ...accounts.map(accountLine)];
@@ -702,7 +702,7 @@ export function formatDefinition(data: WinnerDefinitionResponse): string[] {
   if (!definition) {
     return [
       `No winner definition for ${label} yet.`,
-      "Someone has to say what a winner means for this account before the rule can run — that happens on the dashboard (Settings → Meta → winner setup).",
+      "Someone has to say what a winner means for this account before the rule can run — open winner setup on the dashboard at /settings/connections?section=meta&view=full.",
     ];
   }
 

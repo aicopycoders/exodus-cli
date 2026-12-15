@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { getChannel } from "../lib/channel.js";
+import { getChannel, pkgRef } from "../lib/channel.js";
 import { formatApiError } from "../lib/format.js";
 import { missingRouteLine, olderServerWords } from "../lib/route-support.js";
 import { VIDEO_JOB_VALUE_FLAGS, nameFault, quoteFlagFault, videoModelBody, videoModelFlagFault } from "../lib/video-job-flags.js";
@@ -14,7 +14,7 @@ import { SWIPE_USAGE } from "./video-job-swipe.js";
 import { JOB_WAIT_MAX_MINUTES, waitForJob } from "./video-job-wait.js";
 export const JOB_PATH = "/api/v2/video/job";
 export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file <path> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot] [--notes "..."] [--quote <id>] [--json]
-    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --top-ad takes a Top ads id (tries Meta first, and falls back to the saved Top ads video when Meta drops the link). --competitor-ad takes a mined competitor video ad id from exodus video find. --video-file uploads a local video (MP4/MOV/WebM/MKV, up to 300 MB) and reads it with --make-breakdown. --upload takes a finished breakdown id from Video → Breakdowns (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
+    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --top-ad takes a Top ads id (tries Meta first, and falls back to the saved Top ads video when Meta drops the link). --competitor-ad takes a mined competitor video ad id from exodus video find. --video-file uploads a local video (MP4/MOV/WebM/MKV, up to 300 MB) and reads it with --make-breakdown. --upload takes a finished breakdown id from Video → Ad breakdowns → New breakdown (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
     ]}
@@ -74,7 +74,7 @@ export function jobApiError(res, command = "exodus video job", channel = getChan
         return rawErr;
     const err = (rawErr && typeof rawErr === "object" ? rawErr : undefined);
     if (res.status === 401 && (err?.message === undefined || err.message === "Invalid or missing API key")) {
-        return "Invalid API key. Run exodus init and paste your .env block from Settings → Claude Code.";
+        return `Invalid API key. Run npx ${pkgRef(channel)} setup. For manual setup, open Settings → Developers.`;
     }
     if (channel === "beta" && res.status === 404 && err?.code === "ENGINE_OFF") {
         return BETA_ADMINS_ONLY_LINE;

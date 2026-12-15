@@ -47,7 +47,7 @@ This is the **live account**, not the swipe file. It answers "what am I running,
 Two things it deliberately is **not**:
 
 - **Not an import.** Turning a winning ad into generative fuel (a swipe row with a verdict) is `exodus-winners`. This family only looks.
-- **Not a Meta client.** Nothing here touches Meta. If the sync hasn't run, or the account isn't connected, that's a dashboard matter (Settings -> Meta integration) — never a reason to go find a Meta login.
+- **Not a Meta client.** Nothing here touches Meta. If the sync hasn't run, or the account isn't connected, that's a dashboard matter (Settings -> Connections -> Meta ads) — never a reason to go find a Meta login.
 
 ## The Meta Ads MCP is optional here
 
@@ -149,7 +149,7 @@ Reach for it whenever you're about to reason about winners, so the CLI and the d
 - **Never compare across result types.** A $2 lead and a $40 purchase are not a ranking.
 - **Never compare across accounts or currencies.** One question, one account.
 - **A proposed winner is not a winner.** Only a confirmed one is.
-- **An empty list is not an empty account.** It means nothing has synced into this window yet — say that, and point at Settings -> Meta integration if the account looks unconnected.
+- **An empty list is not an empty account.** It means nothing has synced into this window yet — say that, and point at Settings -> Connections -> Meta ads if the account looks unconnected.
 - **Don't paraphrase copy.** The `headline` and `bodyText` are the real ad; quote them verbatim when they matter.
 
 ## Failure handling
@@ -158,7 +158,7 @@ Reach for it whenever you're about to reason about winners, so the CLI and the d
 - **400 listing the ad accounts** (on `winners definition` without `--account`, or an unknown `--account`) — a choice, not a failure. Re-run with `--account` (see above).
 - **403 with a refusal sentence** — the Meta integration is not switched on for this member. Quote the sentence and stop; there is no flag that gets around it.
 - **401** — the CLI prints which backend rejected the key and the exact `EXODUS_API_URL` for each environment. Follow it, then `npx @aicopycoders/exodus doctor`.
-- **"No synced ads for this brand yet"** — either the account isn't connected (dashboard -> Settings -> Meta integration) or the first sync hasn't landed. Don't reach for a Meta MCP to fill the gap.
+- **"No synced ads for this brand yet"** — either the account isn't connected (dashboard -> Settings -> Connections -> Meta ads) or the first sync hasn't landed. Don't reach for a Meta MCP to fill the gap.
 - **Media link 404s or expires** — re-run `ads show` for a fresh redirect; the link is deliberately short-lived.
 
 ## Not the right skill for

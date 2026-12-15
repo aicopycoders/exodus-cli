@@ -16,8 +16,7 @@ workspace this key is bound to. Prints:
 
 Run this BEFORE any pipeline command to confirm you're pointed at the right
 brand. If "foundation: NOT READY" appears, ask an admin to complete the
-brand's foundation in the dashboard at Library → Materials → Primers
-(/library/materials?section=primer).
+brand's foundation in the dashboard at Brand → Writing guide (/brand/writing-guide).
 `.trim();
 export async function run(flags = {}) {
     const json = flags.json === true;

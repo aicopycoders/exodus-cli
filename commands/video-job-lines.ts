@@ -31,6 +31,7 @@ export interface JobView {
   name: string;
   mode: string;
   state: string;
+  editProgress?: { part: string; since: number; restarts: number };
   /** `why`: on a `missing` wait, why it did not come out, in plain words. Absent from an older server. */
   wait: { reason: string; item: string; why?: string } | null;
   blocker: { code: string; why: string } | null;

@@ -122,7 +122,9 @@ export async function sendProblemReport(report, ctx = {}) {
             ...(ctx.unrefTimer ? { unrefTimer: true } : {}),
             ...(ctx.activeBrand !== undefined ? { activeBrand: ctx.activeBrand } : {}),
         });
-        return res.ok ? { sent: true } : { sent: false, reason: res.reason };
+        if (!res.ok)
+            return { sent: false, reason: res.reason };
+        return res.status === 204 ? { sent: true, discarded: true } : { sent: true };
     }
     catch {
         return { sent: false, reason: "network" };

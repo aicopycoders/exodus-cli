@@ -21,7 +21,7 @@ export {
 // Comment-only .env — never ships a secret. The dashboard's "Copy .env block"
 // fills the real values in below the marker line.
 export const ENV_SCAFFOLD = `# Exodus config — paste your dashboard .env block below this line.
-# Get it from your Exodus dashboard -> Settings -> Claude Code -> "Copy .env block".
+# If setup asks for a key, use Settings -> Developers -> "Copy .env block".
 # ONE key covers every brand you own; switch brands with brand subfolders or
 # \`npx @aicopycoders/exodus brand use <slug>\`, never by editing this file.
 `;

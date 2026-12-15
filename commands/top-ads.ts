@@ -23,7 +23,7 @@ export const helpText = `
 exodus top-ads — read the weekly chart and save ads for this brand
 
 The same chart, filters and search as the Top ads page on the dashboard
-(Sources → Mining → Top ads). Save and unsave change your bookmarks for the active brand.
+(Find → Top ads). Save and unsave change your bookmarks for the active brand.
 
 Usage:
   exodus top-ads list [--list x] [--sort x] [--brand "<name>"] [--filter "<value>"]... [--limit n] [--json]

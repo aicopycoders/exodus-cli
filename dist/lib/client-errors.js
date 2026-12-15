@@ -1,6 +1,8 @@
+import { pkgRef } from "./channel.js";
 import { isPlaceholderApiUrl } from "./backend-hint.js";
-export const SETUP_REQUIRED_MESSAGE = "Exodus is not set up in this folder yet. Run exodus init and paste your .env block from Settings → Claude Code.";
-export const MISSING_API_KEY_MESSAGE = "EXODUS_API_KEY is missing. Run exodus init and paste your .env block from Settings → Claude Code.";
+const setupStep = `Run npx ${pkgRef()} setup.`;
+export const SETUP_REQUIRED_MESSAGE = `Exodus is not set up in this folder yet. ${setupStep}`;
+export const MISSING_API_KEY_MESSAGE = `EXODUS_API_KEY is missing. ${setupStep}`;
 export function hostOfUrl(url) {
     try {
         return new URL(url).host || url;
@@ -16,11 +18,11 @@ export function apiConfigError(apiUrl, apiKey) {
     try {
         const parsed = new URL(apiUrl);
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-            return `EXODUS_API_URL ("${apiUrl}") is not a valid http(s) URL. Check your .env or run exodus init.`;
+            return `EXODUS_API_URL ("${apiUrl}") is not a valid http(s) URL. Check EXODUS_API_URL in .env.`;
         }
     }
     catch {
-        return `EXODUS_API_URL ("${apiUrl}") is not a valid URL. Check your .env or run exodus init.`;
+        return `EXODUS_API_URL ("${apiUrl}") is not a valid URL. Check EXODUS_API_URL in .env.`;
     }
     if (!apiKey) {
         return MISSING_API_KEY_MESSAGE;

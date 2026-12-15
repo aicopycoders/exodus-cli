@@ -37,4 +37,4 @@ export interface SetupStatus {
     problem: string | null;
 }
 export declare function setupStatus(root: string, agents: readonly FoundAgent[], fetchImpl: typeof fetch): Promise<SetupStatus>;
-export declare function statusLines(s: SetupStatus): string[];
+export declare function statusLines(s: SetupStatus, login?: string | null): string[];

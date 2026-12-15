@@ -33,8 +33,8 @@ Usage:
 Run this in a fresh, empty folder. It creates the workspace layout, writes the
 Exodus + Genesis skills into .claude/skills/ (Claude Code) and .agents/skills/
 (Codex, Cursor, Antigravity), writes AGENTS.md and CLAUDE.md, scaffolds a comment-only .env,
-creates STANDARDS.md (your taste file) the first time, and prints the dashboard
-paste step. Safe to re-run: it never overwrites your .env, your STANDARDS.md or
+creates STANDARDS.md (your taste file) the first time, and prints the setup
+command. Safe to re-run: it never overwrites your .env, your STANDARDS.md or
 your brand folders — re-running refreshes the skills and catches up new brands.
 A skill Exodus no longer ships is moved to .exodus/retired-skills/, never
 deleted; skills you made yourself are left alone. A bundled skill, CLAUDE.md or
@@ -235,11 +235,8 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
 
   if (r.envCreated) {
     console.log("");
-    console.log("NEXT STEP — add your keys:");
-    console.log("  1. Open your Exodus dashboard -> Settings -> Claude Code.");
-    console.log('  2. Click "Copy .env block".');
-    console.log(`  3. Paste it into ${path.join(root, ".env")} below the comment, save.`);
-    console.log("  4. Restart this Claude Code session (or /clear) so the skills load.");
+    console.log(`NEXT STEP — run: npx ${pkgRef()} setup`);
+    console.log('No browser here? Open the setup link on another device. If sign-in is off, open Settings → Developers, choose "Copy .env block" if shown and paste it into .env yourself.');
     if (CLI_CRASH_REPORTS_SWITCHED_ON) {
       console.log(
         "  Crash reports are on by default once signed in (turn off: exodus telemetry off or EXODUS_NO_TELEMETRY=1).",

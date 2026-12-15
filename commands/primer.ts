@@ -17,7 +17,7 @@ ready for Genesis.
 Every save (the interactive build, \`set\`, or \`add\`) adds a new primer to
 your list and makes it your default — the old one stays in your list. To
 switch back to an older one, use Make default on the dashboard's
-Library → Materials → Primers.
+Brand → Writing guide (/brand/writing-guide).
 
 The build also seeds a HOOK BANK from the primer's HOOK section. Add a HEADLINE
 BANK separately with \`exodus primer headlines\`. Both banks are injected into the

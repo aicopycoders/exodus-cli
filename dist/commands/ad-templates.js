@@ -2,7 +2,7 @@ import { defaultTopLibraryDeps, failureOf, positionals, printResult, safeText, s
 export const helpText = `
 exodus ad-templates — read Ad templates: Luke's proven ad shapes, with real example ads (read-only)
 
-The same templates as Templates on the dashboard (Sources → Mining → Templates):
+The same templates as on the dashboard (Sources → Ad templates):
 Luke's, and any copies you made of them there. Each one names what it locks in,
 its beats, and real ads that follow it, with their scripts. Nothing here changes
 anything or spends money.

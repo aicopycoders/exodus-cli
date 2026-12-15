@@ -9,7 +9,7 @@ import { SHIPPED_CLAUDE_MD_SHA256, SHIPPED_PIPELINES_MD_SHA256 } from "./shipped
 import { sha256Text } from "./skill-hash.js";
 export { LEGACY_RETIRED_SKILLS, writeSkills, writeSkillsWithReport, } from "./scaffold-skills.js";
 export const ENV_SCAFFOLD = `# Exodus config — paste your dashboard .env block below this line.
-# Get it from your Exodus dashboard -> Settings -> Claude Code -> "Copy .env block".
+# If setup asks for a key, use Settings -> Developers -> "Copy .env block".
 # ONE key covers every brand you own; switch brands with brand subfolders or
 # \`npx @aicopycoders/exodus brand use <slug>\`, never by editing this file.
 `;

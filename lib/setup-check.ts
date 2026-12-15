@@ -1,3 +1,4 @@
+import { pkgRef } from "./channel.js";
 import fs from "node:fs";
 import path from "node:path";
 import { getCliTelemetryHeaders } from "./telemetry.js";
@@ -101,14 +102,14 @@ export async function setupStatus(root: string, agents: readonly FoundAgent[], f
       brand = check.brand ?? check.brandSlug ?? brand;
     } else if (check.kind === "refused") {
       works = false;
-      problem = "The key in .env is not accepted any more. Run: exodus setup";
+      problem = `The key in .env is not accepted any more. Run: npx ${pkgRef()} setup`;
     } else {
       problem = check.message;
     }
   } else {
-    problem = folderKey ? "No EXODUS_API_URL in .env yet. Run: exodus setup" : "No key in .env yet. Run: exodus setup";
+    problem = folderKey ? `No EXODUS_API_URL in .env yet. Run: npx ${pkgRef()} setup` : `No key in .env yet. Run: npx ${pkgRef()} setup`;
   }
-  if (!skillsCurrent && !problem) problem = "Skills are not current. Run: exodus setup";
+  if (!skillsCurrent && !problem) problem = `Skills are not current. Run: npx ${pkgRef()} setup`;
   return {
     ready: works === true && skillsCurrent,
     agents: agents.map((a) => ({ id: a.id, label: a.label })),
@@ -129,7 +130,7 @@ export async function setupStatus(root: string, agents: readonly FoundAgent[], f
   };
 }
 
-export function statusLines(s: SetupStatus): string[] {
+export function statusLines(s: SetupStatus, login: string | null = null): string[] {
   const yes = (b: boolean | null) => (b === null ? "not checked" : b ? "yes" : "no");
   return [
     `Agents on this computer: ${s.agents.length ? s.agents.map((a) => a.label).join(", ") : "none found"}`,
@@ -139,5 +140,6 @@ export function statusLines(s: SetupStatus): string[] {
     ...(s.account ? [`Account: ${s.account}`] : []),
     `Brand: ${s.brand ?? "unknown"}`,
     s.ready ? "Ready." : `Not ready. ${s.problem ?? ""}`.trim(),
+    ...(s.ready && login ? [login] : []),
   ];
 }

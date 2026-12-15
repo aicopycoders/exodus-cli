@@ -8,7 +8,7 @@ const usage = "Use workflow presets list|show|save|edit [id] --kind fill|brief|s
 const uncertain = "Could not confirm the request. Check the preset list before retrying.";
 class PresetError extends Error {
 }
-function readConfig(file) {
+export function readConfig(file) {
     try {
         if (/^(?:[a-z][a-z0-9+.-]+:|[/\\]{2})/i.test(file.trim()))
             throw Error();

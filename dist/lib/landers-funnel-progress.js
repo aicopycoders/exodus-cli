@@ -1,0 +1,63 @@
+import { readLocalText } from './landers-local-file.js';
+import { apiPostDashboard } from './client.js';
+const scope = ['brand', 'revision', 'json'];
+export const funnelProgressSwitches = {
+    'funnel-progress': scope, 'funnel-save': [...scope, 'draft'],
+    'funnel-build': [...scope, 'hop', 'pins', 'request-key', 'yes', 'max-spend'],
+    'funnel-adopt': [...scope, 'hop', 'pins', 'version', 'page'],
+    'funnel-replay': [...scope, 'hop', 'version', 'from'],
+};
+export const funnelProgressHelp = `  exodus landers funnel-progress ROUTE --brand ID --revision N [--json]
+  exodus landers funnel-save ROUTE --brand ID --revision N --draft FILE [--json]
+  exodus landers funnel-build ROUTE --brand ID --revision N --hop H --pins JSON --request-key UUID --yes --max-spend USD [--json]
+  exodus landers funnel-adopt ROUTE --brand ID --revision N --hop H --pins JSON --page P --version V [--json]
+  exodus landers funnel-replay ROUTE --brand ID --revision N --hop H --version V [--from JSON] [--json]
+Edit the draft object from funnel-progress, keeping IDs on retained steps. fields lists the current template's inputs.
+If a save response is lost, reopen the route for its revision and compare funnel-progress's saved draft before changing it again.
+Use that hop's exact pins object. A lost build response is safe to resume with the same UUID and original pins; do not rotate it.
+Replay reads actual approved controls without opening them. To follow a hop supply --from '{"hopId":"…","versionId":"…","linkRevision":1,"edge":"next"}' (next, result or decline).`;
+function value(flags, key) {
+    const s = flags[key];
+    if (typeof s !== 'string' || !s.trim())
+        throw Error(`Provide --${key} with a value.`);
+    return s;
+}
+function jsonObject(text, label) {
+    try {
+        const result = JSON.parse(text);
+        if (result && typeof result === 'object' && !Array.isArray(result))
+            return result;
+    }
+    catch { }
+    throw Error(`${label} must contain a JSON object.`);
+}
+export async function funnelProgressCommand(command, routeId, flags, approve) {
+    if (!routeId || routeId.startsWith('-'))
+        throw Error(`Provide the saved route ID after ${command}.`);
+    const rawRevision = value(flags, 'revision'), expectedRevision = Number(rawRevision);
+    if (!/^[1-9]\d*$/.test(rawRevision) || !Number.isSafeInteger(expectedRevision))
+        throw Error('--revision needs a positive whole number.');
+    const base = { workspaceId: value(flags, 'brand'), routeId, expectedRevision };
+    const op = command.slice('funnel-'.length);
+    let body = base;
+    if (command === 'funnel-save')
+        body = { ...base, draft: jsonObject(await readLocalText(value(flags, 'draft'), 1024 * 1024), '--draft') };
+    if (command === 'funnel-replay')
+        body = { ...base, hopId: value(flags, 'hop'), versionId: value(flags, 'version'),
+            ...(flags.from !== undefined && { from: jsonObject(value(flags, 'from'), '--from') }) };
+    if (command === 'funnel-build' || command === 'funnel-adopt') {
+        const pinned = { ...base, hopId: value(flags, 'hop'), pins: jsonObject(value(flags, 'pins'), '--pins') };
+        if (command === 'funnel-build') {
+            const requestKey = value(flags, 'request-key');
+            const job = await approve({ ...pinned, kind: 'funnel-build', requestKey }, flags, false);
+            if (!job)
+                throw Error('No funnel build started.');
+            return flags.json ? JSON.stringify(job) : `Job ${job.jobId}: ${job.status}${job.versionId ? ` (version ${job.versionId})` : ''}`;
+        }
+        body = { ...pinned, versionId: value(flags, 'version'), adoptPageId: value(flags, 'page') };
+    }
+    const result = await apiPostDashboard(`/api/v2/landers/funnels/${op}`, body, { activeBrandOverride: '' });
+    if (!result.ok || result.data?.error)
+        throw Error(result.data?.error || `Funnel request failed (HTTP ${result.status}).`);
+    return JSON.stringify(result.data, null, flags.json ? undefined : 2);
+}

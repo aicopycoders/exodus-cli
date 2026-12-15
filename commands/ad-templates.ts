@@ -1,3 +1,4 @@
+import { EXAMPLES_HELP, runPreview } from "./member-previews.js";
 import {
   defaultTopLibraryDeps,
   failureOf,
@@ -15,12 +16,14 @@ import {
 export const helpText = `
 exodus ad-templates — read Ad templates: Luke's proven ad shapes, with real example ads (read-only)
 
-The same templates as on the dashboard (Sources → Ad templates):
+On the dashboard, open Make → Ad templates. If Make is hidden, open
+Find → Saved and choose Ad templates. Both show the same templates:
 Luke's, and any copies you made of them there. Each one names what it locks in,
 its beats, and real ads that follow it, with their scripts. Nothing here changes
 anything or spends money.
 
 Usage:
+  ${EXAMPLES_HELP}
   exodus ad-templates list [--json]
   exodus ad-templates show <number, name or id> [--json]
   exodus ad-templates search "<words>" [--json]
@@ -142,6 +145,10 @@ export const listFlow = (json: boolean, deps: TopLibraryDeps) => flow(BASE, "ad-
 export const showFlow = (which: string, json: boolean, deps: TopLibraryDeps) => flow(`${BASE}/${encodeURIComponent(which)}`, "ad-templates show", json, deps, formatShow);
 export const searchFlow = (words: string, json: boolean, deps: TopLibraryDeps) => flow(`${BASE}/search?${new URLSearchParams({ q: words })}`, "ad-templates search", json, deps, formatSearch);
 
+export function subcommandHelp() {
+  return process.argv[3] === "examples" ? EXAMPLES_HELP : null;
+}
+
 export async function run(flags: Record<string, string | boolean>): Promise<void> {
   const [sub, ...rest] = positionals(VALUE_FLAGS);
   const json = flags["json"] === true;
@@ -149,6 +156,7 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
     console.log(helpText);
     return;
   }
+  if (sub === "examples") return runPreview("examples", process.argv.slice(3));
   if (sub === "list") return printResult(await listFlow(json, defaultTopLibraryDeps));
   if (sub === "show") {
     const which = rest.join(" ").trim();

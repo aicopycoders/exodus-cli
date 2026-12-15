@@ -1,4 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
+import { readLocalJson } from './landers-local-file.js';
+import { readPrivateReceipt } from './landers-private-receipt.js';
 import { apiPostDashboard } from './client.js';
 
 export const guidedProgressSwitches = {
@@ -72,7 +74,7 @@ export async function guidedProgressCommand(command: keyof typeof guidedProgress
   }
   if (sessionId !== undefined) throw Error('Use the saved view or quote, not a session argument.');
   if (command === 'guided-step-confirm') {
-    const quote: unknown = JSON.parse(await readFile(value(flags, 'quote'), 'utf8'));
+    const quote = await readPrivateReceipt(value(flags, 'quote'), 64n * 1024n, 'Use the original private Guided step quote saved by this CLI.');
     if (!isQuote(quote)) throw Error('Choose the quote saved by guided-step-quote.');
     if (flags.yes !== true) throw Error('Nothing started. Provide --yes and --max-spend USD.');
     const amount = value(flags, 'max-spend');
@@ -84,7 +86,7 @@ export async function guidedProgressCommand(command: keyof typeof guidedProgress
     if (job.sessionId !== quote.sessionId || job.workspaceId !== quote.workspaceId || job.requestKey !== quote.requestKey) throw Error('The receipt is for another request.');
     return flags.json ? JSON.stringify(job) : text(`${job.jobId}: ${job.status}\nReopen: exodus landers guided-follow ${job.sessionId} --brand ${job.workspaceId} --request-key ${job.requestKey}`);
   }
-  const view: unknown = JSON.parse(await readFile(value(flags, 'view'), 'utf8'));
+  const view = await readLocalJson(value(flags, 'view'), 1024 * 1024);
   if (!record(view) || !isSource(view) || !record(view.draft) || !isPin(view.draft.pin)) throw Error('Choose a current checkpoint receipt saved by guided-follow.');
   const { workspaceId, sessionId: savedSession, requestKey: sourceKey, draft: { pin } } = view;
   if (command === 'guided-accept') {

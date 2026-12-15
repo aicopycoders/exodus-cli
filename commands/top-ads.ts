@@ -6,6 +6,7 @@ import {
   clock,
   defaultTopLibraryDeps,
   failureOf,
+  findTopAdsUrl,
   parseChoice,
   parseLimit,
   plural,
@@ -204,31 +205,39 @@ export function adsTable(ads: readonly TopAd[], withMatch = false): string {
 
 type ListAnswer = { state?: string; message?: string; weekLabel?: string; list?: string; sort?: string; brand?: string; total?: number; ads?: TopAd[] };
 
-export function formatList(data: ListAnswer): string[] {
+export function formatList(data: ListAnswer, dashboardUrl?: string): string[] {
   if (data.state === "empty") return [safeTextOr(data.message, "There is no Top ads chart yet.")];
+  const pageUrl = findTopAdsUrl(dashboardUrl);
   const ads = Array.isArray(data.ads) ? data.ads : [];
   const scope = [safeText(data.list), safeText(data.brand), safeText(data.weekLabel)].filter(Boolean).join(" — ");
-  if (ads.length === 0) return [`No ads match on ${scope || "this list"}.`];
+  if (ads.length === 0) {
+    return pageUrl ? [`No ads match on ${scope || "this list"}.`, `Open Top ads on the web: ${pageUrl}`] : [`No ads match on ${scope || "this list"}.`];
+  }
   const total = typeof data.total === "number" ? data.total : ads.length;
   const lines = [`Top ads: ${scope} · ${safeText(data.sort) || "Top today"} · showing ${ads.length} of ${total}`, "", adsTable(ads)];
   if (total > ads.length) lines.push("", `More with --limit (up to ${MAX_LIMIT}).`);
   lines.push("", "One ad in full, with its Meta Ad Library link:  exodus top-ads show <id>");
+  if (pageUrl) lines.push(`Open Top ads on the web: ${pageUrl}`);
   return lines;
 }
 
 type SearchAnswer = { state?: string; message?: string; weekLabel?: string; kind?: string; query?: string; list?: string; total?: number; ads?: TopAd[] };
 
-export function formatSearch(data: SearchAnswer): string[] {
+export function formatSearch(data: SearchAnswer, dashboardUrl?: string): string[] {
   if (data.state === "empty") return [safeTextOr(data.message, "There is no Top ads chart yet.")];
+  const pageUrl = findTopAdsUrl(dashboardUrl, safeText(data.query));
   const ads = Array.isArray(data.ads) ? data.ads : [];
   const week = safeText(data.weekLabel);
   const where = `${safeText(data.list) || "Top 500"}${week ? ` (${week})` : ""}`;
-  if (ads.length === 0) return [`Nothing on ${where} matches "${safeText(data.query)}".`];
+  if (ads.length === 0) {
+    return pageUrl ? [`Nothing on ${where} matches "${safeText(data.query)}".`, `Open Top ads on the web: ${pageUrl}`] : [`Nothing on ${where} matches "${safeText(data.query)}".`];
+  }
   const total = typeof data.total === "number" ? data.total : ads.length;
   const lines = [`Search "${safeText(data.query)}" on ${where}: ${plural(total, "match", "matches")}${total > ads.length ? `, showing ${ads.length}` : ""}`];
   if (data.kind === "keyword") lines.push("Search by meaning didn't answer just now, so these are the ads with your words in them.");
   if (data.kind === "sections") lines.push('The "match" column says how close each ad is to what you searched for: close, or less close.');
   lines.push("", adsTable(ads, data.kind === "sections"), "", "One ad in full:  exodus top-ads show <id>");
+  if (pageUrl) lines.push(`Open Top ads on the web: ${pageUrl}`);
   return lines;
 }
 
@@ -298,13 +307,22 @@ async function flow<T>(path: string, verb: string, json: boolean, deps: TopLibra
   return { code: 0, lines: format((res.data ?? {}) as T) };
 }
 
-export const listFlow = (options: TopAdsListOptions, json: boolean, deps: TopLibraryDeps) => flow<ListAnswer>(`${BASE}${listQuery(options)}`, "top-ads list", json, deps, formatList);
+function dashboardBase(deps: TopLibraryDeps): string | undefined {
+  try {
+    return deps.dashboardUrl?.();
+  } catch {
+    return undefined;
+  }
+}
+
+export const listFlow = (options: TopAdsListOptions, json: boolean, deps: TopLibraryDeps) =>
+  flow<ListAnswer>(`${BASE}${listQuery(options)}`, "top-ads list", json, deps, (data) => formatList(data, dashboardBase(deps)));
 
 export function searchFlow(words: string, options: Pick<TopAdsListOptions, "list" | "limit">, json: boolean, deps: TopLibraryDeps): Promise<FlowResult> {
   const params = new URLSearchParams({ q: words });
   if (options.list) params.set("list", options.list);
   if (options.limit !== undefined) params.set("limit", String(options.limit));
-  return flow<SearchAnswer>(`${BASE}/search?${params}`, "top-ads search", json, deps, formatSearch);
+  return flow<SearchAnswer>(`${BASE}/search?${params}`, "top-ads search", json, deps, (data) => formatSearch(data, dashboardBase(deps)));
 }
 
 export const showFlow = (id: string, json: boolean, deps: TopLibraryDeps) => flow(`${BASE}/${encodeURIComponent(id)}`, "top-ads show", json, deps, formatShow);

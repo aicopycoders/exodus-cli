@@ -4,6 +4,8 @@ import { formatApiError } from "../lib/format.js";
 import { auth401Hint } from "../lib/backend-hint.js";
 import { getChannel } from "../lib/channel.js";
 import { missingRouteLine } from "../lib/route-support.js";
+import { csvEscape } from "../lib/csv-escape.js";
+import { scoutFlow } from "./hooks-scout.js";
 export const helpText = `
 exodus hooks — browse the Scout hook library (read-only)
 
@@ -15,11 +17,13 @@ Promoting a hook into a brief or an Idea Bank card is a dashboard act, on
 purpose: a hook card and an Idea Bank card are different objects.
 
 Usage:
+  exodus hooks scout status|cards|settings [--json]  (cards accepts --cursor <value>)
   exodus hooks list [filters] [--limit n] [--json]
   exodus hooks show <ref> [--json]
   exodus hooks find-similar <ref> [--json]
   exodus hooks explain-score <ref> [--json]
   exodus hooks export --csv|--json [filters] [--limit n] [--out <file>]
+  exodus hooks scout runs [--json]  Show up to 20 recent Scout runs.
 
 <ref> is a card id, an Instagram shortcode, or a full Instagram URL.
 
@@ -503,15 +507,6 @@ export const CSV_COLUMNS = [
     "replicationCount",
     "languageSpread",
 ];
-const CSV_FORMULA_LEAD = /^[=+\-@\t\r]/;
-export function csvEscape(value) {
-    if (value === undefined || value === null)
-        return "";
-    const s = typeof value === "string" && CSV_FORMULA_LEAD.test(value) ? `'${value}` : String(value);
-    if (/[",\r\n]/.test(s))
-        return `"${s.replace(/"/g, '""')}"`;
-    return s;
-}
 function csvCell(card, column) {
     switch (column) {
         case "lanes":
@@ -774,13 +769,14 @@ function usageError(message, usage) {
     process.exit(1);
 }
 export async function run(flags) {
-    const positional = parsePositional();
-    const [sub, ...rest] = positional;
+    const [sub, ...rest] = parsePositional();
+    if (sub === "scout" && rest[0] === "runs")
+        return (await import("./member-actions.js")).memberAction();
+    if (process.argv.slice(3).find(word => word !== "--json") === "scout")
+        return printResult(await scoutFlow(process.argv.slice(3)));
     const json = flags["json"] === true;
-    if (!sub || sub === "help") {
-        console.log(helpText);
-        return;
-    }
+    if (!sub || sub === "help")
+        return console.log(helpText);
     if (sub === "list") {
         const parsed = parseHookFilters(flags, 200);
         if (!parsed.ok)

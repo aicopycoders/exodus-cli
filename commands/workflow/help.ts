@@ -11,12 +11,13 @@ Usage:
   exodus workflow inspect <run> [--node <id>] [--json]
     Without --node, lists the steps. With --node, shows that step's transcript and rejected draft.
   exodus workflow rename <id> --name <text> --expected-updated-at <updatedAt from list --json> [--json]
+  exodus workflow delete <id> [--yes --revision <hash>] [--json]
   exodus workflow archive <id> [--json]
   exodus workflow restore <id> [--version <n> [--apply <preview>]] [--json]
     Restore alone unarchives. With --version, review the preview before repeating with --apply.
   exodus workflow presets list|show|save|edit [id] --kind fill|brief|schema [--file config.json] [--yes] [--json]
   exodus workflow presets remove <id> --kind fill|schema [--yes --updated-at <updatedAt>] [--json]
-    Plans, cast values and rigs come later. Save a name and fields array for a brief or schema, or a name, workflowId and string values map for a fill.
+    Use exodus presets for saved image rigs. Cast values are unavailable here. Save a name and fields array for a brief or schema, or a name, workflowId and string values map for a fill.
     For edit, include only changes and expectedUpdatedAt copied from the reviewed preset's updatedAt. Fields and values replace the whole array or map.
     Only fills and schemas can be removed. Removal is permanent; repeat it with --yes and the --updated-at the preview printed. Use the dashboard to edit masked fields.
     Preview save, edit or remove first. Review the brand and changes before repeating with --yes.
@@ -26,6 +27,7 @@ Usage:
   exodus workflow templates export <key> [--out <file>] [--json]
   exodus workflow schema [--kind <kind>] [--face <face>] [--json]
   exodus workflow run <workflowId|name> [--fill <name>] [--input key=value ...] [--input <fileField>=<path> ...] [--rig-overrides <json|@file>] [--voices <json|@voices.json>] [--voice-treatment <name|json|@file>] [--auto-approve] [--wait] [--out <dir>] [--json]
+  exodus workflow doc <runId> [--yes --revision <hash>] [--json]  Preview, then export copy to Google Docs
   exodus workflow status [--json]
   exodus workflow status --id <runId> [--out <dir>] [--json]
   exodus workflow cancel <runId> [--reason "..."] [--json]

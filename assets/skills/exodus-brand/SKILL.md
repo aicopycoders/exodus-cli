@@ -23,6 +23,7 @@ Brand switching and lifecycle:
   npx @aicopycoders/exodus brand use <slug>
   npx @aicopycoders/exodus brand clear
   npx @aicopycoders/exodus brand create "<name>"
+  npx @aicopycoders/exodus brand preview <slug> [--json]
   npx @aicopycoders/exodus brand delete <slug>
 
 Business-type tags (used for B-roll selection):
@@ -111,7 +112,7 @@ The active brand resolves **folder > pointer > key default**: running from insid
 | "List my brands" / "The new brand isn't showing up" | `brand list` |
 | "Create a brand called X" | `brand create "<name>"` |
 | "Switch to brand X" | `brand use <slug>` |
-| "Delete brand X" | Confirm explicitly first, then `brand delete <slug>` |
+| "Delete brand X" | Run `brand preview <slug>` with a personal key as the owner or an admin. Show the owner, logo path, invite and member counts, and what deletion does. Ask the member to check the slug and delete from the dashboard brand switcher. |
 | "Check business type" / "It sells an app" | `brand show`, then `brand set --sells ... --promise ...` |
 | "Add a buyer" / "Rename this persona" / "Archive the old one" | Check `segment personas list --json`, then use `segment personas add`, `rename` or `archive`. |
 | "Add or change a product" | `brand products list --all --json`, then `add` for a new name or `edit <id>` for an existing product |
@@ -178,8 +179,22 @@ Accepts PNG, JPEG, or WebP up to 15 MB per file. `--kind` must be `founder`, `pr
 
 ## B-roll kit
 
+B-roll is a new feature that still has work and testing left to do before it's done. Say so when you bring it up with the member.
+
+Use a personal key for a brand you own or manage as an admin. List, search, status and dismiss are free.
+Bare `broll` and `broll list` always print the short text summary, even with `--json`.
+Use `search` with `--json` for saved details about what matching clips show and say.
+Search accepts 1 to 256 characters and shows up to 24 matches, strongest first. When `capped` is true, more clips may match.
+If status shows a finished or failed import, use `last.importId` to preview hiding its notice. Ask the member before
+confirming with the exact revision from the preview. Dismiss hides the notice and keeps the clips.
+If the import changed, check status again and ask again after a fresh preview.
+
 ```bash
 npx @aicopycoders/exodus brand broll list
+npx @aicopycoders/exodus brand broll search "hands opening bottle" --json
+npx @aicopycoders/exodus brand broll status --json
+npx @aicopycoders/exodus brand broll dismiss <importId> --json
+npx @aicopycoders/exodus brand broll dismiss <importId> --yes --revision <hash> --json
 npx @aicopycoders/exodus brand broll add ./clips/unboxing.mp4 --kind product --what "hands opening bottle on kitchen counter"
 npx @aicopycoders/exodus brand broll add ./clips/review.mp4 --kind testimonial --what "customer holding bottle smiling" --permission
 npx @aicopycoders/exodus brand broll remove <id>

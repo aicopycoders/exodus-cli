@@ -1,0 +1,3 @@
+export declare const youtubeHelp = "  exodus swipe youtube list|show [id] [--json]           Your saved YouTube channels, stats and videos\n  exodus swipe youtube edit <id> --file data.json        Preview a channelName or category change, then add --yes --revision <revision>\n  exodus swipe youtube remove <id>                       Preview deletion, then add --yes --revision <revision>\n  exodus swipe youtube add <handle>                      Unavailable until the server can price the scrape";
+export declare function youtubeArgs(args: string[]): string[] | undefined;
+export declare function youtube(args: string[]): Promise<void>;

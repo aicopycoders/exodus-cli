@@ -197,7 +197,8 @@ export async function apiGet<T>(
     res = await fetch(url, {
       method: "GET",
       ...(opts?.redirect ? { redirect: opts.redirect } : {}),
-      headers: buildHeaders(apiKey, undefined, opts),
+      headers: buildHeaders(apiKey, undefined, { ...opts, activeBrandOverride: landersBrand(path, opts?.activeBrandOverride) }),
+      ...(path === "/api/v2/member/channels" ? { redirect: "error" } : {}),
     });
   } catch {
     recordApiNoAnswer(path, undefined);
@@ -272,7 +273,7 @@ export async function apiGetText(
 export async function apiPost<T>(
   path: string,
   body: unknown,
-  opts?: { ccCommand?: string; activeBrandOverride?: string; workflowPicture?: Blob }
+  opts?: { ccCommand?: string; activeBrandOverride?: string; workflowPicture?: Blob; copyImage?: Blob; redirect?: "error" }
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey } = getConfig();
   const cfgErr = apiConfigError(apiUrl, apiKey);
@@ -284,6 +285,7 @@ export async function apiPost<T>(
   let res: Response;
   try {
     const headers = buildHeaders(apiKey, opts?.ccCommand, opts);
+    if (opts?.copyImage) headers["Content-Type"] = opts.copyImage.type;
     if (opts?.workflowPicture) {
       headers["Content-Type"] = opts.workflowPicture.type;
       headers["X-Workflow-Picture"] = JSON.stringify(body);
@@ -291,8 +293,10 @@ export async function apiPost<T>(
     res = await fetch(url, {
       method: "POST",
       headers,
-      body: opts?.workflowPicture ?? JSON.stringify(body),
-      ...(path.startsWith("/api/v2/member/workflow/") ? { redirect: "error" } : {}),
+      body: opts?.copyImage ?? opts?.workflowPicture ?? JSON.stringify(body),
+      ...(opts?.redirect || ["/api/v2/member/workflow/", "/api/v2/member/copy/", "/api/v2/member/presets/",
+        "/api/v2/member/channels/", "/api/v2/member/settings/"].some((p) => path.startsWith(p))
+        ? { redirect: "error" } : {}),
     });
   } catch {
     recordApiNoAnswer(path, body);
@@ -377,6 +381,13 @@ export function getDashboardAttachment(path: string) {
     headers: buildHeaders(getConfig().apiKey, undefined, { activeBrandOverride: "" }) });
 }
 
+/**
+ * Landers acts on the API key's own brand, and its routes refuse an X-Active-Brand header, so every Landers request
+ * leaves it off. One command's calls then all reach the same brand.
+ */
+const landersBrand = (path: string, override?: string) =>
+  ["/api/v2/landers/", "/api/landers/", "/api/v2/member/landers/"].some(root => path.startsWith(root)) ? "" : override;
+
 export async function apiGetDashboard<T>(
   path: string,
   opts?: { timeoutMs?: number; activeBrandOverride?: string; poll?: boolean },
@@ -388,7 +399,7 @@ export async function apiGetDashboard<T>(
   }
   const url = `${getDashboardUrl()}${path}`;
   const headers = buildHeaders(apiKey, undefined, {
-    activeBrandOverride: opts?.activeBrandOverride,
+    activeBrandOverride: landersBrand(path, opts?.activeBrandOverride),
     poll: opts?.poll,
   });
   // Optional abort timeout so callers (e.g. `update`'s brand lookups) can't hang
@@ -428,7 +439,7 @@ export async function apiPostDashboard<T>(
   }
   const url = `${getDashboardUrl()}${path}`;
   const headers = buildHeaders(apiKey, undefined, {
-    activeBrandOverride: opts?.activeBrandOverride,
+    activeBrandOverride: landersBrand(path, opts?.activeBrandOverride),
   });
   const multipart = opts?.checkoutMultipart === true;
   if (multipart) {
@@ -449,7 +460,8 @@ export async function apiPostDashboard<T>(
     res = await fetch(url, {
       method: "POST",
       headers,
-      ...(multipart ? { body: body as FormData, redirect: "error" } : { body: JSON.stringify(body) }),
+      body: multipart ? (body as FormData) : JSON.stringify(body),
+      ...(multipart || path === "/api/v2/member/workflow/doc" ? { redirect: "error" } : {}),
       signal: controller?.signal,
     });
   } catch {

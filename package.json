@@ -1,6 +1,6 @@
 {
   "name": "@aicopycoders/exodus",
-  "version": "2026.12.800-beta.39",
+  "version": "2026.12.800-beta.40",
   "description": "CLI + Claude Code skills for the Copycoders Exodus ad pipeline",
   "repository": {
     "type": "git",
@@ -29,7 +29,9 @@
     "dev": "tsx bin/exodus.ts"
   },
   "dependencies": {
-    "js-yaml": "^4.1.1"
+    "js-yaml": "^4.1.1",
+    "jszip": "3.10.1",
+    "parse5": "8.0.1"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",

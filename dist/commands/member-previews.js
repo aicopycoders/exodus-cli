@@ -1,0 +1,101 @@
+import { apiGet, getDashboardUrl } from "../lib/client.js";
+import { memberPreviewText as clean } from "../lib/member-preview-text.js";
+import { terminalText } from "./brand/info.js";
+export const PREVIEW_HELP = "exodus brand preview <slug> [--json]  Review deletion effects and open the dashboard to delete.";
+export const EXAMPLES_HELP = "exodus ad-templates examples <id> [--shared] [--json]  Read scripts. Include all ad variations with --shared.";
+const label = (s) => s.replace(/[\r\n\t]/g, " ");
+function previewResult(data, slug) {
+    if (data.slug !== slug)
+        throw Error();
+    const dashboard = new URL("/brand/look", new URL(getDashboardUrl()).origin).href;
+    const { isOwner, ownerRole, ownerMissing, logoId, inviteCount, memberCount, isLastWorkspace } = data;
+    const isTemplate = data.isTemplate === true;
+    if (typeof isOwner !== "boolean" || typeof isLastWorkspace !== "boolean"
+        || (ownerMissing !== undefined && typeof ownerMissing !== "boolean")
+        || (ownerRole !== undefined && ownerRole !== "admin")
+        || (logoId !== null && (typeof logoId !== "string" || !/^[a-f0-9]{64}$/.test(logoId)))
+        || !Number.isSafeInteger(inviteCount) || !Number.isSafeInteger(memberCount))
+        throw Error();
+    const logoPath = logoId ? "/api/v2/member/brand/logo?slug=" + slug + "&id=" + logoId : null;
+    const name = clean(data.name);
+    const ownerEmail = data.ownerEmail == null ? data.ownerEmail : clean(data.ownerEmail);
+    const ownerName = data.ownerName == null ? data.ownerName : clean(data.ownerName);
+    const effects = clean(data.effects);
+    const owner = [ownerName, ownerEmail, ownerRole].filter(Boolean).join(" · ") || (isOwner ? "You" : ownerMissing ? "Owner account missing" : "Unassigned");
+    return {
+        fields: { slug, name, isOwner, ownerName, ownerEmail, ownerRole, ownerMissing, logoId, logoPath, inviteCount, memberCount,
+            isLastWorkspace, isTemplate, effects, dashboard },
+        lines: [
+            label(name) + " (" + slug + ")", "Owner: " + label(owner), "Logo: " + (logoPath ?? "None"),
+            "Invites: " + inviteCount, "Assigned members: " + memberCount,
+            ...(isLastWorkspace ? ["The last brand cannot be deleted."] : []),
+            ...(isTemplate ? ["The brand template cannot be deleted."] : []),
+            effects, "To view the logo or delete, select " + slug + " in the dashboard brand switcher: " + dashboard,
+        ],
+    };
+}
+function examplesResult(data, id, shared) {
+    if (data.id !== id)
+        throw Error();
+    const name = clean(data.name);
+    const lines = [label(name) + " (" + id + ")"];
+    if (!data.examples.length)
+        lines.push(shared ? "No variations." : "No example scripts.");
+    const examples = data.examples.map(e => {
+        const { variation } = e;
+        if (!Number.isSafeInteger(variation))
+            throw Error();
+        const sourceId = clean(e.sourceId);
+        const script = e.script === null ? null : clean(e.script);
+        const fills = e.fills.map(f => ({ blank: clean(f.blank), fills: clean(f.fills) }));
+        lines.push("", "Variation " + variation + " (" + label(sourceId) + ")");
+        const ad = shared ? {
+            id: clean(e.id), brand: clean(e.brand), page: clean(e.page), oneLine: clean(e.oneLine),
+            adLibraryUrl: typeof e.adLibraryUrl === "string" && /^https:\/\/www\.facebook\.com\/ads\/library\/\?id=\d+$/.test(e.adLibraryUrl)
+                ? e.adLibraryUrl : null,
+        } : undefined;
+        if (ad) {
+            lines.push(label([ad.brand, ad.page, ad.oneLine].join(" · ")));
+            if (ad.adLibraryUrl)
+                lines.push(ad.adLibraryUrl);
+        }
+        lines.push(script ?? "No script.", ...fills.map(f => label(f.blank + " → " + f.fills)));
+        return { variation, sourceId, script, fills, ...ad };
+    });
+    return { fields: { id, name, examples }, lines };
+}
+export async function runPreview(kind, args) {
+    const json = args.includes("--json");
+    const brand = kind === "preview";
+    const shared = !brand && args.includes("--shared");
+    const fail = (error) => {
+        process.exitCode = 1;
+        if (json)
+            console.log(JSON.stringify({ ok: false, error }));
+        else
+            console.error(error);
+    };
+    const [command, value, ...extra] = args.filter(a => a !== "--json" && !(shared && a === "--shared"));
+    if (command !== kind || !value || value.startsWith("-") || value.length > 512 || clean(value) !== value || !/^[\w-]+$/.test(value) || extra.length)
+        return fail(brand ? PREVIEW_HELP : EXAMPLES_HELP);
+    const path = brand ? "brand/preview?slug=" + value : "ad-templates/examples?id=" + value + (shared ? "&shared=true" : "");
+    try {
+        const res = await apiGet("/api/v2/member/" + path);
+        if (!res.ok) {
+            const code = res.data?.error?.code;
+            if (res.status === 401)
+                return fail("Use your personal Exodus key.");
+            if (res.status === 403)
+                return fail(code === "TOP_OFF" ? "Top ads isn't available on your account." : "Choose a brand you manage.");
+            if (res.status === 404)
+                return fail(code === "TEMPLATE_NOT_FOUND" && !brand
+                    ? "Choose an ID from exodus ad-templates list." : "This server does not support this command yet. Use the dashboard.");
+            return fail("Could not read the preview. Check your connection and account.");
+        }
+        const result = brand ? previewResult(res.data, value) : examplesResult(res.data, value, shared);
+        console.log(json ? JSON.stringify({ ok: true, ...result.fields }) : terminalText(result.lines.join("\n")));
+    }
+    catch {
+        fail("Could not read the preview. Check your connection and account.");
+    }
+}

@@ -21,7 +21,7 @@ In Claude Code you don't click buttons. You say **"exodus"** plus what you want 
 | exodus-primer | Build, list, add, or steer brand primers (`primer status|list|show|set|add|headlines|steering`) and fall back to legacy `foundation` fields when a brand has no winning ads |
 | exodus-brand | List, create, switch, or delete brands, set business type (`brand show|set`), and manage brand images, B-roll kit clips, and pronunciation dictionary |
 | exodus-setup | Check identity (`whoami`), check/sync keys (`keys status|pull`), run health checks (`doctor`), refresh skills (`update`/`init`), and migrate legacy single-brand folders (`migrate`) — all free |
-| exodus-mining | Manage the competitor watchlist in Find → Competitors (`swipe brands list|add|bulk-import|toggle|remove`), scrape competitors (`swipe mine`), and trigger/poll the weekly Swipe pipeline (`swipe run|status|latest|history`) |
+| exodus-mining | Manage the competitor watchlist in Find → Competitors (`swipe brands list|add|bulk-import|edit|toggle|remove`), page through saved ads (`swipe gallery`), scrape competitors (`swipe mine`), and trigger/poll the weekly Swipe pipeline (`swipe run|status|latest|history`) |
 | exodus-ideas | Capture, curate, annotate, and write ads from the Idea Bank (`exodus idea add|list|note|edit|rm|gambit|organic|swipe|write`) |
 | exodus-ads | Read your own synced Meta ads, spend/CTR/CPR metrics, redacted ad comments, and winner definitions (read-only; no Meta MCP needed) |
 | exodus-top-ads | Browse Top ads, Top brands and Ad templates, save bookmarks, review follows and choose a niche |
@@ -206,6 +206,8 @@ For new video ads, use `exodus-video` rather than legacy video-rig workflows.
 
 ```operator-guide
 Commands:
+  exodus hooks scout status|settings [--json]           saved Scout readiness and settings
+  exodus hooks scout cards [--cursor <value>] [--json]  newest cards, 50 a page
   exodus hooks list [filters] [--limit n] [--json]      the filtered slice
   exodus hooks show <ref> [--json]                      one full card
   exodus hooks find-similar <ref> [--json]              cards sharing the hook pattern

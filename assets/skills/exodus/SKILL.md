@@ -11,6 +11,12 @@ This skill ROUTES. Read what the user wants, name the destination skill, and han
 
 ## Routing map
 
+Use `exodus landers library-list` for page IDs. Run `exodus landers show PAGE [--cursor SEQUENCE]` for approval, current assets and version history.
+Use `exodus landers jobs [PAGE]` for In progress or recent page jobs. Both reads accept `--json`.
+Use `exodus home [--search text] [--json]` for the selected brand’s counts, ideas and inbox.
+Use `exodus home setup [step] [--json]` for the next step or its dashboard address. It only reads.
+Only on request, `exodus home dismiss <id> [--json]` clears one recent failure reminder for the brand.
+
 Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 
 | The user wants… | Route to |
@@ -21,6 +27,7 @@ Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 | Meme ads ("exodus, meme this offer", "make me meme ads") | `exodus-meme` |
 | Run / chain / build / edit a saved workflow, enable/fire its triggers, or roll back a version ("run my workflow", "what does this workflow need", "build a workflow that…", "list my workflows", "enable/fire the trigger", "roll back my workflow", "workflow versions") | `exodus-workflow` |
 | Check the workflow inbox or review/resolve a parked run — checkpoint or repair ("check my workflow inbox", "approve that checkpoint", "approve the run", "repair that run") | `exodus-workflow` |
+| Find or manage saved Studio chats | Run `exodus studio list [--search Q] --json`, then `exodus studio show <id> --json`. Preview `exodus studio stop <id>` to stop a running bot reply in a saved chat, `exodus studio rename <id> --name N` or `exodus studio delete <id>`. After approval, repeat the command with `--yes --revision R` using the preview’s revision. If the chat changed, review it again. Deletion is permanent. Ask the member to close the chat in Studio first, or an open tab can save its old copy back. Wait for replies and jobs to finish first. A reply the server cannot see keeps running after deletion. Use the dashboard to chat or attach context. |
 | Continue a bot chat session ("continue that session", "chat with the bot session", "list my sessions") | `exodus-workflow` |
 | Read copy banks or promote a winner ("show my hook bank", "list my banks", "promote this winner") | `exodus-workflow` |
 | Onboard a new brand, build/list/add a primer, save a headline bank, set per-lane steering, or fill legacy no-ads foundation fields | `exodus-primer` |
@@ -32,9 +39,11 @@ Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 | Browse styles (`video starts picks --format <format>`), download a film (`video job download <jobId> --out "film.mp4"`), make a video ad, check or edit a video job, shoot, redo, recut, or cancel one (`exodus video products`, `exodus video job`) | `exodus-video` (prep -> sheet at `/make/<jobId>` -> edit -> shoot; admins only for now) |
 | Swipe pasted ad copy or a transcript for the brand at L1 to L5 — "swipe this copy", "make this ours", "L3 of this one", pasted ad text, or a link explicitly wanted as copy (`exodus swipe text`) | `swipe` (runs the same swipe as the dashboard's Swipe pop-up, on the member's own keys) |
 | Swipe an IMAGE ad: their static's picture remade for the brand, alone or with its words — "swipe this image ad", "remake their picture for my brand", "swipe this static", an ad's picture file, or a Top ad's picture (`exodus swipe image`, or `exodus swipe whole` for picture and words together) | `swipe` (not `exodus-image`: the image engines render from copy and can't remake their picture) |
+| Broad "I want to swipe an ad" with no format (video vs. image/copy) or link/text pasted yet | Ask one short line in chat ("Do you want to swipe a video ad or an image / copy ad?" — no popup box), then route to `exodus-video` or `swipe` |
 | Swipe a competitor's ad from a link (Meta Ad Library, TikTok, Instagram, YouTube), an Ad Library id, a saved read or a video file (timeline, skeleton, cartoon and narrated ads included) — even bare asks like "swipe this ad <link> for my brand" or "swipe this ad as a UGC video like theirs" | `exodus-video` (`exodus video job prep`, admins only for now) |
 | Write UGC talking-to-camera ad SCRIPTS, no video yet — "write me a UGC script", "swipe this UGC ad's script", "write me a yapper script", "use a UGC template" (their ad as a video or ad link is the video swipe row above) | `ugc-ads` (all three UGC script doors — swipe, 19 templates, and write from scratch — in one skill; calls the UGC bots on Genesis using `GENESIS_API_KEY` plus a provider key in `.env`). Turning a finished script into a video is `exodus-video` |
 | A new timeline ad with no ad to swipe, from a brief or sales page, a kit follow-up, or a request for the kit by name | `timeline-ad-factory` (own Kie key, outside Exodus, no pre-production sheet). Get explicit approval before each paid step. |
+| Help, past answers or release notes | Search approved Playbook text with `exodus guide search "words"`. The CLI matches words. The dashboard ranks results by meaning. Use `exodus guide history` for the member’s latest 50 saved questions and `exodus guide releases` for notes. Only on request, mark the current announcement seen with `exodus guide dismiss <id>`. All four are free and support `--json`. |
 | Find, rename or stop a run (`exodus runs list`, `show`, `rename`, `cancel`) | `exodus-browse` |
 | Open or create Google Docs/Sheets | `exodus-drive` |
 | Read their OWN live Meta ads and their numbers — "what are my cheapest ads", "where is my spend going", "show me that ad", "what are people saying in the comments on my ads" (`exodus ads` / `exodus comments`) | `exodus-ads` (read-only; already synced by the dashboard, no Meta MCP needed) |

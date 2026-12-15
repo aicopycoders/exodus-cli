@@ -26,7 +26,10 @@ import { recordRunAtExit, sendCrashReport, sendPendingReports } from "../lib/pro
 // Commands that are utilities rather than generative pipelines. Everything else
 // present on disk is grouped under "Pipeline Commands".
 const OTHER_COMMANDS = new Set([
+  "home",
   "browse",
+  "guide",
+  "copy",
   "runs",
   "status",
   "read-doc",
@@ -44,7 +47,9 @@ const OTHER_COMMANDS = new Set([
   "migrate",
   "segment",
   "files",
+  "studio",
   "workflow",
+  "presets",
   "session",
   "bank",
   "hooks",
@@ -82,8 +87,12 @@ const HIDDEN_COMMANDS = new Set([
 
 // Curated examples; each is shown only if its leading command is installed.
 const EXAMPLES = [
+  "exodus brand preview <slug>",
+  "exodus ad-templates examples <id> --shared",
+  "exodus copy list --json",
   "exodus files list --json",
   "exodus settings status --json",
+  'exodus home setup',
   'exodus genesis run --brief "joint pain relief in 30 days" --variants 6',
   'exodus genesis run --brief brief.txt --seeds seeds.txt',
   'exodus image --ad "grounding sheets reduce inflammation"',
@@ -93,7 +102,9 @@ const EXAMPLES = [
   'exodus meme recommend --brief "grounding sheets reduce inflammation"',
   'exodus meme run --brief "grounding sheets reduce inflammation" --formats \'[...]\'',
   'exodus browse',
+  'exodus guide search "workflow" --json',
   "exodus runs list --json",
+  "exodus studio list --json",
   'exodus hooks list --min-score 10',
   'exodus ads list --sort cost-per-result',
   'exodus comments list --ad <adId>',
@@ -164,8 +175,9 @@ async function buildHelp(): Promise<string> {
 
 // Taken out of argv before any parsing: commands with strict parsers never see it.
 const noTelemetryFlag = takeNoTelemetryFlag();
-// A Settings check must not change the member folder or send queued reports.
-const settingsRead = process.argv[2] === "settings";
+// These reads leave the member folder and queued reports alone.
+const scoutRead = process.argv[2] === "hooks" && process.argv.slice(3).find(word => word !== "--json") === "scout";
+const quietRead = process.argv[2] === "settings" || scoutRead;
 let crashHandled = false;
 
 /** A stray uncaught error, printed the way Node's own handler prints it: the error, then the Node.js version. */
@@ -182,8 +194,8 @@ function printLikeNode(err: unknown): void {
 async function handleFatalCrash(err: unknown, origin: "main" | "uncaught" = "main"): Promise<never> {
   if (crashHandled) process.exit(1);
   crashHandled = true;
-  if (settingsRead) {
-    const error = "Could not read Settings. Try again.";
+  if (quietRead) {
+    const error = scoutRead ? "Could not read Scout. Try again." : "Could not read Settings. Try again.";
     if (process.argv.includes("--json")) console.log(JSON.stringify({ ok: false, error }));
     else console.error(error);
     process.exit(1);
@@ -213,7 +225,7 @@ process.on("unhandledRejection", (reason: unknown) => {
 
 // The command log: one line per run, written as the process ends, also when a command calls process.exit itself.
 process.on("exit", (code: number) => {
-  if (!settingsRead) recordRunAtExit(code);
+  if (!quietRead) recordRunAtExit(code);
 });
 
 async function main() {
@@ -235,7 +247,7 @@ async function main() {
   }
 
   // N6: a real run says which server it talks to when that is not the live one, or when it changed.
-  enableServerNotice({ readOnly: settingsRead });
+  enableServerNotice({ readOnly: quietRead });
 
   let commandModule: {
     run: (
@@ -272,7 +284,7 @@ async function main() {
   }
 
   // Skills written by an older CLI than this one: one line on stderr, so the agent runs `update` (AGENTS.md says to).
-  if (!settingsRead && !SKILLS_AGE_QUIET_COMMANDS.has(command)) {
+  if (!quietRead && !SKILLS_AGE_QUIET_COMMANDS.has(command)) {
     try {
       const line = olderSkillsLine(findParentRoot());
       if (line) console.error(line);
@@ -285,7 +297,7 @@ async function main() {
   // Problem reports a failed run left in the log: sent in the background, in parallel, under one 2 s cap whose
   // timer never keeps the process open by itself. Each is tried once.
   // Not for `exodus telemetry`: a run that turns reports off must not send the waiting ones first.
-  if (!settingsRead && command !== "telemetry") void sendPendingReports();
+  if (!quietRead && command !== "telemetry") void sendPendingReports();
   await commandModule.run(flags, occurrences);
 }
 

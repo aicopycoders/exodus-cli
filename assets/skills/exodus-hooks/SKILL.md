@@ -4,7 +4,18 @@ description: Read the brand's Scout library — the pool of hook cards captured 
 ---
 
 ```operator-guide
+Use exodus hooks scout runs --json for up to 20 recent Scout runs, including counts and any failure or skip message. This starts no work.
+
 Read-only. Nothing in this family changes a card — promoting a hook is a dashboard act.
+
+Use a personal key. You need Scout access and must own the brand or be an admin.
+These commands read saved results. They never refresh the feed or change the schedule.
+  npx @aicopycoders/exodus hooks scout status [--json]
+  npx @aicopycoders/exodus hooks scout cards [--cursor <value>] [--json]
+  npx @aicopycoders/exodus hooks scout settings [--json]
+Cards come newest first, up to 50 at a time, before dashboard filters and grouping.
+Use the returned cursor on the same brand until it is null. Settings appear when the
+dashboard shows the schedule and detection controls for the connected account.
 
   npx @aicopycoders/exodus hooks list [filters] [--limit n] [--json]
   npx @aicopycoders/exodus hooks show <ref> [--json]

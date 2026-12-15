@@ -4,6 +4,13 @@ description: Read and write Google Drive / Docs / Sheets via the Exodus dashboar
 ---
 
 ```operator-guide
+For Library images, get IDs from `results.images` in `exodus runs show <image-run-id> --json`.
+Preview `exodus files send <id> --to drive|canva` or `exodus files remove <id,id,...>`.
+Show the member the brand, IDs, count and destination or permanent deletion. Wait for explicit approval.
+Repeat the command within ten minutes with `--yes --revision <hash>` from that preview.
+After a failure, check the Library or destination before previewing again.
+Only the owner or an admin with a personal key can do this. Connect your own account in Settings → Connections.
+
 Subcommands (use the one that matches intent):
   get-doc <docId>             Read a Google Doc by ID
   get-sheet <sheetId>         Read a spreadsheet range
@@ -21,6 +28,8 @@ Returns: structured JSON forwarded from Google's APIs (or markdown for read-doc)
 ## Strategic Context
 
 For a read-only check of Drive alongside other connections, a brand owner or admin can use `npx @aicopycoders/exodus settings status [--json]` with a personal key. Follow the Settings link to sign in.
+
+With a personal key as a brand owner or admin, run `exodus settings drive-folder show` to see whether you have a folder set. Open Settings to check the folder itself. Use `exodus settings drive-folder set <folder-id-or-link>` to change it for your own connected Drive across brands. It must be a folder Exodus made in that Drive; any other ID is refused as not found. Set previews first. After approval, repeat with `--yes --revision <hash>` from the preview. Both accept `--json`.
 
 There is no separate Google CLI to install, no keyring to configure, no `gws` env vars to export. The dashboard holds a single OAuth refresh token at Settings → Connections → Google Drive, auto-refreshes it, and `npx @aicopycoders/exodus drive` proxies through with the workspace API key the user already has. One connect, every command works.
 

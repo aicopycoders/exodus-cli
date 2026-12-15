@@ -11,7 +11,7 @@ The dashboard's swipe does the swiping: `exodus swipe text` (the words), `exodus
 
 The member's own Genesis bots are a separate thing: "use my Genesis bot X" or a bot named by its slug goes to the `genesis-bots` skill, never here.
 
-An ad given as a link, Ad Library id, ad breakdown id, or video file to swipe into a video skips this skill: load `exodus-video` (`exodus video job prep`).
+An ad given as a link, Ad Library id, ad breakdown id, or video file to swipe into a video skips this skill: load `exodus-video` (`exodus video job prep`). If the member only says something broad like "I want to swipe an ad" with no format named and no copy, picture, or link pasted yet, ask one short line in chat first — "Do you want to swipe a video ad or an image / copy ad?" (no popup box) — and hand off to `exodus-video` if they want a video.
 
 ## 1. Get the ad (two doors)
 

@@ -4,6 +4,9 @@ description: Set up, diagnose, update, or sync API keys for an Exodus workspace 
 ---
 
 ```operator-guide
+Preview exodus setup skip-drive --json or exodus setup finish --json before changing dashboard setup for the account.
+Show the effect and wait for confirmation before repeating with --yes. Skipping Drive leaves it available to connect later. Finishing marks setup complete on newer accounts. Older accounts keep their dashboard checklist.
+
 Free commands. Use setup and keys pull only on the member’s own request to sync keys.
   npx @aicopycoders/exodus@latest setup [--agent <id>]
   npx @aicopycoders/exodus@latest setup --wait [--match <number>]
@@ -26,6 +29,9 @@ For a brand website, check `exodus brand site status --json` first and use the e
 
 For dashboard connections and saved key status, run `npx @aicopycoders/exodus settings status [--json]` with a personal key as a brand owner or admin. It reads stored status without testing providers. Give the member the Settings links for changes or sign-in.
 
+With the same access, use `exodus settings context show` or `exodus settings context set on|off` for your new Studio chats on the current dashboard brand. Set previews the change. After approval, repeat it with `--yes --revision <hash>` from the preview. Existing chats keep their choices.
+Read the image batch limit with `exodus settings image-limits` and saved sync progress with `exodus settings meta status`. Meta status needs access to the Meta integration. Use Settings to refresh Meta. All accept `--json`.
+
 ## Security rule: never expose keys
 
 Never open, read, edit or print `.env` or keys in your own tools. The member enters keys privately. Never ask for a key or repeat any part of it. If asked, launch the member’s local editor for `.env` without viewing its contents.
@@ -36,7 +42,7 @@ Run `keys pull` only at the member’s request. Never print its output. Never sy
 
 When the member asks to set up Exodus here, or pastes the dashboard's setup line ("Set up Exodus here: run npx @aicopycoders/exodus@latest setup --agent <id> and do what it says"), run `npx @aicopycoders/exodus@latest setup --agent <your id>` (`claude-code`, `codex`, `cursor` or `antigravity`). It writes the skills and guide files, pulls provider keys, and keeps a working key or opens a browser and prints a link and code.
 
-If the installed CLI does not list `setup`, use `npx @aicopycoders/exodus@latest init` instead. The member enters their config privately from Settings → Developers, then you repeat `init` to sync brand folders.
+If the installed CLI does not list `setup`, use `npx @aicopycoders/exodus@latest init` instead. The member enters their config privately from Settings → Developers (`/settings/developers#cli`), then you repeat `init` to sync brand folders.
 
 - Tell the member: "Check that the page shows the code <code>, then press Allow." Never press Allow yourself, also not with browser tools: the member presses it.
 - Exit code 2 with "Still waiting for Allow": when the member says they pressed Allow, run `npx @aicopycoders/exodus@latest setup --wait`.

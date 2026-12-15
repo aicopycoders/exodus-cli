@@ -1,3 +1,7 @@
+import { positionals } from "../lib/top-library.js";
+import { boardsHelp, runBoards } from "./swipe-boards.js";
+import { competitorCommand, competitors } from "./swipe-competitors.js";
+import { youtube, youtubeArgs, youtubeHelp } from "./swipe-youtube.js";
 import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
 import { displayRunStatus, formatError } from "../lib/format.js";
@@ -6,8 +10,9 @@ import { VALUE_FLAGS, runSwipeAd, swipeAdHelp } from "../lib/swipe-ad.js";
 
 export const helpText = `
 exodus swipe — swipe an ad for your brand; the Swipe pipeline lifecycle; your competitor watchlist
-
 ${swipeAdHelp}
+
+${boardsHelp}
 
 The weekly Swipe pipeline:
 
@@ -15,13 +20,16 @@ The Swipe pipeline produces a weekly Google Doc per brand of Mirror-style
 creative inspired by your watchlist's top competitor ads.
 
 Usage:
+${youtubeHelp}
   exodus swipe run                                       Trigger a run for the active brand
   exodus swipe mine [--batch N]                          Mine your brand's competitors on your own Scrape Creators key (default batch=50)
   exodus swipe status <runId>                            Poll a run by id
   exodus swipe latest                                    Show the latest run for the active brand
   exodus swipe history [--limit N]                       Show recent runs (default 20, max 100)
-
-  exodus swipe brands list                               Show the watchlist
+  exodus swipe brands list [--all] [--json]              Include paused competitors with --all
+  exodus swipe brands edit --ids <id,id> --file changes.json [--json]
+  exodus swipe brands remove --ids <id,id> [--json]      Preview, then repeat with --yes --revision <revision>
+  exodus swipe gallery [--filter <format or words>] [--cursor <cursor>] [--json]
   exodus swipe brands add "<Name>" [flags]               Add a competitor
   exodus swipe brands remove <id>                        Remove a competitor (use 'list' to find id)
   exodus swipe brands toggle <id>                        Pause / resume a competitor
@@ -43,7 +51,7 @@ Notes:
   • 'swipe run' returns the runId immediately; the pipeline runs async.
     Poll with 'swipe status <id>' or call 'swipe latest' once done.
   • Brand watchlist drives selection. Pausing a brand stops new scrapes
-    without losing history. Removing deletes the entry — past ads remain.
+    without losing history. Removing also deletes saved ads.
   • CSV format: name,igHandle,fbPageId,category[,website][,youtubeHandle]
 
 Examples:
@@ -96,30 +104,37 @@ export async function run(
   flags: Record<string, string | boolean>,
   occurrences: FlagOccurrence[] = [],
 ): Promise<void> {
+  const args = process.argv.slice(3);
+  const youtubeWords = youtubeArgs(args);
+  if (youtubeWords) return youtube(youtubeWords);
+  // The legacy parser treats the word after --json as its value, which can dispatch a board action as a swipe.
+  if (positionals(VALUE_FLAGS, args)[0] === "boards") {
+    args.splice(args.indexOf("boards"), 1);
+    return runBoards(args);
+  }
+  const competitor = competitorCommand(args);
+  if (competitor) return competitors(competitor.action, competitor.words);
   const positional = parsePositional();
   const [sub, ...rest] = positional;
-
   // COP-467: the dashboard's own swipe (Text, Image, Whole ad), on the member's keys.
   if (sub === "text" || sub === "image" || sub === "whole" || sub === "add" || sub === "result") {
     if (flags["help"]) {
       console.log(swipeAdHelp);
       return;
     }
-    const result = await runSwipeAd(sub, swipeAdPositionals().slice(1), flags, occurrences);
+    const result = await runSwipeAd(sub, positionals(VALUE_FLAGS).slice(1), flags, occurrences);
     const out = result.code === 0 && !result.usage ? console.log : console.error;
     for (const line of result.lines) out(line);
     if (result.code !== 0) process.exit(result.code);
     return;
   }
 
-  // Lifecycle subcommands (new)
   if (sub === "run") return runRunPipeline(flags);
   if (sub === "mine") return runMinePipeline(flags);
   if (sub === "status") return runStatus(rest, flags);
   if (sub === "latest") return runLatest(flags);
   if (sub === "history") return runHistory(flags);
 
-  // Brand watchlist subcommands — preserved under `brands` namespace
   if (sub === "brands") {
     const [brandSub, ...brandRest] = rest;
     if (!brandSub || brandSub === "list") return runBrandsList();
@@ -132,8 +147,6 @@ export async function run(
     process.exit(1);
   }
 
-  // No subcommand → default help (avoid silently-listing brands as v1 did,
-  // since the namespace now spans both lifecycle and watchlist).
   if (!sub) {
     console.log(helpText);
     return;
@@ -142,22 +155,6 @@ export async function run(
   console.error(`Unknown subcommand: "${sub}"\n`);
   console.log(helpText);
   process.exit(1);
-}
-
-// The swipe-an-ad subcommands' positionals: their flags know which of them take a value, so `--json <id>` and
-// `--no-brand-info <id>` keep the id (parsePositional below would take it as the flag's value).
-function swipeAdPositionals(args = process.argv.slice(3)): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg.startsWith("--")) {
-      const key = arg.slice(2).split("=", 1)[0] ?? "";
-      if (!arg.includes("=") && VALUE_FLAGS.has(key)) i++;
-      continue;
-    }
-    out.push(arg);
-  }
-  return out;
 }
 
 // Argv parser: pull out positionals after the "swipe" command itself.

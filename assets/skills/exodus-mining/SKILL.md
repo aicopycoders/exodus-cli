@@ -1,18 +1,32 @@
 ---
 name: exodus-mining
-description: Manage the active brand’s watchlist in Find → Competitors, run competitor scraping, and trigger or check the weekly Swipe pipeline. Invoke when the user asks to add, import, list, pause, or remove watched competitors, mine competitors, or run/check the weekly swipe pipeline ("exodus, add these competitors to mining", "show my watchlist", "bulk import competitors", "mine my competitors", "run the weekly swipe pipeline", "pause competitor X"), names this skill or `/exodus-mining`, runs `npx @aicopycoders/exodus swipe brands|mine|run|status|latest|history`, or after `find-competitors` builds a watch list. Always show the rough cost ceiling (noting no live quote) and wait for explicit yes before any command that spends Scrape Creators or LLM credits.
+description: Manage saved YouTube channels and the active brand’s watchlist in Find → Competitors, run competitor scraping, and trigger or check the weekly Swipe pipeline. Invoke when the user asks to add, import, list, edit, pause, or remove watched competitors, read mining health, stop scheduled mining, browse saved competitor ads, mine competitors, or run/check the weekly swipe pipeline ("exodus, add these competitors to mining", "show my watchlist", "bulk import competitors", "mine my competitors", "run the weekly swipe pipeline", "pause competitor X"), names this skill or `/exodus-mining`, runs `npx @aicopycoders/exodus swipe youtube|brands|gallery|mine|run|status|latest|history`, or after `find-competitors` builds a watch list. Always show the rough cost ceiling (noting no live quote) and wait for explicit yes before any command that spends Scrape Creators or LLM credits.
 ---
 
 ```operator-guide
 Read-only / free commands:
+  npx @aicopycoders/exodus swipe youtube list --json
+  npx @aicopycoders/exodus swipe youtube show <id> --json
   npx @aicopycoders/exodus brand current
-  npx @aicopycoders/exodus swipe brands list
-  npx @aicopycoders/exodus swipe brands toggle <id>
+  npx @aicopycoders/exodus ads mining health [--json]
+  npx @aicopycoders/exodus ads mining stop <schedule> [--json]  (preview only)
+  npx @aicopycoders/exodus swipe brands list [--all] [--json]
+  npx @aicopycoders/exodus swipe gallery [--filter F] [--cursor C] [--json]
   npx @aicopycoders/exodus swipe status <runId> [--json]
   npx @aicopycoders/exodus swipe latest [--json]
   npx @aicopycoders/exodus swipe history [--limit <n>] [--json]
 
-Destructive (free, confirm before running):
+To stop future runs, use the schedule id from health. Show the brand, frequency,
+payer and next run from the preview. Ask before repeating the stop command with
+--yes --revision <hash> from that preview. If it changed, preview and ask again.
+Only the brand owner or an admin can use these commands with a personal key.
+Health reads the saved warning and available tag settings without starting a
+check. Stopping the schedule leaves any run already in progress alone.
+
+Watchlist changes (free, confirm before applying):
+  npx @aicopycoders/exodus swipe brands edit --ids <ids> --file changes.json [--yes --revision R] [--json]
+  npx @aicopycoders/exodus swipe brands remove --ids <ids> [--yes --revision R] [--json]
+  npx @aicopycoders/exodus swipe brands toggle <id>
   npx @aicopycoders/exodus swipe brands remove <id>
 
 Paid commands (SHOW COST CEILING AND WAIT FOR YES FIRST):
@@ -84,17 +98,15 @@ Count the rows in the CSV, confirm the brand count and Scrape Creators spend (no
 npx @aicopycoders/exodus swipe brands bulk-import ./competitors.csv
 ```
 
-### Pause, resume, or remove a competitor (free)
+### Review saved ads and change competitors for free
 
-Run `exodus swipe brands list` to get the brand's `<id>`.
+Use a personal key as the brand owner or an admin. Run `exodus swipe brands list --all --json` to include paused competitors. Counts use the dashboard totals. When `countsAvailable` is false, treat the counts as unknown. The most recently found ad shows its available tags and saved mechanism.
 
-```bash
-npx @aicopycoders/exodus swipe brands toggle <id>
-npx @aicopycoders/exodus swipe brands remove <id>
-```
+Run `exodus swipe gallery --filter video --json` to read saved competitor ads, newest finds first. Filter by image, video, carousel, competitor name or ID, or words in the ad copy or transcript. Keep the same filter and pass `--cursor <nextCursor>` until nextCursor is null, even after an empty page.
 
-- `toggle` pauses or resumes scraping without losing past ads.
-- `remove` deletes the watchlist entry (past scraped ads remain); confirm with the member before removing.
+Preview up to 50 comma-separated IDs with `exodus swipe brands edit --ids <ids> --file changes.json` or `exodus swipe brands remove --ids <ids>`. Removal deletes the competitor, its saved ads and media, YouTube videos, ad metrics, comments and insights. It unlinks channels and import history. To pause and keep the ads, use `{"isActive":false}`. To resume, set isActive to true. If automatic mining is on, the preview says resumed competitors are mined at its next run, on the Scrape Creators key of the member who turned it on: tell the member before they confirm. A local JSON file up to 64 KiB can also set name, igHandle, website, category, notes and youtubeHandle. An empty value clears any of them except name. A Facebook page change or a name or Instagram change after failed research needs paid research and stops here.
+
+Show the current rows and proposed changes to the member. After confirmation repeat the command with `--yes --revision <revision>` from that preview. If the server refuses a stale revision, preview again and get fresh confirmation. Edit fields with hidden details in the dashboard. The older positional `toggle <id>` and `remove <id>` commands act immediately.
 
 ## Step 3: mine competitors (paid: confirm first)
 
@@ -130,3 +142,13 @@ Add `--json` to any lifecycle command (`run`, `mine`, `status`, `latest`, `histo
 - Swiping a competitor's video ad into a new video: use `exodus-video`.
 - Researching who the real competitors are in a niche before building a watchlist: use `find-competitors`, then hand the final CSV here.
 - Checking missing Scrape Creators or LLM keys: use `exodus-setup` (add missing keys in **Settings -> Developers -> Your model keys**).
+
+## Saved YouTube channels
+
+These are the channels you added on the dashboard’s YouTube page. They belong to you, not to the active brand. List shows yours. An admin can also open any channel by its `id`. Show includes saved videos and counts. Use the row’s `id`, not its YouTube handle. Listing, showing, editing and removing are free.
+
+To rename a channel or change its category, put only the changes in a local JSON file, such as `{"category":"Fitness"}` or `{"channelName":"…"}`. Run `exodus swipe youtube edit <id> --file "change.json" --json` to preview. Show the member the old and new values. Only after explicit confirmation repeat with `--yes --revision <revision>` using that preview’s revision. If the channel changed, preview again.
+
+Run `exodus swipe youtube remove <id> --json` to preview. Explain that the channel, its saved videos and their transcripts will be deleted. Other brands’ videos lose only their channel tags. Give the counts from the preview. Only after explicit confirmation repeat with `--yes --revision <revision>` using that preview’s revision. If anything changed, preview again and ask again.
+
+`exodus swipe youtube add <handle>` stops without saving. The dashboard starts a paid scrape on add and the server has no quote for it. There is no refresh or scrape command; refreshing a channel runs on the dashboard.

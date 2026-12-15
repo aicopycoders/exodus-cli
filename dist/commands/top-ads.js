@@ -1,7 +1,7 @@
 import { runDiscovery } from "./discovery.js";
 import { apiGet, apiPost } from "../lib/client.js";
 import { memberError, memberFailure, memberJson, noAnswer, validId } from "./video-member.js";
-import { clock, defaultTopLibraryDeps, failureOf, parseChoice, parseLimit, plural, positionals, printResult, safeText, safeTextOr, table, truncate, usageError, } from "../lib/top-library.js";
+import { clock, defaultTopLibraryDeps, failureOf, findTopAdsUrl, parseChoice, parseLimit, plural, positionals, printResult, safeText, safeTextOr, table, truncate, usageError, } from "../lib/top-library.js";
 export const helpText = `
 exodus top-ads — read the weekly chart and save ads for this brand
 
@@ -138,28 +138,34 @@ export function adsTable(ads, withMatch = false) {
         idOf(ad),
     ]));
 }
-export function formatList(data) {
+export function formatList(data, dashboardUrl) {
     if (data.state === "empty")
         return [safeTextOr(data.message, "There is no Top ads chart yet.")];
+    const pageUrl = findTopAdsUrl(dashboardUrl);
     const ads = Array.isArray(data.ads) ? data.ads : [];
     const scope = [safeText(data.list), safeText(data.brand), safeText(data.weekLabel)].filter(Boolean).join(" — ");
-    if (ads.length === 0)
-        return [`No ads match on ${scope || "this list"}.`];
+    if (ads.length === 0) {
+        return pageUrl ? [`No ads match on ${scope || "this list"}.`, `Open Top ads on the web: ${pageUrl}`] : [`No ads match on ${scope || "this list"}.`];
+    }
     const total = typeof data.total === "number" ? data.total : ads.length;
     const lines = [`Top ads: ${scope} · ${safeText(data.sort) || "Top today"} · showing ${ads.length} of ${total}`, "", adsTable(ads)];
     if (total > ads.length)
         lines.push("", `More with --limit (up to ${MAX_LIMIT}).`);
     lines.push("", "One ad in full, with its Meta Ad Library link:  exodus top-ads show <id>");
+    if (pageUrl)
+        lines.push(`Open Top ads on the web: ${pageUrl}`);
     return lines;
 }
-export function formatSearch(data) {
+export function formatSearch(data, dashboardUrl) {
     if (data.state === "empty")
         return [safeTextOr(data.message, "There is no Top ads chart yet.")];
+    const pageUrl = findTopAdsUrl(dashboardUrl, safeText(data.query));
     const ads = Array.isArray(data.ads) ? data.ads : [];
     const week = safeText(data.weekLabel);
     const where = `${safeText(data.list) || "Top 500"}${week ? ` (${week})` : ""}`;
-    if (ads.length === 0)
-        return [`Nothing on ${where} matches "${safeText(data.query)}".`];
+    if (ads.length === 0) {
+        return pageUrl ? [`Nothing on ${where} matches "${safeText(data.query)}".`, `Open Top ads on the web: ${pageUrl}`] : [`Nothing on ${where} matches "${safeText(data.query)}".`];
+    }
     const total = typeof data.total === "number" ? data.total : ads.length;
     const lines = [`Search "${safeText(data.query)}" on ${where}: ${plural(total, "match", "matches")}${total > ads.length ? `, showing ${ads.length}` : ""}`];
     if (data.kind === "keyword")
@@ -167,6 +173,8 @@ export function formatSearch(data) {
     if (data.kind === "sections")
         lines.push('The "match" column says how close each ad is to what you searched for: close, or less close.');
     lines.push("", adsTable(ads, data.kind === "sections"), "", "One ad in full:  exodus top-ads show <id>");
+    if (pageUrl)
+        lines.push(`Open Top ads on the web: ${pageUrl}`);
     return lines;
 }
 function section(lines, label, text) {
@@ -237,14 +245,22 @@ async function flow(path, verb, json, deps, format) {
         return { code: 0, lines: [JSON.stringify(res.data)] };
     return { code: 0, lines: format((res.data ?? {})) };
 }
-export const listFlow = (options, json, deps) => flow(`${BASE}${listQuery(options)}`, "top-ads list", json, deps, formatList);
+function dashboardBase(deps) {
+    try {
+        return deps.dashboardUrl?.();
+    }
+    catch {
+        return undefined;
+    }
+}
+export const listFlow = (options, json, deps) => flow(`${BASE}${listQuery(options)}`, "top-ads list", json, deps, (data) => formatList(data, dashboardBase(deps)));
 export function searchFlow(words, options, json, deps) {
     const params = new URLSearchParams({ q: words });
     if (options.list)
         params.set("list", options.list);
     if (options.limit !== undefined)
         params.set("limit", String(options.limit));
-    return flow(`${BASE}/search?${params}`, "top-ads search", json, deps, formatSearch);
+    return flow(`${BASE}/search?${params}`, "top-ads search", json, deps, (data) => formatSearch(data, dashboardBase(deps)));
 }
 export const showFlow = (id, json, deps) => flow(`${BASE}/${encodeURIComponent(id)}`, "top-ads show", json, deps, formatShow);
 export const filtersFlow = (json, deps) => flow(`${BASE}/filters`, "top-ads filters", json, deps, formatFilters);

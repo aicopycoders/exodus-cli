@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+var __rewriteRelativeImportExtension = (this && this.__rewriteRelativeImportExtension) || function (path, preserveJsx) {
+    if (typeof path === "string" && /^\.\.?\//.test(path)) {
+        return path.replace(/\.(tsx)$|((?:\.d)?)((?:\.[^./]+?)?)\.([cm]?)ts$/i, function (m, tsx, d, ext, cm) {
+            return tsx ? preserveJsx ? ".jsx" : ".js" : d && (!ext || !cm) ? m : (d + ext + "." + cm.toLowerCase() + "js");
+        });
+    }
+    return path;
+};
 import { loadWorkspaceEnv } from "../lib/load-env.js";
 loadWorkspaceEnv();
 import { readdirSync } from "node:fs";
@@ -16,7 +24,10 @@ import { findParentRoot } from "../lib/layout.js";
 import { SKILLS_AGE_QUIET_COMMANDS, olderSkillsLine } from "../lib/skills-age.js";
 import { recordRunAtExit, sendCrashReport, sendPendingReports } from "../lib/problem-report.js";
 const OTHER_COMMANDS = new Set([
+    "home",
     "browse",
+    "guide",
+    "copy",
     "runs",
     "status",
     "read-doc",
@@ -34,7 +45,9 @@ const OTHER_COMMANDS = new Set([
     "migrate",
     "segment",
     "files",
+    "studio",
     "workflow",
+    "presets",
     "session",
     "bank",
     "hooks",
@@ -53,8 +66,12 @@ const HIDDEN_COMMANDS = new Set([
     "video",
 ]);
 const EXAMPLES = [
+    "exodus brand preview <slug>",
+    "exodus ad-templates examples <id> --shared",
+    "exodus copy list --json",
     "exodus files list --json",
     "exodus settings status --json",
+    'exodus home setup',
     'exodus genesis run --brief "joint pain relief in 30 days" --variants 6',
     'exodus genesis run --brief brief.txt --seeds seeds.txt',
     'exodus image --ad "grounding sheets reduce inflammation"',
@@ -64,7 +81,9 @@ const EXAMPLES = [
     'exodus meme recommend --brief "grounding sheets reduce inflammation"',
     'exodus meme run --brief "grounding sheets reduce inflammation" --formats \'[...]\'',
     'exodus browse',
+    'exodus guide search "workflow" --json',
     "exodus runs list --json",
+    "exodus studio list --json",
     'exodus hooks list --min-score 10',
     'exodus ads list --sort cost-per-result',
     'exodus comments list --ad <adId>',
@@ -88,7 +107,7 @@ async function buildHelp() {
     const pipeline = [];
     const other = [];
     const shown = names.filter((name) => !HIDDEN_COMMANDS.has(name) && !HIDDEN_COMMANDS.has(name.split("-")[0]));
-    for (const [name, summary] of await helpRows(shown, (name) => import(`../commands/${name}.js`))) {
+    for (const [name, summary] of await helpRows(shown, (name) => import(__rewriteRelativeImportExtension(`../commands/${name}.js`)))) {
         (OTHER_COMMANDS.has(name) ? other : pipeline).push([name, summary]);
     }
     other.push(["help", "Show this help message"]);
@@ -121,7 +140,8 @@ async function buildHelp() {
     return sections.filter((s) => s.trim() !== "").join("\n\n");
 }
 const noTelemetryFlag = takeNoTelemetryFlag();
-const settingsRead = process.argv[2] === "settings";
+const scoutRead = process.argv[2] === "hooks" && process.argv.slice(3).find(word => word !== "--json") === "scout";
+const quietRead = process.argv[2] === "settings" || scoutRead;
 let crashHandled = false;
 function printLikeNode(err) {
     process.stderr.write(`${inspect(err)}\n\nNode.js ${process.version}\n`);
@@ -130,8 +150,8 @@ async function handleFatalCrash(err, origin = "main") {
     if (crashHandled)
         process.exit(1);
     crashHandled = true;
-    if (settingsRead) {
-        const error = "Could not read Settings. Try again.";
+    if (quietRead) {
+        const error = scoutRead ? "Could not read Scout. Try again." : "Could not read Settings. Try again.";
         if (process.argv.includes("--json"))
             console.log(JSON.stringify({ ok: false, error }));
         else
@@ -160,7 +180,7 @@ process.on("unhandledRejection", (reason) => {
     void handleFatalCrash(reason, "uncaught");
 });
 process.on("exit", (code) => {
-    if (!settingsRead)
+    if (!quietRead)
         recordRunAtExit(code);
 });
 async function main() {
@@ -173,10 +193,10 @@ async function main() {
         console.log(await buildHelp());
         return;
     }
-    enableServerNotice({ readOnly: settingsRead });
+    enableServerNotice({ readOnly: quietRead });
     let commandModule;
     try {
-        commandModule = await import(`../commands/${command}.js`);
+        commandModule = await import(__rewriteRelativeImportExtension(`../commands/${command}.js`));
     }
     catch {
         console.error(`Unknown command: "${command}"\n`);
@@ -198,7 +218,7 @@ async function main() {
         console.error(`Command "${command}" does not export a run() function.`);
         process.exit(1);
     }
-    if (!settingsRead && !SKILLS_AGE_QUIET_COMMANDS.has(command)) {
+    if (!quietRead && !SKILLS_AGE_QUIET_COMMANDS.has(command)) {
         try {
             const line = olderSkillsLine(findParentRoot());
             if (line)
@@ -208,7 +228,7 @@ async function main() {
         }
     }
     setActiveCliCommand(command);
-    if (!settingsRead && command !== "telemetry")
+    if (!quietRead && command !== "telemetry")
         void sendPendingReports();
     await commandModule.run(flags, occurrences);
 }

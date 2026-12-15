@@ -73,7 +73,7 @@ type ListAnswer = {
     total?: number;
     ads?: TopAd[];
 };
-export declare function formatList(data: ListAnswer): string[];
+export declare function formatList(data: ListAnswer, dashboardUrl?: string): string[];
 type SearchAnswer = {
     state?: string;
     message?: string;
@@ -84,7 +84,7 @@ type SearchAnswer = {
     total?: number;
     ads?: TopAd[];
 };
-export declare function formatSearch(data: SearchAnswer): string[];
+export declare function formatSearch(data: SearchAnswer, dashboardUrl?: string): string[];
 export declare function formatShow(data: {
     weekLabel?: string;
     ad?: TopAdDetail;

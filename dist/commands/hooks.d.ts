@@ -138,7 +138,6 @@ export declare function formatShow(card: ApiHookCard, now: number): string;
 export declare function formatExplainScore(card: ApiHookCard, now: number): string[];
 export declare function explainScoreJson(card: ApiHookCard): Record<string, unknown>;
 export declare const CSV_COLUMNS: readonly ["id", "shortcode", "sourceUrl", "creatorHandle", "viralScore", "scoreEvidence", "viewCount", "likeCount", "commentCount", "creatorTypicalViews", "baselineSampleSize", "baselineInsufficient", "validationStatus", "lanes", "hookSpoken", "hookOnScreen", "hookCaption", "hookPattern", "formatSkeleton", "extractStatus", "language", "market", "lifecycle", "discoveredVia", "capturedAt", "publishedAt", "replicationCount", "languageSpread"];
-export declare function csvEscape(value: unknown): string;
 export declare const CSV_RECORD_SEP = "\r\n";
 export declare function toCsv(cards: ApiHookCard[]): string;
 export declare function listFlow(filters: HookFilters, json: boolean, deps: HooksDeps): Promise<FlowResult>;

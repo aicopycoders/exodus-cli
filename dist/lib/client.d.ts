@@ -27,6 +27,8 @@ export declare function apiPost<T>(path: string, body: unknown, opts?: {
     ccCommand?: string;
     activeBrandOverride?: string;
     workflowPicture?: Blob;
+    copyImage?: Blob;
+    redirect?: "error";
 }): Promise<ApiResponse<T>>;
 export declare function resolveDashboardUrl(opts: {
     override?: string;

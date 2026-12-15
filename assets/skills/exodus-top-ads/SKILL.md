@@ -4,6 +4,9 @@ description: Save a Top ad, show or remove bookmarks, or read Exodus's Top ads, 
 ---
 
 ```operator-guide
+For Find, use `ads feed --options --json` to see Trending and the filter IDs. Use `--all` to clear the starting niche. Explicit filters replace it. Repeat `--filter ID` to combine picks. Use `--list top500|new|trending` and `--sort top|newest|longest`.
+Use `ads brands --json` with `--show all|following|hidden`, `--q "name"` or `--sort liveAds|pages|name`. Find reads up to 1,000 brands before filtering.
+Both reads need a personal key and a brand you own or administer, with access to Top ads. Keep the same brand and flags and pass `nextOffset` as `--offset N` until absent. Ad IDs from the feed work with `top-ads show`. Board search has its own IDs.
 Save and unsave change only your bookmarks for the active brand.
 Use `top-brands pages [brand-id]` first for current follows. Include a brand ID to see followed ad IDs. Use the brand ID or the full brand:page ID for `top-brands hide|show|unfollow <id>`.
 A hide applies to you on every brand. Hiding a brand removes its follow on this brand and leaves its pages in Competitors. Use Find to hide a brand you also follow on another brand, or to show one if that would restore a follow.
@@ -11,6 +14,25 @@ Unfollowing a page releases it across brands in this workspace. Use Find if a co
 Use `top-brands suggestions` for ranked brands and `top-brands dismiss <brand-id>` to skip one. Add `--restore` to undo a dismissal. Continue either list with `--cursor <nextCursor>`.
 Use `top-ads ready <ad-id>` for media status, swipe access and brand setup. Open the same brand on the dashboard for the swipe check.
 Use `brand niche --json` to read this week’s choices. To select one for this brand, run `brand niche "<name>" --updated-at <updatedAt>`.
+
+For saved boards in Recommended, use a personal key as owner or admin of the active brand. These commands are free.
+
+  npx @aicopycoders/exodus swipe boards list --json
+  npx @aicopycoders/exodus swipe boards search --name "<board words>" --json
+  npx @aicopycoders/exodus swipe boards search "<ad words>" [--offset N] --json
+  npx @aicopycoders/exodus swipe boards show <id> [--offset N] --json
+  npx @aicopycoders/exodus swipe boards new --name "<name>" --json
+  npx @aicopycoders/exodus swipe boards rename <id> --from "<name reviewed>" --name "<new name>" --json
+  npx @aicopycoders/exodus swipe boards add|remove <id> --ad <ad-id> --json
+  npx @aicopycoders/exodus swipe boards delete <id> [--yes --from "<reviewed name>" --count N] --json
+
+Use ad IDs from board search or show. Follow nextOffset for more ads. When totalIsFloor is true, the dashboard limited the search.
+A 500+ saved count (itemCountIsFloor) is a lower bound. Delete counts all saves, including hidden ads.
+If nameHidden is true, review the full name on the dashboard and rename or delete there.
+Use the exact board name the member saw for --from. On conflict, show the current board and ask again.
+Preview delete without --yes and show the name and saved count. After approval, repeat with --yes, using that preview's
+board.name for --from and board.itemCount for --count. On conflict, preview again and ask for approval. Ads stay in the feed.
+Open the board's dashboard path to view it. Public sharing is currently off. Saving an ad never starts a swipe.
 
   npx @aicopycoders/exodus top-ads list [--list top500|new|trending] [--sort top|newest|longest]
                                         [--brand "<name>"] [--filter "<value>"]... [--limit n] [--json]
@@ -22,6 +44,7 @@ Use `brand niche --json` to read this week’s choices. To select one for this b
   npx @aicopycoders/exodus top-ads unsave <id> [--json]
   npx @aicopycoders/exodus top-brands list [--limit n] [--json]
   npx @aicopycoders/exodus ad-templates list [--json]
+  npx @aicopycoders/exodus ad-templates examples <id> [--shared] [--json]
   npx @aicopycoders/exodus ad-templates show <number, name or id> [--json]
   npx @aicopycoders/exodus ad-templates search "<words>" [--json]
 
@@ -36,7 +59,7 @@ Swipe a Top ad into a video (tries Meta first, falls back to the saved Top ads v
 
 Facts baked into the CLI:
   • Everyone reads the same weekly chart. Bookmarks belong to one member and the active brand.
-  • Same lists, sorts, filters and search as the Top ads page on the dashboard.
+  • Same lists, sorts, filters and search as the Top ads page on the dashboard (`list` and `search` print the clickable `Open Top ads on the web:` link).
   • --limit: 1–500, default 40. Ids to type back are in the list's "id" column.
   • Top brands' live-ad counts are estimates and print approximately ("~7.4K").
   • On a 403, follow the server's message. Bookmarks also require access to the selected brand.
@@ -58,14 +81,21 @@ Use the dashboard to follow a brand or page or make your own copy of a template.
 
 ## When to use which command
 
-- "What's working right now?" → `top-ads list` (Top 500 in the chart's order)
-- "What's new this week?" → `top-ads list --list new`
+- **Broad Top ads ask with no list named** (*"I want to pull something from Top Ads"*, *"show me Top Ads"*, *"what's working right now?"*): ask one short question in normal chat first (no multiple-choice popup) before running `top-ads list` or `top-ads search`:
+  - **Trending (Recommended)** (`--list trending`) — most saved active videos from the last 30 days
+  - **New this week** (`--list new`) — newest breakout ads
+  - **Top 500** (`--list top500`) — top evergreen ads by impressions
+  Skip the question whenever the member already named a list, and keep all three lists available for both `top-ads list` and `top-ads search`.
+- **Share the dashboard link & keep shortlists scannable:** `top-ads list` and `top-ads search` print `Open Top ads on the web: <dashboard>/find?scope=top` (pre-filling `?q=...` on searches). Share that clickable link alongside your results, and present shortlisted ads as crisp one-line bullets (`Brand — format (length), short hook — [Watch](<Video link>)`) instead of long paragraphs.
 - "What's trending?" → `top-ads list --list trending`
-- "Show me ads about X" / "find a top ad that…" → `top-ads search "X"`. When search by meaning answers, it goes by meaning, not just matching words: "dog owners tired of vet bills" finds ads about that even when they never say "vet bills", and the table's "match" column says **close** or **less close**. When it doesn't answer (busy, or the member's searches for the minute are used up), the CLI says so and shows the ads with the words in them instead. Results come closest first either way. A topic plus "this week" ("what's working this week for pet supplements") is a search too: it searches this week's Top 500.
+- "What's new this week?" → `top-ads list --list new`
+- "Show me the Top 500" → `top-ads list --list top500`
+- "Show me ads about X" / "find a top ad that…" → `top-ads search "X" [--list trending|new|top500]`. When the member did not name a list, ask which list first (recommending **Trending**), or honor the list they named. When search by meaning answers, it goes by meaning, not just matching words: "dog owners tired of vet bills" finds ads about that even when they never say "vet bills", and the table's "match" column says **close** or **less close**. When it doesn't answer (busy, or the member's searches for the minute are used up), the CLI says so and shows the ads with the words in them instead. Results come closest first either way.
 - "Only Pixar-style ads" / "only UGC" → `top-ads filters` to see the exact values, then `top-ads list --filter "<value>"`. Values in the same row match either one; values in different rows must all match. If two rows share a value name (UGC can be a style and a format), the CLI says so; re-run with `--filter "Style: UGC"`.
 - "What is this brand running?" → `top-ads list --brand "<name>"`
 - "Show me that ad" → `top-ads show <id>`: its headline, text, button, landing page, what happens in it, its concept, angle, hook and beats, its transcript, its tags, its video file link, and its Meta Ad Library link.
 - "Who's running the most ads?" → `top-brands list`
+- Run `ad-templates examples <id>` with the exact ID from the list to read the scripts. Use a personal key as the active brand owner or an admin. Add `--shared` for ad details and variations without scripts.
 - "Is there a template for this?" → `ad-templates search "<words>"`, then `ad-templates show <#>`
 - "Show me all the templates" → `ad-templates list`
 

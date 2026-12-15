@@ -1,9 +1,16 @@
 ---
 name: exodus-ads
-description: Read the brand's own synced Meta ads — through the read-only `npx @aicopycoders/exodus ads` and `npx @aicopycoders/exodus comments` command families. Use it to answer questions about what the account is actually running and what it costs: "exodus, what are my cheapest ads right now?", "exodus, show me my top spenders", "exodus, what's my best CTR this quarter?", "exodus, show me that ad", "exodus, what are people saying in the comments on my ads?". No Meta login, no Meta Ads MCP and no Facebook OAuth is needed — the dashboard already synced this data and these commands only read the stored copy. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-ads, ran an `npx @aicopycoders/exodus ads` or `npx @aicopycoders/exodus comments` command, or the `exodus` hub skill routed here. Never claim generic Meta asks ("pull my Facebook ads", "check my ad spend") without Exodus context — in shared folders those belong to the user's other tools. IMPORTING winning ads as generative fuel is a different job and belongs to `exodus-winners`; a competitor's ads are `exodus swipe` territory, not this.
+description: Read the brand's own synced Meta ads — through the read-only `ads list`, `ads show` and `npx @aicopycoders/exodus comments` command families. Use it to answer questions about what the account is actually running and what it costs: "exodus, what are my cheapest ads right now?", "exodus, show me my top spenders", "exodus, what's my best CTR this quarter?", "exodus, show me that ad", "exodus, what are people saying in the comments on my ads?". No Meta login, no Meta Ads MCP and no Facebook OAuth is needed — the dashboard already synced this data and these commands only read the stored copy. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-ads, ran an `npx @aicopycoders/exodus ads` or `npx @aicopycoders/exodus comments` command, or the `exodus` hub skill routed here. Never claim generic Meta asks ("pull my Facebook ads", "check my ad spend") without Exodus context — in shared folders those belong to the user's other tools. IMPORTING winning ads as generative fuel is a different job and belongs to `exodus-winners`; route `ads mining health` and `ads mining stop` to `exodus-mining`.
 ---
 
 ```operator-guide
+For Find → Top ads and Top brands, use `ads feed --options --json` and `ads brands --json`. See `exodus-top-ads` for filters and paging.
+Review existing research before starting anything new on the dashboard. Use a personal key as owner or admin.
+  npx @aicopycoders/exodus ads history [--json]          Latest ten mining runs
+  npx @aicopycoders/exodus ads clusters list [--json]    Saved comment groups for each of your brands, in dashboard order
+  npx @aicopycoders/exodus ads clusters show <id> [--json]    Use a listed group ID for supporting comments
+The list shows up to 200 groups per brand and tells you when more exist. Comment groups require Meta integration access.
+
 Read-only. Nothing here calls Meta, changes an ad, spends money, or posts a comment.
 
   npx @aicopycoders/exodus ads list [--sort x] [--since 90d] [--account act_…] [--limit n] [--json]

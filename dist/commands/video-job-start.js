@@ -46,6 +46,15 @@ export function startOf(p, readFile) {
         return badNotes;
     const picks = notes ? { notes } : {};
     if (format) {
+        if (p.flags.has("actor") ||
+            p.flags.has("actor-type") ||
+            p.flags.has("actor-look") ||
+            p.flags.has("style") ||
+            p.flags.has("authority") ||
+            p.flags.has("authority-preset") ||
+            p.flags.has("authority-level")) {
+            return "--actor, --style and --authority are for a swipe; a format start's choices go in --choices-file.";
+        }
         if (hasSwipeFlags(p))
             return "--audience, --mechanism and --closeness are for a swipe (--ad-link).";
         const choices = jsonFile(p, "choices-file", readFile);

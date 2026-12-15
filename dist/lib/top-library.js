@@ -1,4 +1,4 @@
-import { apiGet, getApiUrl } from "./client.js";
+import { apiGet, getApiUrl, getDashboardUrl } from "./client.js";
 import { auth401Hint } from "./backend-hint.js";
 import { getChannel } from "./channel.js";
 import { formatApiError } from "./format.js";
@@ -8,7 +8,24 @@ export const defaultTopLibraryDeps = {
     get: (path) => apiGet(path, { skipActiveBrand: true }),
     channel: getChannel(),
     apiUrl: () => getApiUrl(),
+    dashboardUrl: () => getDashboardUrl(),
 };
+export function findTopAdsUrl(dashboardUrl, query) {
+    let base;
+    try {
+        base = new URL(dashboardUrl?.trim() ?? "");
+    }
+    catch {
+        return null;
+    }
+    if ((base.protocol !== "https:" && base.protocol !== "http:") || base.username || base.password)
+        return null;
+    const params = new URLSearchParams({ scope: "top" });
+    const q = query?.trim();
+    if (q)
+        params.set("q", q);
+    return `${base.origin}/find?${params.toString()}`;
+}
 export const NOT_ON_LINE = "Top ads, Top brands and Ad templates aren't turned on for your account yet.";
 export function failureOf(res, verb, json, deps) {
     if (res.ok)

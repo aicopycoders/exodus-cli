@@ -1,3 +1,4 @@
+import { runResearch } from "./ads-research.js";
 // exodus image — the single front door for making static image ads.
 //
 // Recommend-and-run: infer the engine from what the user gives you, print a
@@ -17,12 +18,26 @@
 import { apiGet, apiPost, getDashboardUrl } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { pictureCommand, pictureHelp } from "./picture-edits.js";
-export { pictureHelp as subcommandHelp };
+import { collectedCommand, collectedHelp, loopbackHelp } from "./image-collected.js";
+import { imageStyles, imageStylesHelp } from "./image-styles.js";
+
+const imageAction = () => process.argv.slice(3).find(arg => arg !== "--json");
+export function subcommandHelp() {
+  if (imageAction() === "collected") return collectedHelp;
+  if (imageAction() === "loopback") return loopbackHelp;
+  const kind = process.argv[3];
+  return kind === "styles" || kind === "types" ? imageStylesHelp(kind) : pictureHelp();
+}
 
 export const helpText = `
 exodus image — Front door for static image ads (routes to creative / template)
 
 Usage:
+  exodus image styles list|show|remove [id] [--json]    Inspect or remove custom styles
+  exodus image types list|show|remove [id] [--json]     Inspect or remove custom ad types
+  exodus image scrape status <id> [--json]            Read a saved scrape result
+  exodus image collected <run-id> [--json]            List the images one scrape collected
+  exodus image loopback list|delete [id] [--json]     List recent Loopback analyses or preview a deletion
   exodus image edit <id> --prompt <text> [--quote <id>] [--json]   Quote one edit, then confirm
   exodus image rig <id> --file inputs.json [--quote <id>] [--json] Preview only
   exodus image --ad "<finished copy>"                    Infer + run (default: native)
@@ -286,6 +301,10 @@ async function runTemplate(
 // ── Entry point ───────────────────────────────────────────────────
 
 export async function run(flags: Record<string, string | boolean>): Promise<void> {
+  if (["collected", "loopback"].includes(imageAction() ?? "")) return collectedCommand();
+  const kind = process.argv[3];
+  if (kind === "styles" || kind === "types") return imageStyles(kind);
+  if (process.argv.slice(3).find(arg => arg !== "--json") === "scrape") return runResearch();
   if (process.argv[3] === "edit") return pictureCommand("image/edit", flags);
   if (process.argv[3] === "rig") return pictureCommand("image/rig", flags);
   // --from idea: no finished copy yet. Image creation needs copy — there is no

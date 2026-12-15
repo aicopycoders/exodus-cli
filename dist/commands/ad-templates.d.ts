@@ -42,4 +42,5 @@ export declare function formatShow(data: {
 export declare const listFlow: (json: boolean, deps: TopLibraryDeps) => Promise<FlowResult>;
 export declare const showFlow: (which: string, json: boolean, deps: TopLibraryDeps) => Promise<FlowResult>;
 export declare const searchFlow: (words: string, json: boolean, deps: TopLibraryDeps) => Promise<FlowResult>;
+export declare function subcommandHelp(): "exodus ad-templates examples <id> [--shared] [--json]  Read scripts. Include all ad variations with --shared." | null;
 export declare function run(flags: Record<string, string | boolean>): Promise<void>;

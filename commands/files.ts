@@ -1,20 +1,24 @@
+import { libraryFiles } from "./files-library.js";
 import fs from "node:fs";
 import path from "node:path";
 import type { FlagOccurrence } from "../lib/args.js";
 import { apiGet, apiPost, getApiUrl, type ApiResponse } from "../lib/client.js";
 import { workflowFileMatches } from "../lib/file-sniff.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { checkFolders, readBytes } from "../lib/read-bytes.js";
 import { ASSET_UPLOAD_POLICY } from "./workflow/assetUpload.js";
 
 const base = "/api/v2/member/files";
 const usage = [
+  "exodus files remove <id,id,...> [--yes --revision <hash>] [--json]   Permanently delete up to 200 Library images after preview",
+  "exodus files send <id> --to drive|canva [--yes --revision <hash>] [--json]   Preview a Library image, then confirm",
   "exodus files list [--json]",
   "exodus files search <text> [--json]   Search filenames in the selected brand",
   "exodus files show <id> [--json]",
   "exodus files add --file <path> [--json]   Upload a local workflow input",
   "exodus files get <id> [--out <dir>] [--json]   Save a checked copy without replacing a file",
 ];
-export const helpText = ["exodus files — Find, add and download saved workflow files", ...usage,
+export const helpText = ["exodus files — Manage workflow files and Library images", ...usage,
+  "For remove and send, use results.images from exodus runs show <image-run-id> --json.",
   "Use the assetId as the value of a workflow file input."].join("\n");
 export function subcommandHelp() {
   return usage.find(line => line.split(" ")[2] === process.argv[3]) ?? null;
@@ -56,22 +60,6 @@ async function list(term?: string) {
     seen.add(page.cursor);
     const next = route + (term === undefined ? "?" : "&") + "cursor=" + encodeURIComponent(page.cursor);
     page = checked(await apiGet<Reply>(next, { activeBrandOverride: brand }), brand);
-  }
-}
-
-// Inspect each existing component before creating folders or opening the file.
-function checkFolders(dir: string) {
-  const root = path.parse(dir).root;
-  let current = root || process.cwd();
-  for (const part of dir.slice(root.length).split(/[\\/]/)) {
-    if (!part || part === ".") continue;
-    current = path.join(current, part);
-    const stat = fs.lstatSync(current, { throwIfNoEntry: false });
-    if (!stat || stat.isDirectory()) continue;
-    // macOS exposes temporary folders through these system aliases.
-    if (process.platform === "darwin" && ["/var", "/tmp"].includes(current) &&
-        fs.realpathSync(current) === "/private" + current) continue;
-    throw Error();
   }
 }
 
@@ -188,6 +176,8 @@ async function execute() {
 }
 
 export async function run(flags: Record<string, string | boolean>, occurrences: FlagOccurrence[]) {
+  const library = process.argv.slice(3);
+  if (["remove", "send"].includes(library.find(arg => arg !== "--json") ?? "")) return libraryFiles(library, !!flags.json);
   try {
     if (occurrences.some(({ flag }) => !["json", "out", "file"].includes(flag))) {
       throw new FileError("Check the flags with exodus files --help.");

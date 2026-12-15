@@ -1,0 +1,160 @@
+export const CLI_SWIPE_DEPTH_LEVELS = ['L1', 'L2', 'L3', 'L4', 'L5'];
+export const CLI_DEFAULT_SWIPE_DEPTH_LEVEL = 'L3';
+export const CLI_SWIPE_PAGE_TYPE_LABELS = {
+    quiz: 'Interactive Quiz',
+    advertorial: 'Advertorial',
+    vsl: 'VSL',
+    pdp: 'Product Page (PDP)',
+    checkout: 'Checkout',
+    'opt-in': 'Opt-in',
+    'sales-page': 'Sales Page',
+    unknown: 'Landing Page',
+};
+export const CLI_SWIPE_LOCALHOST_ERROR = "Localhost or private network links can't be swiped directly. Pass a live public URL — or use 'exodus landers iterate <pageId>' to remix a page already in Exodus.";
+export const CLI_SWIPE_DIRECT_VIDEO_ERROR = 'Paste a web page link, not a direct video or media file (like YouTube, TikTok, Vimeo, or .mp4).';
+const CLI_DIRECT_MEDIA_EXT_RE = /\.(?:mp4|mov|webm|m4v|avi|mkv|mp3|wav|pdf)$/i;
+export function isCliDirectVideoOrMediaUrl(url) {
+    const host = url.hostname.trim().toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
+    const pathname = url.pathname.toLowerCase();
+    if (CLI_DIRECT_MEDIA_EXT_RE.test(pathname))
+        return true;
+    if (host === 'youtu.be')
+        return true;
+    if ((host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') &&
+        (/^\/watch(?:\/|$)/.test(pathname) ||
+            /^\/shorts(?:\/|$)/.test(pathname) ||
+            /^\/embed(?:\/|$)/.test(pathname) ||
+            /^\/live(?:\/|$)/.test(pathname))) {
+        return true;
+    }
+    if ((host === 'vimeo.com' || host === 'player.vimeo.com') && /^\/(?:video\/)?\d+(?:\/|$)/.test(pathname)) {
+        return true;
+    }
+    if ((host === 'tiktok.com' || host === 'm.tiktok.com' || host === 'vm.tiktok.com') &&
+        (host === 'vm.tiktok.com' ? pathname.length > 1 : /\/video\/\d+/.test(pathname))) {
+        return true;
+    }
+    if (host === 'instagram.com' && /^\/(?:reel|reels)(?:\/|$)/.test(pathname)) {
+        return true;
+    }
+    if (host === 'loom.com' && /^\/(?:share|embed)\//.test(pathname)) {
+        return true;
+    }
+    return false;
+}
+function isPrivateIpv4(a, b) {
+    return (a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168));
+}
+export function isCliPrivateOrLocalHost(hostname) {
+    const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    if (!host)
+        return false;
+    if (host === 'localhost' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        host.endsWith('.lan') ||
+        host.endsWith('.home') ||
+        host === '::1' ||
+        host === '::' ||
+        host === '0:0:0:0:0:0:0:1' ||
+        host === '0:0:0:0:0:0:0:0') {
+        return true;
+    }
+    const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+    if (ipv4) {
+        const octets = ipv4.slice(1).map(Number);
+        if (octets.every(n => n >= 0 && n <= 255)) {
+            return isPrivateIpv4(octets[0], octets[1]);
+        }
+    }
+    if (host.startsWith('::ffff:')) {
+        const tail = host.slice(7);
+        const mappedV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(tail);
+        if (mappedV4) {
+            const octets = mappedV4.slice(1).map(Number);
+            if (octets.every(n => n >= 0 && n <= 255))
+                return isPrivateIpv4(octets[0], octets[1]);
+        }
+        const mappedHex = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(tail);
+        if (mappedHex) {
+            const hi = Number.parseInt(mappedHex[1], 16);
+            return isPrivateIpv4((hi >> 8) & 0xff, hi & 0xff);
+        }
+    }
+    if (/^f[cd][0-9a-f]{2}:/i.test(host) || /^fe[89ab][0-9a-f]:/i.test(host)) {
+        return true;
+    }
+    return false;
+}
+export function assertCliPublicSwipeUrl(rawUrl) {
+    const trimmed = rawUrl.trim();
+    if (!trimmed)
+        return;
+    const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+    const parsed = URL.canParse(candidate) ? new URL(candidate) : null;
+    if (!parsed)
+        return;
+    if (isCliPrivateOrLocalHost(parsed.hostname)) {
+        throw new Error(CLI_SWIPE_LOCALHOST_ERROR);
+    }
+    if (isCliDirectVideoOrMediaUrl(parsed)) {
+        throw new Error(CLI_SWIPE_DIRECT_VIDEO_ERROR);
+    }
+}
+export function formatCliSwipePageType(pageKind, quizFlow) {
+    if (quizFlow?.detected && quizFlow.stepCount > 0) {
+        return `${CLI_SWIPE_PAGE_TYPE_LABELS.quiz} · ${quizFlow.stepCount} ${quizFlow.stepCount === 1 ? 'step' : 'steps'} captured`;
+    }
+    if (pageKind && Object.hasOwn(CLI_SWIPE_PAGE_TYPE_LABELS, pageKind)) {
+        return CLI_SWIPE_PAGE_TYPE_LABELS[pageKind];
+    }
+    return CLI_SWIPE_PAGE_TYPE_LABELS.unknown;
+}
+export function formatCliCapturedQuizFlowLines(quizFlow) {
+    if (!quizFlow?.detected || !Array.isArray(quizFlow.steps) || !quizFlow.steps.length)
+        return [];
+    const stepWord = quizFlow.stepCount === 1 ? 'step' : 'steps';
+    const resultTag = quizFlow.hasResultScreen ? ' + result screen' : '';
+    const cappedTag = quizFlow.capped ? ', capped' : '';
+    const lines = [
+        `Captured quiz flow (${quizFlow.stepCount} ${stepWord}${resultTag}${cappedTag}):`,
+        ...quizFlow.steps.map(step => {
+            const choiceCount = Array.isArray(step.choices) ? step.choices.length : 0;
+            const choiceTag = choiceCount > 0 ? ` (${choiceCount} ${choiceCount === 1 ? 'option' : 'options'})` : '';
+            return `  Step ${step.stepNumber}: ${step.question}${choiceTag}`;
+        }),
+    ];
+    if (quizFlow.resultHeadline?.trim()) {
+        lines.push(`  Result screen: ${quizFlow.resultHeadline.trim()}`);
+    }
+    return lines;
+}
+export function inferCliInputKind(profile, pageKind, quizFlow) {
+    if (profile?.inputKind)
+        return profile.inputKind;
+    if (pageKind === 'quiz' || quizFlow?.detected)
+        return 'quiz';
+    switch (pageKind) {
+        case 'vsl':
+            return 'vsl';
+        case 'pdp':
+            return 'pdp';
+        case 'sales-page':
+            return 'sales-page';
+        case 'opt-in':
+            return 'opt-in';
+        case 'checkout':
+            return 'checkout';
+        case 'advertorial':
+            return 'editorial';
+        default:
+            return 'generic';
+    }
+}

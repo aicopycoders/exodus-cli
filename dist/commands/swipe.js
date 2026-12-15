@@ -1,11 +1,16 @@
+import { positionals } from "../lib/top-library.js";
+import { boardsHelp, runBoards } from "./swipe-boards.js";
+import { competitorCommand, competitors } from "./swipe-competitors.js";
+import { youtube, youtubeArgs, youtubeHelp } from "./swipe-youtube.js";
 import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
 import { displayRunStatus, formatError } from "../lib/format.js";
 import { VALUE_FLAGS, runSwipeAd, swipeAdHelp } from "../lib/swipe-ad.js";
 export const helpText = `
 exodus swipe — swipe an ad for your brand; the Swipe pipeline lifecycle; your competitor watchlist
-
 ${swipeAdHelp}
+
+${boardsHelp}
 
 The weekly Swipe pipeline:
 
@@ -13,13 +18,16 @@ The Swipe pipeline produces a weekly Google Doc per brand of Mirror-style
 creative inspired by your watchlist's top competitor ads.
 
 Usage:
+${youtubeHelp}
   exodus swipe run                                       Trigger a run for the active brand
   exodus swipe mine [--batch N]                          Mine your brand's competitors on your own Scrape Creators key (default batch=50)
   exodus swipe status <runId>                            Poll a run by id
   exodus swipe latest                                    Show the latest run for the active brand
   exodus swipe history [--limit N]                       Show recent runs (default 20, max 100)
-
-  exodus swipe brands list                               Show the watchlist
+  exodus swipe brands list [--all] [--json]              Include paused competitors with --all
+  exodus swipe brands edit --ids <id,id> --file changes.json [--json]
+  exodus swipe brands remove --ids <id,id> [--json]      Preview, then repeat with --yes --revision <revision>
+  exodus swipe gallery [--filter <format or words>] [--cursor <cursor>] [--json]
   exodus swipe brands add "<Name>" [flags]               Add a competitor
   exodus swipe brands remove <id>                        Remove a competitor (use 'list' to find id)
   exodus swipe brands toggle <id>                        Pause / resume a competitor
@@ -41,7 +49,7 @@ Notes:
   • 'swipe run' returns the runId immediately; the pipeline runs async.
     Poll with 'swipe status <id>' or call 'swipe latest' once done.
   • Brand watchlist drives selection. Pausing a brand stops new scrapes
-    without losing history. Removing deletes the entry — past ads remain.
+    without losing history. Removing also deletes saved ads.
   • CSV format: name,igHandle,fbPageId,category[,website][,youtubeHandle]
 
 Examples:
@@ -52,6 +60,17 @@ Examples:
   exodus swipe brands add "AG1" --ig drinkag1 --fb 123456789 --cat supplements
 `.trim();
 export async function run(flags, occurrences = []) {
+    const args = process.argv.slice(3);
+    const youtubeWords = youtubeArgs(args);
+    if (youtubeWords)
+        return youtube(youtubeWords);
+    if (positionals(VALUE_FLAGS, args)[0] === "boards") {
+        args.splice(args.indexOf("boards"), 1);
+        return runBoards(args);
+    }
+    const competitor = competitorCommand(args);
+    if (competitor)
+        return competitors(competitor.action, competitor.words);
     const positional = parsePositional();
     const [sub, ...rest] = positional;
     if (sub === "text" || sub === "image" || sub === "whole" || sub === "add" || sub === "result") {
@@ -59,7 +78,7 @@ export async function run(flags, occurrences = []) {
             console.log(swipeAdHelp);
             return;
         }
-        const result = await runSwipeAd(sub, swipeAdPositionals().slice(1), flags, occurrences);
+        const result = await runSwipeAd(sub, positionals(VALUE_FLAGS).slice(1), flags, occurrences);
         const out = result.code === 0 && !result.usage ? console.log : console.error;
         for (const line of result.lines)
             out(line);
@@ -100,20 +119,6 @@ export async function run(flags, occurrences = []) {
     console.error(`Unknown subcommand: "${sub}"\n`);
     console.log(helpText);
     process.exit(1);
-}
-function swipeAdPositionals(args = process.argv.slice(3)) {
-    const out = [];
-    for (let i = 0; i < args.length; i++) {
-        const arg = args[i];
-        if (arg.startsWith("--")) {
-            const key = arg.slice(2).split("=", 1)[0] ?? "";
-            if (!arg.includes("=") && VALUE_FLAGS.has(key))
-                i++;
-            continue;
-        }
-        out.push(arg);
-    }
-    return out;
 }
 function parsePositional() {
     const args = process.argv.slice(3);

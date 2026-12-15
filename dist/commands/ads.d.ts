@@ -1,4 +1,5 @@
 import { type AdAccountRef, type AdShowResponse, type AdSummary, type AdWindowStats, type AdsListResponse, type FlowResult, type MetaAdsDeps } from "../lib/meta-ads.js";
+export { subcommandHelp } from "./ads-feed.js";
 export declare const helpText: string;
 export declare const SORTS: readonly ["cost-per-result", "spend", "ctr"];
 export type AdSort = (typeof SORTS)[number];

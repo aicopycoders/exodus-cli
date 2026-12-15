@@ -32,7 +32,7 @@ import type { FlowResult, VideoDeps } from "./video-job-deps.js";
 export const JOB_PATH = "/api/v2/video/job";
 
 /** The lines `exodus video --help` shows in its Usage block (video.ts helpText), and `exodus video job --help`. */
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file <path> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot] [--notes "..."] [--quote <id>] [--json]
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file <path> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|close|retold|same-bones|same-idea>] [--actor "<who>" | --actor-type <id> --actor-look <id>] [--style <real-video|substyleId>] [--authority "<role>" | --authority-preset <id> [--authority-level says-it|wears-it|is-there]] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--tier light|ultra] [--guided | --one-shot] [--notes "..."] [--quote <id>] [--json]
     The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --top-ad takes a Top ads id (tries Meta first, and falls back to the saved Top ads video when Meta drops the link). --competitor-ad takes a mined competitor video ad id from exodus video find. --video-file uploads a local video (MP4/MOV/WebM/MKV, up to 300 MB) and reads it with --make-breakdown. --upload takes a finished breakdown id from Video → Ad breakdowns → New breakdown (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
@@ -60,7 +60,7 @@ const isVerb = (word: string | undefined): word is Verb => word !== undefined &&
 const PREP_STEPS = ["study-ad", "write", "record-voice", "plan-shots", "cast-and-locations", "direct"];
 /** Registered video model ids accepted by `--video-model` (mirrors `video/engine/videoModels.ts` VIDEO_MODEL_IDS; server re-validates). */
 export const VIDEO_MODEL_CLI_IDS = ["seedance-2-5", "fal-seedance-2-5", "fal-seedance-2-5-flash", "happywan", "happywan-prime"] as const;
-const BOOLEAN_FLAGS = new Set(["json", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes", "make-breakdown", "wait"]);
+const BOOLEAN_FLAGS = new Set(["json", "guided", "one-shot", "plan", "first-take", "cut-without", "check-again", "clear-notes", "make-breakdown", "wait"]);
 
 /** What the commands use: the routes, the files, the dashboard URL, and for waits/uploads optional IO hooks. */
 export type JobDeps = Pick<VideoDeps, "get" | "post" | "readFile"> &
@@ -259,6 +259,7 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
     if (!name || !productId) return usageResult("video job prep needs --name <name> and --product <productId>.");
     const badName = nameFault(name);
     if (badName) return usageResult(badName);
+    if (p.bools.has("guided") && p.bools.has("one-shot")) return usageResult("Use --guided or --one-shot, not both.");
     const choices = startOf(p, deps.readFile);
     if (typeof choices === "string") return usageResult(choices);
     const quality = one(p, "quality");

@@ -1,3 +1,4 @@
+import { preferences } from "./settings-preferences.js";
 import { apiGet, getDashboardUrl } from "../lib/client.js";
 import { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE } from "../lib/client-errors.js";
 
@@ -6,8 +7,20 @@ exodus settings — show saved connections and key status
 
 Usage:
   exodus settings status [--json]
+  exodus settings context show [--json]
+  exodus settings context set <on|off> [--yes --revision <hash>] [--json]
+  exodus settings drive-folder show [--json]
+  exodus settings drive-folder set <folder-id-or-link> [--yes --revision <hash>] [--json]
+  exodus settings image-limits [--json]
+  exodus settings meta status [--json]
 
-Use a personal Exodus key as a brand owner or admin. This reads saved
+Set previews first. Repeat with --yes and the preview revision to save.
+Context applies to your new Studio chats on the current dashboard brand.
+The Drive folder is yours across brands. Connect Google Drive in Settings first,
+then use a folder Exodus made in your Drive.
+Show tells you whether a folder is set. Open Settings to check the folder itself.
+
+Use a personal Exodus key as a brand owner or admin. Status reads saved
 status only. Follow the Settings links to sign in or change a connection.
 `.trim();
 
@@ -65,6 +78,9 @@ export async function run(flags: Record<string, string | boolean>) {
     process.exitCode = 1;
     if (json) console.log(JSON.stringify({ ok: false, error }));
     else console.error(error);
+  }
+  if (["context", "drive-folder", "image-limits", "meta"].includes(args[0])) {
+    return preferences(args, json, fail);
   }
   if (args.length !== 1 || args[0] !== "status") return fail("Use exodus settings status [--json].");
   try {

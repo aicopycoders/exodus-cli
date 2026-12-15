@@ -14,6 +14,8 @@ export const helpText = `
 exodus setup — set up Exodus in this folder for your coding agent, and sign in
 
 Usage:
+  exodus setup skip-drive [--yes] [--json]  Preview skipping Google Drive for this account
+  exodus setup finish [--yes] [--json]      Preview finishing Setup guide for this account
   npx ${pkgRef()} setup                  Write the skills and guide files, sign in, check
   npx ${pkgRef()} setup --wait           Go on with a sign-in that is waiting for Allow
   npx ${pkgRef()} setup --wait --match <number>
@@ -298,6 +300,9 @@ export function setupRoot(flags, cwd = process.cwd()) {
     return parent === cwd || fs.existsSync(path.join(parent, ".exodus", "state.json")) ? parent : cwd;
 }
 export async function run(flags) {
+    const action = process.argv.slice(3).find(arg => arg !== "--json" && arg !== "--yes");
+    if (action === "finish" || action === "skip-drive")
+        return (await import("./member-actions.js")).memberAction();
     const root = setupRoot(flags);
     process.chdir(root);
     const json = flags.json === true;

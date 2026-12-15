@@ -1,0 +1,4 @@
+import type { FlagOccurrence } from "../lib/args.js";
+export declare const helpText = "exodus home \u2014 See what needs you, ideas and the next setup step\n\n  exodus home [--search text] [--json]  Search ads, workflows and recent runs\n  exodus home setup [step] [--json]  Show the checklist and dashboard address. Nothing runs.\n  exodus home dismiss <id> [--json]  Dismiss one recent failure for this brand.\n\nUse a personal key for a brand you own or manage as an admin. All three commands are free.\nA + means the count may be higher. Search covers the same limited results as the dashboard.";
+export declare function subcommandHelp(): "exodus home setup [step] [--json]  Show the checklist and dashboard address. Nothing runs." | "exodus home dismiss <id> [--json]  Dismiss one recent failure for this brand." | null;
+export declare function run(flags: Record<string, string | boolean>, occurrences?: FlagOccurrence[]): Promise<void>;

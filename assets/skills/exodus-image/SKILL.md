@@ -4,6 +4,32 @@ description: Make static image ads in Exodus across every image engine: native, 
 ---
 
 ```operator-guide
+Check a saved scrape without starting another one. Use the dashboard run ID and a personal key as owner or admin.
+  npx @aicopycoders/exodus image scrape status <id> [--json]
+Saved images and Loopback history (free)
+  npx @aicopycoders/exodus image collected <run-id> --json
+  npx @aicopycoders/exodus image loopback list --json
+  npx @aicopycoders/exodus image loopback delete <id> --json
+Images saved in Exodus open from the dashboard link in the reply. Loopback lists up to 15 recent analyses, newest first.
+Show the preview and ask before deleting. Only after confirmation, repeat the delete with --yes --revision <hash> from that preview. Deletion is immediate. If anything changes, preview again and ask again.
+
+Custom styles and ad types:
+  npx @aicopycoders/exodus image styles list --json
+  npx @aicopycoders/exodus image types list --json
+  If limited is true, the list shows only the newest ad types.
+  Use show <id> in place of list to check the name and any recipe status and picture IDs.
+  Use the dashboard to create a style or ad type. Creation can cost money.
+  To remove one, use remove <id> --json first. Show the brand, item and warning to the member.
+  Only after approval repeat remove <id> with --yes --revision <revision> from that preview.
+  If the item changed, preview again and get fresh approval. Never substitute a newer revision.
+
+For Library images, get IDs from `results.images` in `exodus runs show <image-run-id> --json`.
+Preview `exodus files send <id> --to drive|canva` or `exodus files remove <id,id,...>`.
+Show the member the brand, IDs, count and destination or permanent deletion. Wait for explicit approval.
+Repeat the command within ten minutes with `--yes --revision <hash>` from that preview.
+After a failure, check the Library or destination before previewing again.
+Only the owner or an admin with a personal key can do this. Connect your own account in Settings → Connections.
+
 Front door (native / copy-derived):
   npx @aicopycoders/exodus image --type native|copy-derived --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--steer "<direction>"] [--name "<label>"]
   npx @aicopycoders/exodus image --type native --steer "<direction>" [--variations N] [--aspect 1:1|4:5|9:16]   No-copy visual direction

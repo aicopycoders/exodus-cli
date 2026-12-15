@@ -4,11 +4,15 @@ description: Run, chain, build, edit, and automate saved Exodus Workflows — th
 ---
 
 ```operator-guide
+Preview permanent deletion with exodus workflow delete <id> --json. Show the brand, name, last edit and run count. Runs stay on the Runs board.
+Only after the member confirms, repeat with --yes --revision <hash> from that preview. If it changed, show a fresh preview and ask again.
+
 Before any paid run, test fire, resume, retry or session turn, show the price and wait for a fresh yes through the question tool.
 Check all matching triggers before promoting a winner. Get separate approval for their total cost.
 For recurring spend, follow section 4 before enabling or importing a trigger.
 
 Saved workflow files (selected brand):
+  Keep these asset IDs separate from the Library image IDs used by files send and files remove.
   exodus files list --json    or    exodus files search "name" --json
   exodus files add --file "path" --json    Upload once. Use file.assetId unchanged in --input key=<id>.
   exodus files show <id> --json    or    exodus files get <id> --out "dir" --json    Save a size-checked copy with get.
@@ -20,13 +24,25 @@ Core — discover & run:
   exodus workflow list [--json]                              List the brand's saved workflows
   exodus workflow presets list|show|save|edit [id] --kind fill|brief|schema [--file config.json] [--yes] [--json]
   exodus workflow presets remove <id> --kind fill|schema [--yes --updated-at <updatedAt>] [--json]
-    Plans, cast values and rigs come later. Save a name and fields array for a brief or schema, or a name, workflowId and string values map for a fill.
+    Save a name and fields array for a brief or schema, or a name, workflowId and string values map for a fill.
     For edit, include only changes and expectedUpdatedAt copied from the reviewed preset's updatedAt. Fields and values replace the whole array or map.
-    Only fills and schemas can be removed. Removal is permanent; repeat it with --yes and the --updated-at the preview printed. Use the dashboard to edit masked fields.
+    Only fills and schemas can be removed. Removal is permanent. Repeat with --yes and the --updated-at the preview printed. Use the dashboard to edit masked fields.
     Preview save, edit or remove first. Review the brand and changes before repeating with --yes.
+  exodus presets plans|rigs list [--json]
+  exodus presets plans|rigs show <id> [--json]
+  exodus presets plans|rigs save --file plan.json [--yes --revision <hash>] [--json]
+    Plans and rigs use the same saved image rigs. Reuse an existing one when possible.
+    For a new rig use {"name":"Launch","config":{"lines":[{"key":"line_1","engine":"reptile","count":2}]}}.
+    To update, edit config in the preset object from show --json. Keep id, name, version and updatedAt. Edit masked rigs in the dashboard. Saved rigs keep their name, and advanced model settings are not saved.
+    Show the brand and preview first. After approval, repeat with --yes --revision and the preview hash.
+  exodus presets prompts status <id> [--json]   Check an existing image prompt job. This starts no generation.
   exodus workflow describe <workflowId|name> [--json]        Inputs, prerequisites, outputs
   exodus workflow bots [--category <cat>] [--slug <slug>] [--json]   Bot catalog / one bot's spec
   exodus workflow run <workflowId|name> [--input key=value ...] [--fill <name>] [--rig-overrides <json|@file>] [--auto-approve] [--wait] [--out <dir>] [--json]   Run it
+  exodus workflow doc <runId> [--json]   Show the saved Doc link or preview the run, brand, title and destination.
+  The CLI hides links and key-like text in the preview and receipt. The Doc keeps the same copy as the run page export.
+  Ask before creating it in the member’s Google Drive. Repeat with --yes --revision <hash> within ten minutes.
+  If needed, connect Google Drive in dashboard Settings. If the link cannot be saved, keep the returned link.
   exodus workflow status [--id <runId>] [--out <dir>] [--json]   Poll a run / read its outputs (no --id → the brand's 25 newest runs + their ids)
   exodus workflow inspect <run> [--node <id>] [--json]   List a run's steps, child runs and frozen settings. Add --node for one step's transcript and rejected draft. Use --json for full text.
   exodus workflow rename <id> --name <text> --expected-updated-at <updatedAt> [--json]   Use the timestamp from the copy you reviewed in workflow list --json.

@@ -1,3 +1,4 @@
+import { runResearch } from "./ads-research.js";
 import {
   accountLine,
   count,
@@ -20,18 +21,27 @@ import {
   type FlowResult,
   type MetaAdsDeps,
 } from "../lib/meta-ads.js";
-
+import { miningFlow } from "./ads-mining.js";
+import { browseFind } from "./ads-feed.js";
+export { subcommandHelp } from "./ads-feed.js";
 export const helpText = `
-exodus ads — read your own connected Meta ads (read-only)
+exodus ads — view synced Meta ads and saved research, and stop scheduled mining
 
 Once a brand's Meta ad account is connected on the dashboard, Exodus syncs its
-ads — the copy, the creative, the numbers and the comments — once a day. This
-family READS that stored copy. Nothing here calls Meta, changes an ad, or
-spends a cent, and no Meta Ads MCP is needed to use it.
+ads — the copy, the creative, the numbers and the comments — once a day. List,
+show, history and clusters are read-only: they never call Meta, change an ad, or
+spend a cent, and no Meta Ads MCP is needed to use them. Mining stop previews first.
 
 Usage:
+  exodus ads mining health [--json]          Saved warnings, tags and schedule
+  exodus ads mining stop <schedule> [--yes --revision <hash>] [--json]
   exodus ads list [--sort x] [--since 90d] [--account act_…] [--limit n] [--json]
   exodus ads show <adId> [--json]
+  exodus ads history [--json]                 Latest 10 mining runs
+  exodus ads clusters list [--json]           Saved comment groups per own brand
+  exodus ads clusters show <id> [--json]      Group and supporting comments
+  exodus ads feed [--options] [--json]        Find → Top ads (see exodus ads feed --help)
+  exodus ads brands [--json]                  Find → Top brands (see exodus ads brands --help)
 
 List flags:
   --sort <x>       cost-per-result (default, cheapest first) | spend | ctr
@@ -61,13 +71,9 @@ Notes:
 
 Examples:
   exodus ads list
-  exodus ads list --sort spend --limit 20
   exodus ads list --since 90d --sort ctr
-  exodus ads list --account act_1234567890 --json
   exodus ads show 120210000000000
 `.trim();
-
-// ── Flags (pure) ──────────────────────────────────────────────────────────
 
 export const SORTS = ["cost-per-result", "spend", "ctr"] as const;
 export type AdSort = (typeof SORTS)[number];
@@ -167,8 +173,6 @@ export function adsListQuery(options: AdsListOptions): string {
   const qs = params.toString();
   return qs ? `?${qs}` : "";
 }
-
-// ── Rendering (pure) ──────────────────────────────────────────────────────
 
 const SORT_LABELS: Record<string, string> = {
   "cost-per-result": "cost per result (cheapest first)",
@@ -424,8 +428,6 @@ export function formatAdShow(ad: AdShowResponse, apiBase: string): string[] {
   return lines;
 }
 
-// ── Flows (network, dependency-injected) ──────────────────────────────────
-
 const LIST_PATH = "/api/v2/ads";
 
 export async function listFlow(
@@ -469,8 +471,6 @@ export async function showFlow(
   return { code: 0, lines: formatAdShow(ad, deps.apiUrl()) };
 }
 
-// ── Dispatch ──────────────────────────────────────────────────────────────
-
 /** Positionals after the `ads` command word, skipping every flag value. */
 export function parsePositional(args = process.argv.slice(3)): string[] {
   const out: string[] = [];
@@ -488,28 +488,28 @@ export function parsePositional(args = process.argv.slice(3)): string[] {
   }
   return out;
 }
-
 function printResult(result: FlowResult): void {
   for (const line of result.lines) console.log(line);
   for (const warning of result.warnings ?? []) console.error(warning);
   if (result.code !== 0) process.exit(result.code);
 }
-
 function usageError(message: string, usage: string): never {
   console.error(`Error: ${message}`);
   console.log(`Usage: ${usage}`);
   process.exit(1);
 }
-
 export async function run(flags: Record<string, string | boolean>): Promise<void> {
   const [sub, ...rest] = parsePositional();
   const json = flags["json"] === true;
 
+  if (sub === "feed" || sub === "brands") return printResult(await browseFind(sub));
   if (!sub || sub === "help") {
     console.log(helpText);
     return;
   }
 
+  if (sub === "history" || sub === "clusters") return runResearch();
+  if (sub === "mining") return printResult(await miningFlow(process.argv.slice(3)));
   if (sub === "list") {
     const parsed = parseAdsListFlags(flags);
     if (!parsed.ok) {

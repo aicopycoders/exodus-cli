@@ -28,6 +28,7 @@ import { presetsFlow } from "./workflow/presets.js";
 import { recoveryFlow } from "./workflow/recovery.js";
 import { helpText, RETIRED_GATE_VERB_POINTER } from "./workflow/help.js";
 export { helpText };
+import { workflowDoc } from "./workflow/doc.js";
 import { organize } from "./workflow/organization.js";
 export { triggerExpect, formatTriggers, triggersListFlow, triggersSetEnabledFlow, triggersFireFlow } from "./workflow/triggers.js";
 export { runFlow } from "./workflow/run.js";
@@ -103,12 +104,16 @@ async function maybeReadStdin(flags) {
 }
 export async function run(flags, occurrences) {
     const [sub, ...rest] = parsePositional();
+    if (sub === "delete")
+        return (await import("./member-actions.js")).memberAction();
     if (["inspect", "rename", "archive", "restore"].includes(sub)) {
         return runMemberEdit("workflow/" + sub, process.argv.slice(3));
     }
     const json = !!flags["json"];
     if (!sub)
         return console.log(helpText);
+    if (sub === "doc")
+        return workflowDoc(process.argv.slice(process.argv.indexOf("doc", 3) + 1), json);
     if (["folder", "starters", "init"].includes(sub))
         return organize(json);
     if (sub === "presets")

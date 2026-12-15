@@ -2,7 +2,7 @@
 // reading flags and words off the command line. The server shapes every answer (convex/lib/topLibrary/cliView.ts) as
 // the signed-in pages show it; these commands only print it.
 import type { ApiResponse } from "./client.js";
-import { apiGet, getApiUrl } from "./client.js";
+import { apiGet, getApiUrl, getDashboardUrl } from "./client.js";
 import { auth401Hint } from "./backend-hint.js";
 import { getChannel, type Channel } from "./channel.js";
 import { formatApiError } from "./format.js";
@@ -16,13 +16,30 @@ export interface TopLibraryDeps {
   get: (path: string) => Promise<ApiResponse<unknown>>;
   channel: Channel;
   apiUrl: () => string;
+  dashboardUrl?: () => string;
 }
 
 export const defaultTopLibraryDeps: TopLibraryDeps = {
   get: (path) => apiGet<unknown>(path, { skipActiveBrand: true }),
   channel: getChannel(),
   apiUrl: () => getApiUrl(),
+  dashboardUrl: () => getDashboardUrl(),
 };
+
+/** Clickable dashboard URL for Find → Top ads (pre-filling the search box when `query` is given). */
+export function findTopAdsUrl(dashboardUrl?: string, query?: string): string | null {
+  let base: URL;
+  try {
+    base = new URL(dashboardUrl?.trim() ?? "");
+  } catch {
+    return null;
+  }
+  if ((base.protocol !== "https:" && base.protocol !== "http:") || base.username || base.password) return null;
+  const params = new URLSearchParams({ scope: "top" });
+  const q = query?.trim();
+  if (q) params.set("q", q);
+  return `${base.origin}/find?${params.toString()}`;
+}
 
 /** What to say when Top ads isn't on for this account: the server's own sentence, then what it means here. */
 export const NOT_ON_LINE = "Top ads, Top brands and Ad templates aren't turned on for your account yet.";

@@ -1,7 +1,8 @@
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONVEX_STORAGE_URL_RE, KNOWN_KEY_RE, MEMBER_KEY_RE, memberText, redactLinks } from "./redact-links.js";
+import { redactEmails } from "./redact-emails.js";
+import { CONVEX_STORAGE_URL_RE, KNOWN_KEY_RE, memberText, redactLinks, redactMemberKeys } from "./redact-links.js";
 export { memberText, redactLinks } from "./redact-links.js";
 
 /**
@@ -139,7 +140,6 @@ const SECRET_ENV_KEY_RE = /SECRET|TOKEN|API_KEY|PRIVATE_KEY|PASSWORD|AUTH|COOKIE
 const URL_WITH_QUERY_RE = /https?:\/\/[^\s'"<>)}\]]+\?[^\s'"<>)}\]]+/gi;
 const AUTH_HEADER_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi;
 
-const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const POSIX_HOME_RE = /(?:\/Users|\/home)\/[^/\s:)\]'"]+/g;
 const WIN_HOME_RE = /[A-Za-z]:(?:\\\\|\\|\/)Users(?:\\\\|\\|\/)[^\\/\s:)\]'"]+/gi;
@@ -226,7 +226,7 @@ function maskValues(out: string, opts: CliScrubOptions): string {
 }
 
 export function redactSecrets(raw: string): string {
-  return maskValues(redactLinks(raw), {}).replace(AUTH_HEADER_RE, "$1 [redacted]").replace(MEMBER_KEY_RE, "$1[redacted]");
+  return redactMemberKeys(maskValues(redactLinks(raw), {}).replace(AUTH_HEADER_RE, "$1 [redacted]"));
 }
 
 export function memberError(value: string) {
@@ -250,8 +250,8 @@ export function scrubCliText(raw: string, opts: CliScrubOptions = {}): string {
     .replace(CONVEX_STORAGE_URL_RE, "[convex-storage-url]")
     .replace(URL_WITH_QUERY_RE, "[redacted-url]")
     .replace(AUTH_HEADER_RE, "$1 [redacted]")
-    .replace(KNOWN_KEY_RE, "$1[redacted]")
-    .replace(EMAIL_RE, "[redacted-email]")
+    .replace(KNOWN_KEY_RE, "$1[redacted]");
+  out = redactEmails(out)
     .replace(IPV4_RE, "[redacted-ip]")
     .replace(POSIX_HOME_RE, "~")
     .replace(WIN_HOME_RE, "~");

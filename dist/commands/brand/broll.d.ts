@@ -1,0 +1,2 @@
+export declare const BROLL_READ_HELP = "exodus brand broll search \"<words>\" [--json]  Show up to 24 matches, strongest first\n  exodus brand broll status [importId] [--json]  Kit counts and latest import progress\n  exodus brand broll dismiss <importId> [--yes --revision <hash>] [--json]\n                                Preview hiding the finished import notice. Keeps all clips.";
+export declare function runBrollRead(argv: string[]): Promise<void>;

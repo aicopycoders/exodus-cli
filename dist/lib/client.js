@@ -119,7 +119,8 @@ export async function apiGet(path, opts) {
         res = await fetch(url, {
             method: "GET",
             ...(opts?.redirect ? { redirect: opts.redirect } : {}),
-            headers: buildHeaders(apiKey, undefined, opts),
+            headers: buildHeaders(apiKey, undefined, { ...opts, activeBrandOverride: landersBrand(path, opts?.activeBrandOverride) }),
+            ...(path === "/api/v2/member/channels" ? { redirect: "error" } : {}),
         });
     }
     catch {
@@ -190,6 +191,8 @@ export async function apiPost(path, body, opts) {
     let res;
     try {
         const headers = buildHeaders(apiKey, opts?.ccCommand, opts);
+        if (opts?.copyImage)
+            headers["Content-Type"] = opts.copyImage.type;
         if (opts?.workflowPicture) {
             headers["Content-Type"] = opts.workflowPicture.type;
             headers["X-Workflow-Picture"] = JSON.stringify(body);
@@ -197,8 +200,10 @@ export async function apiPost(path, body, opts) {
         res = await fetch(url, {
             method: "POST",
             headers,
-            body: opts?.workflowPicture ?? JSON.stringify(body),
-            ...(path.startsWith("/api/v2/member/workflow/") ? { redirect: "error" } : {}),
+            body: opts?.copyImage ?? opts?.workflowPicture ?? JSON.stringify(body),
+            ...(opts?.redirect || ["/api/v2/member/workflow/", "/api/v2/member/copy/", "/api/v2/member/presets/",
+                "/api/v2/member/channels/", "/api/v2/member/settings/"].some((p) => path.startsWith(p))
+                ? { redirect: "error" } : {}),
         });
     }
     catch {
@@ -262,6 +267,7 @@ export function getDashboardAttachment(path) {
     return fetch(`${getDashboardUrl()}${path}`, { method: "GET", redirect: "error",
         headers: buildHeaders(getConfig().apiKey, undefined, { activeBrandOverride: "" }) });
 }
+const landersBrand = (path, override) => ["/api/v2/landers/", "/api/landers/", "/api/v2/member/landers/"].some(root => path.startsWith(root)) ? "" : override;
 export async function apiGetDashboard(path, opts) {
     const { apiUrl, apiKey } = getConfig();
     const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
@@ -270,7 +276,7 @@ export async function apiGetDashboard(path, opts) {
     }
     const url = `${getDashboardUrl()}${path}`;
     const headers = buildHeaders(apiKey, undefined, {
-        activeBrandOverride: opts?.activeBrandOverride,
+        activeBrandOverride: landersBrand(path, opts?.activeBrandOverride),
         poll: opts?.poll,
     });
     const controller = opts?.timeoutMs ? new AbortController() : undefined;
@@ -305,7 +311,7 @@ export async function apiPostDashboard(path, body, opts) {
     }
     const url = `${getDashboardUrl()}${path}`;
     const headers = buildHeaders(apiKey, undefined, {
-        activeBrandOverride: opts?.activeBrandOverride,
+        activeBrandOverride: landersBrand(path, opts?.activeBrandOverride),
     });
     const multipart = opts?.checkoutMultipart === true;
     if (multipart) {
@@ -323,7 +329,8 @@ export async function apiPostDashboard(path, body, opts) {
         res = await fetch(url, {
             method: "POST",
             headers,
-            ...(multipart ? { body: body, redirect: "error" } : { body: JSON.stringify(body) }),
+            body: multipart ? body : JSON.stringify(body),
+            ...(multipart || path === "/api/v2/member/workflow/doc" ? { redirect: "error" } : {}),
             signal: controller?.signal,
         });
     }

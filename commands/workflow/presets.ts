@@ -15,7 +15,7 @@ type Reply = {
   current?: Preset | null; proposed?: Partial<Preset> | null; error?: { code?: string; message?: unknown };
 };
 
-function readConfig(file: string): Record<string, unknown> {
+export function readConfig(file: string): Record<string, unknown> {
   try {
     if (/^(?:[a-z][a-z0-9+.-]+:|[/\\]{2})/i.test(file.trim())) throw Error();
     const stat = fs.lstatSync(file);

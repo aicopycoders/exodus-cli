@@ -1,3 +1,5 @@
+import { PREVIEW_HELP, runPreview } from "./member-previews.js";
+import { BROLL_READ_HELP, runBrollRead } from "./brand/broll.js";
 import { NICHE_HELP, runDiscovery } from "./discovery.js";
 import { runMemberEdit } from "./member-edits.js";
 import { dictionaryUsedLine, type DictionaryRow, type DictionaryListResponse, type DictionarySetResponse } from "./brand/dictionary.js";
@@ -39,6 +41,7 @@ Subcommands:
   exodus brand use <slug>       Set the active brand for this CLI
   exodus brand current          Print the active brand
   exodus brand clear            Stop overriding the brand (use the key's default)
+  ${PREVIEW_HELP}
   exodus brand delete <slug>    Delete a brand you own (asks before removing the local folder)
   exodus brand images add <files...> --kind founder|product|reference
                                 Upload brand-identity images (png/jpg/webp, max 15MB each)
@@ -50,6 +53,7 @@ Subcommands:
                                 --permission (put it after the file) says you may show
                                 the person; required for result and testimonial
   exodus brand broll list       Show the B-roll kit (your logo and product photos count too)
+  ${BROLL_READ_HELP}
   exodus brand broll remove <id>
                                 Remove one kit item (ids come from broll list)
   exodus brand dictionary add "<word>" --say "<how it is said>"
@@ -635,7 +639,7 @@ async function runBroll(args: string[], flags: Record<string, string | boolean>)
   if (sub === "add") return runBrollAdd(args.slice(1), flags);
   if (sub === "list" || sub === undefined) return runBrollList();
   if (sub === "remove") return runBrollRemove(args[1]);
-  fail(`broll: unknown subcommand "${sub}" (use add | list | remove)`);
+  fail(`broll: unknown subcommand "${sub}" (use add | list | search | status | dismiss | remove)`);
 }
 
 // ── Subcommand: dictionary (COP-371) ──────────────────────────────
@@ -767,6 +771,7 @@ async function runImages(args: string[], flags: Record<string, string | boolean>
 }
 
 export function subcommandHelp(): string | null {
+  if (process.argv[3] === "preview") return PREVIEW_HELP;
   if (process.argv[3] === "niche") return NICHE_HELP.trim();
   if (process.argv[3] === "site") return SITE_HELP.trim();
   if (["elements", "rules"].includes(process.argv[3])) return LIBRARY_HELP.trim();
@@ -779,6 +784,7 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
   const [sub, arg] = positionals;
 
   switch (sub) {
+    case "preview": return runPreview("preview", process.argv.slice(3));
     case "niche": return runDiscovery();
     case "site": return runSite(process.argv.slice(3));
     case "elements":
@@ -794,8 +800,12 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
       await runImages(imagesPositionals().slice(1), flags);
       return;
     case "broll":
-      await runBroll(imagesPositionals().slice(1), flags);
-      return;
+      if (arg === "search" || arg === "status" || arg === "dismiss") {
+        const args = process.argv.slice(3);
+        args.splice(args.indexOf("broll"), 1);
+        return runBrollRead(args);
+      }
+      return runBroll(imagesPositionals().slice(1), flags);
     case "dictionary":
       if (imagesPositionals()[1] === "edit") return runMemberEdit("dictionary/edit", process.argv.slice(3));
       await runDictionary(imagesPositionals().slice(1), flags);
@@ -805,16 +815,13 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
       return;
     case "list":
     case undefined:
-      await runList(flags.json === true);
-      return;
+      return runList(flags.json === true);
     case "create":
       // Join remaining positionals so unquoted multi-word names still work
       // (`exodus brand create Matt Beard` → "Matt Beard").
-      await runCreate(positionals.slice(1).join(" ").trim());
-      return;
+      return runCreate(positionals.slice(1).join(" ").trim());
     case "use":
-      await runUse(arg ?? "");
-      return;
+      return runUse(arg ?? "");
     case "delete":
       await runDelete(arg ?? "", flags);
       return;
@@ -825,11 +832,9 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
       runClear();
       return;
     case "show":
-      await runShow();
-      return;
+      return runShow();
     case "set":
-      await runSet(flags);
-      return;
+      return runSet(flags);
     default:
       console.error(`exodus brand: unknown subcommand "${sub}"\n`);
       console.log(helpText);

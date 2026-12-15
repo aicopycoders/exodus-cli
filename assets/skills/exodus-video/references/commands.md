@@ -46,6 +46,10 @@ npx @aicopycoders/exodus top-ads list [--list top500|new|trending] [--sort top|n
 npx @aicopycoders/exodus top-ads search "<words>" [--list top500|new|trending] [--limit <n>] [--json]
 npx @aicopycoders/exodus top-ads show <id> [--json]
 npx @aicopycoders/exodus top-brands list [--limit <n>] [--json]
+
+# Free catalog of preset actor types, actor looks, visual styles, authority presets, and levels:
+npx @aicopycoders/exodus video starts [--product <productId> --ad <topAdId>] [--json]
+npx @aicopycoders/exodus video starts picks --format ugc-one-take [--json]
 ```
 
 ## Video job commands
@@ -53,11 +57,16 @@ npx @aicopycoders/exodus top-brands list [--limit <n>] [--json]
 ```bash
 # First omit both --make-breakdown and --quote. Before --make-breakdown, show the ad read price (at most 2 USD) and wait for a clear yes.
 # Show the prep maximum and wait for a separate yes before running the printed "To press it:" command.
-# Give each choice once, by flag or in --swipe-file.
+# All swipe choices are optional (omit --mechanism for No mechanism; omit --audience to use brand/product info).
+# Give each choice once, by flag or in --swipe-file. Mode: --guided (default: stops on the pre-production sheet) or --one-shot (one quote covers prep, shoot, and edit).
 npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
   (--ad-link "<url>" [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file "<path>" [--make-breakdown] | --ad-library <id> | --upload <ref>) \
-  [--audience "<who>"] [--mechanism "<how it works>"] [--closeness mirror|close|retold|same-bones|same-idea] [--swipe-file <choices.json>] \
-  [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot] [--notes "..."] [--quote <id>] [--request <id>] [--json]
+  [--audience "<who>"] [--mechanism "<how it works>"] [--closeness mirror|close|retold|same-bones|same-idea] \
+  [--actor "<who>" | --actor-type <typeId> --actor-look <lookId>] \
+  [--style real-video|<substyleId>] \
+  [--authority "<role>" | --authority-preset <id> [--authority-level says-it|wears-it|is-there]] \
+  [--swipe-file <choices.json>] \
+  [--quality 480p|720p|1080p] [--tier light|ultra] [--guided | --one-shot] [--notes "..."] [--quote <id>] [--request <id>] [--json]
 
 # Format or song start. Show the free quote and wait for a clear yes before "To press it:".
 npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
@@ -125,8 +134,8 @@ Some sheet edits exist only in the browser. Direct the member to `/make/<jobId>`
 |---|---|
 | Captions, music, speed, pauses, ending, quality, tier (before shooting), notes | CLI (`exodus video job edit`) or web sheet |
 | Pick a drawn face (`--face`), pick voice (`--voice`), edit script (`--script-file`) | CLI (`exodus video job edit`) or web sheet |
-| Swap a place, upload a custom face or place photo, draw more faces | Web sheet (`/make/<jobId>`) only |
-| Pick an actor or style preset for a swipe | `--swipe-file` or dashboard set-up (`/make/pick`) |
+| Swap a place/location, upload a custom face or place photo, draw more faces | Web sheet (`/make/<jobId>`) only |
+| Pick preset actor, style, or authority before prep | CLI (`exodus video starts picks --format ugc-one-take --json` + prep flags / `--swipe-file`) or dashboard set-up (`/make/pick`) |
 
 `--script-file <script.json>` format (keep `lineId` and `speaker` from `get`):
 
@@ -140,9 +149,9 @@ Some sheet edits exist only in the browser. Direct the member to `/make/<jobId>`
 
 ## `--swipe-file` JSON shape
 
-Never duplicate a choice in both a flag and `--swipe-file` (the CLI refuses duplicates). Mix distinct choices freely. Two examples follow.
+Never duplicate a choice in both a flag and `--swipe-file` (the CLI refuses duplicates). Mix distinct choices freely; every choice is optional (omit `mechanism` for **No mechanism** and omit `audience` to use brand/product info). Two examples follow.
 
-1. **With `--audience`, `--mechanism`, and `--closeness` flags:** put only optional overrides (`actor`, `style`, `authority`) in `--swipe-file`:
+1. **Optional overrides merged with CLI flags** (or pass `--actor`, `--actor-type`/`--actor-look`, `--style`, `--authority`/`--authority-preset`/`--authority-level` directly without a file):
 
 ```json
 {
@@ -152,10 +161,10 @@ Never duplicate a choice in both a flag and `--swipe-file` (the CLI refuses dupl
 }
 ```
 
-2. **File only.** A segment needs `audience` in the file. Other fields are optional. Example choices include `"audience": {"kind": "segment"|"persona", "words": "..."}`, `"mechanism": "..."`, `"closeness": {"levelId": "mirror"|"close"|"retold"|"same-bones"|"same-idea"}` (always an object, never a bare string or number), plus any optional `actor`, `style`, `authority`.
+2. **File only.** A segment needs `audience` in the file. Other fields are optional (omit `mechanism` for No mechanism). Example choices include `"audience": {"kind": "segment"|"persona", "words": "..."}`, `"mechanism": "..."`, `"closeness": {"levelId": "mirror"|"close"|"retold"|"same-bones"|"same-idea"}` (always an object, never a bare string or number), plus any optional `actor`, `style`, `authority`.
 
-- `authority.level` is `"says-it"`, `"wears-it"`, or `"is-there"`.
-- `exodus video starts picks --format <format> --json` lists available `actors`, `looks` and `styles` for a format. Locked choices give empty lists. Use `{"pick": "person", "words": "..."}` and `{"pick": "real-video"}`, or leave them out so they match their ad. For a preset use `{"pick":"actor","typeId":"...","lookId":"..."}` or `{"pick":"style","substyleId":"..."}`.
+- `authority` takes either `{"role": "...", "level": "..."}` or `{"preset": "<presetId>", "level": "..."}` where `level` is `"says-it"`, `"wears-it"`, or `"is-there"`.
+- `exodus video starts picks --format <format> --json` (for example `--format ugc-one-take`) lists available `actors`, `looks`, `styles`, `authority` presets, and levels. Locked choices give empty lists. Use `{"pick": "person", "words": "..."}` and `{"pick": "real-video"}`, or leave them out so they match their ad. For a preset use `{"pick":"actor","typeId":"...","lookId":"..."}` or `{"pick":"style","substyleId":"..."}`.
 
 ## Other starts: formats and songs
 

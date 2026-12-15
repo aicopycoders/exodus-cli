@@ -1,0 +1,86 @@
+import { createHash } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import { apiPostDashboard, getDashboardUrl } from './client.js';
+import { readPrivateReceipt } from './landers-private-receipt.js';
+const common = ['version', 'out', 'quote', 'freeze', 'yes', 'max-spend', 'json'];
+export const pictureWorkSwitches = { 'pictures-make': common, 'picture-redraw': [...common, 'slot', 'note'] };
+export const pictureWorkHelp = `  exodus landers pictures-make PAGE --version ID --out NEW_QUOTE [--json]
+  exodus landers picture-redraw PAGE --version ID --slot NUMBER [--note TEXT] --out NEW_QUOTE [--json]
+      List numbers with pictures PAGE --version ID. A quote saves the selection and price; it draws nothing.
+      To start, repeat the same command and selection, replacing --out with:
+        --quote NEW_QUOTE --freeze SHA256 --yes --max-spend EXACT_USD
+      After a lost reply retry that exact confirmation, not a new quote. Only a saved result has a version link.`;
+const refusal = 'Use the original private picture quote, freeze hash, version and selection. Nothing new was sent.';
+const unreadable = 'The picture job reply was not confirmed. Retry only the original quote and options.';
+function value(flags, name) {
+    const v = flags[name];
+    if (typeof v !== 'string' || !v.trim())
+        throw Error(`Provide --${name}.`);
+    return v;
+}
+function record(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function id(v) { return typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_;-]{0,127}$/.test(v); }
+function matchingQuote(v, pageId, versionId, action, slot) {
+    return record(v) && Object.keys(v).length === (action === 'make' ? 7 : 8) && v.action === action && v.pageId === pageId && v.versionId === versionId && v.slot === slot &&
+        v.currency === 'USD' && typeof v.maxCostMicros === 'number' && Number.isSafeInteger(v.maxCostMicros) && v.maxCostMicros > 0 && typeof v.standInOnly === 'boolean' &&
+        typeof v.quoteToken === 'string' && v.quoteToken.length <= 16_384 && /^[A-Za-z0-9_-]+$/.test(v.quoteToken);
+}
+function freeze(receipt) { return createHash('sha256').update(JSON.stringify(receipt)).digest('hex'); }
+export async function pictureWorkCommand(command, pageId, flags, maxSpendMicros) {
+    const versionId = value(flags, 'version');
+    if (!id(pageId) || !id(versionId))
+        throw Error('Provide the saved page and version IDs.');
+    const path = `/api/v2/landers/pages/${encodeURIComponent(pageId)}/versions/${encodeURIComponent(versionId)}/picture-work`;
+    const action = command === 'pictures-make' ? 'make' : 'redraw';
+    let slot, note = '';
+    if (action === 'redraw') {
+        const n = value(flags, 'slot');
+        if (!/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n)))
+            throw Error('Use the number listed for this picture.');
+        slot = Number(n);
+        if (flags.note !== undefined)
+            note = value(flags, 'note').trim();
+        if (note.length > 500)
+            throw Error('Keep the redraw note to 500 characters.');
+    }
+    if (flags.out !== undefined) {
+        if (flags.quote !== undefined || flags.freeze !== undefined || flags.yes !== undefined || maxSpendMicros !== undefined)
+            throw Error('Quote with --out first. Confirm the saved quote separately.');
+        const out = value(flags, 'out');
+        const res = await apiPostDashboard(path, { operation: 'quote', action, slot, note: note || undefined }, { activeBrandOverride: '' });
+        if (!res.ok)
+            throw Error(res.data?.error || `Picture quote failed (HTTP ${res.status}).`);
+        if (!matchingQuote(res.data, pageId, versionId, action, slot))
+            throw Error('The reply did not quote this picture selection. Nothing started.');
+        const receipt = { quote: res.data, note }, hash = freeze(receipt);
+        await writeFile(out, JSON.stringify(receipt) + '\n', { flag: 'wx', mode: 0o600 });
+        const { quoteToken: _, ...summary } = res.data;
+        return flags.json ? JSON.stringify({ ...summary, note, quoteFile: out, freeze: hash }) :
+            `${action === 'make' ? 'Make pictures' : `Redraw picture ${slot}${note ? ` (${note})` : ''}`} on page ${pageId}, version ${versionId}.\nUpper spending limit: $${summary.maxCostMicros / 1_000_000} USD. Nothing started.\nQuote: ${out}\nFreeze: ${hash}`;
+    }
+    if (flags.yes !== true || maxSpendMicros === undefined)
+        throw Error('Nothing sent. To confirm the saved quote supply --yes and --max-spend EXACT_USD.');
+    const hash = value(flags, 'freeze');
+    const held = await readPrivateReceipt(value(flags, 'quote'), 32n * 1024n, refusal);
+    if (!record(held) || Object.keys(held).length !== 2 || held.note !== note || !matchingQuote(held.quote, pageId, versionId, action, slot) || freeze(held) !== hash)
+        throw Error(refusal);
+    if (maxSpendMicros !== held.quote.maxCostMicros)
+        throw Error('--max-spend must match the original quote exactly. Nothing sent.');
+    const res = await apiPostDashboard(path, { operation: 'confirm', quoteToken: held.quote.quoteToken,
+        yes: true, maxCostMicros: held.quote.maxCostMicros }, { activeBrandOverride: '' }).catch(() => { throw Error(unreadable); });
+    if (!res.ok)
+        throw Error(typeof res.data?.error === 'string' ? res.data.error : unreadable);
+    const job = res.data;
+    if (!record(job) || !id(job.jobId) || job.attempt !== 1)
+        throw Error(unreadable);
+    const { jobId, attempt, status } = job;
+    if (status === 'done') {
+        if (Object.keys(job).length !== 5 || job.pageId !== pageId || !id(job.versionId) || job.versionId === versionId)
+            throw Error(unreadable);
+        const url = `${getDashboardUrl()}/landers/pages/${encodeURIComponent(pageId)}?version=${encodeURIComponent(job.versionId)}`;
+        return flags.json ? JSON.stringify({ jobId, attempt, status, pageId, versionId: job.versionId, url }) : `${jobId}: saved version ${job.versionId}\n${url}`;
+    }
+    if (Object.keys(job).length !== 3 || !(status === 'queued' || status === 'running' || status === 'failed' || status === 'cancelled'))
+        throw Error(unreadable);
+    return flags.json ? JSON.stringify({ jobId, attempt, status }) : `${jobId}: ${status}. No saved version returned.\nCheck with: exodus landers status ${jobId}`;
+}

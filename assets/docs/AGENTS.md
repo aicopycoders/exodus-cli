@@ -35,7 +35,7 @@ This folder usually holds **two related products that share the same Genesis eng
 
 **Timeline routing** takes precedence over the general link rule.
 - If they name the timeline kit (including “use the timeline kit” with an ad) or continue a kit project without a new ad to swipe, use `timeline-ad-factory`. Keep variations of an Exodus job in `exodus-video`.
-- Otherwise swipe an existing video ad (ad link, Ad Library id, saved read or video file) in `exodus-video` (`exodus video job prep`), including timeline, skeleton, cartoon and narrated ads.
+- Otherwise swipe an existing video ad (ad link, Ad Library id, saved read or video file) in `exodus-video` (`exodus video job prep`), including timeline, skeleton, cartoon and narrated ads. For new video swipes on compatible versions, use Mirror or Rewrite. Mirror is the default.
 - For a new timeline or skeleton ad from a brief or sales page with no ad to swipe, use `timeline-ad-factory`. A shop link is a brief.
 - If it is unclear whether they want a swipe or a new timeline, ask one question with the question tool before setup. Offer "Swipe it in Exodus (you check a sheet first)" (Recommended) or "Make it with the timeline kit on your own key". Wait for the answer.
 

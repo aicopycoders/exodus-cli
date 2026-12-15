@@ -1,6 +1,6 @@
 import { runInCliPollScope } from "../lib/telemetry.js";
-export const CLOSENESS_LEVELS = ["mirror", "close", "retold", "same-bones", "same-idea"];
-export const CLOSENESS_FAULT = 'closeness is one of mirror, close, retold, same-bones, same-idea. In --swipe-file it is {"levelId": "close"}; or pass --closeness close.';
+export const CLOSENESS_LEVELS = ["mirror", "close", "retold", "same-bones", "same-idea", "rewrite"];
+export const CLOSENESS_FAULT = 'For a new swipe use --closeness mirror or --closeness rewrite. In --swipe-file use {"closeness":{"levelId":"rewrite"}}. Existing close, retold, same-bones and same-idea requests still work.';
 export function closenessFault(value) {
     if (typeof value !== "object" || value === null || Array.isArray(value))
         return CLOSENESS_FAULT;

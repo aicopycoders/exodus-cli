@@ -57,11 +57,13 @@ npx @aicopycoders/exodus video starts picks --format ugc-one-take [--json]
 ```bash
 # First omit both --make-breakdown and --quote. Before --make-breakdown, show the ad read price (at most 2 USD) and wait for a clear yes.
 # Show the prep maximum and wait for a separate yes before running the printed "To press it:" command.
+# Mirror follows the ad line by line by default. Rewrite uses new lines and examples in the same order.
+# Use Rewrite when both the CLI and server support it. Existing close, retold, same-bones and same-idea requests still work.
 # All swipe choices are optional (omit --mechanism for No mechanism; omit --audience to use brand/product info).
 # Give each choice once, by flag or in --swipe-file. Mode: --guided (default: stops on the pre-production sheet) or --one-shot (one quote covers prep, shoot, and edit).
 npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
   (--ad-link "<url>" [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file "<path>" [--make-breakdown] | --ad-library <id> | --upload <ref>) \
-  [--audience "<who>"] [--mechanism "<how it works>"] [--closeness mirror|close|retold|same-bones|same-idea] \
+  [--audience "<who>"] [--mechanism "<how it works>"] [--closeness <mirror|rewrite>] \
   [--actor "<who>" | --actor-type <typeId> --actor-look <lookId>] \
   [--style real-video|<substyleId>] \
   [--authority "<role>" | --authority-preset <id> [--authority-level says-it|wears-it|is-there]] \
@@ -161,7 +163,7 @@ Never duplicate a choice in both a flag and `--swipe-file` (the CLI refuses dupl
 }
 ```
 
-2. **File only.** A segment needs `audience` in the file. Other fields are optional (omit `mechanism` for No mechanism). Example choices include `"audience": {"kind": "segment"|"persona", "words": "..."}`, `"mechanism": "..."`, `"closeness": {"levelId": "mirror"|"close"|"retold"|"same-bones"|"same-idea"}` (always an object, never a bare string or number), plus any optional `actor`, `style`, `authority`.
+2. **File only.** Use `{"closeness":{"levelId":"rewrite"}}` for Rewrite. Omit `closeness` for Mirror or set its `levelId` to `"mirror"`. Always use an object for `closeness`. A segment needs `audience` in the file, such as `{"kind":"segment","words":"Dog owners"}`. Use `"persona"` for a persona. The other fields are optional, including `mechanism`, `actor`, `style` and `authority`. Omit `mechanism` for No mechanism.
 
 - `authority` takes either `{"role": "...", "level": "..."}` or `{"preset": "<presetId>", "level": "..."}` where `level` is `"says-it"`, `"wears-it"`, or `"is-there"`.
 - `exodus video starts picks --format <format> --json` (for example `--format ugc-one-take`) lists available `actors`, `looks`, `styles`, `authority` presets, and levels. Locked choices give empty lists. Use `{"pick": "person", "words": "..."}` and `{"pick": "real-video"}`, or leave them out so they match their ad. For a preset use `{"pick":"actor","typeId":"...","lookId":"..."}` or `{"pick":"style","substyleId":"..."}`.

@@ -1,6 +1,6 @@
 import type { ApiResponse } from "../lib/client.js";
-export declare const CLOSENESS_LEVELS: readonly ["mirror", "close", "retold", "same-bones", "same-idea"];
-export declare const CLOSENESS_FAULT = "closeness is one of mirror, close, retold, same-bones, same-idea. In --swipe-file it is {\"levelId\": \"close\"}; or pass --closeness close.";
+export declare const CLOSENESS_LEVELS: readonly ["mirror", "close", "retold", "same-bones", "same-idea", "rewrite"];
+export declare const CLOSENESS_FAULT = "For a new swipe use --closeness mirror or --closeness rewrite. In --swipe-file use {\"closeness\":{\"levelId\":\"rewrite\"}}. Existing close, retold, same-bones and same-idea requests still work.";
 export declare function closenessFault(value: unknown): string | null;
 export declare const BREAKDOWNS_PATH = "/api/v2/video/breakdowns";
 export declare const BREAKDOWN_POLL_MS = 10000;

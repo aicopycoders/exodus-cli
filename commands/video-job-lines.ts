@@ -367,7 +367,8 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
     lines.push(`${job.steps.length} ${job.steps.length === 1 ? "step" : "steps"} so far, ${written} with their cost known.`);
     lines.push(...stepDetailLines(job));
   }
-  for (const note of job.notes) lines.push(jobNoteLine(note));
+  const canRetryWrite = job.wait?.reason === "missing" && job.wait.item === "write" && job.can.includes("redo-step");
+  for (const note of job.notes) lines.push(jobNoteLine(note, canRetryWrite));
   if (job.film) {
     const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
     // N10: the film's page, not its raw storage file link, when the dashboard is known; `--json` keeps `film.url`.

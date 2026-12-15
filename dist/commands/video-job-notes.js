@@ -112,8 +112,8 @@ export const CLI_NOTE_WORDS = {
     },
 };
 const NOTE_REASON_WORDS = {
-    "too-many-speakers": "This format films one speaker per take. Pick a closeness that allows fewer people (such as Same bones or Same idea), or swipe another ad.",
-    "too-many-people": "This plan has more people or places than takes, so casting cannot run. Pick a closeness that allows fewer people (such as Same bones or Same idea), or swipe another ad.",
+    "too-many-speakers": "This format films one speaker per take. Swipe an ad with one speaker.",
+    "too-many-people": "This plan has more people or places than takes, so casting cannot run. Swipe an ad with fewer people or locations.",
     "under-18": "The person cast was under 18. Only adults are cast, so no face was drawn. Redo the step to cast someone else.",
 };
 export const CLI_CHECK_FAULT_WORDS = {
@@ -128,7 +128,7 @@ export const CLI_CHECK_FAULT_WORDS = {
         text: "The light in the place picture looks different from their ad (for example harder, softer, warmer, cooler or from another side). Look at the place picture before you shoot.",
     },
 };
-export function jobNoteLine(note) {
+export function jobNoteLine(note, canRetryWrite = false) {
     if (note.code === "check-note" && note.faults && note.faults.length > 0) {
         const known = note.faults
             .filter((fault) => Object.hasOwn(CLI_CHECK_FAULT_WORDS, fault))
@@ -140,6 +140,9 @@ export function jobNoteLine(note) {
     const words = Object.hasOwn(CLI_NOTE_WORDS, note.code) ? CLI_NOTE_WORDS[note.code] : undefined;
     if (!words)
         return `Note: ${note.code} (${note.item}).`;
-    const extra = note.reason && Object.hasOwn(NOTE_REASON_WORDS, note.reason) ? ` ${NOTE_REASON_WORDS[note.reason]}` : "";
-    return `Note on ${note.item}: ${words.title} ${words.text}${extra}`;
+    const line = `Note on ${note.item}: ${words.title} ${words.text}`;
+    if (canRetryWrite && note.item === "write" && note.reason === "too-many-speakers") {
+        return `${line} This format films one speaker per take. You can try writing the script again on this job.`;
+    }
+    return note.reason && Object.hasOwn(NOTE_REASON_WORDS, note.reason) ? `${line} ${NOTE_REASON_WORDS[note.reason]}` : line;
 }

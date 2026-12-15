@@ -18,10 +18,10 @@ import type { ApiResponse } from "../lib/client.js";
 import { runInCliPollScope } from "../lib/telemetry.js";
 
 /** Copied from `video/engine/closeness/levels.json` (the CLI ships on its own; held equal by video-job.test.ts). */
-export const CLOSENESS_LEVELS = ["mirror", "close", "retold", "same-bones", "same-idea"] as const;
+export const CLOSENESS_LEVELS = ["mirror", "close", "retold", "same-bones", "same-idea", "rewrite"] as const;
 
 export const CLOSENESS_FAULT =
-  'closeness is one of mirror, close, retold, same-bones, same-idea. In --swipe-file it is {"levelId": "close"}; or pass --closeness close.';
+  'For a new swipe use --closeness mirror or --closeness rewrite. In --swipe-file use {"closeness":{"levelId":"rewrite"}}. Existing close, retold, same-bones and same-idea requests still work.';
 
 /** Fault on a swipe file's `closeness` field, or null when valid. */
 export function closenessFault(value: unknown): string | null {

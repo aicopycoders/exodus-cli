@@ -40,8 +40,9 @@ Usage:
   exodus workflow triggers <workflowId|name> disable <n> [--json]
   exodus workflow triggers <workflowId|name> fire [<n>] [--text "..."] [--rig-overrides <json|@file>] [--voices <json|@voices.json>] [--wait] [--json]
   exodus workflow inbox [--json]
-  exodus workflow retry <runId> [--quote <id>] [--json]
-    Shows the steps a retry would run. No retry price is available yet, so nothing starts.
+  exodus workflow retry <runId> [--quote | --yes --revision <hash>] [--json]
+    Preview the steps or use --quote for an estimate. There is no cap or hold.
+    After approval, use --yes with the revision from that estimate to start the retry.
   exodus workflow checkpoint <runId> replace <n> --file <path> [--revision <id>] [--json]
     Count pictures from 1 at the first held checkpoint. Preview before replacing.
     With JSON or pipes, review the output and repeat with its revision. The run stays paused.

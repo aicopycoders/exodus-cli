@@ -63,7 +63,7 @@ The three doors, each listed once:
 
 ### 2. Confirm choices and cost
 
-Ask once for anything missing, explain the UGC script closeness levels (`1` same script with product/mechanism/proof swapped; `2` same beats with a new speaker and moment; `3` same point with a fresh script — separate from `swipe` L1 to L5 and `exodus-video` `mirror`..`same-idea`), state the rough cost ceiling (roughly `at most ~$0.40` per bot call on their provider key; `run.py` gives no live quote and provider token rates apply), and wait for an explicit **yes**.
+Ask once for anything missing, explain the UGC script closeness levels (`1` same script with product/mechanism/proof swapped; `2` same beats with a new speaker and moment; `3` same point with a fresh script — separate from `swipe` L1 to L5 and `exodus-video` `mirror` or `rewrite`), state the rough cost ceiling (roughly `at most ~$0.40` per bot call on their provider key; `run.py` gives no live quote and provider token rates apply), and wait for an explicit **yes**.
 
 Recommend a level: 1 when the ad's buyer matches the product's buyer; 2 when the buyer differs (different age, gender, pet versus person); 3 when only the argument transfers.
 

@@ -68,7 +68,8 @@ Parked runs:
   exodus workflow inbox [--json]                             Every run parked waiting on you
   exodus workflow checkpoint <runId> [show | edit <n> | approve [--reject <n,..>] [--wait] | retry [--note "..."] [--wait] | cancel [--reason "..."]] [--json]   Resolve a checkpoint park
   exodus workflow gate <runId>                              RETIRED in 2.0 — prints a pointer at "checkpoint" and exits 1
-  exodus workflow repair <runId> retry|skip|kill [--wait] [--json]   Resolve a repair park
+  exodus workflow retry <runId> [--quote | --yes --revision <hash>] [--json]   Estimate a retry, then wait for approval
+  exodus workflow repair <runId> skip|kill [--wait] [--json]   Skip or stop a repair
   exodus workflow answer <runId> [--slot key=value ...] [--json]   Answer a nested workflow's slots (no --slot → list them)
 
 Sessions + triggers:
@@ -315,7 +316,8 @@ npx @aicopycoders/exodus workflow cancel <runId> --reason "legacy gate park"
 
 ### Check retry scope and replace a picture
 
-- `exodus workflow retry <runId> [--quote <id>] --json` shows which steps would run again, which stay done and which are waiting. There is no retry price yet. It exits nonzero and starts nothing, even with a quote from another command. Stop there.
+- `exodus workflow retry <runId> [--quote <id>] --json` shows which steps would run again, which stay done and which are waiting. This preview starts nothing.
+- For a whole run, a repair branch or unfinished steps, run `exodus workflow retry <runId> --quote --json` first. Show the steps, each estimated price and the total based on recorded costs. Tell the member the real bill can differ. There is no cap and no hold. Wait for a fresh explicit **yes** before using `exodus workflow retry <runId> --yes --revision <hash>` with that estimate’s revision. If anything changes, show the new estimate and ask again. If no price is available, stop.
 - `exodus workflow checkpoint <runId> replace <n> --file "photo.png" --json` previews picture n at the first held checkpoint. Count pictures from 1 in dashboard order, with shared pictures last. Show the run page and output number. After confirmation, repeat with `--revision <revision>` from that preview. Use a local PNG, JPEG or WebP up to 15 MB.
 - Replacing a picture leaves the run paused. Before resuming, state the price and wait for an explicit yes.
 
@@ -370,15 +372,14 @@ npx @aicopycoders/exodus workflow checkpoint <runId> approve --reject 2,5 --wait
 
 ### Repair parks — retry / skip / kill
 
-**Confirm cost before `retry`.** `workflow repair <runId> retry` re-runs the failed upstream step on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image or ~$0.25 per LLM/Genesis step). State what will re-run and the cost ceiling, and wait for an explicit **yes** before running `retry`. `kill` is free. `skip` resumes the remaining work.
+For a paid retry, follow “Check retry scope and replace a picture” above. Show the estimate and wait for a fresh **yes**. If there is no estimate, stop. `kill` is free. `skip` resumes the remaining work.
 
 ```bash
-npx @aicopycoders/exodus workflow repair <runId> retry   # re-run the dead input (paid — confirm first)
 npx @aicopycoders/exodus workflow repair <runId> skip    # drop the dead input, check remaining costs before resuming
 npx @aicopycoders/exodus workflow repair <runId> kill    # give up on the run (free)
 ```
 
-Add `--wait` to `retry`/`skip` to poll through to the next terminal state or park.
+Add `--wait` to `skip` to poll through to the next terminal state or park.
 
 ### Slot parks — answer
 

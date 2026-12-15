@@ -129,9 +129,9 @@ export const CLI_NOTE_WORDS: Readonly<Record<string, CliNoteWords>> = {
 
 const NOTE_REASON_WORDS: Readonly<Record<string, string>> = {
   "too-many-speakers":
-    "This format films one speaker per take. Pick a closeness that allows fewer people (such as Same bones or Same idea), or swipe another ad.",
+    "This format films one speaker per take. Swipe an ad with one speaker.",
   "too-many-people":
-    "This plan has more people or places than takes, so casting cannot run. Pick a closeness that allows fewer people (such as Same bones or Same idea), or swipe another ad.",
+    "This plan has more people or places than takes, so casting cannot run. Swipe an ad with fewer people or locations.",
   "under-18": "The person cast was under 18. Only adults are cast, so no face was drawn. Redo the step to cast someone else.",
 };
 
@@ -153,7 +153,7 @@ export const CLI_CHECK_FAULT_WORDS: Readonly<Record<string, CliNoteWords>> = {
  * Formats one job note in plain member words, naming the shot or prep step it is about ("This shot was not made."
  * needs it), and falls back to the raw code when a newer server sends an unknown code.
  */
-export function jobNoteLine(note: { code: string; item: string; reason?: string; faults?: readonly string[] }): string {
+export function jobNoteLine(note: { code: string; item: string; reason?: string; faults?: readonly string[] }, canRetryWrite = false): string {
   if (note.code === "check-note" && note.faults && note.faults.length > 0) {
     const known = note.faults
       .filter((fault) => Object.hasOwn(CLI_CHECK_FAULT_WORDS, fault))
@@ -164,6 +164,9 @@ export function jobNoteLine(note: { code: string; item: string; reason?: string;
   }
   const words = Object.hasOwn(CLI_NOTE_WORDS, note.code) ? CLI_NOTE_WORDS[note.code] : undefined;
   if (!words) return `Note: ${note.code} (${note.item}).`;
-  const extra = note.reason && Object.hasOwn(NOTE_REASON_WORDS, note.reason) ? ` ${NOTE_REASON_WORDS[note.reason]}` : "";
-  return `Note on ${note.item}: ${words.title} ${words.text}${extra}`;
+  const line = `Note on ${note.item}: ${words.title} ${words.text}`;
+  if (canRetryWrite && note.item === "write" && note.reason === "too-many-speakers") {
+    return `${line} This format films one speaker per take. You can try writing the script again on this job.`;
+  }
+  return note.reason && Object.hasOwn(NOTE_REASON_WORDS, note.reason) ? `${line} ${NOTE_REASON_WORDS[note.reason]}` : line;
 }

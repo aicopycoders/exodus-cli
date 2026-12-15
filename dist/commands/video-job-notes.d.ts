@@ -9,4 +9,4 @@ export declare function jobNoteLine(note: {
     item: string;
     reason?: string;
     faults?: readonly string[];
-}): string;
+}, canRetryWrite?: boolean): string;

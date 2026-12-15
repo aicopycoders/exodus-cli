@@ -279,8 +279,9 @@ export function jobLines(job, sheetUrl) {
         lines.push(`${job.steps.length} ${job.steps.length === 1 ? "step" : "steps"} so far, ${written} with their cost known.`);
         lines.push(...stepDetailLines(job));
     }
+    const canRetryWrite = job.wait?.reason === "missing" && job.wait.item === "write" && job.can.includes("redo-step");
     for (const note of job.notes)
-        lines.push(jobNoteLine(note));
+        lines.push(jobNoteLine(note, canRetryWrite));
     if (job.film) {
         const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
         if (job.film.url && sheetUrl)

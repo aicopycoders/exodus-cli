@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { apiPost, type ApiResponse } from "../../lib/client.js";
 import { memberError, memberText } from "../../lib/crash-scrub.js";
+import { retryStepLabel, retryEstimateNote } from "../../lib/workflow-retry.js";
+import { workflowText } from "../../lib/redact-links.js";
+import { redactEmails } from "../../lib/redact-emails.js";
 import { workflowPictureType } from "../../lib/image-sniff.js";
 import { promptYesNo } from "../../lib/prompts.js";
 import { terminalText } from "../brand/info.js";
@@ -12,9 +15,10 @@ import type { FlowResult } from "./deps.js";
 const base = "/api/v2/member/workflow/";
 const id = /^[\w][\w-]{0,127}$/;
 const hash = /^[a-f0-9]{64}$/;
-const usage = "Use workflow retry <run> [--quote <id>] or workflow checkpoint <run> replace <n> --file <path> [--revision <id>].";
+const usage = "Use workflow retry <run> [--quote | --yes --revision <hash>] or workflow checkpoint <run> replace <n> --file <path> [--revision <id>].";
 type Reply = {
   runId: string; brand: string; page: string; nodeId: string; picture: number; output: number; revision: string;
+  started?: boolean; retryRunId?: string; stepCents: number[]; totalCents: number;
   replaced?: boolean; scope: "whole" | "branch" | "unfinished"; steps: string[]; waiting: string[]; kept: string[];
   error?: { code: string; message: string } | string;
 };
@@ -27,6 +31,11 @@ function failure(res: ApiResponse<Reply>) {
   if (res.status === 401) return Error("Use your personal Exodus key.");
   if (res.status === 403) return Error("Check the selected brand and run access.");
   switch (typeof problem === "object" && problem?.code) {
+    case "NO_PRICE": return Error("There is no price for this retry yet. Nothing started.");
+    case "NOT_STARTED": return Error("The retry could not start. Check the run on the dashboard before trying again.");
+    case "STARTING": return Error("Your retry is still starting. Check the run in a minute.");
+    case "RETRY_CHANGED": return Error("The retry changed or already started. Check the run, then get a new estimate.");
+    case "RATE_LIMITED": return Error(typeof problem === "object" ? redactEmails(workflowText(problem.message)) : "Job limit reached.");
     case "CHANGED": return Error("The checkpoint or file changed. Preview it again.");
     case "INELIGIBLE": return Error("This run has no available retry. Nothing started.");
     case "CHECKPOINT": return Error("Choose a run waiting at a checkpoint.");
@@ -59,14 +68,41 @@ export async function recoveryFlow(args: string[]): Promise<FlowResult> {
       .flatMap(a => /^--(?:file|revision|quote)=/.test(a) ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a]);
     if (!runId || !id.test(runId)) throw Error(usage);
     if (command === "retry") {
+      if (rest.includes("--yes") || rest.includes("--revision")) {
+        const flags = rest[0] === "--yes" ? rest.slice(1) : rest.slice(0, -1);
+        const revision = flags[1];
+        if (rest.length !== 3 || !rest.includes("--yes") || flags[0] !== "--revision" || !hash.test(revision))
+          throw Error("Get an estimate with --quote first. To start, use --yes --revision <hash>.");
+        const res = await apiPost<Reply>(base + "retry/confirm", { runId, yes: true, revision });
+        if (!res.ok) throw failure(res);
+        const retryRunId = res.data?.retryRunId;
+        if (res.data?.runId !== runId || res.data.started !== true || !retryRunId || !id.test(retryRunId))
+          throw Error("Could not confirm the retry. Check the run in the dashboard.");
+        return result(0, { runId, started: true, retryRunId }, "Retry started  " + retryRunId);
+      }
+      const estimate = rest.length === 1 && rest[0] === "--quote";
       const quote = rest[1];
-      if (rest.length && (rest.length !== 2 || rest[0] !== "--quote" || !quote || !id.test(quote))) throw Error(usage);
-      const res = await apiPost<Reply>(base + "retry", { runId, quote });
+      if (!estimate && rest.length && (rest.length !== 2 || rest[0] !== "--quote" || !quote || !id.test(quote))) throw Error(usage);
+      const res = await apiPost<Reply>(base + (estimate ? "retry/quote" : "retry"), { runId, quote });
       const data = res.data;
-      if (res.status !== 409 || typeof data?.error !== "object" || data.error?.code !== "NO_PRICE" ||
-          data.runId !== runId || !Object.hasOwn(scopeText, data.scope)) throw failure(res);
-      const steps = data.steps.map(s => memberText(s)), waiting = data.waiting.map(s => memberText(s));
-      const kept = data.kept.map(s => memberText(s));
+      const noPrice = res.status === 409 && typeof data?.error === "object" && data.error?.code === "NO_PRICE";
+      if ((!noPrice && !(estimate && res.ok)) || data?.runId !== runId || !Object.hasOwn(scopeText, data.scope)) throw failure(res);
+      const clean = estimate ? retryStepLabel : (s: string) => memberText(s);
+      const steps = data.steps.map(clean), waiting = data.waiting.map(clean), kept = data.kept.map(clean);
+      if (!noPrice) {
+        const { revision, stepCents, totalCents, scope } = data;
+        const cents = (n: number) => Number.isSafeInteger(n) && n >= 0;
+        if (typeof revision !== "string" || !hash.test(revision) || !Array.isArray(stepCents) || !steps.length || stepCents.length !== steps.length ||
+            !stepCents.every(cents) || !cents(totalCents) || totalCents !== stepCents.reduce((sum, n) => sum + n, 0) ||
+            data.started !== false) throw failure(res);
+        const money = (n: number) => "$" + (n / 100).toFixed(2);
+        const note = retryEstimateNote(totalCents);
+        const lines = [scopeText[scope], ...steps.map((s, i) => display(s) + "  " + money(stepCents[i]))];
+        if (kept.length) lines.push("Already done  " + kept.map(display).join(", "));
+        if (waiting.length) lines.push("Still waiting  " + waiting.map(display).join(", "));
+        lines.push(note, "After approval, run exodus workflow retry " + runId + " --yes --revision " + revision);
+        return result(0, { runId, scope, steps, waiting, kept, stepCents, totalCents, revision, note, started: false }, lines.join("\n"));
+      }
       const error = "There is no price for this retry yet. Nothing started.";
       const lines = [scopeText[data.scope], "Steps to retry  " + steps.map(display).join(", ")];
       if (kept.length) lines.push("Already done  " + kept.map(display).join(", "));

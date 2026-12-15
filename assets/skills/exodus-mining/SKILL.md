@@ -30,7 +30,7 @@ Watchlist changes (free, confirm before applying):
   npx @aicopycoders/exodus swipe brands remove <id>
 
 Paid commands (SHOW COST CEILING AND WAIT FOR YES FIRST):
-  npx @aicopycoders/exodus swipe brands add "<Name>" [--fb <pageId>] [--ig <handle>] [--website <url>] [--cat <category>] [--youtube <handle>]
+  npx @aicopycoders/exodus swipe brands add '<Name>' [--fb <pageId>] [--ig <handle>] [--website <url>] [--cat <category>] [--youtube <handle>]
   npx @aicopycoders/exodus swipe brands bulk-import <csvFile>
   npx @aicopycoders/exodus swipe mine [--batch <n>] [--json]
   npx @aicopycoders/exodus swipe run [--json]
@@ -78,7 +78,7 @@ Every watchlist and mining command scopes to the active brand. If the active bra
 After showing scope, keys billed, and rough Scrape Creators cost (no live quote; provider rates apply) and receiving an explicit **yes**:
 
 ```bash
-npx @aicopycoders/exodus swipe brands add "Acme Nutrition" --fb 123456789 --ig acmenutrition --cat supplements
+npx @aicopycoders/exodus swipe brands add 'Acme Nutrition' --fb 123456789 --ig acmenutrition --cat supplements
 ```
 
 Optional flags: `--fb <pageId>`, `--ig <handle>` (`@` optional), `--website <url>`, `--cat <category>`, `--youtube <handle>` (`@` optional).

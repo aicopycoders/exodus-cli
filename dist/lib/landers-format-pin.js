@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { link, lstat, mkdir, open, rename, unlink } from 'node:fs/promises';
@@ -17,7 +18,7 @@ export async function pinDownloadRequest(scope, replace) {
     return persistPin('downloads', scope, replace?.next ?? randomUUID(), value => downloadUuid.test(value), refusal, replace?.previous);
 }
 async function persistPin(kind, name, proposed, valid, refusal, replacing) {
-    const root = findParentRoot(), state = join(root, '.exodus'), dir = join(state, kind);
+    const root = findParentRoot(requireLocalPath(process.cwd())), state = join(root, '.exodus'), dir = join(state, kind);
     const unsafe = `Use your own private Exodus workspace to retain the original ${kind === 'downloads' ? 'download' : 'format request'}.`;
     const uid = process.getuid?.();
     const ownedDirectory = async (path) => {

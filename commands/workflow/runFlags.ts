@@ -1,4 +1,5 @@
 /** Workflow CLI run flag parsers (inputs, auto-approve, rigs, voices, fill). Moved from exodus/commands/workflow.ts. */
+import { requireLocalPath } from "../../lib/read-bytes.js";
 import type { FlagOccurrence } from "../../lib/args.js";
 import type { VoiceMap } from "../workflow-video-read.js";
 import type { VoiceTreatmentBody } from "./deps.js";
@@ -27,7 +28,7 @@ export function expandInputValue(
       throw new Error(`--input ${key}: cannot load @${filePath} here (no file access)`);
     }
     try {
-      return readFile(filePath);
+      return readFile(requireLocalPath(filePath));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new Error(`--input ${key}: could not read file "${filePath}": ${msg}`);
@@ -172,7 +173,7 @@ export function parseRigOverridesFlag(
       );
     }
     try {
-      text = readFile(filePath);
+      text = readFile(requireLocalPath(filePath));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new Error(`--rig-overrides: could not read file "${filePath}": ${msg}`);
@@ -234,7 +235,7 @@ export function parseVoicesFlag(
       throw new Error(`--voices: cannot load @${filePath} here (no file access)`);
     }
     try {
-      text = readFile(filePath);
+      text = readFile(requireLocalPath(filePath));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new Error(`--voices: could not read file "${filePath}": ${msg}`);
@@ -299,7 +300,7 @@ export function parseVoiceTreatmentFlag(
       throw new Error(`--voice-treatment: cannot load @${filePath} here (no file access)`);
     }
     try {
-      text = readFile(filePath);
+      text = readFile(requireLocalPath(filePath));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new Error(`--voice-treatment: could not read file "${filePath}": ${msg}`);

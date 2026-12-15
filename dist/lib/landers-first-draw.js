@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { createHash } from 'node:crypto';
 import { open, unlink } from 'node:fs/promises';
 import { apiGetDashboard, getDashboardAttachment, getDashboardUrl } from './client.js';
@@ -6,6 +7,7 @@ export async function readFirstDraw(page, version, digest, output, json) {
     if (digest !== undefined || output !== undefined) {
         if (!output || !digest || !/^[a-f0-9]{64}$/.test(digest))
             throw Error('Use --file SHA256 --out PATH from the private build review.');
+        requireLocalPath(output);
         const response = await getDashboardAttachment(`${path}/${digest}`);
         if (!response.ok || !response.body)
             throw Error(`Private review file unavailable (HTTP ${response.status}).`);

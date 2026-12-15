@@ -1,3 +1,4 @@
+import { isLocalPath } from "../../lib/read-bytes.js";
 import { createHash } from "node:crypto";
 import { apiGet, apiPost, type ApiResponse } from "../../lib/client.js";
 import { memberError, memberText } from "../../lib/crash-scrub.js";
@@ -37,8 +38,7 @@ function checked(res: ApiResponse<Reply>) {
 }
 
 function local(file: string, limit?: number) {
-  // A one-letter "scheme" is a Windows drive (C:\photo.png), not a link.
-  if (!/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim())) {
+  if (isLocalPath(file)) {
     try { return readFile(file, limit); } catch { /* Do not print the path. */ }
   }
   throw Error("Choose a regular local photo up to 15 MB or a rule file up to 64 KiB.");

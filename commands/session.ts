@@ -2,6 +2,7 @@ import { apiGet, apiPostDashboard, type ApiResponse } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { getChannel, type Channel } from "../lib/channel.js";
 import { missingRouteLine } from "../lib/route-support.js";
+import { outsideBlock, outsideField, outsideLine } from "../lib/outside-text.js";
 
 export const helpText = `
 exodus session — Inspect and continue workflow chat sessions
@@ -141,10 +142,10 @@ export function formatSessionList(sessions: SessionSummary[], now = Date.now()):
   return table(
     ["id", "title", "bot", "run", "age"],
     sessions.map((s) => [
-      shortId(s._id),
-      s.title || "(untitled)",
-      s.botSlug,
-      s.runId ? shortId(s.runId) : "-",
+      shortId(outsideLine(s._id)),
+      outsideLine(s.title) || "(untitled)",
+      outsideLine(s.botSlug),
+      s.runId ? shortId(outsideLine(s.runId)) : "-",
       formatAge(s.lastTouchedAt, now),
     ]),
   );
@@ -153,10 +154,10 @@ export function formatSessionList(sessions: SessionSummary[], now = Date.now()):
 export function formatSessionShow(data: SessionShowResponse): string {
   const s = data.session;
   const lines: string[] = [];
-  lines.push(`Session — ${s.title || "(untitled)"}`);
-  lines.push(`sessionId:  ${s._id}`);
-  lines.push(`bot:        ${s.botSlug}`);
-  lines.push(`run:        ${s.runId ?? "-"}`);
+  lines.push(`Session — ${outsideLine(s.title) || "(untitled)"}`);
+  lines.push(`sessionId:  ${outsideLine(s._id)}`);
+  lines.push(`bot:        ${outsideLine(s.botSlug)}`);
+  lines.push(`run:        ${outsideLine(s.runId) || "-"}`);
 
   // System rows are ELIDED from the human view (kept in --json).
   const turns = (data.messages ?? []).filter((m) => m.role !== "system");
@@ -164,7 +165,8 @@ export function formatSessionShow(data: SessionShowResponse): string {
   if (turns.length === 0) {
     lines.push("(no messages yet)");
   } else {
-    for (const m of turns) lines.push(`${m.role}: ${m.body}`);
+    // A turn's words are the member's or a bot's, not the CLI's: a long one goes in a marked block under its role.
+    for (const m of turns) lines.push(...outsideField(`${outsideLine(m.role)}:`, m.body));
   }
   return lines.join("\n");
 }
@@ -260,7 +262,7 @@ export async function chatFlow(
   const data = res.data as SessionChatResponse;
   return {
     code: 0,
-    lines: opts.json ? [JSON.stringify(data)] : [data.reply ?? ""],
+    lines: opts.json ? [JSON.stringify(data)] : outsideBlock(data.reply),
   };
 }
 

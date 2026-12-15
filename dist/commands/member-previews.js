@@ -1,9 +1,10 @@
 import { apiGet, getDashboardUrl } from "../lib/client.js";
 import { memberPreviewText as clean } from "../lib/member-preview-text.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 import { terminalText } from "./brand/info.js";
 export const PREVIEW_HELP = "exodus brand preview <slug> [--json]  Review deletion effects and open the dashboard to delete.";
 export const EXAMPLES_HELP = "exodus ad-templates examples <id> [--shared] [--json]  Read scripts. Include all ad variations with --shared.";
-const label = (s) => s.replace(/[\r\n\t]/g, " ");
+const label = (s) => s.replace(/[\r\n\t\u000b\u000c\u0085\u2028\u2029]/g, " ");
 function previewResult(data, slug) {
     if (data.slug !== slug)
         throw Error();
@@ -55,11 +56,12 @@ function examplesResult(data, id, shared) {
                 ? e.adLibraryUrl : null,
         } : undefined;
         if (ad) {
-            lines.push(label([ad.brand, ad.page, ad.oneLine].join(" · ")));
+            lines.push("Ad: " + outsideLine([ad.brand, ad.page, ad.oneLine].join(" · ")));
             if (ad.adLibraryUrl)
                 lines.push(ad.adLibraryUrl);
         }
-        lines.push(script ?? "No script.", ...fills.map(f => label(f.blank + " → " + f.fills)));
+        const block = outsideBlock(script);
+        lines.push(...(block.length ? block : ["No script."]), ...fills.map(f => "Fill: " + outsideLine(f.blank) + " → " + outsideLine(f.fills)));
         return { variation, sourceId, script, fills, ...ad };
     });
     return { fields: { id, name, examples }, lines };
@@ -93,7 +95,7 @@ export async function runPreview(kind, args) {
             return fail("Could not read the preview. Check your connection and account.");
         }
         const result = brand ? previewResult(res.data, value) : examplesResult(res.data, value, shared);
-        console.log(json ? JSON.stringify({ ok: true, ...result.fields }) : terminalText(result.lines.join("\n")));
+        console.log(json ? JSON.stringify({ ok: true, ...result.fields }) : terminalText(clean(result.lines.join("\n"))));
     }
     catch {
         fail("Could not read the preview. Check your connection and account.");

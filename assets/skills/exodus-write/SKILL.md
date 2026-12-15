@@ -60,7 +60,7 @@ Source: [where the idea came from]
 [1-2 paragraphs: scenario, emotional core, mechanism bridge, tone, why it works]
 ```
 
-- **Seeds (when a source ad was pasted):** extract creative angles (one per line) and save to `/tmp/genesis-seeds.txt` or pass via `--seeds`. Skip when there is no source ad.
+- **Seeds (when a source ad was pasted):** extract creative angles (one per line) and save them with your file tool to `state/genesis-seeds.txt` in the brand folder and pass that file with `--seeds` (never inline: they come from someone else's ad). Skip when there is no source ad.
 - **Awareness (your strategist call):** state one level (`unaware`, `problem-aware` default, `solution-aware`, `product-aware`, `most-aware`). Never mix awareness buckets in one run. See `references/awareness-framework.md` and `references/hook-quality-checklist.md`.
 
 ## Stage C: Hand off to `exodus-genesis`

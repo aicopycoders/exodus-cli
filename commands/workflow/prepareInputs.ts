@@ -1,4 +1,5 @@
 /** Workflow CLI run input preparation and pre-launch warnings. Moved from exodus/commands/workflow.ts. */
+import { isLocalPath } from "../../lib/read-bytes.js";
 import { formatApiError } from "../../lib/format.js";
 import type { WorkflowMediaType, WorkflowInputDescriptor, WorkflowDescribeResponse } from "./catalogTypes.js";
 import { type WorkflowRunDeps, DESCRIBE_PATH } from "./deps.js";
@@ -233,11 +234,12 @@ export async function prepareRunInputs(
     // it as an explicit "this is a path" signal.
     const hinted = value.startsWith("@");
     const candidate = hinted ? value.slice(1) : value;
-    const stat = deps.statFile?.(candidate) ?? null;
+    const local = isLocalPath(candidate);
+    const stat = local ? deps.statFile?.(candidate) : null;
     if (!stat) {
       // Path-shaped but not on disk = a typo. Failing here beats letting the
       // server reject it as an unreadable asset id.
-      if (hinted || looksLikePath(candidate)) {
+      if (hinted || !local || looksLikePath(candidate)) {
         problems.push(`--input ${key}: file not found: ${candidate}`);
         continue;
       }

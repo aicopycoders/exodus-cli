@@ -1,10 +1,12 @@
+import { isLocalPath } from "../lib/read-bytes.js";
 import { handlesGuide, memberHelp, runGuide } from "./primer-member.js";
-import fs from "node:fs";
+import { readMemberText } from "../lib/member-file.js";
 import path from "node:path";
 import { apiGetDashboard, apiPostDashboard } from "../lib/client.js";
 import { pollCheckFirst } from "../lib/poll.js";
 import { promptChoice, promptMultiline, openInEditor } from "../lib/prompts.js";
 import { normalizeRunStatus } from "../lib/runStatus.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 import { refreshBrandProfileMd } from "./brand.js";
 export const helpText = `
 exodus primer — Build a brand's primer (the single foundation step)
@@ -235,10 +237,12 @@ async function refreshProfileAfterSave() {
 function readFileArg(filePath) {
     if (filePath === "-")
         return "";
+    if (!isLocalPath(filePath))
+        fail("could not read file: choose a path on this computer.");
     const resolved = path.resolve(process.cwd(), filePath);
     let text;
     try {
-        text = fs.readFileSync(resolved, "utf-8");
+        text = readMemberText(resolved);
     }
     catch (err) {
         fail(`could not read ${resolved}: ${err instanceof Error ? err.message : String(err)}`);
@@ -326,7 +330,7 @@ async function runShow() {
         console.log("No primer saved for this brand yet. Run: exodus primer");
         return;
     }
-    console.log(data.primer);
+    console.log(outsideBlock(data.primer).join("\n"));
 }
 async function runList() {
     const res = await apiGetDashboard("/api/primer/list");
@@ -344,7 +348,7 @@ async function runList() {
         const marks = [p.isDefault ? "default" : null, p.archived ? "archived" : null]
             .filter((m) => m !== null)
             .join(", ");
-        console.log(`  ${p.id}  ${p.name}  (${p.chars.toLocaleString("en-US")} chars)${marks ? `  [${marks}]` : ""}`);
+        console.log(`  ${outsideLine(p.id)}  ${outsideLine(p.name)}  (${p.chars.toLocaleString("en-US")} chars)${marks ? `  [${marks}]` : ""}`);
     }
     console.log("");
 }

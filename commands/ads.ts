@@ -24,13 +24,12 @@ import {
 import { miningFlow } from "./ads-mining.js";
 import { browseFind } from "./ads-feed.js";
 export { subcommandHelp } from "./ads-feed.js";
+import { adResults, resultsHelp } from "./ads-results.js";
+import { winnerSetup, winnerHelp } from "./ads-winner-setup.js";
 export const helpText = `
-exodus ads — view synced Meta ads and saved research, and stop scheduled mining
-
-Once a brand's Meta ad account is connected on the dashboard, Exodus syncs its
-ads — the copy, the creative, the numbers and the comments — once a day. List,
-show, history and clusters are read-only: they never call Meta, change an ad, or
-spend a cent, and no Meta Ads MCP is needed to use them. Mining stop previews first.
+exodus ads — view synced Meta ads, saved research and saved ad results, and stop scheduled mining
+${resultsHelp}${winnerHelp}
+List, show, history and clusters never call Meta, change an ad, or spend a cent. Mining stop previews first.
 
 Usage:
   exodus ads mining health [--json]          Saved warnings, tags and schedule
@@ -501,8 +500,9 @@ function usageError(message: string, usage: string): never {
 export async function run(flags: Record<string, string | boolean>): Promise<void> {
   const [sub, ...rest] = parsePositional();
   const json = flags["json"] === true;
-
   if (sub === "feed" || sub === "brands") return printResult(await browseFind(sub));
+  if (sub && await adResults(sub)) return;
+  if (sub && await winnerSetup(sub)) return;
   if (!sub || sub === "help") {
     console.log(helpText);
     return;

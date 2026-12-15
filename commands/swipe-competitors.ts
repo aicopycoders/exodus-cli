@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { memberText } from "../lib/redact-links.js";
 import { apiGet, apiPost, type ApiResponse } from "../lib/client.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 
 const base = "/api/v2/member/competitors";
 const usage = "Check swipe --help. Preview first, then repeat with --yes --revision <revision>.";
@@ -12,7 +12,7 @@ type Result = { brand: string; brands?: Row[]; rows?: Row[]; changes?: object; r
   applied?: boolean; warning?: string; ads?: Ad[]; nextCursor?: string | null; error?: { code?: string } };
 
 function changes(file: string) {
-  if (!file || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(file.trim())) throw Error();
+  if (!file || !isLocalPath(file)) throw Error();
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.nlink !== 1 || stat.size > 65536) throw Error();
   const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);

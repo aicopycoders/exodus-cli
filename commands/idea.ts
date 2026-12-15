@@ -2,6 +2,7 @@ import { apiGet, apiPost } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { formatCcCommand } from "../lib/cc-command.js";
 import { captureReelAndWrite } from "../lib/reel-write.js";
+import { outsideLine } from "../lib/outside-text.js";
 
 export const helpText = `
 exodus idea — capture, curate, and write from your brand-agnostic Idea Bank
@@ -289,13 +290,12 @@ function renderList(ideas: IdeaRow[]): void {
   console.log(`## Idea Bank (${ideas.length})`);
   console.log("");
   for (const i of ideas) {
-    const date = i.createdAt ? i.createdAt.slice(0, 10) : "";
-    console.log(`  ${i.key ?? "?"}  [${i.source ?? "?"}] ${i.hook ?? ""}`);
-    if (i.description) console.log(`      ${i.description}`);
-    const meta = [i.status ?? "raw", date].filter(Boolean).join(" · ");
-    console.log(`      (${meta})`);
-    if (i.notes) console.log(`      notes: ${i.notes}`);
-    if (i.outputDocUrl) console.log(`      doc: ${i.outputDocUrl}`);
+    // An idea's words come from reels, ads and notes: each stays on one line behind its label.
+    console.log(`  ${outsideLine(i.key) || "?"}  [${outsideLine(i.source) || "?"}] ${outsideLine(i.hook)}`);
+    if (i.description) console.log(`      ${outsideLine(i.description)}`);
+    console.log(`      (${[outsideLine(i.status) || "raw", outsideLine(i.createdAt).slice(0, 10)].filter(Boolean).join(" · ")})`);
+    if (i.notes) console.log(`      notes: ${outsideLine(i.notes)}`);
+    if (i.outputDocUrl) console.log(`      doc: ${outsideLine(i.outputDocUrl)}`);
   }
   console.log("");
   console.log("Write from some:  exodus idea write G1,S4");

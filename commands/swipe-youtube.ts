@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { apiGet, apiPost, type ApiResponse } from "../lib/client.js";
 import { memberError } from "../lib/crash-scrub.js";
 import { hasPrivateText, memberText } from "../lib/redact-links.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 
 const base = "/api/v2/member/channels";
 export const youtubeHelp = `  exodus swipe youtube list|show [id] [--json]           Your saved YouTube channels, stats and videos
@@ -24,7 +24,7 @@ class ChannelError extends Error {}
 
 function read(file: string, edit: boolean) {
   try {
-    if (!file || /^(?:[a-z][a-z0-9+.-]+:|[\\/]{2})/i.test(file.trim())) throw Error();
+    if (!file || !isLocalPath(file)) throw Error();
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024) throw Error();
     const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);

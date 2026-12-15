@@ -1,5 +1,9 @@
+import { outsideLine } from "../../lib/outside-text.js";
 export const CLI_SWIPE_DEPTH_LEVELS = ['L1', 'L2', 'L3', 'L4', 'L5'];
 export const CLI_DEFAULT_SWIPE_DEPTH_LEVEL = 'L3';
+const CLI_SWIPE_DETECTED_INPUT_KINDS = [
+    'top-n', 'listicle', 'quiz', 'vsl', 'pdp', 'opt-in', 'checkout', 'editorial', 'sales-page', 'generic',
+];
 export const CLI_SWIPE_PAGE_TYPE_LABELS = {
     quiz: 'Interactive Quiz',
     advertorial: 'Advertorial',
@@ -108,9 +112,23 @@ export function assertCliPublicSwipeUrl(rawUrl) {
         throw new Error(CLI_SWIPE_DIRECT_VIDEO_ERROR);
     }
 }
+export function printableCliSwipeProfile(profile) {
+    if (!profile || typeof profile !== 'object')
+        return null;
+    const count = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+    return {
+        inputKind: CLI_SWIPE_DETECTED_INPUT_KINDS.includes(profile.inputKind) ? profile.inputKind : 'generic',
+        detectedItemCount: count(profile.detectedItemCount),
+        hasVideoPlayer: profile.hasVideoPlayer === true,
+        hasCalendarLink: profile.hasCalendarLink === true,
+        hasOfferStack: profile.hasOfferStack === true,
+        quizStepCount: count(profile.quizStepCount),
+        summaryLine: outsideLine(profile.summaryLine),
+    };
+}
 export function formatCliSwipePageType(pageKind, quizFlow) {
     if (quizFlow?.detected && quizFlow.stepCount > 0) {
-        return `${CLI_SWIPE_PAGE_TYPE_LABELS.quiz} · ${quizFlow.stepCount} ${quizFlow.stepCount === 1 ? 'step' : 'steps'} captured`;
+        return `${CLI_SWIPE_PAGE_TYPE_LABELS.quiz} · ${Number(quizFlow.stepCount)} ${quizFlow.stepCount === 1 ? 'step' : 'steps'} captured`;
     }
     if (pageKind && Object.hasOwn(CLI_SWIPE_PAGE_TYPE_LABELS, pageKind)) {
         return CLI_SWIPE_PAGE_TYPE_LABELS[pageKind];
@@ -124,16 +142,16 @@ export function formatCliCapturedQuizFlowLines(quizFlow) {
     const resultTag = quizFlow.hasResultScreen ? ' + result screen' : '';
     const cappedTag = quizFlow.capped ? ', capped' : '';
     const lines = [
-        `Captured quiz flow (${quizFlow.stepCount} ${stepWord}${resultTag}${cappedTag}):`,
+        `Captured quiz flow (${Number(quizFlow.stepCount)} ${stepWord}${resultTag}${cappedTag}):`,
         ...quizFlow.steps.map(step => {
             const choiceCount = Array.isArray(step.choices) ? step.choices.length : 0;
             const choiceTag = choiceCount > 0 ? ` (${choiceCount} ${choiceCount === 1 ? 'option' : 'options'})` : '';
-            return `  Step ${step.stepNumber}: ${step.question}${choiceTag}`;
+            return `  Step ${Number(step.stepNumber)}: ${outsideLine(step.question)}${choiceTag}`;
         }),
     ];
-    if (quizFlow.resultHeadline?.trim()) {
-        lines.push(`  Result screen: ${quizFlow.resultHeadline.trim()}`);
-    }
+    const resultHeadline = outsideLine(quizFlow.resultHeadline);
+    if (resultHeadline)
+        lines.push(`  Result screen: ${resultHeadline}`);
     return lines;
 }
 export function inferCliInputKind(profile, pageKind, quizFlow) {

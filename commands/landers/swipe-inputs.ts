@@ -1,5 +1,6 @@
 import {
   inferCliInputKind,
+  printableCliSwipeProfile,
   type CliCapturedQuizFlow,
   type CliSwipeDetectedProfile,
   type CliSwipeDynamicInputFlags,
@@ -72,21 +73,25 @@ export function resolveCliSwipeRecommendedInputs(
   }
 }
 
+/**
+ * The flag names, placeholders and labels printed here always come from the CLI's own list for the detected kind
+ * (`resolveCliSwipeRecommendedInputs`). The server's `recommendedInputs` only says that there are inputs to show:
+ * its text is never printed as a flag to type.
+ */
 export function formatCliSwipeDetectedProfileLines(
-  profile?: CliSwipeDetectedProfile | null,
+  detected?: CliSwipeDetectedProfile | null,
   recommendedInputs?: CliSwipeRecommendedInput[] | null,
   pageKind?: CliSwipePageKind | string,
   quizFlow?: CliCapturedQuizFlow | null,
 ): string[] {
   const lines: string[] = [];
-  if (profile?.summaryLine?.trim()) {
-    lines.push(`Detected profile (${profile.inputKind}): ${profile.summaryLine.trim()}`);
+  const profile = printableCliSwipeProfile(detected);
+  if (profile?.summaryLine) {
+    lines.push(`Detected profile (${profile.inputKind}): ${profile.summaryLine}`);
   }
-  const inputs = Array.isArray(recommendedInputs) && recommendedInputs.length
-    ? recommendedInputs
-    : (profile || (pageKind && pageKind !== 'unknown') || quizFlow?.detected)
-      ? resolveCliSwipeRecommendedInputs(profile, pageKind, quizFlow)
-      : [];
+  const hasInputs = (Array.isArray(recommendedInputs) && recommendedInputs.length > 0)
+    || !!profile || (!!pageKind && pageKind !== 'unknown') || !!quizFlow?.detected;
+  const inputs = hasInputs ? resolveCliSwipeRecommendedInputs(profile, pageKind, quizFlow) : [];
   if (inputs.length > 0) {
     lines.push('Recommended page-specific inputs (swipe-remake quote):');
     for (const item of inputs) {

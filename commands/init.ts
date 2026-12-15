@@ -1,3 +1,4 @@
+import { isLocalPath } from "../lib/read-bytes.js";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -186,8 +187,16 @@ export async function syncBrands(
   }
 }
 
+export function localRoot(root: string): string {
+  if (!isLocalPath(root)) {
+    console.error("Choose a workspace folder on this computer.");
+    process.exit(1);
+  }
+  return root;
+}
+
 export async function run(flags: Record<string, string | boolean>): Promise<void> {
-  const root = typeof flags.root === "string" ? path.resolve(flags.root) : process.cwd();
+  const root = typeof flags.root === "string" ? path.resolve(localRoot(flags.root)) : process.cwd();
   const r = scaffoldInit(root);
 
   console.log(

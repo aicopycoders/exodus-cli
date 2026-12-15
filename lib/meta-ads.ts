@@ -177,6 +177,9 @@ const ESC_SIMPLE_SEQUENCE = /\x1b[ -\/]*[0-~]?/g;
 const C0_AND_DEL = /[\x00-\x08\x0b-\x1f\x7f]/g;
 /** C1 controls — 8-bit equivalents of the ESC sequences above. */
 const C1_CONTROLS = /[\u0080-\u009f]/g;
+/** Marks a reader never sees: direction overrides that reorder a line on screen, zero-width spaces, and Unicode tag
+ * characters, which can carry words an AI reads and a person cannot. */
+const HIDDEN_MARKS = /[\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]|[\u{e0000}-\u{e007f}]/gu;
 
 /**
  * Strip terminal control sequences from untrusted text.
@@ -193,7 +196,8 @@ export function sanitizeForTerminal(text: unknown): string {
     .replace(ESC_CSI_SEQUENCE, "")
     .replace(ESC_SIMPLE_SEQUENCE, "")
     .replace(C0_AND_DEL, "")
-    .replace(C1_CONTROLS, "");
+    .replace(C1_CONTROLS, "")
+    .replace(HIDDEN_MARKS, "");
 }
 
 /** `sanitizeForTerminal` for a value that may be absent — "" when it is. */

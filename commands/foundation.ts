@@ -1,4 +1,5 @@
-import fs from "node:fs";
+import { isLocalPath } from "../lib/read-bytes.js";
+import { readMemberText } from "../lib/member-file.js";
 import path from "node:path";
 import { apiGetDashboard, apiPostDashboard } from "../lib/client.js";
 import {
@@ -151,6 +152,23 @@ function printStatus(s: StatusResp): void {
   console.log("");
 }
 
+function localFile(file: string) {
+  if (!isLocalPath(file)) fail("could not read file: choose a path on this computer.");
+  return path.resolve(process.cwd(), file);
+}
+
+function textSource(file: string) {
+  const resolved = localFile(file);
+  let text: string;
+  try {
+    text = readMemberText(resolved);
+  } catch (err) {
+    fail(`could not read file ${resolved}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (!text.trim()) fail(`file is empty: ${resolved}`);
+  return { kind: "text" as const, value: text };
+}
+
 async function pickSource(flags: Record<string, string | boolean>): Promise<{
   kind: "googleDoc" | "url" | "text";
   value: string;
@@ -162,16 +180,7 @@ async function pickSource(flags: Record<string, string | boolean>): Promise<{
     return { kind: "url", value: flags.url };
   }
   if (typeof flags.file === "string" && flags.file) {
-    const filePath = path.resolve(process.cwd(), flags.file);
-    let text: string;
-    try {
-      text = fs.readFileSync(filePath, "utf-8");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      fail(`could not read file ${filePath}: ${msg}`);
-    }
-    if (!text.trim()) fail(`file is empty: ${filePath}`);
-    return { kind: "text", value: text };
+    return textSource(flags.file);
   }
   if (typeof flags.text === "string" && flags.text) {
     return { kind: "text", value: flags.text };
@@ -202,16 +211,7 @@ async function pickSource(flags: Record<string, string | boolean>): Promise<{
   if (choice === "3") {
     const filePath = await promptText("Local file path:");
     if (!filePath) fail("no file path provided");
-    const resolved = path.resolve(process.cwd(), filePath);
-    let text: string;
-    try {
-      text = fs.readFileSync(resolved, "utf-8");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      fail(`could not read file ${resolved}: ${msg}`);
-    }
-    if (!text.trim()) fail(`file is empty: ${resolved}`);
-    return { kind: "text", value: text };
+    return textSource(filePath);
   }
   // choice === "4"
   const text = await promptMultiline("Paste your brand brief / notes below:");
@@ -457,20 +457,19 @@ async function runSave(filePath: string): Promise<void> {
       "missing path. usage: exodus foundation save <path>  (use \"-\" to read from stdin)",
     );
   }
+  const sourceLabel = filePath === "-" ? "stdin" : localFile(filePath);
   let md: string;
   if (filePath === "-") {
     md = await readAllStdin();
   } else {
-    const resolved = path.resolve(process.cwd(), filePath);
     try {
-      md = fs.readFileSync(resolved, "utf-8");
+      md = readMemberText(sourceLabel);
     } catch (err) {
-      fail(`could not read ${resolved}: ${err instanceof Error ? err.message : String(err)}`);
+      fail(`could not read ${sourceLabel}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   if (!md.trim()) fail(`source is empty (path: ${filePath})`);
 
-  const sourceLabel = filePath === "-" ? "stdin" : path.resolve(process.cwd(), filePath);
   const sections = parseFoundationMarkdown(md);
   if (sections.length === 0) {
     fail(
@@ -520,9 +519,9 @@ async function runSet(
     if (flags.file === "-") {
       value = await readAllStdin();
     } else {
-      const resolved = path.resolve(process.cwd(), flags.file);
+      const resolved = localFile(flags.file);
       try {
-        value = fs.readFileSync(resolved, "utf-8");
+        value = readMemberText(resolved);
       } catch (err) {
         fail(`could not read ${resolved}: ${err instanceof Error ? err.message : String(err)}`);
       }

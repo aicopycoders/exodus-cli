@@ -2,6 +2,7 @@ import { runDiscovery } from "./discovery.js";
 import { apiGet, apiPost } from "../lib/client.js";
 import { memberError, memberFailure, memberJson, noAnswer, validId } from "./video-member.js";
 import type { FlagOccurrence } from "../lib/args.js";
+import { outsideField, outsideLine } from "../lib/outside-text.js";
 import {
   clock,
   defaultTopLibraryDeps,
@@ -13,7 +14,6 @@ import {
   positionals,
   printResult,
   safeText,
-  safeTextOr,
   table,
   truncate,
   usageError,
@@ -181,7 +181,7 @@ export function listQuery(options: TopAdsListOptions): string {
 const MATCH_WORDS = { close: "close", less: "less close" } as const;
 
 /** The id a member types back: the Meta ad id when it has one (shorter, and what Meta shows), else ours. */
-const idOf = (ad: TopAd): string => safeText(ad.metaAdId) || safeTextOr(ad.id, "—");
+const idOf = (ad: TopAd): string => outsideLine(ad.metaAdId) || outsideLine(ad.id) || "—";
 
 function days(ad: TopAd): string {
   return typeof ad.daysRunning === "number" ? `${ad.daysRunning}d` : "—";
@@ -206,15 +206,15 @@ export function adsTable(ads: readonly TopAd[], withMatch = false): string {
 type ListAnswer = { state?: string; message?: string; weekLabel?: string; list?: string; sort?: string; brand?: string; total?: number; ads?: TopAd[] };
 
 export function formatList(data: ListAnswer, dashboardUrl?: string): string[] {
-  if (data.state === "empty") return [safeTextOr(data.message, "There is no Top ads chart yet.")];
+  if (data.state === "empty") return [outsideLine(data.message) || "There is no Top ads chart yet."];
   const pageUrl = findTopAdsUrl(dashboardUrl);
   const ads = Array.isArray(data.ads) ? data.ads : [];
-  const scope = [safeText(data.list), safeText(data.brand), safeText(data.weekLabel)].filter(Boolean).join(" — ");
+  const scope = [outsideLine(data.list), outsideLine(data.brand), outsideLine(data.weekLabel)].filter(Boolean).join(" — ");
   if (ads.length === 0) {
     return pageUrl ? [`No ads match on ${scope || "this list"}.`, `Open Top ads on the web: ${pageUrl}`] : [`No ads match on ${scope || "this list"}.`];
   }
   const total = typeof data.total === "number" ? data.total : ads.length;
-  const lines = [`Top ads: ${scope} · ${safeText(data.sort) || "Top today"} · showing ${ads.length} of ${total}`, "", adsTable(ads)];
+  const lines = [`Top ads: ${scope} · ${outsideLine(data.sort) || "Top today"} · showing ${ads.length} of ${total}`, "", adsTable(ads)];
   if (total > ads.length) lines.push("", `More with --limit (up to ${MAX_LIMIT}).`);
   lines.push("", "One ad in full, with its Meta Ad Library link:  exodus top-ads show <id>");
   if (pageUrl) lines.push(`Open Top ads on the web: ${pageUrl}`);
@@ -224,16 +224,17 @@ export function formatList(data: ListAnswer, dashboardUrl?: string): string[] {
 type SearchAnswer = { state?: string; message?: string; weekLabel?: string; kind?: string; query?: string; list?: string; total?: number; ads?: TopAd[] };
 
 export function formatSearch(data: SearchAnswer, dashboardUrl?: string): string[] {
-  if (data.state === "empty") return [safeTextOr(data.message, "There is no Top ads chart yet.")];
+  if (data.state === "empty") return [outsideLine(data.message) || "There is no Top ads chart yet."];
   const pageUrl = findTopAdsUrl(dashboardUrl, safeText(data.query));
   const ads = Array.isArray(data.ads) ? data.ads : [];
-  const week = safeText(data.weekLabel);
-  const where = `${safeText(data.list) || "Top 500"}${week ? ` (${week})` : ""}`;
+  const week = outsideLine(data.weekLabel);
+  const query = outsideLine(data.query);
+  const where = `${outsideLine(data.list) || "Top 500"}${week ? ` (${week})` : ""}`;
   if (ads.length === 0) {
-    return pageUrl ? [`Nothing on ${where} matches "${safeText(data.query)}".`, `Open Top ads on the web: ${pageUrl}`] : [`Nothing on ${where} matches "${safeText(data.query)}".`];
+    return pageUrl ? [`Nothing on ${where} matches "${query}".`, `Open Top ads on the web: ${pageUrl}`] : [`Nothing on ${where} matches "${query}".`];
   }
   const total = typeof data.total === "number" ? data.total : ads.length;
-  const lines = [`Search "${safeText(data.query)}" on ${where}: ${plural(total, "match", "matches")}${total > ads.length ? `, showing ${ads.length}` : ""}`];
+  const lines = [`Search "${query}" on ${where}: ${plural(total, "match", "matches")}${total > ads.length ? `, showing ${ads.length}` : ""}`];
   if (data.kind === "keyword") lines.push("Search by meaning didn't answer just now, so these are the ads with your words in them.");
   if (data.kind === "sections") lines.push('The "match" column says how close each ad is to what you searched for: close, or less close.');
   lines.push("", adsTable(ads, data.kind === "sections"), "", "One ad in full:  exodus top-ads show <id>");
@@ -241,29 +242,29 @@ export function formatSearch(data: SearchAnswer, dashboardUrl?: string): string[
   return lines;
 }
 
+/** The ad's own words: one line stays beside its label, a longer text goes in a marked block under it. */
 function section(lines: string[], label: string, text: unknown): void {
-  const clean = safeText(text);
-  if (!clean) return;
-  lines.push("", `${label}:`, ...clean.split("\n").map((line) => `  ${line}`));
+  if (safeText(text)) lines.push("", ...outsideField(`${label}:`, text));
 }
 
 export function formatShow(data: { weekLabel?: string; ad?: TopAdDetail }): string[] {
   const ad = data.ad ?? {};
-  const brand = safeTextOr(ad.brand, "—");
-  const page = safeText(ad.page);
-  const lines = [page && page.toLowerCase() !== brand.toLowerCase() ? `${brand} — ${page}` : brand, safeText(ad.oneLine)];
+  const brand = outsideLine(ad.brand) || "—";
+  const page = outsideLine(ad.page);
+  const lines = [`Top ad: ${page && page.toLowerCase() !== brand.toLowerCase() ? `${brand} — ${page}` : brand}`];
+  if (outsideLine(ad.oneLine)) lines.push(`  ${outsideLine(ad.oneLine)}`);
   const facts = [
     typeof ad.rank === "number" ? `#${ad.rank} on Top ads` : null,
     ad.isNew ? "New" : null,
-    safeText(ad.why) || null,
+    outsideLine(ad.why) || null,
     typeof ad.daysRunning === "number" ? `running ${plural(ad.daysRunning, "day")}` : null,
-    safeText(ad.format) || null,
+    outsideLine(ad.format) || null,
     clock(ad.lengthSec),
   ].filter(Boolean);
-  if (facts.length > 0) lines.push(facts.join(" · "));
-  if (safeText(data.weekLabel)) lines.push(`Top ads chart: ${safeText(data.weekLabel)}`);
-  lines.push("", `Meta Ad Library: ${safeTextOr(ad.adLibraryUrl, "(no link for this ad)")}`);
-  if (safeText(ad.videoUrl)) lines.push(`Video: ${safeText(ad.videoUrl)}`);
+  if (facts.length > 0) lines.push(`  ${facts.join(" · ")}`);
+  if (safeText(data.weekLabel)) lines.push(`Top ads chart: ${outsideLine(data.weekLabel)}`);
+  lines.push("", `Meta Ad Library: ${outsideLine(ad.adLibraryUrl) || "(no link for this ad)"}`);
+  if (safeText(ad.videoUrl)) lines.push(`Video: ${outsideLine(ad.videoUrl)}`);
   section(lines, "Headline", ad.title);
   section(lines, "Text", ad.body);
   section(lines, "Button", ad.cta);
@@ -275,10 +276,10 @@ export function formatShow(data: { weekLabel?: string; ad?: TopAdDetail }): stri
   section(lines, "Hook", ad.hook);
   section(lines, "Beats", ad.beats);
   section(lines, "Transcript", ad.transcript);
-  const tags = (ad.tags ?? []).map((tag) => `${safeText(tag.field)}: ${safeText(tag.value)}`).filter((tag) => tag !== ": ");
+  const tags = (ad.tags ?? []).map((tag) => `${outsideLine(tag.field)}: ${outsideLine(tag.value)}`).filter((tag) => tag !== ": ");
   if (tags.length > 0) lines.push("", "Tags:", ...tags.map((tag) => `  ${tag}`));
   const topId = idOf(ad);
-  if (topId !== "—" && (safeText(ad.adLibraryUrl) || safeText(ad.videoUrl))) {
+  if (/^[\w-]+$/.test(topId) && (safeText(ad.adLibraryUrl) || safeText(ad.videoUrl))) {
     lines.push("", `To make a video from this ad:  exodus video job prep --name "<name>" --product <productId> --top-ad ${topId} --audience "<who>" --mechanism "<how>"`);
   }
   return lines;
@@ -289,8 +290,8 @@ export function formatFilters(data: { rows?: { label?: string; values?: string[]
   if (rows.length === 0) return ["There are no filters yet: there is no Top ads chart."];
   const lines = ["Sort & filter values, by row. Use one with: exodus top-ads list --filter \"<value>\""];
   for (const row of rows) {
-    lines.push("", `${safeText(row.label)}:`);
-    for (const value of row.values ?? []) lines.push(`  ${safeText(value)}`);
+    lines.push("", `${outsideLine(row.label)}:`);
+    for (const value of row.values ?? []) lines.push(`  ${outsideLine(value)}`);
   }
   return lines;
 }
@@ -360,9 +361,9 @@ export async function run(flags: Record<string, string | boolean>, occurrences: 
     }
     if (args.includes("--json")) return console.log(answer);
     if (sub === "saved") {
-      console.log(`${safeText(data.brand)} · showing ${data.ads.length} of ${data.count} saved ads`);
+      console.log(`${outsideLine(data.brand)} · showing ${data.ads.length} of ${data.count} saved ads`);
       if (data.ads.length) console.log(adsTable(data.ads));
-    } else console.log(`${data.saved ? "Saved" : "Removed"} ${id} · ${safeText(data.brand)} · ${data.count} saved`);
+    } else console.log(`${data.saved ? "Saved" : "Removed"} ${id} · ${outsideLine(data.brand)} · ${data.count} saved`);
     return;
   }
   if (sub === "list") {

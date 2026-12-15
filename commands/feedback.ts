@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
+import { isLocalPath } from "../lib/read-bytes.js";
 import { MISSING_API_KEY_MESSAGE, getApiKey, getApiUrl } from "../lib/client.js";
 import { apiConfigError, formatNetworkError } from "../lib/client-errors.js";
 import { findExodusRoot, readCliLog, type CliLogEntry } from "../lib/cli-log.js";
@@ -121,6 +122,7 @@ export async function runFeedback(deps: FeedbackDeps): Promise<number> {
   const parts: NoteParts = { text: note.text, ...(args.job ? { jobId: args.job } : {}) };
   if (args.summaryFile) {
     if (isEnvFileName(args.summaryFile)) return fail("a .env file cannot be a summary");
+    if (!isLocalPath(args.summaryFile)) return fail("the summary file cannot be read");
     const summary = deps.readSummary(args.summaryFile);
     if (!summary.ok) return fail(summary.error);
     const clean = cleanSummary(summary.text, envValues);

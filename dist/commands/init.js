@@ -1,3 +1,4 @@
+import { isLocalPath } from "../lib/read-bytes.js";
 import fs from "node:fs";
 import path from "node:path";
 import { writeEnvScaffold, ensureGitignore, writeSkillsWithReport, writeReferences, writeDocsWithReport, writeStandards, ensureBaseDirs, } from "../lib/scaffold.js";
@@ -113,8 +114,15 @@ export async function syncBrands(root) {
         return { skipped: "api-error" };
     }
 }
+export function localRoot(root) {
+    if (!isLocalPath(root)) {
+        console.error("Choose a workspace folder on this computer.");
+        process.exit(1);
+    }
+    return root;
+}
 export async function run(flags) {
-    const root = typeof flags.root === "string" ? path.resolve(flags.root) : process.cwd();
+    const root = typeof flags.root === "string" ? path.resolve(localRoot(flags.root)) : process.cwd();
     const r = scaffoldInit(root);
     console.log(`${r.existing ? "Refreshed" : "Initialized"} Exodus workspace at ${root}`);
     console.log(`  Installed ${r.skills.length} skills into ${r.skillFolders.map((f) => `${f}/`).join(" and ")}`);

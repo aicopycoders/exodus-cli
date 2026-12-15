@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { readLocalJson } from './landers-local-file.js';
 import { dirname, resolve } from 'node:path';
 import { apiPostDashboard } from './client.js';
@@ -54,7 +55,7 @@ export async function runWordsFirst(sub: keyof typeof wordsFirstSwitches, flags:
       if (!value || typeof value !== 'object' || !('file' in value) || typeof value.file !== 'string' || !value.file.trim() || Object.keys(value).length !== 1) {
         throw new Error(`Use text or {"file":"path"} for ${key}.`);
       }
-      setup.fields[key] = await answerFor({ kind: 'picture', field: key, label: key, upload: { ask: key } }, resolve(dirname(path), value.file));
+      setup.fields[key] = await answerFor({ kind: 'picture', field: key, label: key, upload: { ask: key } }, resolve(dirname(path), requireLocalPath(value.file)));
     }
     const result = await post<Started>('start', { ...setup, workspaceId, requestKey });
     console.log(flags.json ? JSON.stringify(result) : `Job ${result.jobId}: ${result.status}\nCheck: exodus landers status ${result.jobId}\nOpen after completion: exodus landers words-open ${result.sessionId} --brand ${workspaceId} --revision ${result.revision}`);

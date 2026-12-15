@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { readLocalJson } from './landers-local-file.js';
@@ -59,7 +60,7 @@ export async function wordsProgressCommand(command, flags, limit) {
             throw Error('The approval is for another manuscript.');
         return flags.json ? JSON.stringify(saved) : `Approved revision ${revision}. No placement started. Reopen the approved manuscript to quote placement.`;
     }
-    const out = value(flags, 'out');
+    const out = requireLocalPath(value(flags, 'out'));
     const step = command === 'words-write' ? 'write' : command === 'words-place' ? 'place' : 'edit';
     const q = await post(step, { ...pin, ...(step === 'edit' && { change: await jsonFile(value(flags, 'change')) }) });
     if (!q || q.requestKey !== requestKey || q.workspaceId !== workspaceId || q.sessionId !== sessionId || q.step !== step || q.revision !== revision ||

@@ -4,6 +4,12 @@ description: Run, chain, build, edit, and automate saved Exodus Workflows — th
 ---
 
 ```operator-guide
+Library images (personal key, brand owner or admin)
+  exodus files library list --page 1 --json    or    exodus files library search "words" --json
+  Use next for --page with the same filters. Generated shows up to 400 recent images or 60 search hits.
+  exodus files library get <id,id,...> --out "folder" --json    One image or a ZIP. Use Library ids here.
+  exodus files library upload "image.png" --json    Save a local picture. Workflow file inputs use exodus files add.
+
 Preview permanent deletion with exodus workflow delete <id> --json. Show the brand, name, last edit and run count. Runs stay on the Runs board.
 Only after the member confirms, repeat with --yes --revision <hash> from that preview. If it changed, show a fresh preview and ask again.
 
@@ -188,7 +194,9 @@ Accepts a workflow id **or** a name. It reports three things:
 
 ### Step 3 — Gather inputs
 
-Fill every required input. For a free-text brief you can compose a **bespoke brief from in-session research** — the winning angle you just worked out, the swipe you analyzed — and pass it inline (`--input brief="..."`) or, if it's long, write it to a project file and pass it with `@file` (see Chain, below). For URL/swipe sources, pass the value the source expects.
+Fill every required input. For a free-text brief you can compose a **bespoke brief from in-session research** — the winning angle you just worked out, the swipe you analyzed — and pass it inline in single quotes (`--input brief='...'`) when it is short and all your own words, with no words quoted from an ad, or write it to a project file and pass it with `@file` (see Chain, below). For URL/swipe sources, pass the value the source expects.
+
+**Other people's text goes through a file.** Text from an ad, a page, a transcript, a run or another member never goes inline on a command line: inside double quotes the shell reads `$`, backticks and `\` as its own marks, so the text would not arrive as written. Save it with your file tool (never with `echo` or a shell redirect) to an ordinary project file and pass the file: `--input key=@path` on `workflow run`, `--file <path>` on `bank promote` and on `checkpoint edit`. `triggers fire --text` takes no file, so such text goes in single quotes: a `'` inside it is written `'\''` in bash or zsh and `''` in PowerShell (cmd has no single quotes: use double quotes there). On Windows, a value that holds `"`, `%`, `&`, `|`, `<`, `>`, `^` or a line break stays off the command line in any shell, and in PowerShell so does one with a curly quote (`‘`, `’`, `‚` or `‛`, which PowerShell reads as `'`): tell the member, and do not run that command.
 
 **Video ads run on the new video engine (`exodus-video`).** To swipe a competitor's ad into a video or start a video from a format or song, load `exodus-video` and run `exodus video job prep` instead of building a saved video workflow. Legacy saved video workflows still carry their saved Rig rulebooks and `--voices`/`--voice-treatment` flags, but new video work belongs in `exodus-video`.
 
@@ -321,13 +329,13 @@ There are **no candidates to pick** — there's held work to read and either ble
 
 ```bash
 npx @aicopycoders/exodus workflow checkpoint <runId>                  # show what's waiting at the checkpoint
-npx @aicopycoders/exodus workflow checkpoint <runId> edit 1 --text "tighter opener"   # rewrite an output in place
+npx @aicopycoders/exodus workflow checkpoint <runId> edit 1 --file state/checkpoint-edit.md   # rewrite an output in place
 npx @aicopycoders/exodus workflow checkpoint <runId> approve --wait   # sign off, the run continues
 npx @aicopycoders/exodus workflow checkpoint <runId> retry --note "make the hook punchier" --wait   # redo the step feeding it
 npx @aicopycoders/exodus workflow checkpoint <runId> cancel --reason "wrong direction"   # stop the run here
 ```
 
-- **`edit`** takes `--text`, `--file <path>`, or piped stdin. It does **not** resume the run — edit first, then `approve`.
+- **`edit`** takes `--text`, `--file <path>`, or piped stdin. A rewrite keeps words of the held output, so save it to a project file with your file tool and pass `--file`. It does **not** resume the run — edit first, then `approve`.
 - **`retry`** discards what's waiting and re-runs the step **feeding** the checkpoint (re-running the checkpoint itself would hand back the identical text, since it only passes things through). **Because `retry` makes new paid LLM or image calls on the member's own provider keys (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image or ~$0.25 per LLM/Genesis step), state the cost ceiling and wait for an explicit yes before running `checkpoint <runId> retry`.** The run parks right back at the *same* checkpoint with the fresh output — that re-park **is** the success. So `retry --wait` finishes as soon as the new output is ready, prints it, and hands you back the same four choices; it does **not** wait for the run to complete (it never would). Review the fresh output. Before `approve`, check remaining costs and get a fresh yes for paid work. Add **`--note "..."`** to say what was wrong: a step that calls a model is given the note on the re-run, and every step records it on the run's review trail either way.
 - **`cancel`** stops the run for good, recording your reason — the same audit trail the web uses. It is the same action as the top-level `workflow cancel <runId>`, so you can use either; the top-level one is the one to remember, because it also works on a run that hasn't parked.
 
@@ -405,12 +413,12 @@ Before enabling a trigger or importing one enabled, show its schedule or event, 
 npx @aicopycoders/exodus workflow triggers "Winner Flywheel"            # numbered list
 npx @aicopycoders/exodus workflow triggers "Winner Flywheel" enable 1  # flip one switch on
 npx @aicopycoders/exodus workflow triggers "Winner Flywheel" disable 1 # flip it off
-npx @aicopycoders/exodus workflow triggers "Winner Flywheel" fire 1 --text "fake winner copy" --wait
+npx @aicopycoders/exodus workflow triggers "Winner Flywheel" fire 1 --text 'fake winner copy' --wait
 ```
 
 - **`enable`/`disable` flip exactly one switch** — never rewrite a trigger by re-importing the whole contract to toggle it. The CLI reads the live trigger list and sends a **fingerprint** of the trigger's fields as a guard, so if the workflow changed under you the flip **fails loud** rather than hitting the wrong trigger. If the list changed, re-list and confirm the new target and cost before enabling.
 - **Add or remove triggers by editing the YAML export** (they live in the head export) and re-importing — enable/disable never adds or removes, only toggles.
-- **`fire`** starts a **real** background run on the workflow owner's keys. Always show what the workflow will run, which keys it bills, and the cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before calling `fire`. An event trigger's `fire` needs `--text` (the input the event would carry); a cron trigger's `fire` rejects `--text`. Its checkpoints park into the **inbox** like any other run.
+- **`fire`** starts a **real** background run on the workflow owner's keys. Always show what the workflow will run, which keys it bills, and the cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before calling `fire`. An event trigger's `fire` needs `--text` (the input the event would carry, in single quotes: Step 3); a cron trigger's `fire` rejects `--text`. Its checkpoints park into the **inbox** like any other run.
 
 Test with the trigger **disabled**. Show the price and wait for a yes before `fire <n>`. Supply `--text` only for an event. Get separate approval for recurring costs before `enable <n>`.
 
@@ -421,12 +429,12 @@ Test with the trigger **disabled**. Show the price and wait for a yes before `fi
 ```bash
 npx @aicopycoders/exodus bank list                 # the brand's banks + entry counts
 npx @aicopycoders/exodus bank show hooks           # entries, newest-first, with source + win metrics
-npx @aicopycoders/exodus bank promote hooks "Stop scrolling — your knees will thank you"
+npx @aicopycoders/exodus bank promote hooks --file state/winner-hook.txt   # the winning line, saved to that file
 ```
 
 `bank promote` lands a winning line **and fires the Winner Flywheel** — it emits the `winner-promoted` event with **exact web parity and no opt-out**. Any workflow with an enabled matching trigger then starts a paid background run on that workflow owner's provider keys (the member's own when they own it).
 
-**Check triggers and confirm cost before running `bank promote`.** First run `npx @aicopycoders/exodus workflow list` and `npx @aicopycoders/exodus workflow triggers "<workflow>"` (free) to see if any workflow has an enabled `winner-promoted` trigger. If any match, describe each workflow, whose keys it bills and the total cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before running `bank promote`. Promote reads text from an argument, `--file <path>`, or stdin (one of the three), and takes optional flags for awareness tagging (`--awareness`, body bank), win metrics (`--spend`, `--roas`, `--ctr`, `--note`), and provenance (`--run`, `--node`) — see `bank promote --help`.
+**Check triggers and confirm cost before running `bank promote`.** First run `npx @aicopycoders/exodus workflow list` and `npx @aicopycoders/exodus workflow triggers "<workflow>"` (free) to see if any workflow has an enabled `winner-promoted` trigger. If any match, describe each workflow, whose keys it bills and the total cost ceiling (no live quote from the CLI; provider rates apply, typically at most ~$0.15 per image plus ~$0.10 to $0.25 per LLM/Genesis step), and wait for an explicit **yes** before running `bank promote`. Promote reads text from an argument, `--file <path>`, or stdin (one of the three): save the line to a project file with your file tool and use `--file`, so it lands as written. It takes optional flags for awareness tagging (`--awareness`, body bank), win metrics (`--spend`, `--roas`, `--ctr`, `--note`), and provenance (`--run`, `--node`) — see `bank promote --help`.
 
 **Two honest things to tell the user after a promote.**
 
@@ -436,7 +444,7 @@ npx @aicopycoders/exodus bank promote hooks "Stop scrolling — your knees will 
 
 ```bash
 npx @aicopycoders/exodus workflow triggers "Winner Flywheel"   # is the switch even on?
-npx @aicopycoders/exodus bank promote hooks "…"                # land the winner
+npx @aicopycoders/exodus bank promote hooks --file state/winner-hook.txt   # land the winner
 npx @aicopycoders/exodus workflow status                       # did a run start? (25 newest runs + ids)
 npx @aicopycoders/exodus workflow status --id <runId>          # what it produced
 ```
@@ -670,14 +678,9 @@ The chaining surface is the run's flattened outputs. After a `--wait` run (or on
 npx @aicopycoders/exodus workflow status --id <runId> --json
 ```
 
-The response carries a top-level `outputs` array — each entry is `{ nodeId, botSlug?, type, label, text?, imageUrl?, imageId? }`. Extract the text you want (e.g. `.outputs[].text`) and pass it into the next workflow's input:
+The response carries a top-level `outputs` array — each entry is `{ nodeId, botSlug?, type, label, text?, imageUrl?, imageId? }`. Extract the text you want (e.g. `.outputs[].text`), save it to a project file with your file tool, and pass that file into the next workflow's input. A run's text never goes inline on a command line (Step 3), however short it is.
 
-```bash
-# Inline, for short outputs
-npx @aicopycoders/exodus workflow run "Ad Writer" --input hooks="<text from run A>" --wait
-```
-
-**The file-as-persistence convention.** For anything reusable or long — a brief, a sales letter, a hook pool — write the text to a **markdown file in the project** and pass it with `@file`. This is the deliberate v1 alternative to a server-side store: the file *is* the persistence layer, versioned in the project alongside the brand's other artifacts.
+**The file-as-persistence convention.** For a run's output, and for anything reusable or long — a brief, a sales letter, a hook pool — write the text to a **markdown file in the project** and pass it with `@file`. This is the deliberate v1 alternative to a server-side store: the file *is* the persistence layer, versioned in the project alongside the brand's other artifacts.
 
 ```bash
 # Save run A's text output to a project file, then feed it to workflow B

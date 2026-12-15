@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { apiGet, apiPost } from "../lib/client.js";
-import { checkFolders, readBytes } from "../lib/read-bytes.js";
+import { checkFolders, isLocalPath, readBytes } from "../lib/read-bytes.js";
 import { copyDraftText, memberText, workflowText } from "../lib/redact-links.js";
 import { redactEmails } from "../lib/redact-emails.js";
 const base = "/api/v2/member/copy";
@@ -61,7 +61,7 @@ function checked({ ok, status, data }) {
 }
 function local(file, image) {
     try {
-        if (/^[\\/]{2}/.test(file.trim()) || (!path.isAbsolute(file) && URL.canParse(file.trim())))
+        if (!isLocalPath(file))
             throw Error();
         checkFolders(path.dirname(file));
         const stat = fs.lstatSync(file);

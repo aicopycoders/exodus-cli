@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { readLocalBytes } from './landers-local-file.js';
@@ -136,7 +137,7 @@ export async function imagePlanCommand(command, pageId, flags) {
     const versionId = value(flags, 'version'), pin = { pageId, versionId };
     let out;
     if (command === 'image-plan-open') {
-        out = resolve(value(flags, 'out'));
+        out = resolve(requireLocalPath(value(flags, 'out')));
         if (!/\.html?$/i.test(out))
             throw Error('Choose a new .html file for the private preview.');
     }
@@ -252,7 +253,7 @@ export async function imagePlanCommand(command, pageId, flags) {
             throw Error('This plan uses Generate. No PNG was selected.');
         if (r.phase !== 'choose' || !r.slot || !r.planId)
             throw Error('Prepare the saved plan and wait for it before choosing a PNG.');
-        const out = resolve(value(flags, 'out')), file = resolve(value(flags, 'file')), { sha256 } = await picture(file);
+        const out = resolve(requireLocalPath(value(flags, 'out'))), file = resolve(requireLocalPath(value(flags, 'file'))), { sha256 } = await picture(file);
         const choice = { ...pin, planId: r.planId, choiceId: randomUUID(), file, sha256 };
         await writeFile(out, JSON.stringify(choice) + '\n', { flag: 'wx', mode: 0o600 });
         return flags.json ? JSON.stringify({ ...r, canConfirm: true, slot: { ...r.slot, selected: 'supply-png' }, choice: out }) : `Selected your PNG for the first warning sign. Nothing uploaded. Confirm this $0 choice with --choice ${out} --yes.`;

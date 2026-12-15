@@ -31,4 +31,5 @@ export declare function syncBrands(root: string): Promise<{
 } | {
     skipped: "no-key" | "api-error";
 }>;
+export declare function localRoot(root: string): string;
 export declare function run(flags: Record<string, string | boolean>): Promise<void>;

@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../lib/read-bytes.js";
 import { VIDEO_TIER_CLI, notesFault } from "../lib/video-job-flags.js";
 export const one = (p, name) => p.flags.get(name)?.at(-1);
 const EDIT_PAUSES = ["keep", "trim", "light", "medium", "hard"];
@@ -82,7 +83,7 @@ export async function editOf(p, jobId, version, deps, jobPath) {
     const scriptFile = one(p, "script-file");
     if (scriptFile) {
         try {
-            edit.script = JSON.parse(deps.readFile(scriptFile));
+            edit.script = JSON.parse(deps.readFile(requireLocalPath(scriptFile)));
         }
         catch (err) {
             return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);

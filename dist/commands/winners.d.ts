@@ -7,7 +7,6 @@ export interface LocalValidation {
     winnerCount: number;
 }
 export declare function validatePackageLocally(pkg: unknown): LocalValidation;
-export declare function contentTypeFor(filePath: string): string;
 export declare function run(flags: Record<string, string | boolean>): Promise<void>;
 export declare const VALUE_FLAGS: Set<string>;
 export declare function parsePositional(args?: string[]): string[];

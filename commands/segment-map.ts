@@ -3,7 +3,7 @@ import { apiPost } from "../lib/client.js";
 import { memberError } from "../lib/crash-scrub.js";
 import { terminalText } from "./brand/info.js";
 import { hasPrivateText } from "../lib/redact-links.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 
 const fields = [
   "ok", "brand", "action", "request", "entries", "personas", "evicted", "code", "applied", "updatedAt",
@@ -18,7 +18,7 @@ type Preview = {
 };
 
 function localBytes(file: string) {
-  if (/^(?:[a-z][a-z0-9+.-]+:|[\\/]{2})/i.test(file.trim())) throw Error();
+  if (!isLocalPath(file)) throw Error();
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit) throw Error();
   const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);

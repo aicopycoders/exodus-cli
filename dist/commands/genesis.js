@@ -1,5 +1,5 @@
-import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { isLocalPath, isRemotePath } from "../lib/read-bytes.js";
+import { memberTextIfFile, withFileRefusal } from "../lib/member-file.js";
 import { apiGet, apiPost, getDashboardUrl } from "../lib/client.js";
 import { pollUntilDone } from "../lib/poll.js";
 import { displayRunStatus, formatGenesisRun, formatError, tickerRunStatus } from "../lib/format.js";
@@ -7,6 +7,7 @@ import { formatCcCommand } from "../lib/cc-command.js";
 import { resolveActiveBrand } from "../lib/layout.js";
 import { captureReelAndWrite } from "../lib/reel-write.js";
 import { captureSwipeAndWrite } from "../lib/ad-library-write.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 import { pictureCommand, pictureHelp } from "./picture-edits.js";
 export { pictureHelp as subcommandHelp };
 export const helpText = `
@@ -53,11 +54,9 @@ Examples:
 function resolveTextFlag(raw) {
     if (typeof raw !== "string" || raw.trim() === "")
         return undefined;
-    const candidate = resolve(process.cwd(), raw);
-    if (existsSync(candidate)) {
-        return readFileSync(candidate, "utf8").trim();
-    }
-    return raw.trim();
+    if (!isLocalPath(raw))
+        return raw.trim();
+    return (memberTextIfFile(raw) ?? raw).trim();
 }
 function resolveSeedsFlag(raw) {
     const text = resolveTextFlag(raw);
@@ -180,11 +179,14 @@ function parseOpts(flags) {
     return { awarenessLevel, seeds, variantCount, adAccountId, stopAtHooks };
 }
 export function resolveGenesisAction(flags) {
+    for (const raw of [flags.brief, flags.seeds]) {
+        if (typeof raw === "string" && isRemotePath(raw)) {
+            return { kind: "error", message: "Choose a file on this computer." };
+        }
+    }
     const opts = parseOpts(flags);
-    const reel = typeof flags["reel"] === "string" && flags["reel"].trim() ? flags["reel"].trim() : undefined;
-    const swipeUrl = typeof flags["swipe-url"] === "string" && flags["swipe-url"].trim()
-        ? flags["swipe-url"].trim()
-        : undefined;
+    const reel = typeof flags.reel === "string" ? flags.reel.trim() : undefined;
+    const swipeUrl = typeof flags["swipe-url"] === "string" ? flags["swipe-url"].trim() : undefined;
     const steering = typeof flags["steering"] === "string" && flags["steering"].trim()
         ? flags["steering"].trim()
         : undefined;
@@ -279,7 +281,7 @@ export async function run(flags) {
         return runHooks(flags);
     if (sub === "edit")
         return pictureCommand("genesis/edit", flags);
-    const action = resolveGenesisAction(flags);
+    const action = withFileRefusal(() => resolveGenesisAction(flags), (message) => ({ kind: "error", message }));
     const noWait = flags["wait"] === false || flags["no-wait"] === true;
     switch (action.kind) {
         case "error":
@@ -355,9 +357,7 @@ async function runSwipeUrl(urls, opts, steering, rt) {
     await waitForGenesisRun(result.dispatched[0].runId);
 }
 function snippet(text, max = 80) {
-    if (typeof text !== "string")
-        return "";
-    const oneLine = text.replace(/\s+/g, " ").trim();
+    const oneLine = outsideLine(text);
     return oneLine.length > max ? `${oneLine.slice(0, max - 1)}…` : oneLine;
 }
 async function listSwipes(limit) {
@@ -375,44 +375,40 @@ async function listSwipes(limit) {
     console.log(`## Swipe Library (${swipes.length} ad${swipes.length === 1 ? "" : "s"})`);
     console.log("");
     for (const s of swipes) {
-        const brand = s.brandName ?? "(unknown brand)";
-        const fmt = s.format ? ` [${s.format}]` : "";
+        const brand = outsideLine(s.brandName) || "(unknown brand)";
+        const fmt = s.format ? ` [${outsideLine(s.format)}]` : "";
         const preview = snippet(resolveSwipeText(s));
         console.log(`  • ${brand}${fmt}`);
         if (preview)
             console.log(`    ${preview}`);
-        console.log(`    id: ${s._id ?? "?"}`);
+        console.log(`    id: ${outsideLine(s._id) || "?"}`);
     }
     console.log("");
     console.log("Read one:        exodus genesis --show-swipe <id>");
     console.log("Write from one:  exodus genesis --swipe <id>");
 }
 export function formatSwipe(swipe) {
-    const brand = swipe.brandName ?? "(unknown brand)";
-    const fmt = swipe.format ? ` [${swipe.format}]` : "";
-    const lines = [`## ${brand}${fmt}`, `id: ${swipe._id ?? "?"}`, ""];
-    const clean = (s) => (typeof s === "string" ? s.trim() : "");
-    const transcript = clean(swipe.transcript);
-    if (transcript) {
-        lines.push("Transcript:", transcript);
+    const brand = outsideLine(swipe.brandName) || "(unknown brand)";
+    const fmt = swipe.format ? ` [${outsideLine(swipe.format)}]` : "";
+    const lines = [`## ${brand}${fmt}`, `id: ${outsideLine(swipe._id) || "?"}`, ""];
+    const transcript = outsideBlock(swipe.transcript);
+    if (transcript.length > 0) {
+        lines.push("Transcript:", ...transcript);
         return lines.join("\n");
     }
     if (swipe.format === "video") {
         lines.push("Transcript: none yet (Exodus transcribes mined videos about a minute after they land)");
     }
-    const parts = [
-        ["Headline", clean(swipe.headline)],
-        ["Body", clean(swipe.bodyText)],
-        ["CTA", clean(swipe.ctaText)],
-    ];
-    const present = parts.filter(([, v]) => v.length > 0);
+    const headline = outsideLine(swipe.headline), body = outsideBlock(swipe.bodyText), cta = outsideLine(swipe.ctaText);
+    const parts = [headline ? [`Headline: ${headline}`] : [], body.length > 0 ? ["Body:", ...body] : [], cta ? [`CTA: ${cta}`] : []];
+    const present = parts.filter((part) => part.length > 0);
     if (present.length === 0) {
         lines.push("No headline, body or CTA text on this ad.");
     }
-    for (const [label, value] of present) {
+    for (const part of present) {
         if (lines[lines.length - 1] !== "")
             lines.push("");
-        lines.push(`${label}:`, value);
+        lines.push(...part);
     }
     return lines.join("\n");
 }
@@ -457,7 +453,7 @@ async function runFromSwipe(swipeId, opts, rt) {
         console.error(`Swipe "${swipeId}" has no usable text (no transcript, headline, or body) to write from.`);
         process.exit(1);
     }
-    console.log(`Writing from swipe: ${swipe.brandName ?? "competitor ad"}${swipe.format ? ` [${swipe.format}]` : ""}`);
+    console.log(`Writing from swipe: ${outsideLine(swipe.brandName) || "competitor ad"}${swipe.format ? ` [${outsideLine(swipe.format)}]` : ""}`);
     return submitGenesis(buildPasteBody(text, opts), rt);
 }
 async function submitGenesis(body, rt) {

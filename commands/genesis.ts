@@ -1,5 +1,5 @@
-import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { isLocalPath, isRemotePath } from "../lib/read-bytes.js";
+import { memberTextIfFile, withFileRefusal } from "../lib/member-file.js";
 import { apiGet, apiPost, getDashboardUrl } from "../lib/client.js";
 import { pollUntilDone } from "../lib/poll.js";
 import { displayRunStatus, formatGenesisRun, formatError, tickerRunStatus } from "../lib/format.js";
@@ -7,6 +7,7 @@ import { formatCcCommand } from "../lib/cc-command.js";
 import { resolveActiveBrand } from "../lib/layout.js";
 import { captureReelAndWrite } from "../lib/reel-write.js";
 import { captureSwipeAndWrite } from "../lib/ad-library-write.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 import { pictureCommand, pictureHelp } from "./picture-edits.js";
 export { pictureHelp as subcommandHelp };
 
@@ -52,14 +53,12 @@ Examples:
   exodus genesis --show-swipe k57abc123
 `.trim();
 
-/** Resolve --brief / --seeds: returns inline value, file contents, or empty. */
+/** Resolve --brief / --seeds: the inline value, the text of the ordinary file it names, or empty. A refused file throws. */
 function resolveTextFlag(raw: unknown): string | undefined {
   if (typeof raw !== "string" || raw.trim() === "") return undefined;
-  const candidate = resolve(process.cwd(), raw);
-  if (existsSync(candidate)) {
-    return readFileSync(candidate, "utf8").trim();
-  }
-  return raw.trim();
+  // Never probe a network path. These flags also take inline prose, so keep it as text.
+  if (!isLocalPath(raw)) return raw.trim();
+  return (memberTextIfFile(raw) ?? raw).trim();
 }
 
 function resolveSeedsFlag(raw: unknown): string[] | undefined {
@@ -286,16 +285,16 @@ function parseOpts(flags: Record<string, string | boolean>): GenesisOpts {
  * --brief/--seeds files), so the source routing is unit-testable.
  */
 export function resolveGenesisAction(flags: Record<string, string | boolean>): GenesisAction {
+  for (const raw of [flags.brief, flags.seeds]) {
+    if (typeof raw === "string" && isRemotePath(raw)) {
+      return { kind: "error", message: "Choose a file on this computer." };
+    }
+  }
   const opts = parseOpts(flags);
-
-  const reel =
-    typeof flags["reel"] === "string" && flags["reel"].trim() ? (flags["reel"] as string).trim() : undefined;
+  const reel = typeof flags.reel === "string" ? flags.reel.trim() : undefined;
   // Basic swipe: a pasted Facebook Ad Library URL. --steering carries what the
   // user wants to model from the ad, folded into the brief at dispatch.
-  const swipeUrl =
-    typeof flags["swipe-url"] === "string" && flags["swipe-url"].trim()
-      ? (flags["swipe-url"] as string).trim()
-      : undefined;
+  const swipeUrl = typeof flags["swipe-url"] === "string" ? flags["swipe-url"].trim() : undefined;
   const steering =
     typeof flags["steering"] === "string" && flags["steering"].trim()
       ? (flags["steering"] as string).trim()
@@ -409,7 +408,7 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
   if (sub === "edit") return pictureCommand("genesis/edit", flags);
 
   // Otherwise (no subcommand, or "run"): the writing modes (1, 2, brief).
-  const action = resolveGenesisAction(flags);
+  const action = withFileRefusal(() => resolveGenesisAction(flags), (message): GenesisAction => ({ kind: "error", message }));
   const noWait = flags["wait"] === false || flags["no-wait"] === true;
 
   switch (action.kind) {
@@ -546,8 +545,7 @@ interface SwipeListRow extends SwipeRow {
 
 /** Truncate to a single short preview line. */
 function snippet(text: string | undefined, max = 80): string {
-  if (typeof text !== "string") return "";
-  const oneLine = text.replace(/\s+/g, " ").trim();
+  const oneLine = outsideLine(text);
   return oneLine.length > max ? `${oneLine.slice(0, max - 1)}…` : oneLine;
 }
 
@@ -569,12 +567,12 @@ async function listSwipes(limit: number): Promise<void> {
   console.log(`## Swipe Library (${swipes.length} ad${swipes.length === 1 ? "" : "s"})`);
   console.log("");
   for (const s of swipes) {
-    const brand = s.brandName ?? "(unknown brand)";
-    const fmt = s.format ? ` [${s.format}]` : "";
+    const brand = outsideLine(s.brandName) || "(unknown brand)";
+    const fmt = s.format ? ` [${outsideLine(s.format)}]` : "";
     const preview = snippet(resolveSwipeText(s));
     console.log(`  • ${brand}${fmt}`);
     if (preview) console.log(`    ${preview}`);
-    console.log(`    id: ${s._id ?? "?"}`);
+    console.log(`    id: ${outsideLine(s._id) || "?"}`);
   }
   console.log("");
   console.log("Read one:        exodus genesis --show-swipe <id>");
@@ -585,33 +583,30 @@ async function listSwipes(limit: number): Promise<void> {
  * Render one saved swipe for reading. The transcript comes first when there is
  * one (video swipes). A video without one yet says so, because mined videos are
  * transcribed about a minute after they land. The on-ad copy (headline, body,
- * CTA) follows whenever the transcript is missing.
+ * CTA) follows whenever the transcript is missing. The ad's words are not ours:
+ * names and short lines stay on one line, the transcript and body go in a marked block.
  */
 export function formatSwipe(swipe: SwipeRow): string {
-  const brand = swipe.brandName ?? "(unknown brand)";
-  const fmt = swipe.format ? ` [${swipe.format}]` : "";
-  const lines = [`## ${brand}${fmt}`, `id: ${swipe._id ?? "?"}`, ""];
-  const clean = (s: string | undefined) => (typeof s === "string" ? s.trim() : "");
-  const transcript = clean(swipe.transcript);
-  if (transcript) {
-    lines.push("Transcript:", transcript);
+  const brand = outsideLine(swipe.brandName) || "(unknown brand)";
+  const fmt = swipe.format ? ` [${outsideLine(swipe.format)}]` : "";
+  const lines = [`## ${brand}${fmt}`, `id: ${outsideLine(swipe._id) || "?"}`, ""];
+  const transcript = outsideBlock(swipe.transcript);
+  if (transcript.length > 0) {
+    lines.push("Transcript:", ...transcript);
     return lines.join("\n");
   }
   if (swipe.format === "video") {
     lines.push("Transcript: none yet (Exodus transcribes mined videos about a minute after they land)");
   }
-  const parts: Array<[string, string]> = [
-    ["Headline", clean(swipe.headline)],
-    ["Body", clean(swipe.bodyText)],
-    ["CTA", clean(swipe.ctaText)],
-  ];
-  const present = parts.filter(([, v]) => v.length > 0);
+  const headline = outsideLine(swipe.headline), body = outsideBlock(swipe.bodyText), cta = outsideLine(swipe.ctaText);
+  const parts = [headline ? [`Headline: ${headline}`] : [], body.length > 0 ? ["Body:", ...body] : [], cta ? [`CTA: ${cta}`] : []];
+  const present = parts.filter((part) => part.length > 0);
   if (present.length === 0) {
     lines.push("No headline, body or CTA text on this ad.");
   }
-  for (const [label, value] of present) {
+  for (const part of present) {
     if (lines[lines.length - 1] !== "") lines.push("");
-    lines.push(`${label}:`, value);
+    lines.push(...part);
   }
   return lines.join("\n");
 }
@@ -672,7 +667,7 @@ async function runFromSwipe(
     console.error(`Swipe "${swipeId}" has no usable text (no transcript, headline, or body) to write from.`);
     process.exit(1);
   }
-  console.log(`Writing from swipe: ${swipe.brandName ?? "competitor ad"}${swipe.format ? ` [${swipe.format}]` : ""}`);
+  console.log(`Writing from swipe: ${outsideLine(swipe.brandName) || "competitor ad"}${swipe.format ? ` [${outsideLine(swipe.format)}]` : ""}`);
   return submitGenesis(buildPasteBody(text, opts), rt);
 }
 

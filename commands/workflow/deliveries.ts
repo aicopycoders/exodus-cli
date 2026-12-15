@@ -1,4 +1,5 @@
 /** Workflow CLI delivery file saving (--out <dir>). Moved from exodus/commands/workflow.ts. */
+import { isLocalPath } from "../../lib/read-bytes.js";
 import nodePath from "node:path";
 import { scenePrefix } from "../workflow-video-read.js";
 import type { WorkflowRunOutput, WorkflowRun } from "./runTypes.js";
@@ -190,6 +191,7 @@ export async function saveDeliveries(
     };
   }
 
+  if (!isLocalPath(dir)) return { paths, lines: ["Nothing saved — choose a folder on this computer."] };
   const mkdirp = deps.mkdirp ?? defaultMkdirp;
   const downloadToFile = deps.downloadToFile ?? defaultDownloadToFile;
   mkdirp(dir);

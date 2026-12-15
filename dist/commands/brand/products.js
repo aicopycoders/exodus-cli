@@ -1,4 +1,4 @@
-import { readBytes } from "../../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../../lib/read-bytes.js";
 import { createHash } from "node:crypto";
 import { redactSecrets } from "../../lib/crash-scrub.js";
 import fs from "node:fs";
@@ -31,7 +31,7 @@ function checked(res) {
 function parse(args) {
     for (const [i, arg] of args.entries()) {
         const file = /^(--photo|--file)(?:=(.*))?$/s.exec(arg);
-        if (file && /^(?:[a-z][a-z0-9+.-]*:)?\/\/|^(?:https?|file|data|blob):/i.test((file[2] ?? args[i + 1] ?? "").trim())) {
+        if (file && !isLocalPath(file[2] ?? args[i + 1] ?? "")) {
             throw Error(`${file[1]} needs a file on this computer.`);
         }
     }

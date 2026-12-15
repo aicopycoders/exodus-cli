@@ -3,6 +3,7 @@
  * --style, and --authority / --authority-preset+--authority-level flags so a swipe needs no file, merged with
  * --swipe-file (which also carries a segment audience). Every choice is optional and validated before anything is sent.
  */
+import { requireLocalPath } from "../lib/read-bytes.js";
 import { CLOSENESS_FAULT, CLOSENESS_LEVELS, closenessFault, swipeFileFault } from "./video-job-ad.js";
 import { one, type Parsed } from "./video-job-edit.js";
 
@@ -108,7 +109,7 @@ export function swipeOf(p: Parsed, readFile: (path: string) => string): Record<s
   if (swipeFile) {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(readFile(swipeFile));
+      parsed = JSON.parse(readFile(requireLocalPath(swipeFile)));
     } catch (err) {
       return `--swipe-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;
     }

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { apiPost } from "../../lib/client.js";
 import { memberError } from "../../lib/crash-scrub.js";
-import { readBytes } from "../../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../../lib/read-bytes.js";
 import { presetText } from "../../lib/preset-text.js";
 import { terminalText } from "../brand/info.js";
 const usage = "Use workflow presets list|show|save|edit [id] --kind fill|brief|schema [--file config.json] [--yes] or workflow presets remove <id> --kind fill|schema [--yes --updated-at <updatedAt>].";
@@ -10,7 +10,7 @@ class PresetError extends Error {
 }
 export function readConfig(file) {
     try {
-        if (/^(?:[a-z][a-z0-9+.-]+:|[/\\]{2})/i.test(file.trim()))
+        if (!isLocalPath(file))
             throw Error();
         const stat = fs.lstatSync(file);
         if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024)

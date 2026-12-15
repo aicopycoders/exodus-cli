@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { apiPostDashboard, getDashboardUrl } from './client.js';
@@ -46,7 +47,7 @@ export async function pictureWorkCommand(command, pageId, flags, maxSpendMicros)
     if (flags.out !== undefined) {
         if (flags.quote !== undefined || flags.freeze !== undefined || flags.yes !== undefined || maxSpendMicros !== undefined)
             throw Error('Quote with --out first. Confirm the saved quote separately.');
-        const out = value(flags, 'out');
+        const out = requireLocalPath(value(flags, 'out'));
         const res = await apiPostDashboard(path, { operation: 'quote', action, slot, note: note || undefined }, { activeBrandOverride: '' });
         if (!res.ok)
             throw Error(res.data?.error || `Picture quote failed (HTTP ${res.status}).`);

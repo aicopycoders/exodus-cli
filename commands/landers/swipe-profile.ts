@@ -1,3 +1,5 @@
+import { outsideLine } from "../../lib/outside-text.js";
+
 export type CliSwipeDepthLevel = 'L1' | 'L2' | 'L3' | 'L4' | 'L5';
 export type CliSwipeDepthSpec = {
   level: CliSwipeDepthLevel;
@@ -45,6 +47,10 @@ export type CliSwipeDetectedInputKind =
   | 'editorial'
   | 'sales-page'
   | 'generic';
+
+const CLI_SWIPE_DETECTED_INPUT_KINDS: readonly string[] = [
+  'top-n', 'listicle', 'quiz', 'vsl', 'pdp', 'opt-in', 'checkout', 'editorial', 'sales-page', 'generic',
+] satisfies readonly CliSwipeDetectedInputKind[];
 
 export type CliSwipeDetectedProfile = {
   inputKind: CliSwipeDetectedInputKind;
@@ -193,12 +199,30 @@ export function assertCliPublicSwipeUrl(rawUrl: string): void {
   }
 }
 
+/**
+ * The profile as the CLI prints it: a kind from the CLI's own list, counts that are numbers, and the page's summary
+ * on one line. The summary is built from the captured page, so it is shown as that page's words, not as CLI text.
+ */
+export function printableCliSwipeProfile(profile?: CliSwipeDetectedProfile | null): CliSwipeDetectedProfile | null {
+  if (!profile || typeof profile !== 'object') return null;
+  const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+  return {
+    inputKind: CLI_SWIPE_DETECTED_INPUT_KINDS.includes(profile.inputKind) ? profile.inputKind : 'generic',
+    detectedItemCount: count(profile.detectedItemCount),
+    hasVideoPlayer: profile.hasVideoPlayer === true,
+    hasCalendarLink: profile.hasCalendarLink === true,
+    hasOfferStack: profile.hasOfferStack === true,
+    quizStepCount: count(profile.quizStepCount),
+    summaryLine: outsideLine(profile.summaryLine),
+  };
+}
+
 export function formatCliSwipePageType(
   pageKind: CliSwipePageKind | string | undefined,
   quizFlow?: CliCapturedQuizFlow | null,
 ): string {
   if (quizFlow?.detected && quizFlow.stepCount > 0) {
-    return `${CLI_SWIPE_PAGE_TYPE_LABELS.quiz} · ${quizFlow.stepCount} ${quizFlow.stepCount === 1 ? 'step' : 'steps'} captured`;
+    return `${CLI_SWIPE_PAGE_TYPE_LABELS.quiz} · ${Number(quizFlow.stepCount)} ${quizFlow.stepCount === 1 ? 'step' : 'steps'} captured`;
   }
   if (pageKind && Object.hasOwn(CLI_SWIPE_PAGE_TYPE_LABELS, pageKind)) {
     return CLI_SWIPE_PAGE_TYPE_LABELS[pageKind as CliSwipePageKind];
@@ -212,16 +236,15 @@ export function formatCliCapturedQuizFlowLines(quizFlow: CliCapturedQuizFlow | n
   const resultTag = quizFlow.hasResultScreen ? ' + result screen' : '';
   const cappedTag = quizFlow.capped ? ', capped' : '';
   const lines = [
-    `Captured quiz flow (${quizFlow.stepCount} ${stepWord}${resultTag}${cappedTag}):`,
+    `Captured quiz flow (${Number(quizFlow.stepCount)} ${stepWord}${resultTag}${cappedTag}):`,
     ...quizFlow.steps.map(step => {
       const choiceCount = Array.isArray(step.choices) ? step.choices.length : 0;
       const choiceTag = choiceCount > 0 ? ` (${choiceCount} ${choiceCount === 1 ? 'option' : 'options'})` : '';
-      return `  Step ${step.stepNumber}: ${step.question}${choiceTag}`;
+      return `  Step ${Number(step.stepNumber)}: ${outsideLine(step.question)}${choiceTag}`;
     }),
   ];
-  if (quizFlow.resultHeadline?.trim()) {
-    lines.push(`  Result screen: ${quizFlow.resultHeadline.trim()}`);
-  }
+  const resultHeadline = outsideLine(quizFlow.resultHeadline);
+  if (resultHeadline) lines.push(`  Result screen: ${resultHeadline}`);
   return lines;
 }
 

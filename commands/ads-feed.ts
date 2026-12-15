@@ -1,5 +1,6 @@
 import { apiPost } from "../lib/client.js";
 import { sanitizeForTerminal, type FlowResult } from "../lib/meta-ads.js";
+import { outsideLine as one } from "../lib/outside-text.js";
 import { redactEmails } from "../lib/redact-emails.js";
 import { memberText, workflowText } from "../lib/redact-links.js";
 
@@ -104,15 +105,16 @@ function parse(action: Action, args: string[]) {
   return body;
 }
 
+// Names, hooks and labels are other brands' words: each stays on its own row, after the rank or the CLI's flag.
 function display(data: Page) {
   if (data.state === "empty") return ["The Find chart isn't ready yet."];
-  const lines = [`${data.brand} · ${data.total ?? 0} results`];
+  const lines = [`${one(data.brand)} · ${data.total ?? 0} results`];
   if (data.brandReadLimit) lines.push(`Find reads up to ${data.brandReadLimit} brands before filtering.`);
-  if (data.preset) lines.push(`Niche filter ${data.preset} · use --all to clear it`);
-  for (const ad of data.ads ?? []) lines.push(`${ad.rank ?? "–"}  ${ad.id}  ${ad.brand}  ${ad.hook || ad.oneLine}`);
-  for (const b of data.brands ?? []) lines.push(`${b.rank ?? "–"}  ${b.id}  ${b.name}  ${b.liveAds} live ads · ${b.pages} pages${b.followed ? " · following" : ""}${b.hidden ? " · hidden" : ""}`);
+  if (data.preset) lines.push(`Niche filter ${one(data.preset)} · use --all to clear it`);
+  for (const ad of data.ads ?? []) lines.push(`${ad.rank ?? "–"}  ${one(ad.id)}  ${one(ad.brand)}  ${one(ad.hook || ad.oneLine)}`);
+  for (const b of data.brands ?? []) lines.push(`${b.rank ?? "–"}  ${one(b.id)}  ${one(b.name)}  ${b.liveAds} live ads · ${b.pages} pages${b.followed ? " · following" : ""}${b.hidden ? " · hidden" : ""}`);
   if (data.nextOffset != null) lines.push(`Next page with the same flags and --offset ${data.nextOffset}`);
-  for (const f of data.options ?? []) lines.push(`--filter ${f.id}  ${f.label}${f.count === undefined ? "" : " (" + f.count + ")"}`);
+  for (const f of data.options ?? []) lines.push(`--filter ${one(f.id)}  ${one(f.label)}${f.count === undefined ? "" : " (" + f.count + ")"}`);
   return lines.map(line => text(sanitizeForTerminal(line), true));
 }
 

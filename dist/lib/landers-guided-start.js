@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { writeFile } from 'node:fs/promises';
 import { readLocalJson, readLocalText } from './landers-local-file.js';
 import { apiGetDashboard, apiPostDashboard } from './client.js';
@@ -81,7 +82,7 @@ export async function guidedStartCommand(command, sessionId, flags) {
             throw new Error('The reply did not identify this Guided start. Reopen the original quote.');
         return flags.json ? JSON.stringify(job) : `${job.jobId}: ${job.status}\nReopen with: exodus landers guided-open ${job.sessionId} --brand ${quote.workspaceId} --request-key ${job.requestKey}`;
     }
-    const workspaceId = value(flags, 'brand'), requestKey = value(flags, 'request-key'), out = value(flags, 'out');
+    const workspaceId = value(flags, 'brand'), requestKey = value(flags, 'request-key'), out = requireLocalPath(value(flags, 'out'));
     const setup = await readLocalJson(value(flags, 'setup'), 1024 * 1024);
     if (!record(setup) || Object.keys(setup).some(k => !['name', 'templateId', 'brandSelection', 'fields'].includes(k)))
         throw new Error('Check the guided setup file fields.');

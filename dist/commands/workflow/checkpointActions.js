@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../../lib/read-bytes.js";
 import { APPROVE_PATH, CHECKPOINT_RETRY_PATH, CHECKPOINT_EDIT_PATH, CHECKPOINT_RESOLVE_ITEMS_PATH } from "./deps.js";
 import { triggerErrorResult } from "./shared.js";
 import { resumeAndMaybeWait } from "./wait.js";
@@ -71,7 +72,7 @@ export async function checkpointEditFlow(runId, n, sources, opts, deps) {
     }
     else if (sources.file !== undefined) {
         try {
-            text = deps.readFile(sources.file);
+            text = deps.readFile(requireLocalPath(sources.file));
         }
         catch (e) {
             const msg = e instanceof Error ? e.message : String(e);

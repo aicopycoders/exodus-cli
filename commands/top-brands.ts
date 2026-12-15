@@ -1,4 +1,5 @@
 import { brandActions, runDiscovery } from "./discovery.js";
+import { outsideLine as one } from "../lib/outside-text.js";
 import {
   defaultTopLibraryDeps,
   failureOf,
@@ -6,8 +7,6 @@ import {
   plural,
   positionals,
   printResult,
-  safeText,
-  safeTextOr,
   usageError,
   type FlowResult,
   type TopLibraryDeps,
@@ -63,19 +62,21 @@ export interface TopBrand {
 
 type BrandsAnswer = { state?: string; message?: string; total?: number; brands?: TopBrand[] };
 
+/** A brand's and a page's name are theirs, not ours: each stays on its own row, after the rank or the indent. */
 export function formatBrands(data: BrandsAnswer): string[] {
-  if (data.state === "empty") return [safeTextOr(data.message, "There is no Top ads chart yet.")];
+  if (data.state === "empty") return [one(data.message) || "There is no Top ads chart yet."];
   const brands = Array.isArray(data.brands) ? data.brands : [];
   if (brands.length === 0) return ["No brands yet."];
   const total = typeof data.total === "number" ? data.total : brands.length;
   const lines = [`Top brands: showing ${brands.length} of ${total}, by live ads`];
   for (const brand of brands) {
     const chart = typeof brand.chartAds === "number" ? ` · ${plural(brand.chartAds, "ad")} on this week's chart` : "";
-    lines.push("", `${brand.rank ?? "—"}. ${safeTextOr(brand.name, "—")} — ${safeTextOr(brand.liveAds, "—")} live ads${chart}`);
+    const rank = typeof brand.rank === "number" ? String(brand.rank) : one(brand.rank) || "—";
+    lines.push("", `${rank}. ${one(brand.name) || "—"} — ${one(brand.liveAds) || "—"} live ads${chart}`);
     for (const page of brand.pages ?? []) {
-      const live = safeText(page.liveAds);
-      const kind = PAGE_KINDS[safeText(page.kind)] ?? "page";
-      lines.push(`   ${safeTextOr(page.name, "—")} (${kind})${live ? ` — ${live} live ads` : ""}`);
+      const live = one(page.liveAds);
+      const kind = PAGE_KINDS[one(page.kind)] ?? "page";
+      lines.push(`   ${one(page.name) || "—"} (${kind})${live ? ` — ${live} live ads` : ""}`);
     }
   }
   if (total > brands.length) lines.push("", `More with --limit (up to ${MAX_LIMIT}).`);

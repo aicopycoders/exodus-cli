@@ -1,5 +1,6 @@
 import { brandActions, runDiscovery } from "./discovery.js";
-import { defaultTopLibraryDeps, failureOf, parseLimit, plural, positionals, printResult, safeText, safeTextOr, usageError, } from "../lib/top-library.js";
+import { outsideLine as one } from "../lib/outside-text.js";
+import { defaultTopLibraryDeps, failureOf, parseLimit, plural, positionals, printResult, usageError, } from "../lib/top-library.js";
 export const helpText = `
 exodus top-brands — browse Top brands and manage discovery preferences
 
@@ -39,7 +40,7 @@ const VALUE_FLAGS = new Set(["limit", "cursor"]);
 const PAGE_KINDS = { main: "main page", persona: "persona page", related: "related page" };
 export function formatBrands(data) {
     if (data.state === "empty")
-        return [safeTextOr(data.message, "There is no Top ads chart yet.")];
+        return [one(data.message) || "There is no Top ads chart yet."];
     const brands = Array.isArray(data.brands) ? data.brands : [];
     if (brands.length === 0)
         return ["No brands yet."];
@@ -47,11 +48,12 @@ export function formatBrands(data) {
     const lines = [`Top brands: showing ${brands.length} of ${total}, by live ads`];
     for (const brand of brands) {
         const chart = typeof brand.chartAds === "number" ? ` · ${plural(brand.chartAds, "ad")} on this week's chart` : "";
-        lines.push("", `${brand.rank ?? "—"}. ${safeTextOr(brand.name, "—")} — ${safeTextOr(brand.liveAds, "—")} live ads${chart}`);
+        const rank = typeof brand.rank === "number" ? String(brand.rank) : one(brand.rank) || "—";
+        lines.push("", `${rank}. ${one(brand.name) || "—"} — ${one(brand.liveAds) || "—"} live ads${chart}`);
         for (const page of brand.pages ?? []) {
-            const live = safeText(page.liveAds);
-            const kind = PAGE_KINDS[safeText(page.kind)] ?? "page";
-            lines.push(`   ${safeTextOr(page.name, "—")} (${kind})${live ? ` — ${live} live ads` : ""}`);
+            const live = one(page.liveAds);
+            const kind = PAGE_KINDS[one(page.kind)] ?? "page";
+            lines.push(`   ${one(page.name) || "—"} (${kind})${live ? ` — ${live} live ads` : ""}`);
         }
     }
     if (total > brands.length)

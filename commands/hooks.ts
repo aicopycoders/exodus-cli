@@ -1,3 +1,4 @@
+import { isLocalPath } from "../lib/read-bytes.js";
 import fs from "node:fs";
 import { apiGet, getApiUrl, type ApiResponse } from "../lib/client.js";
 import { formatApiError } from "../lib/format.js";
@@ -5,6 +6,7 @@ import { auth401Hint } from "../lib/backend-hint.js";
 import { getChannel, type Channel } from "../lib/channel.js";
 import { missingRouteLine } from "../lib/route-support.js";
 import { csvEscape } from "../lib/csv-escape.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 import { scoutFlow } from "./hooks-scout.js";
 
 export const helpText = `
@@ -457,15 +459,14 @@ const LANE_SHORT: Record<string, string> = {
 export function laneCodes(lanes: ApiHookLane[] | null | undefined): string {
   if (!Array.isArray(lanes) || lanes.length === 0) return "—";
   const codes = lanes
-    .map((l) => (typeof l?.lane === "string" ? (LANE_SHORT[l.lane] ?? l.lane) : ""))
+    .map((l) => (typeof l?.lane === "string" ? (LANE_SHORT[l.lane] ?? outsideLine(l.lane)) : ""))
     .filter(Boolean);
   return codes.length > 0 ? codes.join(",") : "—";
 }
 
 /** Collapse whitespace and cut on a word boundary when we can. */
 export function truncate(text: unknown, max: number): string {
-  if (typeof text !== "string") return "";
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = outsideLine(text);
   if (flat.length <= max) return flat;
   const cut = flat.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(" ");
@@ -480,9 +481,9 @@ export function formatCardTable(cards: ApiHookCard[], now: number): string {
     ["score", "creator", "hook pattern", "validation", "lanes", "captured"],
     cards.map((c) => [
       formatScore(c.viralScore),
-      c.creatorHandle ? `@${c.creatorHandle.replace(/^@+/, "")}` : "—",
+      handleOf(c.creatorHandle, "—"),
       truncate(c.hookPattern, PATTERN_WIDTH) || "(not extracted)",
-      c.validationStatus ?? "—",
+      outsideLine(c.validationStatus) || "—",
       laneCodes(c.lanes),
       shortAge(c.capturedAt, now),
     ]),
@@ -536,11 +537,17 @@ export function formatList(walk: ListWalk, now: number): string[] {
   return lines;
 }
 
+/** "@handle" on one line, or the given words when the card has none. */
+function handleOf(handle: unknown, none: string): string {
+  const clean = outsideLine(handle).replace(/^@+/, "");
+  return clean ? `@${clean}` : none;
+}
+
+/** A card's own words (captions, patterns, reasons) after a label: one line, or the given words when empty. */
+const said = (value: unknown, none: string): string => outsideLine(value) || none;
+
 function labelledHook(label: string, value: unknown): string {
-  if (typeof value === "string" && value.trim()) {
-    return `  ${label.padEnd(11)}${value.trim()}`;
-  }
-  return `  ${label.padEnd(11)}(none extracted)`;
+  return `  ${label.padEnd(11)}${said(value, "(none extracted)")}`;
 }
 
 function corroborationLines(
@@ -553,13 +560,13 @@ function corroborationLines(
     `  replications: ${typeof c.replicationCount === "number" ? c.replicationCount : "—"}`,
   );
   const spread = Array.isArray(c.languageSpread)
-    ? c.languageSpread.join(", ")
+    ? outsideLine(c.languageSpread.join(", "))
     : typeof c.languageSpread === "number"
       ? String(c.languageSpread)
       : "—";
   lines.push(`  languages:    ${spread}`);
   lines.push(
-    `  markets:      ${Array.isArray(c.marketsSeen) && c.marketsSeen.length > 0 ? c.marketsSeen.join(", ") : "—"}`,
+    `  markets:      ${Array.isArray(c.marketsSeen) && c.marketsSeen.length > 0 ? outsideLine(c.marketsSeen.join(", ")) : "—"}`,
   );
   lines.push(`  checked:      ${typeof c.checkedAt === "number" ? shortAge(c.checkedAt, now) + " ago" : "never"}`);
   return lines;
@@ -567,15 +574,15 @@ function corroborationLines(
 
 export function formatShow(card: ApiHookCard, now: number): string {
   const lines: string[] = [];
-  const handle = card.creatorHandle ? `@${card.creatorHandle.replace(/^@+/, "")}` : "(unknown creator)";
+  const handle = handleOf(card.creatorHandle, "(unknown creator)");
 
   lines.push(`Hook card — ${handle}`);
-  if (card.sourceUrl) lines.push(`url:       ${card.sourceUrl}`);
+  if (card.sourceUrl) lines.push(`url:       ${outsideLine(card.sourceUrl)}`);
   lines.push(
     `views:     ${formatCount(card.viewCount)}  (likes ${formatCount(card.likeCount)} · comments ${formatCount(card.commentCount)})`,
   );
   lines.push(`score:     ${formatScore(card.viralScore)}`);
-  if (card.scoreEvidence) lines.push(`           ${card.scoreEvidence}`);
+  if (card.scoreEvidence) lines.push(`           ${outsideLine(card.scoreEvidence)}`);
   lines.push(
     `published: ${dateOrDash(card.publishedAt)} · captured ${shortAge(card.capturedAt, now)} ago`,
   );
@@ -588,23 +595,23 @@ export function formatShow(card: ApiHookCard, now: number): string {
 
   lines.push("");
   lines.push("Pattern");
-  lines.push(`  pattern:   ${card.hookPattern ?? "(not extracted yet)"}`);
-  lines.push(`  skeleton:  ${card.formatSkeleton ?? "(not extracted yet)"}`);
+  lines.push(`  pattern:   ${said(card.hookPattern, "(not extracted yet)")}`);
+  lines.push(`  skeleton:  ${said(card.formatSkeleton, "(not extracted yet)")}`);
 
   lines.push("");
   lines.push("Extraction");
-  lines.push(`  status:    ${card.extractStatus ?? "unknown"}`);
-  lines.push(`  evidence:  ${card.extractEvidence ?? "(none recorded)"}`);
+  lines.push(`  status:    ${said(card.extractStatus, "unknown")}`);
+  lines.push(`  evidence:  ${said(card.extractEvidence, "(none recorded)")}`);
 
   lines.push("");
-  lines.push(`Validation — ${card.validationStatus ?? "unknown"}`);
+  lines.push(`Validation — ${said(card.validationStatus, "unknown")}`);
   lines.push(...corroborationLines(card.corroboration, now));
 
   lines.push("");
   lines.push("Lanes");
   if (Array.isArray(card.lanes) && card.lanes.length > 0) {
     for (const lane of card.lanes) {
-      lines.push(`  ${lane.lane ?? "?"} — ${lane.reason ?? "(no reason recorded)"}`);
+      lines.push(`  ${said(lane.lane, "?")} — ${said(lane.reason, "(no reason recorded)")}`);
     }
   } else {
     lines.push("  (no lane qualified this card)");
@@ -613,8 +620,8 @@ export function formatShow(card: ApiHookCard, now: number): string {
   lines.push("");
   lines.push("Gate");
   if (card.gate && (card.gate.verdict || card.gate.reasoning)) {
-    lines.push(`  verdict:   ${card.gate.verdict ?? "—"}`);
-    lines.push(`  reasoning: ${card.gate.reasoning ?? "—"}`);
+    lines.push(`  verdict:   ${said(card.gate.verdict, "—")}`);
+    lines.push(`  reasoning: ${said(card.gate.reasoning, "—")}`);
     if (typeof card.gate.decidedAt === "number") {
       lines.push(`  decided:   ${shortAge(card.gate.decidedAt, now)} ago`);
     }
@@ -624,27 +631,24 @@ export function formatShow(card: ApiHookCard, now: number): string {
 
   lines.push("");
   lines.push("Provenance");
-  lines.push(`  lifecycle:  ${card.lifecycle ?? "—"}`);
-  lines.push(`  discovered: ${card.discoveredVia ?? "—"}`);
+  lines.push(`  lifecycle:  ${said(card.lifecycle, "—")}`);
+  lines.push(`  discovered: ${said(card.discoveredVia, "—")}`);
   lines.push(
-    `  language:   ${card.language ?? "—"} · market ${card.market ?? "—"} · tag ${card.relevanceTag ?? "—"}`,
+    `  language:   ${said(card.language, "—")} · market ${said(card.market, "—")} · tag ${said(card.relevanceTag, "—")}`,
   );
   if (typeof card.velocityPollCount === "number") {
     lines.push(`  velocity:   ${card.velocityPollCount} poll(s) recorded`);
   }
-  if (card.citedStudy) lines.push(`  cited:      ${card.citedStudy}`);
-  lines.push(`  id:         ${card.id ?? "—"} · shortcode ${card.shortcode ?? "—"}`);
-  if (card.hookPatternKey) lines.push(`  patternKey: ${card.hookPatternKey}`);
+  if (card.citedStudy) lines.push(`  cited:      ${outsideLine(card.citedStudy)}`);
+  lines.push(`  id:         ${said(card.id, "—")} · shortcode ${said(card.shortcode, "—")}`);
+  if (card.hookPatternKey) lines.push(`  patternKey: ${outsideLine(card.hookPatternKey)}`);
 
   // Transcript LAST — it is the longest block on the card, and burying the
   // structured fields under it would make `show` unusable in a terminal.
   lines.push("");
   lines.push("Transcript");
-  if (typeof card.transcript === "string" && card.transcript.trim()) {
-    for (const line of card.transcript.trim().split("\n")) lines.push(`  ${line}`);
-  } else {
-    lines.push("  (no transcript captured)");
-  }
+  const transcript = outsideBlock(card.transcript);
+  lines.push(...(transcript.length > 0 ? transcript : ["  (no transcript captured)"]));
 
   return lines.join("\n");
 }
@@ -652,7 +656,7 @@ export function formatShow(card: ApiHookCard, now: number): string {
 export function formatExplainScore(card: ApiHookCard, now: number): string[] {
   const lines: string[] = [];
   // The evidence sentence FIRST — it is the whole point of this subcommand.
-  lines.push(card.scoreEvidence?.trim() || "(this card carries no score evidence sentence)");
+  lines.push(`evidence:           ${said(card.scoreEvidence, "(this card carries no score evidence sentence)")}`);
   lines.push("");
   lines.push(`score:              ${formatScore(card.viralScore)}`);
   lines.push(`views:              ${formatCount(card.viewCount)}`);
@@ -669,7 +673,7 @@ export function formatExplainScore(card: ApiHookCard, now: number): string[] {
   lines.push("Lanes");
   if (Array.isArray(card.lanes) && card.lanes.length > 0) {
     for (const lane of card.lanes) {
-      lines.push(`  ${lane.lane ?? "?"} — ${lane.reason ?? "(no reason recorded)"}`);
+      lines.push(`  ${said(lane.lane, "?")} — ${said(lane.reason, "(no reason recorded)")}`);
     }
   } else {
     lines.push("  (no lane qualified this card)");
@@ -677,7 +681,7 @@ export function formatExplainScore(card: ApiHookCard, now: number): string[] {
   if (card.gate?.reasoning) {
     lines.push("");
     lines.push("Gate");
-    lines.push(`  ${card.gate.verdict ? `${card.gate.verdict} — ` : ""}${card.gate.reasoning}`);
+    lines.push(`  ${card.gate.verdict ? `${outsideLine(card.gate.verdict)} — ` : ""}${outsideLine(card.gate.reasoning)}`);
     if (typeof card.gate.decidedAt === "number") {
       lines.push(`  decided ${shortAge(card.gate.decidedAt, now)} ago`);
     }
@@ -921,14 +925,12 @@ export async function findSimilarFlow(
 
   const subject = data.card ?? {};
   const similar = Array.isArray(data.similar) ? data.similar : [];
-  const handle = subject.creatorHandle
-    ? `@${subject.creatorHandle.replace(/^@+/, "")}`
-    : "(unknown creator)";
+  const handle = handleOf(subject.creatorHandle, "(unknown creator)");
 
   const lines: string[] = [];
   lines.push(`Subject — ${handle}  ${formatScore(subject.viralScore)}`);
-  lines.push(`pattern: ${subject.hookPattern ?? "(not extracted yet)"}`);
-  if (subject.scoreEvidence) lines.push(`         ${subject.scoreEvidence}`);
+  lines.push(`pattern: ${said(subject.hookPattern, "(not extracted yet)")}`);
+  if (subject.scoreEvidence) lines.push(`         ${outsideLine(subject.scoreEvidence)}`);
   lines.push("");
 
   if (similar.length === 0) {
@@ -964,6 +966,10 @@ export async function exportFlow(
   options: ExportOptions,
   deps: HooksDeps,
 ): Promise<FlowResult> {
+  if (options.out && !isLocalPath(options.out)) {
+    const data = { error: { message: "Choose an output file on this computer." } };
+    return asErrorResult({ ok: false, status: 0, data }, options.format === "json", deps);
+  }
   const cap = Math.min(filters.limit ?? EXPORT_CAP, EXPORT_CAP);
   const cards: ApiHookCard[] = [];
   let cursor: string | undefined;

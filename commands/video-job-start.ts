@@ -2,6 +2,7 @@
  * `exodus video job prep`'s start choices (moved out of video-job.ts to keep it under 400 lines): JSON file reads,
  * song lines validation, and building the start payload for a format or an ad swipe.
  */
+import { requireLocalPath } from "../lib/read-bytes.js";
 import { one, type Parsed } from "./video-job-edit.js";
 import { hasSwipeFlags, swipeOf } from "./video-job-swipe.js";
 import { notesFault, uploadRefFault } from "../lib/video-job-flags.js";
@@ -11,7 +12,7 @@ export function jsonFile(p: Parsed, name: string, readFile: (path: string) => st
   const path = one(p, name);
   if (!path) return undefined;
   try {
-    return { value: JSON.parse(readFile(path)) as unknown };
+    return { value: JSON.parse(readFile(requireLocalPath(path))) as unknown };
   } catch (err) {
     return `--${name} could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;
   }

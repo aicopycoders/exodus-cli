@@ -1,3 +1,4 @@
+import { requireLocalPath } from "./read-bytes.js";
 import { writeFile } from 'node:fs/promises';
 import { readLocalJson } from './landers-local-file.js';
 import { readPrivateReceipt } from './landers-private-receipt.js';
@@ -32,7 +33,7 @@ type Flags = Record<string, string | boolean>;
 const value = (flags: Flags, key: string) => {
   const v = flags[key];
   if (typeof v !== 'string' || !v.trim()) throw Error(`Provide --${key}.`);
-  return v;
+  return ['view', 'quote', 'out'].includes(key) ? requireLocalPath(v) : v;
 };
 // Authored words, labels and errors are not terminal commands. Keep reader line breaks.
 const text = (s: string) => s.replace(/[^\S\n ]|[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, ' ');
@@ -62,9 +63,10 @@ export async function guidedProgressCommand(command: keyof typeof guidedProgress
   if (command === 'guided-follow') {
     if (!sessionId || sessionId.startsWith('-')) throw Error('Provide the saved guided session ID.');
     const workspaceId = value(flags, 'brand'), requestKey = flags['request-key'] === undefined ? undefined : value(flags, 'request-key');
+    const out = flags.out === undefined ? undefined : value(flags, 'out');
     const opened = await post<GuidedStepReceipt>('follow', { sessionId, workspaceId, ...(requestKey && { requestKey }) });
     if (!isSource(opened) || opened.sessionId !== sessionId || opened.workspaceId !== workspaceId || requestKey !== undefined && opened.requestKey !== requestKey) throw Error('The receipt is for another request.');
-    if (flags.out !== undefined) await save(value(flags, 'out'), opened);
+    if (out) await save(out, opened);
     if (flags.json) return JSON.stringify(opened);
     const { draft, page } = opened;
     return [`${opened.jobId}: ${opened.status} (attempt ${opened.attempt})`, ...(opened.error ? [opened.error] : []), ...(opened.notice ? [opened.notice] : []),

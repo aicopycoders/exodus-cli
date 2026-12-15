@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import { memberText } from "../lib/redact-links.js";
 import { apiGet, apiPost } from "../lib/client.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 const base = "/api/v2/member/competitors";
 const usage = "Check swipe --help. Preview first, then repeat with --yes --revision <revision>.";
 function changes(file) {
-    if (!file || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(file.trim()))
+    if (!file || !isLocalPath(file))
         throw Error();
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 65536)

@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 import { memberError } from "../lib/crash-scrub.js";
 import { memberText } from "../lib/redact-links.js";
 import { terminalText } from "./brand/info.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 const base = "/api/v2/member/primers";
 const refreshNote = 'The brand summary and tags were not refreshed. Runs use the old summary until you press "Refresh summary and tags" under Brand → Writing guide (/brand/writing-guide).';
 class GuideError extends Error {
@@ -22,7 +23,7 @@ export function handlesGuide([action, id], flags) {
 }
 function read(file) {
     try {
-        if (typeof file !== "string" || /^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim()))
+        if (typeof file !== "string" || !isLocalPath(file))
             throw Error();
         const stat = fs.lstatSync(file);
         if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024)
@@ -69,7 +70,7 @@ function summary({ id, name, updatedAt, archived, chars }) {
     return { id, name: memberText(name, true), updatedAt, archived, chars };
 }
 function label(p, defaultId) {
-    const name = terminalText(p.name).replace(/[\n\t]/g, " ");
+    const name = memberText(outsideLine(p.name), true);
     return `${terminalText(p.id)}  ${name}  updatedAt ${p.updatedAt}${p.id === defaultId ? " [default]" : ""}${p.archived ? " [archived]" : ""}${p.masked ? " [masked]" : ""}`;
 }
 export async function runGuide([action, rawId, extra], flags) {
@@ -117,7 +118,7 @@ export async function runGuide([action, rawId, extra], flags) {
             if (pending)
                 console.log(refreshNote);
             if (action === "show")
-                console.log(shown.split("\r\n").map(terminalText).join("\r\n"));
+                console.log(memberText(outsideBlock(shown).join("\n"), true));
         }
     }
     catch (error) {

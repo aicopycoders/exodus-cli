@@ -1,3 +1,4 @@
+import { isLocalPath } from "../../lib/read-bytes.js";
 import nodePath from "node:path";
 import { scenePrefix } from "../workflow-video-read.js";
 import { defaultMkdirp, defaultDownloadToFile } from "./deps.js";
@@ -113,6 +114,8 @@ export async function saveDeliveries(run, dir, deps) {
             ],
         };
     }
+    if (!isLocalPath(dir))
+        return { paths, lines: ["Nothing saved — choose a folder on this computer."] };
     const mkdirp = deps.mkdirp ?? defaultMkdirp;
     const downloadToFile = deps.downloadToFile ?? defaultDownloadToFile;
     mkdirp(dir);

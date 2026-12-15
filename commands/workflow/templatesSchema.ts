@@ -1,10 +1,11 @@
 /** Workflow CLI templates and schema formatters and flows. Moved from exodus/commands/workflow.ts. */
+import { isLocalPath } from "../../lib/read-bytes.js";
 import type { ApiResponse } from "../../lib/client.js";
 import { formatApiError } from "../../lib/format.js";
 import { missingRouteLine } from "../../lib/route-support.js";
 import type { WorkflowTemplateListItem, WorkflowTemplatesResponse } from "./catalogTypes.js";
 import { type WorkflowRunDeps, type FlowResult, TEMPLATES_PATH, SCHEMA_PATH } from "./deps.js";
-import { asErrorResult, isRecord, table } from "./shared.js";
+import { asErrorResult, isRecord, resolveIdErrorResult, table } from "./shared.js";
 
 // ── templates rendering (#892) ────────────────────────────────────────────
 
@@ -214,6 +215,9 @@ export async function templatesExportFlow(
   opts: { out?: string; json?: boolean },
   deps: WorkflowRunDeps,
 ): Promise<FlowResult> {
+  if (opts.out && !isLocalPath(opts.out)) {
+    return resolveIdErrorResult(Error("Choose an output file on this computer."), !!opts.json);
+  }
   // ?key= returns canonical YAML by default; &format=json returns the contract
   // JSON. Fetch as RAW TEXT and pass it through untouched — the server is the
   // single renderer (no client-side re-render via lib/workflowText.ts), so a

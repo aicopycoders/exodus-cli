@@ -63,6 +63,7 @@ export declare const CLI_SWIPE_DIRECT_VIDEO_ERROR = "Paste a web page link, not 
 export declare function isCliDirectVideoOrMediaUrl(url: URL): boolean;
 export declare function isCliPrivateOrLocalHost(hostname: string): boolean;
 export declare function assertCliPublicSwipeUrl(rawUrl: string): void;
+export declare function printableCliSwipeProfile(profile?: CliSwipeDetectedProfile | null): CliSwipeDetectedProfile | null;
 export declare function formatCliSwipePageType(pageKind: CliSwipePageKind | string | undefined, quizFlow?: CliCapturedQuizFlow | null): string;
 export declare function formatCliCapturedQuizFlowLines(quizFlow: CliCapturedQuizFlow | null | undefined): string[];
 export declare function inferCliInputKind(profile?: CliSwipeDetectedProfile | null, pageKind?: CliSwipePageKind | string, quizFlow?: CliCapturedQuizFlow | null): CliSwipeDetectedInputKind;

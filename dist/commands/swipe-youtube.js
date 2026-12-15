@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
 import { memberError } from "../lib/crash-scrub.js";
 import { hasPrivateText, memberText } from "../lib/redact-links.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 const base = "/api/v2/member/channels";
 export const youtubeHelp = `  exodus swipe youtube list|show [id] [--json]           Your saved YouTube channels, stats and videos
   exodus swipe youtube edit <id> --file data.json        Preview a channelName or category change, then add --yes --revision <revision>
@@ -17,7 +17,7 @@ class ChannelError extends Error {
 }
 function read(file, edit) {
     try {
-        if (!file || /^(?:[a-z][a-z0-9+.-]+:|[\\/]{2})/i.test(file.trim()))
+        if (!file || !isLocalPath(file))
             throw Error();
         const stat = fs.lstatSync(file);
         if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024)

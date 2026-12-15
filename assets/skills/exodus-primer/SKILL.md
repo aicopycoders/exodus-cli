@@ -139,15 +139,13 @@ npx @aicopycoders/exodus primer steering --lane bodyUnaware --always-file <path>
 When a brand has **no winning ads** to paste, or needs a surgical edit on a legacy 2-track foundation field, use `exodus foundation`:
 
 1. Check state first (free): `npx @aicopycoders/exodus foundation status`.
-2. **Structured markdown already written** (headers `## Audience Concerns`, `## Brand Voice`, `## Primer (Cold)` / `## Primer (Warm)`): pipe directly (free, no bot call):
+2. **Structured markdown already written** (headers `## Audience Concerns`, `## Brand Voice`, `## Primer (Cold)` / `## Primer (Warm)`): save it with your file tool and pass the file (free, no bot call):
    ```bash
    npx @aicopycoders/exodus foundation save path/to/file.md
-   echo "<markdown>" | npx @aicopycoders/exodus foundation save -
    ```
 3. **Update one legacy field** (`audienceConcerns`, `brandVoice`, `primerUnawareProblemAware`, `primerSolutionProductAware`): free, no bot call:
    ```bash
    npx @aicopycoders/exodus foundation set <field> --file path/to/section.md
-   echo "<content>" | npx @aicopycoders/exodus foundation set <field> --stdin
    npx @aicopycoders/exodus foundation set <field> --value "<inline string>"
    ```
 4. **Extract from a raw source** (Google Doc, web URL, local file, or raw notes). This uses the member's OpenRouter key. Share the estimate above and wait for yes first, then run:

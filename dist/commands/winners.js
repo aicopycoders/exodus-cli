@@ -1,6 +1,9 @@
+import { isLocalPath } from "../lib/read-bytes.js";
 import fs from "node:fs";
 import path from "node:path";
 import { apiGet, apiPost } from "../lib/client.js";
+import { memberFileProblem, packageFileRules, readMemberBytes } from "../lib/member-file.js";
+import { contentTypeFor, NOT_MEDIA } from "../lib/winners-media.js";
 import { displayRunStatus, formatError, tickerRunStatus } from "../lib/format.js";
 import { pollUntilDone } from "../lib/poll.js";
 import { accountLine, accountRequiredLines, count as formatCount, dateOrDash, errorCode, } from "../lib/meta-ads.js";
@@ -107,21 +110,6 @@ export function validatePackageLocally(pkg) {
     });
     return { ok: errors.length === 0, errors, warnings, winnerCount };
 }
-export function contentTypeFor(filePath) {
-    const ext = path.extname(filePath).toLowerCase();
-    const map = {
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".png": "image/png",
-        ".webp": "image/webp",
-        ".gif": "image/gif",
-        ".mp4": "video/mp4",
-        ".m4v": "video/mp4",
-        ".mov": "video/quicktime",
-        ".webm": "video/webm",
-    };
-    return map[ext] ?? "application/octet-stream";
-}
 export async function run(flags) {
     const positional = parsePositional();
     const [sub, ...rest] = positional;
@@ -177,7 +165,7 @@ async function runImport(positional, flags) {
         baseDir = process.cwd();
     }
     else {
-        if (!fs.existsSync(fileArg)) {
+        if (!isLocalPath(fileArg) || !fs.existsSync(fileArg)) {
             console.error(`Error: file not found: ${fileArg}`);
             process.exit(1);
         }
@@ -214,12 +202,18 @@ async function runImport(positional, flags) {
         const assets = (w.assets ?? {});
         for (const key of ["imagePath", "videoPath", "posterPath"]) {
             const p = assets[key];
-            if (typeof p === "string" && p.trim() && !fs.existsSync(path.resolve(baseDir, p))) {
+            if (typeof p !== "string" || !p.trim())
+                continue;
+            const problem = isLocalPath(p) ? memberFileProblem(path.resolve(baseDir, p), packageFileRules(baseDir)) : undefined;
+            if (!isLocalPath(p) || (problem?.reason === "missing" && !dryRun))
                 missingFiles.push(p);
-            }
+            else if (problem && problem.reason !== "missing")
+                missingFiles.push(`${p}: ${problem.message}`);
+            else if (contentTypeFor(p) === "application/octet-stream")
+                missingFiles.push(`${p}: ${NOT_MEDIA}`);
         }
     }
-    if (!dryRun && missingFiles.length > 0) {
+    if (missingFiles.length > 0) {
         console.error("Error: referenced asset file(s) not found:");
         for (const f of missingFiles)
             console.error(`  • ${f}`);
@@ -278,7 +272,7 @@ async function runImport(positional, flags) {
             if (typeof rel !== "string" || !rel.trim())
                 continue;
             const abs = path.resolve(baseDir, rel);
-            const storageId = await uploadAsset(abs, json);
+            const storageId = await uploadAsset(abs, baseDir, json);
             if (!storageId)
                 process.exit(1);
             swapped[idKey] = storageId;
@@ -342,7 +336,7 @@ async function runImport(positional, flags) {
     if (!poll.ok)
         process.exit(1);
 }
-async function uploadAsset(absPath, json) {
+async function uploadAsset(absPath, packageDir, json) {
     const upRes = await apiPost("/api/v2/winners/upload-url", {});
     if (!upRes.ok || !upRes.data.uploadUrl) {
         if (json)
@@ -351,7 +345,18 @@ async function uploadAsset(absPath, json) {
             console.log(formatError(upRes));
         return null;
     }
-    const bytes = fs.readFileSync(absPath);
+    let bytes;
+    try {
+        bytes = readMemberBytes(absPath, packageFileRules(packageDir));
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (json)
+            console.log(JSON.stringify({ ok: false, step: "read", file: path.basename(absPath), error: message }));
+        else
+            console.error(`Error reading ${path.basename(absPath)}: ${message}`);
+        return null;
+    }
     const put = await fetch(upRes.data.uploadUrl, {
         method: "POST",
         headers: { "Content-Type": contentTypeFor(absPath) },

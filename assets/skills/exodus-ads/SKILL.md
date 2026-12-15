@@ -4,6 +4,11 @@ description: Read the brand's own synced Meta ads — through the read-only `ads
 ---
 
 ```operator-guide
+Saved results for the selected brand (personal key, owner or admin)
+  exodus ads imports | winners | gaps | patterns | cards [--json]
+  exodus ads review <id> keep|reject|undo [--json]
+Show the preview first. Only after confirmation, repeat with --yes --revision <hash> from that preview.
+
 For Find → Top ads and Top brands, use `ads feed --options --json` and `ads brands --json`. See `exodus-top-ads` for filters and paging.
 Review existing research before starting anything new on the dashboard. Use a personal key as owner or admin.
   npx @aicopycoders/exodus ads history [--json]          Latest ten mining runs
@@ -11,7 +16,7 @@ Review existing research before starting anything new on the dashboard. Use a pe
   npx @aicopycoders/exodus ads clusters show <id> [--json]    Use a listed group ID for supporting comments
 The list shows up to 200 groups per brand and tells you when more exist. Comment groups require Meta integration access.
 
-Read-only. Nothing here calls Meta, changes an ad, spends money, or posts a comment.
+List, show, history and clusters are read-only. Nothing there calls Meta, changes an ad, spends money, or posts a comment.
 
   npx @aicopycoders/exodus ads list [--sort x] [--since 90d] [--account act_…] [--limit n] [--json]
   npx @aicopycoders/exodus ads show <adId> [--json]

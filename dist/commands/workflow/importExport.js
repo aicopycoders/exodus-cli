@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../../lib/read-bytes.js";
 import { formatApiError } from "../../lib/format.js";
 import { workflowToYaml, parseWorkflowText } from "../../lib/workflowText.js";
 import { missingRouteLine } from "../../lib/route-support.js";
@@ -113,6 +114,8 @@ function formatImportError(res) {
 export async function exportFlow(workflowRef, opts, deps) {
     let workflowId;
     try {
+        if (opts.out)
+            requireLocalPath(opts.out);
         workflowId = await resolveWorkflowId(workflowRef, deps);
     }
     catch (e) {
@@ -169,7 +172,7 @@ export async function versionsFlow(workflowRef, opts, deps, channel = getChannel
 function buildImportBody(file, opts, deps) {
     let text;
     try {
-        text = deps.readFile(file);
+        text = deps.readFile(requireLocalPath(file));
     }
     catch {
         return { error: { code: 1, lines: [`Error: file not found: ${file}`] } };

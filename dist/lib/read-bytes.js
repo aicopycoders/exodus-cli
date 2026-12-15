@@ -1,5 +1,25 @@
 import path from "node:path";
 import fs from "node:fs";
+const networkOrDevice = /^(?:(?:[a-z]:)?[\\/]{2}|[\\/](?:\?\?|Device|GLOBAL\?\?)[\\/])/i;
+const scheme = /^[a-z][a-z0-9+.-]+:[\\/]/i;
+function pathSpelling(file) {
+    return file.replace(/[\t\r\n]/g, "").replace(/^[\s\p{Cc}]+/u, "");
+}
+export function isLocalPath(file) {
+    const value = pathSpelling(file);
+    return !networkOrDevice.test(value) && !scheme.test(value);
+}
+export function isRemotePath(input) {
+    if (/[\r\n\u2028\u2029]/.test(input.trim()))
+        return false;
+    const value = pathSpelling(input);
+    return !/^https?:\/\//i.test(value) && !isLocalPath(value);
+}
+export function requireLocalPath(file) {
+    if (!isLocalPath(file))
+        throw Error("Choose a path on this computer.");
+    return file;
+}
 export function readBytes(fd, size) {
     const bytes = Buffer.alloc(size);
     for (let read = 0, got = 1; read < size; read += got) {

@@ -1,3 +1,4 @@
+import { isLocalPath } from "../lib/read-bytes.js";
 import { positionals } from "../lib/top-library.js";
 import { boardsHelp, runBoards } from "./swipe-boards.js";
 import { competitorCommand, competitors } from "./swipe-competitors.js";
@@ -5,6 +6,7 @@ import { youtube, youtubeArgs, youtubeHelp } from "./swipe-youtube.js";
 import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
 import { displayRunStatus, formatError } from "../lib/format.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 import type { FlagOccurrence } from "../lib/args.js";
 import { VALUE_FLAGS, runSwipeAd, swipeAdHelp } from "../lib/swipe-ad.js";
 
@@ -275,7 +277,7 @@ async function runLatest(flags: Record<string, string | boolean>): Promise<void>
   // if the Doc creation failed but writers succeeded.
   if (!res.data.docUrl && res.data.fallbackMarkdown) {
     console.log("\nDoc creation failed; fallback markdown follows (first 500 chars):");
-    console.log(res.data.fallbackMarkdown.slice(0, 500));
+    console.log(outsideBlock(res.data.fallbackMarkdown.slice(0, 500)).join("\n"));
   }
 }
 
@@ -347,18 +349,18 @@ async function runBrandsList(): Promise<void> {
   console.log(`Watchlist (${brands.length}):`);
   for (const b of brands) {
     const sources = [
-      b.igHandle ? `ig=@${b.igHandle}` : null,
-      b.fbPageId ? `fb=${b.fbPageId}` : null,
-      b.youtubeHandle ? `yt=${b.youtubeHandle}` : null,
-      b.website ? `web=${b.website.replace(/^https?:\/\//, "")}` : null,
+      b.igHandle ? `ig=@${outsideLine(b.igHandle)}` : null,
+      b.fbPageId ? `fb=${outsideLine(b.fbPageId)}` : null,
+      b.youtubeHandle ? `yt=${outsideLine(b.youtubeHandle)}` : null,
+      b.website ? `web=${outsideLine(b.website).replace(/^https?:\/\//, "")}` : null,
     ]
       .filter(Boolean)
       .join("  ");
-    const cat = b.category ? `[${b.category}]` : "";
+    const cat = b.category ? `[${outsideLine(b.category)}]` : "";
     const last = b.lastScrapedAt
       ? `last=${new Date(b.lastScrapedAt).toLocaleDateString()}`
       : "never-scraped";
-    console.log(`  ${b.id}  ${b.name} ${cat}`);
+    console.log(`  ${outsideLine(b.id)}  ${outsideLine(b.name)} ${cat}`);
     if (sources) console.log(`    ${sources}`);
     console.log(`    ${last}`);
   }
@@ -450,7 +452,7 @@ async function runBrandsBulkImport(positional: string[]): Promise<void> {
     console.log("Usage: exodus swipe brands bulk-import <path-to-csv>");
     process.exit(1);
   }
-  if (!fs.existsSync(csvPath)) {
+  if (!isLocalPath(csvPath) || !fs.existsSync(csvPath)) {
     console.error(`Error: file not found: ${csvPath}`);
     process.exit(1);
   }

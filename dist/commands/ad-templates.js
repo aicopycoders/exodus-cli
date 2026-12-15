@@ -1,5 +1,6 @@
 import { EXAMPLES_HELP, runPreview } from "./member-previews.js";
-import { defaultTopLibraryDeps, failureOf, positionals, printResult, safeText, safeTextOr, table, truncate, usageError, } from "../lib/top-library.js";
+import { outsideField, outsideLine as one } from "../lib/outside-text.js";
+import { defaultTopLibraryDeps, failureOf, positionals, printResult, safeText, table, truncate, usageError, } from "../lib/top-library.js";
 export const helpText = `
 exodus ad-templates — read Ad templates: Luke's proven ad shapes, with real example ads (read-only)
 
@@ -47,9 +48,9 @@ export function templatesTable(templates) {
         typeof t.number === "number" ? String(t.number) : "—",
         truncate(t.name, 36) || "—",
         truncate(t.format, 18) || "—",
-        safeTextOr(t.owner, "—"),
+        one(t.owner) || "—",
         truncate(t.opening, 60) || "—",
-        safeTextOr(t.id, "—"),
+        one(t.id) || "—",
     ]));
 }
 export function formatList(data) {
@@ -61,32 +62,32 @@ export function formatList(data) {
 export function formatSearch(data) {
     const templates = Array.isArray(data.templates) ? data.templates : [];
     if (templates.length === 0)
-        return [`No ad template has every word of "${safeText(data.query)}".`];
-    return [`Search "${safeText(data.query)}": ${templates.length} ad template${templates.length === 1 ? "" : "s"}, closest first`, "", templatesTable(templates), "", "One in full:  exodus ad-templates show <#>"];
+        return [`No ad template has every word of "${one(data.query)}".`];
+    return [`Search "${one(data.query)}": ${templates.length} ad template${templates.length === 1 ? "" : "s"}, closest first`, "", templatesTable(templates), "", "One in full:  exodus ad-templates show <#>"];
 }
 export function formatShow(data) {
     const t = data.template ?? {};
-    const lines = [`${typeof t.number === "number" ? `${t.number}. ` : ""}${safeTextOr(t.name, "—")} (${safeTextOr(t.owner, "—")})`];
+    const lines = [`${typeof t.number === "number" ? `${t.number}. ` : ""}${one(t.name) || "—"} (${one(t.owner) || "—"})`];
     if (safeText(t.format))
-        lines.push(`Format: ${safeText(t.format)}`);
-    const locks = (t.locks ?? []).map((lock) => `  ${safeText(lock.field)}: ${safeText(lock.value)}`);
+        lines.push(`Format: ${one(t.format)}`);
+    const locks = (t.locks ?? []).map((lock) => `  ${one(lock.field)}: ${one(lock.value)}`);
     if (locks.length > 0)
         lines.push("", "Locked in:", ...locks);
-    const beats = (t.beats ?? []).map((beat, n) => `  ${n + 1}. ${safeText(beat)}`);
+    const beats = (t.beats ?? []).map((beat, n) => `  ${n + 1}. ${one(beat)}`);
     if (beats.length > 0)
         lines.push("", "Beats:", ...beats);
     if (safeText(t.note))
-        lines.push("", "Note:", ...safeText(t.note).split("\n").map((line) => `  ${line}`));
+        lines.push("", ...outsideField("Note:", t.note));
     const refs = t.references ?? [];
     lines.push("", refs.length === 0 ? "No example ads." : `Example ads (${refs.length}):`);
     refs.forEach((ref, n) => {
-        const page = safeText(ref.page);
-        const brand = safeTextOr(ref.brand, "—");
-        lines.push("", `${n + 1}. ${brand}${page && page.toLowerCase() !== brand.toLowerCase() ? ` — ${page}` : ""}: ${safeText(ref.oneLine)}`);
-        lines.push(`   Meta Ad Library: ${safeTextOr(ref.adLibraryUrl, "(no link for this ad)")}`);
+        const page = one(ref.page);
+        const brand = one(ref.brand) || "—";
+        lines.push("", `${n + 1}. ${brand}${page && page.toLowerCase() !== brand.toLowerCase() ? ` — ${page}` : ""}: ${one(ref.oneLine)}`);
+        lines.push(`   Meta Ad Library: ${one(ref.adLibraryUrl) || "(no link for this ad)"}`);
         if (safeText(ref.script))
-            lines.push("   Script:", ...safeText(ref.script).split("\n").map((line) => `     ${line}`));
-        const fills = (ref.fills ?? []).map((fill) => `     ${safeText(fill.blank)} fills with ${safeText(fill.fills)}`);
+            lines.push(...outsideField("   Script:", ref.script));
+        const fills = (ref.fills ?? []).map((fill) => `     ${one(fill.blank)} fills with ${one(fill.fills)}`);
         if (fills.length > 0)
             lines.push("   Blanks:", ...fills);
     });

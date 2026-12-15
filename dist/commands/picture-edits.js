@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { memberError } from "../lib/crash-scrub.js";
 import { apiPost } from "../lib/client.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 const help = {
     "image/edit": "exodus image edit <id> --prompt <text> [--quote <id>] [--request <id>] [--json]\nGet a free price for one new picture. Repeat with the quote to start. For retries, use the same --request on both commands.",
     "image/rig": "exodus image rig <id> --file inputs.json [--quote <id>] [--json]\nPreview a saved rig with adCopy, steering or name. No price yet. Exits 1.",
@@ -12,7 +12,7 @@ export function pictureHelp() {
     return help[action] ?? null;
 }
 function readInputs(file) {
-    if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim()))
+    if (!isLocalPath(file))
         throw Error();
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024)

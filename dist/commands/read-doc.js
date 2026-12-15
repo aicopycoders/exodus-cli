@@ -1,4 +1,5 @@
 import { apiGetDashboard } from "../lib/client.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 export const helpText = `
 exodus read-doc — Print all tabs of a run's Google Doc(s) as markdown
 
@@ -10,6 +11,14 @@ Exit codes:
   2  All docs unavailable — fall back to Drive MCP
   1  Error (network failure, runId not found, missing arg)
 `.trim();
+function inComment(value) {
+    let text = outsideLine(value);
+    for (let before = ""; before !== text;) {
+        before = text;
+        text = text.replace(/-{2,}!?>/g, "");
+    }
+    return text;
+}
 export async function runReadDoc(args) {
     const runId = args[0];
     if (!runId) {
@@ -30,17 +39,17 @@ export async function runReadDoc(args) {
     body.docs.forEach((doc, idx) => {
         if (idx > 0)
             console.log("\n---\n");
-        const provenance = `<!-- source: ${doc.source} | docId: ${doc.docId} | label: ${doc.label}` +
-            `${doc.generatedAt ? ` | generatedAt: ${doc.generatedAt}` : ""} -->`;
+        const provenance = `<!-- source: ${inComment(doc.source)} | docId: ${inComment(doc.docId)} | label: ${inComment(doc.label)}` +
+            `${doc.generatedAt ? ` | generatedAt: ${inComment(doc.generatedAt)}` : ""} -->`;
         console.log(provenance);
         if (doc.content) {
-            console.log(doc.content);
+            console.log(outsideBlock(doc.content).join("\n"));
             printedAny = true;
         }
         else {
-            console.log(`<!-- driveUrl: ${doc.driveUrl} -->`);
+            console.log(`<!-- driveUrl: ${inComment(doc.driveUrl)} -->`);
             if (doc.hint)
-                console.error(`exodus read-doc: ${doc.hint}`);
+                console.error(`exodus read-doc: ${outsideLine(doc.hint)}`);
         }
     });
     if (allUnavailable) {

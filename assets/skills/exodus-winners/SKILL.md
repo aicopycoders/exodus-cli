@@ -5,6 +5,17 @@ description: Mine the member's OWN Meta ad account for its winning ads and impor
 
 ```operator-guide
 Subcommands:
+  exodus ads rules [account]    Connected accounts, or the rule and campaign roles for one account
+  exodus ads roles <account> --file data.json    {"roles":[{"campaignId":"123","role":"testing"}]} (testing, scaling or other)
+  exodus ads rule <account> --file data.json     {"ruleVariant":"standard"} previews a rule change. Saving refreshes proposals.
+  exodus ads queue                           Proposals and unanswered campaigns across the brand
+  exodus ads candidates <account>            Synced ads to add by hand for one account
+  exodus ads confirm <id> | add <id>    Keep a proposal or add a candidate
+  exodus ads remove <id>    Remove the winner mark only from an ad synced from Meta. The ad and its media stay.
+  Use --json to read ids. Preview every change. Confirm the brand, account if shown and effect with the member before
+  repeating with --yes --revision <hash>. For other ads, removal is unavailable. Stop if the preview is refused.
+  exodus ads imports [--json]    Last 25 imports and each ad’s outcome
+  exodus ads winners [--json]    Marked winners from up to 500 recent candidates per own brand
   exodus winners import <file.json | ->  [--dry-run] [--no-wait] [--json]   Push a winner package (- reads stdin)
   exodus winners status <importId>       [--json]                           Re-poll an import later
   exodus winners list                    [--json]                           Winners Exodus already holds

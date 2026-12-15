@@ -1,5 +1,6 @@
 import { apiGet, MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE } from "../lib/client.js";
 import { memberText } from "../lib/redact-links.js";
+import { outsideLine as one } from "../lib/outside-text.js";
 const fields = {
     status: ["brand", "account", "needsSetup", "hasBrandFacts", "starterList", "followDone", "scheduling",
         "connected", "cadence", "autoScheduleEnabled", "gate", "passed", "completedManualRuns", "requiredRuns",
@@ -11,7 +12,7 @@ const fields = {
         "hookOnScreen", "hookCaption", "hookPattern", "viralScore", "validationStatus", "lifecycle", "extractStatus", "verdict"],
 };
 function display(view) {
-    const lines = [`Scout for ${view.brand}`];
+    const lines = [`Scout for ${one(view.brand)}`];
     if (view.needsSetup)
         lines.push("Finish Scout setup in the dashboard.");
     if (view.available === false)
@@ -22,26 +23,26 @@ function display(view) {
         if (!view.cards.length)
             lines.push("No cards on this page.");
         for (const card of view.cards) {
-            lines.push("", `${card.id}  @${card.creatorHandle}  ${card.lifecycle}`);
+            lines.push("", `${one(card.id)}  @${one(card.creatorHandle)}  ${one(card.lifecycle)}`);
             if (card.viralScore != null)
-                lines.push(`Score  ${card.viralScore}×`);
+                lines.push(`Score  ${Number(card.viralScore)}×`);
             if (card.verdict)
-                lines.push(`Verdict  ${card.verdict}`);
+                lines.push(`Verdict  ${one(card.verdict)}`);
             if (card.hookSpoken)
-                lines.push(`Spoken  ${card.hookSpoken}`);
+                lines.push(`Spoken  ${one(card.hookSpoken)}`);
             if (card.hookOnScreen)
-                lines.push(`On screen  ${card.hookOnScreen}`);
+                lines.push(`On screen  ${one(card.hookOnScreen)}`);
             if (card.hookCaption)
-                lines.push(`Caption  ${card.hookCaption}`);
+                lines.push(`Caption  ${one(card.hookCaption)}`);
             if (card.hookPattern)
-                lines.push(`Pattern  ${card.hookPattern}`);
+                lines.push(`Pattern  ${one(card.hookPattern)}`);
             if (card.validationStatus)
-                lines.push(`Validation  ${card.validationStatus}`);
+                lines.push(`Validation  ${one(card.validationStatus)}`);
             if (card.extractStatus)
-                lines.push(`Extraction  ${card.extractStatus}`);
+                lines.push(`Extraction  ${one(card.extractStatus)}`);
         }
         if (view.cursor)
-            lines.push("", `More cards  exodus hooks scout cards --cursor ${view.cursor}`);
+            lines.push("", `More cards  exodus hooks scout cards --cursor ${one(view.cursor)}`);
     }
     if (view.levers) {
         lines.push(`Schedule  ${view.autoScheduleEnabled ? "on" : "off"} (${view.cadence})`);
@@ -101,7 +102,7 @@ export async function scoutFlow(args) {
             }
             return memberText(value, true);
         });
-        return { code: 0, lines: json ? [JSON.stringify(view)] : display(view) };
+        return { code: 0, lines: json ? [JSON.stringify(view)] : display(view).map((line) => memberText(line, true)) };
     }
     catch {
         return fail("Could not read Scout. Try again in the dashboard.");

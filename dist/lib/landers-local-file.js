@@ -1,3 +1,4 @@
+import { isLocalPath } from './read-bytes.js';
 import { constants } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { link, lstat, open, rename, unlink } from 'node:fs/promises';
@@ -7,7 +8,7 @@ const READ = windows ? 'r' : constants.O_RDONLY | constants.O_NOFOLLOW | constan
 export function localFileName(name) {
     if (!name.trim())
         throw new Error('Choose a local file.');
-    if (/^[\\/]{2}/.test(name.trim()))
+    if (!isLocalPath(name))
         throw new Error('Choose a file on this computer, not a network path.');
     return name;
 }

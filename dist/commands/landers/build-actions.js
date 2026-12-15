@@ -1,3 +1,4 @@
+import { requireLocalPath } from '../../lib/read-bytes.js';
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -312,7 +313,7 @@ export async function runTemplatesCommand(flags) {
 export async function runGuidedQuoteWithParity(flags) {
     const workspaceId = required(flags, 'brand');
     const requestKey = required(flags, 'request-key');
-    const out = required(flags, 'out');
+    const out = requireLocalPath(required(flags, 'out'));
     const setupRaw = await readLocalJson(required(flags, 'setup'), 1024 * 1024);
     const isRec = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     if (!isRec(setupRaw) || Object.keys(setupRaw).some(k => !['name', 'templateId', 'brandSelection', 'fields'].includes(k))) {

@@ -34,6 +34,12 @@ Front door (native / copy-derived):
   npx @aicopycoders/exodus image --type native|copy-derived --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--steer "<direction>"] [--name "<label>"]
   npx @aicopycoders/exodus image --type native --steer "<direction>" [--variations N] [--aspect 1:1|4:5|9:16]   No-copy visual direction
 
+Library images (personal key, brand owner or admin)
+  exodus files library list --page 1 --json    or    exodus files library search "words" --json
+  Use next for --page with the same filters. Generated shows up to 400 recent images or 60 search hits.
+  exodus files library get <id,id,...> --out "folder" --json    One image or a ZIP. Use Library ids here.
+  exodus files library upload "image.png" --json    Save a local picture. Workflow file inputs use exodus files add.
+
 Creative-suite engines direct (native / copy-derived / ref-match):
   npx @aicopycoders/exodus creative native --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--name "<label>"] [--ad-group <id>]
   npx @aicopycoders/exodus creative copy-derived --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--name "<label>"] [--ad-group <id>]
@@ -86,7 +92,7 @@ Read the request first. Pre-fill anything the member already specified and ask o
 - **Open request ("make me statics from these ads")**: walk the guided waves below.
 - **One engine named ("10 copy-derived statics, 1:1")**: skip the engine question. For Native or Copy-Derived, still ask the steering question if not given, then show the cost summary and wait for yes.
 - **Pure visual direction ("make a dramatic woman-in-red image")**: skip the multi-engine waves, propose `exodus image --type native --steer "<direction>"` with aspect and variation count, show the cost (`at most $X` on their Kie.ai and LLM keys), and wait for yes before running.
-- **Reference match ("match this library image")**: use `exodus creative ref-match --refs <ids>`. The CLI has no image upload route, so if the member hands over a local file, tell them to upload it at `/creative-suite/library` first and share the resulting image id(s). Show the render count and `at most $X` cost, then wait for yes.
+- **Reference match ("match this library image")**: use `exodus creative ref-match --refs <ids>`. If the member hands over a local file, save it with `exodus files library upload "image.png" --json` and use the returned id. Show the render count and `at most $X` cost, then wait for yes.
 
 ## Steering is always on the table for Native engines
 
@@ -96,7 +102,7 @@ Whenever Native or Copy-Derived is in the run, ask the steering question before 
 
 ### Wave 0: Read the ads
 
-If the member gave ad copy, number each ad with a 2 to 4 word label (for example, "Ad #1: sleep angle", "Ad #2: science mechanism"). State a one-line read and tell them nothing runs until they confirm the final count and price. Stage long copy in temp files (for example `/tmp/exodus-ad1.txt`) so shell commands stay clean.
+If the member gave ad copy, number each ad with a 2 to 4 word label (for example, "Ad #1: sleep angle", "Ad #2: science mechanism"). State a one-line read and tell them nothing runs until they confirm the final count and price. `--ad` takes no file, so each ad's copy goes in single quotes, never double quotes (the member guide's "Every command" line says how a `'` inside it is written and what stays off a Windows command line).
 
 ### Wave 1: Basics
 

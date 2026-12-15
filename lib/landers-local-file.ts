@@ -1,3 +1,4 @@
+import { isLocalPath } from './read-bytes.js';
 import { constants, type BigIntStats } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { link, lstat, open, rename, unlink } from 'node:fs/promises';
@@ -10,7 +11,7 @@ const READ = windows ? 'r' : constants.O_RDONLY | constants.O_NOFOLLOW | constan
 /** Refuses a name that reaches another machine: `\\server\share`, `//server/share`, and the `\\?\` and `\\.\` forms. */
 export function localFileName(name: string): string {
   if (!name.trim()) throw new Error('Choose a local file.');
-  if (/^[\\/]{2}/.test(name.trim())) throw new Error('Choose a file on this computer, not a network path.');
+  if (!isLocalPath(name)) throw new Error('Choose a file on this computer, not a network path.');
   return name;
 }
 

@@ -1,4 +1,5 @@
 /** Workflow CLI local asset validation and upload helpers. Moved from exodus/commands/workflow.ts. */
+import { isLocalPath, isRemotePath } from "../../lib/read-bytes.js";
 import path from "node:path";
 import { formatApiError } from "../../lib/format.js";
 import { missingRouteLine } from "../../lib/route-support.js";
@@ -230,16 +231,15 @@ export async function pushAssetFile(
  * directions:
  *   - `@@literal` is the documented "keep the @" escape — never a path.
  *   - a leading `@`, or a file that actually exists on disk, is decisive.
- *   - a URL is never a local path, and neither is anything with whitespace in
- *     it (that's prose — a brief, not a filename). #1095 makes that exclusion
- *     load-bearing: a URL is a legitimate asset value the server fetches at
- *     intake, so a describe outage must not block it.
+ *   - an HTTP(S) URL or a plain text brief can pass through unchanged.
+ *     The server fetches web links at intake, even if describe fails (#1095).
  */
 export function looksLikeFileArgument(value: string, deps: WorkflowRunDeps): boolean {
   if (value.startsWith("@@")) return false;
   if (value.startsWith("@")) return true;
+  if (/^https?:\/\//i.test(value)) return false;
+  if (!isLocalPath(value)) return isRemotePath(value);
   if ((deps.statFile?.(value) ?? null) !== null) return true;
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return false;
   if (/\s/.test(value)) return false;
   return looksLikePath(value);
 }

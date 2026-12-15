@@ -1,4 +1,5 @@
 /** Workflow CLI checkpoint approve, edit, retry, and cancel flows. Moved from exodus/commands/workflow.ts. */
+import { requireLocalPath } from "../../lib/read-bytes.js";
 import { type WorkflowRunDeps, type FlowResult, APPROVE_PATH, CHECKPOINT_RETRY_PATH, CHECKPOINT_EDIT_PATH, CHECKPOINT_RESOLVE_ITEMS_PATH } from "./deps.js";
 import { triggerErrorResult } from "./shared.js";
 import { resumeAndMaybeWait } from "./wait.js";
@@ -133,7 +134,7 @@ export async function checkpointEditFlow(
     text = sources.text;
   } else if (sources.file !== undefined) {
     try {
-      text = deps.readFile(sources.file);
+      text = deps.readFile(requireLocalPath(sources.file));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       return errLine(`Could not read file "${sources.file}": ${msg}`, opts.json);

@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import { apiGet, apiPost, type ApiResponse } from "../lib/client.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 import { memberError } from "../lib/crash-scrub.js";
 import { memberText } from "../lib/redact-links.js";
 import { terminalText } from "./brand/info.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 
 const base = "/api/v2/member/primers";
 type Flags = Record<string, string | boolean>;
@@ -29,7 +30,7 @@ export function handlesGuide([action, id]: string[], flags: Flags) {
 
 function read(file: string | boolean) {
   try {
-    if (typeof file !== "string" || /^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim())) throw Error();
+    if (typeof file !== "string" || !isLocalPath(file)) throw Error();
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024) throw Error();
     const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
@@ -65,7 +66,7 @@ function summary({ id, name, updatedAt, archived, chars }: Guide) {
   return { id, name: memberText(name, true), updatedAt, archived, chars };
 }
 function label(p: Guide, defaultId: string | null) {
-  const name = terminalText(p.name).replace(/[\n\t]/g, " ");
+  const name = memberText(outsideLine(p.name), true);
   return `${terminalText(p.id)}  ${name}  updatedAt ${p.updatedAt}${p.id === defaultId ? " [default]" : ""}${
     p.archived ? " [archived]" : ""}${p.masked ? " [masked]" : ""}`;
 }
@@ -109,7 +110,8 @@ export async function runGuide([action, rawId, extra]: string[], flags: Flags) {
     else {
       console.log((duplicate ? "Already saved. " : "") + label(primer, result.defaultId));
       if (pending) console.log(refreshNote);
-      if (action === "show") console.log(shown.split("\r\n").map(terminalText).join("\r\n"));
+      // Redact again after marking: marking deletes control characters that could split a key in two.
+      if (action === "show") console.log(memberText(outsideBlock(shown).join("\n"), true));
     }
   } catch (error) {
     const safe = error instanceof GuideError ? error.message : "Could not finish the primer command.";

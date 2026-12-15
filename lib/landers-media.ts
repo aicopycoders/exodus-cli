@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { resolve } from 'node:path';
 import { createLocalText, readLocalText, replaceLocalText } from './landers-local-file.js';
 import { defaultTreeAdapter as tree, parse, type DefaultTreeAdapterTypes } from 'parse5';
@@ -575,7 +576,7 @@ export async function injectCliMotionMediaIntoFile(
   }
 
   const outPath = options.outPath?.trim() || options.filePath;
-  await (resolve(outPath) === resolve(options.filePath) ? replaceLocalText(outPath, injected.html) : createLocalText(outPath, injected.html));
+  await (resolve(requireLocalPath(outPath)) === resolve(options.filePath) ? replaceLocalText(outPath, injected.html) : createLocalText(outPath, injected.html));
   const bytesWritten = Buffer.byteLength(injected.html, 'utf8');
 
   return {

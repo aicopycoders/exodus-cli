@@ -295,7 +295,8 @@ export async function apiPost<T>(
       headers,
       body: opts?.copyImage ?? opts?.workflowPicture ?? JSON.stringify(body),
       ...(opts?.redirect || ["/api/v2/member/workflow/", "/api/v2/member/copy/", "/api/v2/member/presets/",
-        "/api/v2/member/channels/", "/api/v2/member/settings/"].some((p) => path.startsWith(p))
+        "/api/v2/member/channels/", "/api/v2/member/settings/"].some((p) => path.startsWith(p)) ||
+        path === "/api/v2/member/library/upload"
         ? { redirect: "error" } : {}),
     });
   } catch {
@@ -375,10 +376,15 @@ async function readDashboardJson<T>(res: Response, path: string): Promise<T> {
   }
 }
 
+export class DashboardSetupError extends Error {}
+
 /** Authenticated dashboard attachment. Never send the member's key to a storage URL or redirect. */
-export function getDashboardAttachment(path: string) {
+export async function getDashboardAttachment(path: string, selectedBrand = false) {
+  const { apiUrl, apiKey } = getConfig();
+  const setup = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+  if (setup) throw new DashboardSetupError(setup);
   return fetch(`${getDashboardUrl()}${path}`, { method: "GET", redirect: "error",
-    headers: buildHeaders(getConfig().apiKey, undefined, { activeBrandOverride: "" }) });
+    headers: buildHeaders(apiKey, undefined, selectedBrand ? {} : { activeBrandOverride: "" }) });
 }
 
 /**

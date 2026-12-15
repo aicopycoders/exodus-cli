@@ -36,7 +36,9 @@ export declare function resolveDashboardUrl(opts: {
 }): string;
 export declare function knownDashboardFor(apiUrl: string): string | null;
 export declare function getDashboardUrl(): string;
-export declare function getDashboardAttachment(path: string): Promise<Response>;
+export declare class DashboardSetupError extends Error {
+}
+export declare function getDashboardAttachment(path: string, selectedBrand?: boolean): Promise<Response>;
 export declare function apiGetDashboard<T>(path: string, opts?: {
     timeoutMs?: number;
     activeBrandOverride?: string;

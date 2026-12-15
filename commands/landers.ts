@@ -35,6 +35,7 @@ import { auditCommand } from "../lib/landers-audit.js";
 import { imageIdeasCommand } from "../lib/landers-image-ideas.js";
 import { mediaCommand } from "../lib/landers-media.js";
 import { publishCommand } from "../lib/landers-publish.js";
+import { outsideLine as one } from "../lib/outside-text.js";
 import { assertCliPublicSwipeUrl } from "./landers/swipe-profile.js";
 import {
   buildCliVariationInstruction,
@@ -240,7 +241,7 @@ export async function run(flags: Flags): Promise<void> {
       }
       if (flags['first-draw'] !== undefined || flags.version || flags.file || flags.out) throw Error('Use --first-draw to read build review files.');
       const list = await api.versions(id);
-      console.log(flags.json ? JSON.stringify(list) : list.versions.map(v => `${v.sequence}: ${v.id}${v.id === list.currentVersionId ? ' (current)' : ''}`).join('\n') || 'No saved versions.');
+      console.log(flags.json ? JSON.stringify(list) : list.versions.map(v => `${Number(v.sequence)}: ${one(v.id)}${v.id === list.currentVersionId ? ' (current)' : ''}`).join('\n') || 'No saved versions.');
       return;
     }
     if (sub === 'pictures') {
@@ -248,7 +249,7 @@ export async function run(flags: Flags): Promise<void> {
       const { ok, status, data } = await apiGetDashboard<{ versionId: string; targets: { slot: number; label: string }[] }>(
         `/api/v2/landers/pages/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/pictures`, { activeBrandOverride: '' });
       if (!ok) throw new Error(`Pictures are unavailable for this saved version (HTTP ${status}).`);
-      console.log(flags.json ? JSON.stringify(data) : data.targets.map(t => `${t.slot}\t${t.label}`).join('\n') || 'No selectable pictures.');
+      console.log(flags.json ? JSON.stringify(data) : data.targets.map(t => `${Number(t.slot)}\t${one(t.label)}`).join('\n') || 'No selectable pictures.');
       return;
     }
     if (sub === 'edit-targets') {
@@ -258,7 +259,7 @@ export async function run(flags: Flags): Promise<void> {
         const { ok, status, data } = await apiGetDashboard<{ versionId: string; pictures: { sliceId: string; imageId: string; label: string }[] }>(
           `/api/v2/landers/pages/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/variation-pictures`, { activeBrandOverride: '' });
         if (!ok || data?.versionId !== version) throw new Error(`Ordinary Variation pictures are unavailable for this saved version (HTTP ${status}).`);
-        console.log(flags.json ? JSON.stringify(data) : data.pictures.map(p => `${p.label}\t--picture-section ${p.sliceId} --picture ${p.imageId}`).join('\n') || 'No supported ordinary Variation pictures.');
+        console.log(flags.json ? JSON.stringify(data) : data.pictures.map(p => `--picture-section ${one(p.sliceId)} --picture ${one(p.imageId)}\t${one(p.label)}`).join('\n') || 'No supported ordinary Variation pictures.');
         return;
       }
       const { ok, status, data } = await apiGetDashboard<{ versionId: string; sections: {
@@ -266,7 +267,7 @@ export async function run(flags: Flags): Promise<void> {
       }[] }>(`/api/v2/landers/pages/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/edit-targets`, { activeBrandOverride: '' });
       if (!ok) throw new Error(`Editor targets are unavailable for this saved version (HTTP ${status}).`);
       console.log(flags.json ? JSON.stringify(data) : data.sections.flatMap(({ section, label, pictures }) => [
-        `${section ?? '-'}\t${label}`, ...pictures.map(p => `  ${p.slot}\t${p.label}`),
+        `${one(section) || '-'}\t${one(label)}`, ...pictures.map(p => `  ${Number(p.slot)}\t${one(p.label)}`),
       ]).join('\n') || 'No selectable sections.');
       return;
     }
@@ -275,7 +276,7 @@ export async function run(flags: Flags): Promise<void> {
       const { ok, status, data } = await apiGetDashboard<{ versionId: string; sections: { id: string; label: string }[]; error?: string }>(
         `/api/v2/landers/pages/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/variation-sections`);
       if (!ok || data.error) throw new Error(data.error || `Landers request failed (HTTP ${status}).`);
-      console.log(flags.json ? JSON.stringify(data) : data.sections.map(section => `${section.id}\t${section.label}`).join('\n') || 'No saved sections.');
+      console.log(flags.json ? JSON.stringify(data) : data.sections.map(section => `${one(section.id)}\t${one(section.label)}`).join('\n') || 'No saved sections.');
       return;
     }
     if (sub === 'restore') {

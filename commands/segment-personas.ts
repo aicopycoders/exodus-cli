@@ -1,4 +1,4 @@
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 import fs from "node:fs";
 import { apiGet, apiPost, type ApiResponse } from "../lib/client.js";
 import { redactLinks, redactSecrets } from "../lib/crash-scrub.js";
@@ -18,7 +18,7 @@ type Result = { brand: string; persona?: Buyer; personas?: Buyer[]; duplicate?: 
 
 function read(file: string, action: string) {
   try {
-    if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim())) throw Error();
+    if (!isLocalPath(file)) throw Error();
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024) throw Error();
     const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);

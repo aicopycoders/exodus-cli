@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../lib/read-bytes.js";
 import { PREVIEW_HELP, runPreview } from "./member-previews.js";
 import { BROLL_READ_HELP, runBrollRead } from "./brand/broll.js";
 import { NICHE_HELP, runDiscovery } from "./discovery.js";
@@ -411,7 +412,7 @@ async function runBrollAdd(files, flags) {
     const { file, kind, what, permission } = parsed;
     let size;
     try {
-        size = fs.statSync(file).size;
+        size = fs.statSync(requireLocalPath(file)).size;
     }
     catch {
         fail(`can't read ${file} (does the path exist?)`);

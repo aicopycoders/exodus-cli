@@ -1,3 +1,4 @@
+import { isLocalPath, isRemotePath } from "../../lib/read-bytes.js";
 import path from "node:path";
 import { formatApiError } from "../../lib/format.js";
 import { missingRouteLine } from "../../lib/route-support.js";
@@ -139,10 +140,12 @@ export function looksLikeFileArgument(value, deps) {
         return false;
     if (value.startsWith("@"))
         return true;
+    if (/^https?:\/\//i.test(value))
+        return false;
+    if (!isLocalPath(value))
+        return isRemotePath(value);
     if ((deps.statFile?.(value) ?? null) !== null)
         return true;
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value))
-        return false;
     if (/\s/.test(value))
         return false;
     return looksLikePath(value);

@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../lib/read-bytes.js";
 import { one } from "./video-job-edit.js";
 import { hasSwipeFlags, swipeOf } from "./video-job-swipe.js";
 import { notesFault, uploadRefFault } from "../lib/video-job-flags.js";
@@ -6,7 +7,7 @@ export function jsonFile(p, name, readFile) {
     if (!path)
         return undefined;
     try {
-        return { value: JSON.parse(readFile(path)) };
+        return { value: JSON.parse(readFile(requireLocalPath(path))) };
     }
     catch (err) {
         return `--${name} could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;

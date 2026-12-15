@@ -1,8 +1,10 @@
+import { isLocalPath, requireLocalPath } from "../lib/read-bytes.js";
 import { changeMap } from "./segment-map.js";
 import { changePersona } from "./segment-personas.js";
 import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
+import { outsideLine } from "../lib/outside-text.js";
 export const helpText = `
 exodus segment — Segment map + personas (WHAT / WHO / WHY), agentic I/O
 
@@ -106,7 +108,7 @@ export async function importFlow(file, opts, deps) {
     const calls = [];
     let text;
     try {
-        text = deps.readFile(file);
+        text = deps.readFile(requireLocalPath(file));
     }
     catch {
         return { code: 1, lines: [`Error: file not found: ${file}`], calls };
@@ -221,19 +223,21 @@ async function runShow(flags) {
     console.log(formatMapSummary(res.data.map));
 }
 async function runExport(flags) {
-    const out = typeof flags["out"] === "string" ? flags["out"] : undefined;
+    const out = typeof flags.out === "string" ? flags.out : undefined;
+    if (out && !isLocalPath(out)) {
+        console.error("Error: choose an output file on this computer.");
+        process.exit(1);
+    }
     const res = await apiGet("/api/v2/segments/export");
     if (!res.ok) {
         console.log(formatError(res));
         process.exit(1);
     }
     const doc = JSON.stringify(res.data, null, 2);
-    if (out) {
-        fs.writeFileSync(out, doc + "\n", "utf-8");
-        console.log(`Wrote segment contract to ${out}.`);
-        return;
-    }
-    console.log(doc);
+    if (!out)
+        return console.log(doc);
+    fs.writeFileSync(out, doc + "\n", "utf-8");
+    console.log(`Wrote segment contract to ${out}.`);
 }
 async function runImport(positional, flags) {
     const file = positional[0];
@@ -272,11 +276,10 @@ async function runPersonas(flags) {
     }
     console.log(`Personas (${personas.length}):`);
     for (const p of personas) {
-        const tag = p.archived ? "  [archived]" : "";
-        const code = p.code ? `${p.code}  ` : "";
-        const type = p.type ? `  (${p.type})` : "";
-        console.log(`  ${code}${p.name}${type}${tag}`);
+        const code = p.code ? `${outsideLine(p.code)}  ` : "";
+        const type = p.type ? `  (${outsideLine(p.type)})` : "";
+        console.log(`  ${code}${outsideLine(p.name)}${type}${p.archived ? "  [archived]" : ""}`);
         if (p.description)
-            console.log(`    ${p.description}`);
+            console.log(`    ${outsideLine(p.description)}`);
     }
 }

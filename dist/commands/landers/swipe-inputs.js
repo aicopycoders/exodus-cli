@@ -1,4 +1,4 @@
-import { inferCliInputKind, } from "./swipe-profile.js";
+import { inferCliInputKind, printableCliSwipeProfile, } from "./swipe-profile.js";
 import { parseIntFlag } from "./depth-and-mood.js";
 export function resolveCliSwipeRecommendedInputs(profile, pageKind, quizFlow) {
     const inputKind = inferCliInputKind(profile, pageKind, quizFlow);
@@ -59,16 +59,15 @@ export function resolveCliSwipeRecommendedInputs(profile, pageKind, quizFlow) {
             ];
     }
 }
-export function formatCliSwipeDetectedProfileLines(profile, recommendedInputs, pageKind, quizFlow) {
+export function formatCliSwipeDetectedProfileLines(detected, recommendedInputs, pageKind, quizFlow) {
     const lines = [];
-    if (profile?.summaryLine?.trim()) {
-        lines.push(`Detected profile (${profile.inputKind}): ${profile.summaryLine.trim()}`);
+    const profile = printableCliSwipeProfile(detected);
+    if (profile?.summaryLine) {
+        lines.push(`Detected profile (${profile.inputKind}): ${profile.summaryLine}`);
     }
-    const inputs = Array.isArray(recommendedInputs) && recommendedInputs.length
-        ? recommendedInputs
-        : (profile || (pageKind && pageKind !== 'unknown') || quizFlow?.detected)
-            ? resolveCliSwipeRecommendedInputs(profile, pageKind, quizFlow)
-            : [];
+    const hasInputs = (Array.isArray(recommendedInputs) && recommendedInputs.length > 0)
+        || !!profile || (!!pageKind && pageKind !== 'unknown') || !!quizFlow?.detected;
+    const inputs = hasInputs ? resolveCliSwipeRecommendedInputs(profile, pageKind, quizFlow) : [];
     if (inputs.length > 0) {
         lines.push('Recommended page-specific inputs (swipe-remake quote):');
         for (const item of inputs) {

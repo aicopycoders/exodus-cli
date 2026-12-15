@@ -9,7 +9,7 @@ import { AGENT_WAIT_MS, PENDING_FILE, SERVER_AGENT_IDS, clearEndedLogin, clearPe
 import { ensureGitignoreLine, folderProblem, lastFour, otherKeyLine, readFolderApiUrl, readFolderKey, sameHost, writeKey, } from "../lib/env-write.js";
 import { checkKey, setupStatus, statusLines } from "../lib/setup-check.js";
 import { readEnvValue } from "../lib/keys-sync.js";
-import { BACKUP_AGENT_LINE, restartLines, scaffoldInit, skillReportLines } from "./init.js";
+import { BACKUP_AGENT_LINE, restartLines, localRoot, scaffoldInit, skillReportLines } from "./init.js";
 export const helpText = `
 exodus setup — set up Exodus in this folder for your coding agent, and sign in
 
@@ -295,7 +295,7 @@ async function syncBrandFolders(root) {
 }
 export function setupRoot(flags, cwd = process.cwd()) {
     if (typeof flags.root === "string")
-        return path.resolve(flags.root);
+        return path.resolve(localRoot(flags.root));
     const parent = findParentRoot(cwd);
     return parent === cwd || fs.existsSync(path.join(parent, ".exodus", "state.json")) ? parent : cwd;
 }

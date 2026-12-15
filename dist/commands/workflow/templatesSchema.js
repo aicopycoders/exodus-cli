@@ -1,7 +1,8 @@
+import { isLocalPath } from "../../lib/read-bytes.js";
 import { formatApiError } from "../../lib/format.js";
 import { missingRouteLine } from "../../lib/route-support.js";
 import { TEMPLATES_PATH, SCHEMA_PATH } from "./deps.js";
-import { asErrorResult, isRecord, table } from "./shared.js";
+import { asErrorResult, isRecord, resolveIdErrorResult, table } from "./shared.js";
 function firstLine(text) {
     const nl = text.indexOf("\n");
     return (nl === -1 ? text : text.slice(0, nl)).trim();
@@ -173,6 +174,9 @@ export async function templatesListFlow(json, deps) {
     return { code: 0, lines: [formatTemplatesList(data.templates ?? [])] };
 }
 export async function templatesExportFlow(key, opts, deps) {
+    if (opts.out && !isLocalPath(opts.out)) {
+        return resolveIdErrorResult(Error("Choose an output file on this computer."), !!opts.json);
+    }
     const query = opts.json
         ? `?key=${encodeURIComponent(key)}&format=json`
         : `?key=${encodeURIComponent(key)}`;

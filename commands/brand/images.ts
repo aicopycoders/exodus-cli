@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../../lib/read-bytes.js";
 import fs from "node:fs";
 import path from "node:path";
 import { apiGetDashboard, apiPostDashboard } from "../../lib/client.js";
@@ -59,7 +60,7 @@ export async function runImagesAdd(
   for (const file of files) {
     let buf: Buffer;
     try {
-      buf = fs.readFileSync(file);
+      buf = fs.readFileSync(requireLocalPath(file));
     } catch {
       skipped.push({ file, reason: "unreadable (does the path exist?)" });
       continue;

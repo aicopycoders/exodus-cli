@@ -1,4 +1,4 @@
-import { readBytes } from "../../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../../lib/read-bytes.js";
 import fs from "node:fs";
 import path from "node:path";
 import { apiGet, apiPost, getDashboardUrl, type ApiResponse } from "../../lib/client.js";
@@ -29,7 +29,7 @@ export function terminalText(value: string) {
   return value.replace(/\p{Cc}/gu, c => c === "\n" || c === "\t" ? c : "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 function readNote(file: string) {
-  if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim())) throw Error("Choose a file on this computer.");
+  if (!isLocalPath(file)) throw Error("Choose a file on this computer.");
   try {
     const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
     try {

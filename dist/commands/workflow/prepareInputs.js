@@ -1,3 +1,4 @@
+import { isLocalPath } from "../../lib/read-bytes.js";
 import { formatApiError } from "../../lib/format.js";
 import { DESCRIBE_PATH } from "./deps.js";
 import { isRecord } from "./shared.js";
@@ -114,9 +115,10 @@ export async function prepareRunInputs(workflowId, raw, deps, note) {
         }
         const hinted = value.startsWith("@");
         const candidate = hinted ? value.slice(1) : value;
-        const stat = deps.statFile?.(candidate) ?? null;
+        const local = isLocalPath(candidate);
+        const stat = local ? deps.statFile?.(candidate) : null;
         if (!stat) {
-            if (hinted || looksLikePath(candidate)) {
+            if (hinted || !local || looksLikePath(candidate)) {
                 problems.push(`--input ${key}: file not found: ${candidate}`);
                 continue;
             }

@@ -1,4 +1,6 @@
+import { requireLocalPath } from "../lib/read-bytes.js";
 import fs from "node:fs";
+import { readMemberText } from "../lib/member-file.js";
 import { apiGet, apiPost, type ApiResponse } from "../lib/client.js";
 import { formatApiError } from "../lib/format.js";
 import { getChannel, type Channel } from "../lib/channel.js";
@@ -158,7 +160,7 @@ export interface BankDeps {
 const defaultDeps: BankDeps = {
   get: (path) => apiGet<unknown>(path),
   post: (path, body) => apiPost<unknown>(path, body),
-  readFile: (path) => fs.readFileSync(path, "utf-8"),
+  readFile: (path) => readMemberText(path),
   readStdin: () => fs.readFileSync(0, "utf-8"),
   stdinIsTTY: () => !!process.stdin.isTTY,
   channel: getChannel(),
@@ -280,14 +282,12 @@ interface PromoteTextSources {
  */
 export function resolvePromoteText(opts: PromoteTextSources): string {
   if (opts.arg !== undefined && opts.file !== undefined) {
-    throw new Error(
-      "provide exactly ONE entry text source, got 2: text argument + --file.",
-    );
+    throw new Error("provide exactly ONE entry text source, got 2: text argument + --file.");
   }
   if (opts.arg !== undefined) return opts.arg;
   if (opts.file !== undefined) {
     try {
-      return opts.readFile(opts.file);
+      return opts.readFile(requireLocalPath(opts.file));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new Error(`could not read --file "${opts.file}": ${msg}`);

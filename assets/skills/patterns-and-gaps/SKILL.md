@@ -5,6 +5,9 @@ description: Luke's pattern-finding and gap-finding method. Patterns are anythin
 
 # Patterns and gaps
 
+Run `exodus ads gaps --json` for competitor-only gaps. The full default breakdown is in `matrix.breakdown` when there are usable tags. Report coverage first, including missing tags and whether tagging is still running. A competitor-only value applies to this sample.
+Use `exodus ads patterns --json` or `exodus ads cards --json` for saved cards. Needs a ruling comes first, then Reviewed, newest first in each group. Preview `exodus ads review <id> keep|reject|undo`. Only after the member confirms, repeat with `--yes --revision <hash>` from that preview. No new analysis runs.
+
 The whole job, underneath everything, is looking for patterns. A pattern is anything that shows up more often than it should by chance and means something. Counting finds the "more often". Judgment, taste, and psychology decide the "means something". A gap is the space between what the market has proven and what the brand is doing, or between what the data says people want and what anyone is selling.
 
 Think mode for the read, build mode for the counting. Read `thinking-vs-build` if installed.

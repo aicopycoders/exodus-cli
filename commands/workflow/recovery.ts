@@ -1,3 +1,4 @@
+import { isLocalPath } from "../../lib/read-bytes.js";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { apiPost, type ApiResponse } from "../../lib/client.js";
@@ -37,7 +38,7 @@ function failure(res: ApiResponse<Reply>) {
 
 function photo(file: string) {
   try {
-    if (/^(?:[a-z][a-z0-9+.-]+:|[/\\]{2})/i.test(file.trim()) || fs.lstatSync(file).nlink !== 1) throw Error();
+    if (!isLocalPath(file) || fs.lstatSync(file).nlink !== 1) throw Error();
     const bytes = readFile(file);
     const type = workflowPictureType(bytes);
     if (type) return { bytes, mime: type.mime };

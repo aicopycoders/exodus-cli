@@ -2,6 +2,7 @@
  * `exodus video job edit`: builds the edit body from the CLI flags and the job's current sheet settings
  * (moved out of video-job.ts, COP-632).
  */
+import { requireLocalPath } from "../lib/read-bytes.js";
 import type { ApiResponse } from "../lib/client.js";
 import type { JobView } from "./video-job-lines.js";
 import type { VideoDeps } from "./video-job-deps.js";
@@ -92,7 +93,7 @@ export async function editOf(p: Parsed, jobId: string, version: number, deps: Pi
   const scriptFile = one(p, "script-file");
   if (scriptFile) {
     try {
-      edit.script = JSON.parse(deps.readFile(scriptFile)) as unknown;
+      edit.script = JSON.parse(deps.readFile(requireLocalPath(scriptFile))) as unknown;
     } catch (err) {
       return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
     }

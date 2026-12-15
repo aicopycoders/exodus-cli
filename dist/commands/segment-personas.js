@@ -1,4 +1,4 @@
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
 import { redactLinks, redactSecrets } from "../lib/crash-scrub.js";
@@ -8,7 +8,7 @@ const usage = "Use segment personas list, add, edit, rename, hook, archive, rest
 const warning = "This permanently deletes the buyer and hook drafts. The map stays. Future workflows and swipes may lose their targeting.";
 function read(file, action) {
     try {
-        if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim()))
+        if (!isLocalPath(file))
             throw Error();
         const stat = fs.lstatSync(file);
         if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024)

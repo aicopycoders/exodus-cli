@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getVersion } from "../lib/version.js";
 import { findParentRoot } from "../lib/layout.js";
-import { run as runInit } from "./init.js";
+import { localRoot, run as runInit } from "./init.js";
 export const helpText = `
 exodus update — refresh this workspace from the installed CLI (alias of init)
 
@@ -56,7 +56,7 @@ function refuseRollback(root) {
     process.exit(1);
 }
 export async function run(flags) {
-    const root = typeof flags.root === "string" ? flags.root : findParentRoot();
+    const root = typeof flags.root === "string" ? localRoot(flags.root) : findParentRoot();
     if (flags.rollback)
         refuseRollback(root);
     const rooted = typeof flags.root === "string" ? flags : { ...flags, root };

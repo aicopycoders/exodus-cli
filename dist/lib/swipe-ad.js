@@ -1,9 +1,10 @@
-import fs from "node:fs";
+import { requireLocalPath } from "./read-bytes.js";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { apiGetDashboard, apiPostDashboard, getDashboardUrl } from "./client.js";
 import { runInCliPollScope } from "./telemetry.js";
 import { formatApiError } from "./format.js";
+import { MemberFileError, readMemberBytes, readMemberText } from "./member-file.js";
 export const TEXT_PATH = "/api/v2/swipe/text";
 export const IMAGE_PATH = "/api/v2/swipe/image";
 export const ADS_PATH = "/api/v2/swipe/ads";
@@ -25,8 +26,8 @@ export function defaultSwipeAdDeps() {
                 throw new Error(`the picture upload failed (${res.status})`);
             return data.storageId;
         },
-        readText: (file) => fs.readFileSync(file, "utf8"),
-        readBytes: (file) => new Uint8Array(fs.readFileSync(file)),
+        readText: (file) => readMemberText(file),
+        readBytes: (file) => new Uint8Array(readMemberBytes(file, { limit: 2 ** 31 - 1 })),
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         now: () => Date.now(),
         newId: () => randomUUID(),
@@ -65,13 +66,16 @@ function textOf(value, flag, deps) {
         return { error: `--${flag} needs text (or @file)` };
     if (!value.startsWith("@"))
         return value;
+    if (value.startsWith("@@"))
+        return value.slice(1);
     try {
-        return deps.readText(value.slice(1));
+        return deps.readText(requireLocalPath(value.slice(1)));
     }
-    catch {
-        return { error: `--${flag}: can't read ${value.slice(1)}` };
+    catch (error) {
+        return { error: `--${flag}: can't read ${value.slice(1)}${whyNot(error)}` };
     }
 }
+const whyNot = (error) => error instanceof MemberFileError && error.reason !== "missing" ? `. ${error.message}` : "";
 const isError = (v) => typeof v === "object" && v !== null && "error" in v;
 export function planSource(ids, flags, deps) {
     const paste = {};
@@ -258,10 +262,10 @@ export async function resolveAd(source, deps) {
                 return { error: `--image must be a .png, .jpg or .webp picture (got ${source.image})` };
             let bytes;
             try {
-                bytes = deps.readBytes(source.image);
+                bytes = deps.readBytes(requireLocalPath(source.image));
             }
-            catch {
-                return { error: `can't read ${source.image}` };
+            catch (error) {
+                return { error: `can't read ${source.image}${whyNot(error)}` };
             }
             if (bytes.byteLength > PICTURE_MAX_BYTES) {
                 return { error: `${source.image} is ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB; the most a swipe takes is 15 MB.` };
@@ -464,6 +468,7 @@ on your own keys. Nothing here uses Genesis bots; those have their own commands.
   --transcript/--body/--headline "<text or @file>" [--cta ..] [--brand-name "<their brand>"] [--image <file>]
                                              (a picture: .png, .jpg or .webp, up to 15 MB)
                                              The ad itself: its words, its picture, or both
+A value that starts with @ is read as a file in your Exodus folder; write @@ for text that itself starts with @.
 
 Levels: L1 keeps the ad nearly line for line with your brand swapped in; L5 keeps only its idea. Up to 10 a level,
 20 a run (all the copy counts each piece). Text starts at L1=1; image and whole need --levels.

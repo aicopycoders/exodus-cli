@@ -1,3 +1,4 @@
+import { isLocalPath } from "./read-bytes.js";
 import { randomUUID } from 'node:crypto';
 import { open, unlink } from 'node:fs/promises';
 import { apiPostDashboard } from './client.js';
@@ -61,7 +62,7 @@ export async function runFinishReviewCommand(command, workspaceId, pageId, flags
     }
     if (flags.screenshot !== undefined) {
         const destination = flags.screenshot;
-        if (typeof destination !== 'string' || !/\.png$/i.test(destination))
+        if (typeof destination !== 'string' || !isLocalPath(destination) || !/\.png$/i.test(destination))
             throw new Error('Choose a new .png file for the phone screenshot.');
         const result = await post({ action: 'screenshot' });
         if (!/^phone-v\d+\.png$/.test(result.filename) || typeof result.png !== 'string' || result.png.length > 4 * 1024 * 1024)

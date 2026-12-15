@@ -43,6 +43,7 @@
 //
 // Old installed CLI builds still print the pre-#1164 warning against the new
 // backend. Accepted: this is the source fix, and `update` carries it.
+import { requireLocalPath } from "../lib/read-bytes.js";
 import { apiPostDashboard, getDashboardUrl } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { pkgRef } from "../lib/channel.js";
@@ -237,7 +238,6 @@ async function runRun(flags: Record<string, string | boolean>): Promise<void> {
   const brief = requireString(flagString(flags, "brief"), "brief");
   const avatar = flagString(flags, "avatar");
   const name = flagString(flags, "name");
-
   const formatsInline = flagString(flags, "formats");
   const formatsFile = flagString(flags, "formats-file");
   if (!formatsInline && !formatsFile) {
@@ -248,7 +248,7 @@ async function runRun(flags: Record<string, string | boolean>): Promise<void> {
   let formatsRaw: string;
   if (formatsFile) {
     try {
-      formatsRaw = readFileSync(formatsFile, "utf8");
+      formatsRaw = readFileSync(requireLocalPath(formatsFile), "utf8");
     } catch (err) {
       console.error(`Error: could not read --formats-file "${formatsFile}": ${err instanceof Error ? err.message : err}`);
       process.exit(1);

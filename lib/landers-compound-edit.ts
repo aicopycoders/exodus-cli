@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { readLocalBytes } from './landers-local-file.js';
@@ -54,7 +55,7 @@ export async function compoundEditCommand(command:Command,pageId:string|undefine
   } else {
     proposalJobId = value('proposal'); const target = {...pin,proposalJobId,attempt:1};
     if (command === 'compound-edit-open') {
-      const out = resolve(value('out')); if (!/\.html?$/i.test(out)) throw Error('Choose a new .html file for the private preview.');
+      const out = resolve(requireLocalPath(value('out'))); if (!/\.html?$/i.test(out)) throw Error('Choose a new .html file for the private preview.');
       reply = await request({...target,operation:'open'});
       if (reply.standInOnly !== true || reply.requiredMicros !== 0 || !isReview(reply,pageId,versionId,proposalJobId) ||
           typeof reply.html !== 'string' || !reply.html || Buffer.byteLength(reply.html) > maxFrame || createHash('sha256').update(reply.html).digest('hex') !== reply.sha256)
@@ -67,7 +68,7 @@ export async function compoundEditCommand(command:Command,pageId:string|undefine
       return flags.json ? JSON.stringify({...target,sha256,expiresAt,url}) : `Private proposal ${proposalJobId}: ${url}\nOpen this file to review it. Nothing has been applied.`;
     }
     if (flags.yes !== true) throw Error('Nothing decided. Review the local file and confirm this exact proposal with --yes.');
-    const preview = resolve(value('preview')), proof:Partial<Review> = JSON.parse((await readLocalBytes(preview+'.review.json',4096)).toString('utf8'));
+    const preview = resolve(requireLocalPath(value('preview'))), proof:Partial<Review> = JSON.parse((await readLocalBytes(preview+'.review.json',4096)).toString('utf8'));
     if (!proof || !isReview(proof,pageId,versionId,proposalJobId) || await localDigest(preview) !== proof.sha256) throw Error('The preview changed, expired or belongs to a different proposal. Nothing decided.');
     const {binding,sha256,expiresAt,signature} = proof;
     reply = await request({...target,binding,sha256,expiresAt,signature,operation:'decide',decision:command === 'compound-edit-apply' ? 'apply' : 'dismiss',yes:true});

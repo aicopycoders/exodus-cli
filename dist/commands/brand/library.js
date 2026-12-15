@@ -1,3 +1,4 @@
+import { isLocalPath } from "../../lib/read-bytes.js";
 import { createHash } from "node:crypto";
 import { apiGet, apiPost } from "../../lib/client.js";
 import { memberError, memberText } from "../../lib/crash-scrub.js";
@@ -29,7 +30,7 @@ function checked(res) {
     return res.data;
 }
 function local(file, limit) {
-    if (!/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim())) {
+    if (isLocalPath(file)) {
         try {
             return readFile(file, limit);
         }

@@ -5,6 +5,7 @@
  * - `--top-ad <id>`: read a Top Ads entry; tries Meta Ad Library first and falls back to Exodus's saved Top Ads
  *   video when Meta drops the link ($0.00 spent).
  */
+import { isLocalPath } from "../lib/read-bytes.js";
 import os from "node:os";
 import path from "node:path";
 import type { ApiResponse } from "../lib/client.js";
@@ -51,10 +52,10 @@ export function validateVideoFileFlag(
 ): { filePath: string; fileName: string; contentType: string; size: number } | { usage: string } {
   const raw = safeNonEmpty(rawPath);
   if (!raw) return { usage: "--video-file needs a path to a local video file (MP4, MOV, M4V, WebM, or MKV)." };
-  if (/^https?:\/\//i.test(raw)) {
+  const filePath = raw.startsWith("~/") || raw.startsWith("~\\") ? path.join(os.homedir(), raw.slice(2)) : raw;
+  if (!isLocalPath(filePath)) {
     return { usage: '--video-file takes a local video file on this computer, not a web link. Use --ad-link "<url>" for a link.' };
   }
-  const filePath = raw.startsWith("~/") || raw.startsWith("~\\") ? path.join(os.homedir(), raw.slice(2)) : raw;
   const ext = path.extname(filePath).toLowerCase();
   const contentType = VIDEO_MIME_BY_EXT[ext];
   if (!contentType) {

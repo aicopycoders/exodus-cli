@@ -102,7 +102,7 @@ npx @aicopycoders/exodus meme run --brief "<same brief>" --formats '[<picked rec
 ```
 
 For bigger selections, write the array to a file and use `--formats-file
-/tmp/meme-formats.json` — long JSON in shell quoting breaks easily. 1–50
+state/meme-formats.json` (saved with your file tool in the brand folder) — long JSON in shell quoting breaks easily. 1–50
 formats per run; `--name "<label>"` labels the run; pass the same `--avatar`
 you gave recommend, if any.
 

@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { link, mkdir, open, unlink } from 'node:fs/promises';
@@ -28,6 +29,7 @@ export async function savedVersion(pageId, requested) {
     return id;
 }
 export async function downloadPage(workspaceId, pageId, versionId, folder) {
+    requireLocalPath(folder);
     const scope = createHash('sha256').update(JSON.stringify([getDashboardUrl(), workspaceId, pageId, versionId])).digest('hex');
     const order = { workspaceId, pageId, versionId, requestKey: await pinDownloadRequest(scope) };
     const finished = new Set();

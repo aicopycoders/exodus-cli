@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { FlagOccurrence } from "../lib/args.js";
 import { apiGet, apiPost, type ApiResponse } from "../lib/client.js";
-import { checkFolders, readBytes } from "../lib/read-bytes.js";
+import { checkFolders, isLocalPath, readBytes } from "../lib/read-bytes.js";
 import { copyDraftText, memberText, workflowText } from "../lib/redact-links.js";
 import { redactEmails } from "../lib/redact-emails.js";
 
@@ -79,7 +79,7 @@ function checked({ ok, status, data }: ApiResponse<Reply>) {
 
 function local(file: string, image: boolean) {
   try {
-    if (/^[\\/]{2}/.test(file.trim()) || (!path.isAbsolute(file) && URL.canParse(file.trim()))) throw Error();
+    if (!isLocalPath(file)) throw Error();
     checkFolders(path.dirname(file));
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > (image ? 10 * 1024 * 1024 : 800000)) throw Error();

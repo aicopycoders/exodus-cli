@@ -34,6 +34,7 @@ const ESC_CSI_SEQUENCE = /\x1b\[[0-?]*[ -\/]*[@-~]?/g;
 const ESC_SIMPLE_SEQUENCE = /\x1b[ -\/]*[0-~]?/g;
 const C0_AND_DEL = /[\x00-\x08\x0b-\x1f\x7f]/g;
 const C1_CONTROLS = /[\u0080-\u009f]/g;
+const HIDDEN_MARKS = /[\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]|[\u{e0000}-\u{e007f}]/gu;
 export function sanitizeForTerminal(text) {
     if (typeof text !== "string" || text === "")
         return "";
@@ -42,7 +43,8 @@ export function sanitizeForTerminal(text) {
         .replace(ESC_CSI_SEQUENCE, "")
         .replace(ESC_SIMPLE_SEQUENCE, "")
         .replace(C0_AND_DEL, "")
-        .replace(C1_CONTROLS, "");
+        .replace(C1_CONTROLS, "")
+        .replace(HIDDEN_MARKS, "");
 }
 export function safeText(text) {
     return sanitizeForTerminal(text).trim();

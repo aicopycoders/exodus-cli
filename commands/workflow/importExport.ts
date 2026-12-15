@@ -1,4 +1,5 @@
 /** Workflow CLI export, versions, import, and validate formatters and flows. Moved from exodus/commands/workflow.ts. */
+import { requireLocalPath } from "../../lib/read-bytes.js";
 import type { ApiResponse } from "../../lib/client.js";
 import { formatApiError } from "../../lib/format.js";
 import { workflowToYaml, parseWorkflowText } from "../../lib/workflowText.js";
@@ -151,6 +152,7 @@ export async function exportFlow(
 ): Promise<FlowResult> {
   let workflowId: string;
   try {
+    if (opts.out) requireLocalPath(opts.out);
     workflowId = await resolveWorkflowId(workflowRef, deps);
   } catch (e) {
     // #931: honor --json — a name/id miss is a structured envelope, not a bare line.
@@ -238,7 +240,7 @@ function buildImportBody(
 ): { body: Record<string, unknown> } | { error: FlowResult } {
   let text: string;
   try {
-    text = deps.readFile(file);
+    text = deps.readFile(requireLocalPath(file));
   } catch {
     return { error: { code: 1, lines: [`Error: file not found: ${file}`] } };
   }

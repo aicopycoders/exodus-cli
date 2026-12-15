@@ -143,10 +143,15 @@ def upload(path, upath="timeline-ad-factory"):
     curl = shutil.which("curl") or shutil.which("curl.exe")
     if not curl:
         sys.exit("curl is needed to upload images to Kie (it ships with Mac and Windows 10+).")
+    # curl reads the key header from its standard input (-K -), so the key is not on curl's command line.
+    # A line break in the key would start a new curl setting there.
+    if "\n" in KEY or "\r" in KEY:
+        sys.exit("KIE_API_KEY has a line break in it. Fix it in .env and run again.")
+    header = 'header = "Authorization: Bearer ' + KEY.replace("\\", "\\\\").replace('"', '\\"') + '"\n'
     out = subprocess.run([curl, "-s", "--max-time", "120", "-X", "POST",
                           "https://kieai.redpandaai.co/api/file-stream-upload",
-                          "-H", f"Authorization: Bearer {KEY}", "-F", 'file=@"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"', "-F", f"uploadPath={upath}"],
-                         capture_output=True, text=True).stdout
+                          "-K", "-", "-F", 'file=@"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"', "-F", f"uploadPath={upath}"],
+                         input=header, capture_output=True, text=True).stdout
     d = json.loads(out)["data"]
     return d.get("downloadUrl") or d.get("fileUrl") or d.get("url")
 

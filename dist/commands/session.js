@@ -2,6 +2,7 @@ import { apiGet, apiPostDashboard } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { getChannel } from "../lib/channel.js";
 import { missingRouteLine } from "../lib/route-support.js";
+import { outsideBlock, outsideField, outsideLine } from "../lib/outside-text.js";
 export const helpText = `
 exodus session — Inspect and continue workflow chat sessions
 
@@ -67,20 +68,20 @@ export function formatSessionList(sessions, now = Date.now()) {
     if (sessions.length === 0)
         return NO_SESSIONS;
     return table(["id", "title", "bot", "run", "age"], sessions.map((s) => [
-        shortId(s._id),
-        s.title || "(untitled)",
-        s.botSlug,
-        s.runId ? shortId(s.runId) : "-",
+        shortId(outsideLine(s._id)),
+        outsideLine(s.title) || "(untitled)",
+        outsideLine(s.botSlug),
+        s.runId ? shortId(outsideLine(s.runId)) : "-",
         formatAge(s.lastTouchedAt, now),
     ]));
 }
 export function formatSessionShow(data) {
     const s = data.session;
     const lines = [];
-    lines.push(`Session — ${s.title || "(untitled)"}`);
-    lines.push(`sessionId:  ${s._id}`);
-    lines.push(`bot:        ${s.botSlug}`);
-    lines.push(`run:        ${s.runId ?? "-"}`);
+    lines.push(`Session — ${outsideLine(s.title) || "(untitled)"}`);
+    lines.push(`sessionId:  ${outsideLine(s._id)}`);
+    lines.push(`bot:        ${outsideLine(s.botSlug)}`);
+    lines.push(`run:        ${outsideLine(s.runId) || "-"}`);
     const turns = (data.messages ?? []).filter((m) => m.role !== "system");
     lines.push("");
     if (turns.length === 0) {
@@ -88,7 +89,7 @@ export function formatSessionShow(data) {
     }
     else {
         for (const m of turns)
-            lines.push(`${m.role}: ${m.body}`);
+            lines.push(...outsideField(`${outsideLine(m.role)}:`, m.body));
     }
     return lines.join("\n");
 }
@@ -155,7 +156,7 @@ export async function chatFlow(sessionId, message, opts, deps) {
     const data = res.data;
     return {
         code: 0,
-        lines: opts.json ? [JSON.stringify(data)] : [data.reply ?? ""],
+        lines: opts.json ? [JSON.stringify(data)] : outsideBlock(data.reply),
     };
 }
 function parsePositional(args = process.argv.slice(3)) {

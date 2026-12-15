@@ -1,4 +1,6 @@
+import { requireLocalPath } from "../lib/read-bytes.js";
 import fs from "node:fs";
+import { readMemberText } from "../lib/member-file.js";
 import { apiGet, apiPost } from "../lib/client.js";
 import { formatApiError } from "../lib/format.js";
 import { getChannel } from "../lib/channel.js";
@@ -56,7 +58,7 @@ const VALUE_FLAGS = new Set(["file", "awareness", "spend", "roas", "ctr", "note"
 const defaultDeps = {
     get: (path) => apiGet(path),
     post: (path, body) => apiPost(path, body),
-    readFile: (path) => fs.readFileSync(path, "utf-8"),
+    readFile: (path) => readMemberText(path),
     readStdin: () => fs.readFileSync(0, "utf-8"),
     stdinIsTTY: () => !!process.stdin.isTTY,
     channel: getChannel(),
@@ -162,7 +164,7 @@ export function resolvePromoteText(opts) {
         return opts.arg;
     if (opts.file !== undefined) {
         try {
-            return opts.readFile(opts.file);
+            return opts.readFile(requireLocalPath(opts.file));
         }
         catch (e) {
             const msg = e instanceof Error ? e.message : String(e);

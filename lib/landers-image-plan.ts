@@ -1,3 +1,4 @@
+import { requireLocalPath } from './read-bytes.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { readLocalBytes } from './landers-local-file.js';
@@ -131,7 +132,7 @@ export async function imagePlanCommand(command:keyof typeof imagePlanSwitches,pa
   const versionId=value(flags,'version'),pin={pageId,versionId};
   let out:string|undefined;
   if(command==='image-plan-open'){
-    out=resolve(value(flags,'out'));if(!/\.html?$/i.test(out))throw Error('Choose a new .html file for the private preview.');
+    out=resolve(requireLocalPath(value(flags,'out')));if(!/\.html?$/i.test(out))throw Error('Choose a new .html file for the private preview.');
   }
   if(flags.generate!==undefined && flags.generate!==true)throw Error('Use --generate without a value.');
   if((flags.generate && flags.choice!==undefined) || (flags.freeze!==undefined && !flags.generate))throw Error('Use either --generate --freeze SHA256 or --choice RECEIPT, never both.');
@@ -209,7 +210,7 @@ export async function imagePlanCommand(command:keyof typeof imagePlanSwitches,pa
   if(command==='image-plan-choose'){
     if(r.branch==='generate')throw Error('This plan uses Generate. No PNG was selected.');
     if(r.phase!=='choose' || !r.slot || !r.planId)throw Error('Prepare the saved plan and wait for it before choosing a PNG.');
-    const out=resolve(value(flags,'out')),file=resolve(value(flags,'file')),{sha256}=await picture(file);
+    const out=resolve(requireLocalPath(value(flags,'out'))),file=resolve(requireLocalPath(value(flags,'file'))),{sha256}=await picture(file);
     const choice:LocalChoice={...pin,planId:r.planId,choiceId:randomUUID(),file,sha256};
     // Exclusive on both platforms. On Windows, use a private directory: Node's mode
     // does not set or verify an owner-only DACL on this new file.

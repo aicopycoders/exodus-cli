@@ -3,7 +3,7 @@ import { apiPost } from "../lib/client.js";
 import { memberError } from "../lib/crash-scrub.js";
 import { terminalText } from "./brand/info.js";
 import { hasPrivateText } from "../lib/redact-links.js";
-import { readBytes } from "../lib/read-bytes.js";
+import { isLocalPath, readBytes } from "../lib/read-bytes.js";
 const fields = [
     "ok", "brand", "action", "request", "entries", "personas", "evicted", "code", "applied", "updatedAt",
     "mapId", "expectedUpdatedAt", "kind", "name", "slug", "outcomeSlug", "subSlug", "groupName", "layer", "lens",
@@ -12,7 +12,7 @@ const fields = [
 const limit = 64 * 1024;
 const usage = "Use segment map add|remove|restore|lens --file change.json [--apply <preview code>].";
 function localBytes(file) {
-    if (/^(?:[a-z][a-z0-9+.-]+:|[\\/]{2})/i.test(file.trim()))
+    if (!isLocalPath(file))
         throw Error();
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit)

@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../lib/read-bytes.js";
 import { CLOSENESS_FAULT, CLOSENESS_LEVELS, closenessFault, swipeFileFault } from "./video-job-ad.js";
 import { one } from "./video-job-edit.js";
 export { CLOSENESS_FAULT, CLOSENESS_LEVELS, closenessFault };
@@ -98,7 +99,7 @@ export function swipeOf(p, readFile) {
     if (swipeFile) {
         let parsed;
         try {
-            parsed = JSON.parse(readFile(swipeFile));
+            parsed = JSON.parse(readFile(requireLocalPath(swipeFile)));
         }
         catch (err) {
             return `--swipe-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`;

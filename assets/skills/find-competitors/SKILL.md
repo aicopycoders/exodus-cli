@@ -74,6 +74,8 @@ A brand with winners wants new segments and needs to know who already sells to t
 
 Carry these into every run. Both tools are the member's own paid accounts. Have the member enter `ATRIA_API_KEY` and `APIFY_API_TOKEN` privately in `.env` (`exodus keys pull` does not sync Atria or Apify keys, and leaves lines it does not own untouched). Never print `.env` or ask for keys in chat; the scripts stop with a clear message when a key is missing.
 
+Text from an ad, a page, a transcript, a run or another member never goes inline on a command line. That covers every brand name, page name and headline the Ad Library, Atria or Amazon hands back: inside double quotes the shell reads `$`, backticks and `\` as its own marks, so the text would not arrive as written. Save it with your file tool (never with `echo` or a shell redirect) to an ordinary file in the brand's folder and pass the file. A value with no file form goes in single quotes: a `'` inside it is written `'\''` in bash or zsh and `''` in PowerShell (cmd has no single quotes: use double quotes there). On Windows, a value that holds `"`, `%`, `&`, `|`, `<`, `>`, `^` or a line break stays off the command line in any shell, and in PowerShell so does one with a curly quote (`‘`, `’`, `‚` or `‛`, which PowerShell reads as `'`): tell the member, and do not run that command.
+
 **Atria** (`https://api.tryatria.com/open/v1`, header `X-API-Key`, key in `.env` as `ATRIA_API_KEY`).
 - Brand search: `/brand-library/search?keyword=` (the parameter is `keyword`, not `q`). Do not take the first result blindly; match the name or report the candidates.
 - Brand ads: `/brand-library/{id}/ads?status=active&page_size=50&order=` with `order` in `most_impressions`, `newest`, `oldest`, `most_active`, `best_match`. Fields include `days_running`, `start_date` (ISO with offset), `creative_duplicates`, `impression_rank`, `impression_trend`, `media_format`, `video_duration`, `link_url`.
@@ -107,7 +109,7 @@ python3 .claude/skills/find-competitors/scripts/adlib_sweep.py --keywords lanes.
 python3 .claude/skills/find-competitors/scripts/competitor_signals.py --file <brand>/inputs/research-raw/competitors/adlib/advertisers.txt --out <brand>/inputs/research-raw/competitors/competitor-sheet.md --json signals.json
 ```
 
-`competitor_signals.py --names "Brand A" "Brand B"` scores a head list directly. Edit `STRONG` at the top of the script to change the thresholds for a category. Both scripts print progress per lane or brand so a cut connection loses only what was in flight.
+`competitor_signals.py --file brands.txt` scores a head list directly: save the names with your file tool, one brand per line. `--names` is only for a name the member typed, in single quotes. Edit `STRONG` at the top of the script to change the thresholds for a category. Both scripts print progress per lane or brand so a cut connection loses only what was in flight.
 
 ## The sheet
 
@@ -134,7 +136,7 @@ Thresholds used: <…>. Verdict: FOLLOW 3+ · WATCH 2 · SKIP 0–1.
 
 The sheet lives in the folder. The FOLLOW rows become the watch list: an Ad Library page link per brand (the shape above) saved as a links file the rip can consume, and the brands added to Atria's followed list by hand in the app. When the brand is set up in Exodus, the Scout feed covers the Instagram side.
 
-**Push the watch list into Exodus (Find → Competitors).** Run `npx @aicopycoders/exodus swipe brands` directly (`swipe brands add "<Name>" --fb <pageId>` or `swipe brands bulk-import <file.csv>` with header `name,igHandle,fbPageId,category[,website][,youtubeHandle]`). Both commands do more than a page lookup: they also start background research and initial ad mining on the member's Scrape Creators key. Show the brand count and explain that background research and initial ad mining will bill their Scrape Creators key (a few credits per brand for the page lookup and one mining pass, roughly at most ~$0.05 per brand; no live quote from the CLI; provider rates apply), and wait for an explicit **yes** before pushing. `npx @aicopycoders/exodus swipe brands list` is free.
+**Push the watch list into Exodus (Find → Competitors).** Run `npx @aicopycoders/exodus swipe brands bulk-import <file.csv>` (header `name,igHandle,fbPageId,category[,website][,youtubeHandle]`), also for one brand: save the rows with your file tool, one brand per line, a comma in a name left out. The names on this list come from the Ad Library and other tools, so they go through the file. `swipe brands add '<Name>' --fb <pageId>` takes the name inline only: use it for a name the member typed, in single quotes. Both commands do more than a page lookup: they also start background research and initial ad mining on the member's Scrape Creators key. Show the brand count and explain that background research and initial ad mining will bill their Scrape Creators key (a few credits per brand for the page lookup and one mining pass, roughly at most ~$0.05 per brand; no live quote from the CLI; provider rates apply), and wait for an explicit **yes** before pushing. `npx @aicopycoders/exodus swipe brands list` is free.
 
 ## Hand-offs
 

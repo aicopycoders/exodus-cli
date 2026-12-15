@@ -1,4 +1,5 @@
 import { apiGetDashboard } from "../lib/client.js";
+import { outsideBlock, outsideLine } from "../lib/outside-text.js";
 
 interface DocEntry {
   docId: string;
@@ -27,6 +28,19 @@ Exit codes:
   1  Error (network failure, runId not found, missing arg)
 `.trim();
 
+/**
+ * A value inside this command's `<!-- ... -->` line: one line, and it cannot end the comment early. Taking an ending
+ * out can leave a new one behind ("--!-->>"), so this repeats until none is left.
+ */
+function inComment(value: unknown): string {
+  let text = outsideLine(value);
+  for (let before = ""; before !== text; ) {
+    before = text;
+    text = text.replace(/-{2,}!?>/g, "");
+  }
+  return text;
+}
+
 export async function runReadDoc(args: string[]): Promise<void> {
   const runId = args[0];
   if (!runId) {
@@ -52,15 +66,16 @@ export async function runReadDoc(args: string[]): Promise<void> {
   body.docs.forEach((doc, idx) => {
     if (idx > 0) console.log("\n---\n");
     const provenance =
-      `<!-- source: ${doc.source} | docId: ${doc.docId} | label: ${doc.label}` +
-      `${doc.generatedAt ? ` | generatedAt: ${doc.generatedAt}` : ""} -->`;
+      `<!-- source: ${inComment(doc.source)} | docId: ${inComment(doc.docId)} | label: ${inComment(doc.label)}` +
+      `${doc.generatedAt ? ` | generatedAt: ${inComment(doc.generatedAt)}` : ""} -->`;
     console.log(provenance);
+    // The Doc's words are the run's output and whatever was typed into the Doc since: they go in a marked block.
     if (doc.content) {
-      console.log(doc.content);
+      console.log(outsideBlock(doc.content).join("\n"));
       printedAny = true;
     } else {
-      console.log(`<!-- driveUrl: ${doc.driveUrl} -->`);
-      if (doc.hint) console.error(`exodus read-doc: ${doc.hint}`);
+      console.log(`<!-- driveUrl: ${inComment(doc.driveUrl)} -->`);
+      if (doc.hint) console.error(`exodus read-doc: ${outsideLine(doc.hint)}`);
     }
   });
 

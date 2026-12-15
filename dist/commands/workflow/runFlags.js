@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../../lib/read-bytes.js";
 export function expandInputValue(key, value, readFile) {
     if (value.startsWith("@@"))
         return value.slice(1);
@@ -10,7 +11,7 @@ export function expandInputValue(key, value, readFile) {
             throw new Error(`--input ${key}: cannot load @${filePath} here (no file access)`);
         }
         try {
-            return readFile(filePath);
+            return readFile(requireLocalPath(filePath));
         }
         catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
@@ -93,7 +94,7 @@ export function parseRigOverridesFlag(occurrences, readFile) {
             throw new Error(`--rig-overrides: cannot load @${filePath} here (no file access)`);
         }
         try {
-            text = readFile(filePath);
+            text = readFile(requireLocalPath(filePath));
         }
         catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
@@ -140,7 +141,7 @@ export function parseVoicesFlag(occurrences, readFile) {
             throw new Error(`--voices: cannot load @${filePath} here (no file access)`);
         }
         try {
-            text = readFile(filePath);
+            text = readFile(requireLocalPath(filePath));
         }
         catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
@@ -188,7 +189,7 @@ export function parseVoiceTreatmentFlag(occurrences, readFile) {
             throw new Error(`--voice-treatment: cannot load @${filePath} here (no file access)`);
         }
         try {
-            text = readFile(filePath);
+            text = readFile(requireLocalPath(filePath));
         }
         catch (e) {
             const msg = e instanceof Error ? e.message : String(e);

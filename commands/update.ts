@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getVersion } from "../lib/version.js";
 import { findParentRoot } from "../lib/layout.js";
-import { run as runInit } from "./init.js";
+import { localRoot, run as runInit } from "./init.js";
 
 // "Update" is the word users reach for; init is the command that does it.
 // Without this alias, "run an exodus update" has no real target — agents
@@ -77,7 +77,7 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
   // brand folder scaffolds a SECOND workspace inside it and leaves the real one
   // stale — which is exactly what doctor's #588 nudge would have talked people
   // into. An explicit --root still wins.
-  const root = typeof flags.root === "string" ? flags.root : findParentRoot();
+  const root = typeof flags.root === "string" ? localRoot(flags.root) : findParentRoot();
   if (flags.rollback) refuseRollback(root);
   const rooted = typeof flags.root === "string" ? flags : { ...flags, root };
   console.log(`Exodus ${getVersion()} — refreshing workspace scaffold…`);

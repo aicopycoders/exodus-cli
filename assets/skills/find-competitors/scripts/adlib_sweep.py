@@ -41,18 +41,23 @@ def run(kw, outdir, limit, country, tok):
     if os.path.exists(path):
         print(f"{kw:<40} already swept, skipped (delete the file to redo)", flush=True)
         return True
+    # The token goes in the Authorization header. A failed lane prints its status or the kind of error, nothing more.
     try:
-        r = requests.post(f"https://api.apify.com/v2/acts/apify~facebook-ads-scraper/run-sync-get-dataset-items?token={tok}&timeout=600",
+        r = requests.post("https://api.apify.com/v2/acts/apify~facebook-ads-scraper/run-sync-get-dataset-items?timeout=600",
+                          headers={"Authorization": f"Bearer {tok}"},
                           json={"startUrls": [{"url": u}], "resultsLimit": limit}, timeout=(30, 660))
-        r.raise_for_status()
+        if not r.ok:
+            print(f"{kw:<40} FAILED HTTP {r.status_code}", flush=True)
+            return False
         d = r.json()
         if not isinstance(d, list):
-            raise ValueError(f"unexpected response shape: {type(d).__name__}")
+            print(f"{kw:<40} FAILED unexpected response shape: {type(d).__name__}", flush=True)
+            return False
         json.dump(d, open(path, "w"))
         print(f"{kw:<40} {r.status_code} {len(d)} ads", flush=True)
         return True
     except Exception as e:
-        print(f"{kw:<40} FAILED {e}", flush=True)
+        print(f"{kw:<40} FAILED {type(e).__name__}", flush=True)
         return False
 
 

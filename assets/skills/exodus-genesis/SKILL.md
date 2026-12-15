@@ -87,7 +87,7 @@ Defective mitochondria — mechanism seed (cell-energy story)
 The whole ad is mechanism-heavy — replicate this structure
 ```
 
-Save to `/tmp/genesis-seeds.txt` (one per line, `#` comments allowed), or pass `--seeds "..."` inline. Skip seeds when there's no source ad — the brief carries the load.
+Save them with your file tool to `state/genesis-seeds.txt` in the brand folder (one per line, `#` comments allowed) and pass that file: seeds come from someone else's ad, so they never go inline on the command line. Skip seeds when there's no source ad — the brief carries the load.
 
 ### 3. Resolve awareness + pass count, then run in background
 
@@ -110,7 +110,7 @@ npx @aicopycoders/exodus genesis run --brief "<brief>" --awareness <level> --aut
 npx @aicopycoders/exodus genesis run --brief "<brief>" --awareness <level> --auto-hooks --passes 2
 
 # With seeds:
-npx @aicopycoders/exodus genesis run --brief "<brief>" --seeds /tmp/genesis-seeds.txt --awareness <level> --stop-at-hooks
+npx @aicopycoders/exodus genesis run --brief "<brief>" --seeds state/genesis-seeds.txt --awareness <level> --stop-at-hooks
 ```
 
 `--brief` accepts inline text or a file path. `--passes <n>` (1–5) is the friendly knob (auto mode only); `--variants <n>` (1–10) is an advanced raw-total override that wins if both are given.

@@ -2,9 +2,10 @@ import { captureFields, captureFlags } from "../../lib/landers-capture-fields.js
 import { apiPostDashboard } from "../../lib/client.js";
 import { swipeRemakeCommand, swipeRemakeHelp } from "../../lib/landers-swipe-remake.js";
 import { AD_IN_FRONT_FLAGS, parseCliAdInFrontFlags } from "../../lib/landers-ad-in-front.js";
-import { CLI_DEFAULT_SWIPE_DEPTH_LEVEL, CLI_SWIPE_DEPTH_LEVELS, formatCliCapturedQuizFlowLines, formatCliSwipePageType, } from "./swipe-profile.js";
+import { CLI_DEFAULT_SWIPE_DEPTH_LEVEL, CLI_SWIPE_DEPTH_LEVELS, formatCliCapturedQuizFlowLines, formatCliSwipePageType, printableCliSwipeProfile, } from "./swipe-profile.js";
 import { buildCliSwipeDynamicNotes, formatCliSwipeDetectedProfileLines, parseCliSwipeDynamicInputFlags, } from "./swipe-inputs.js";
 import { appendCliAdInFrontBridgeNote, CLI_SWIPE_DEPTH_SPECS, formatCliSwipeDepthHolds, parseCliSwipeLevelFlags, } from "./depth-and-mood.js";
+import { outsideLine } from "../../lib/outside-text.js";
 export async function runSwipeRemakeWithLevels(phase, flags) {
     if (phase === 'start')
         return swipeRemakeCommand('start', flags);
@@ -73,26 +74,30 @@ export async function runSwipeRemakeWithLevels(phase, flags) {
                 };
             })
             : CLI_SWIPE_DEPTH_LEVELS.map(l => CLI_SWIPE_DEPTH_SPECS[l]);
-        const defaultLevel = view.defaultSwipeLevel ?? CLI_DEFAULT_SWIPE_DEPTH_LEVEL;
+        const defaultLevel = view.defaultSwipeLevel && CLI_SWIPE_DEPTH_LEVELS.includes(view.defaultSwipeLevel)
+            ? view.defaultSwipeLevel
+            : CLI_DEFAULT_SWIPE_DEPTH_LEVEL;
+        const one = outsideLine;
+        const profile = printableCliSwipeProfile(view.detectedProfile);
         const pageTypeDisplay = formatCliSwipePageType(view.pageKind, view.quizFlow);
         const quizFlowLines = formatCliCapturedQuizFlowLines(view.quizFlow);
         const profileLines = formatCliSwipeDetectedProfileLines(view.detectedProfile, view.recommendedInputs, view.pageKind, view.quizFlow);
         return [
-            `Saved capture ${view.jobId} · ${view.pageId} / ${view.versionId}. Inspection: ${view.inspectionHash}`,
+            `Saved capture ${one(view.jobId)} · ${one(view.pageId)} / ${one(view.versionId)}. Inspection: ${one(view.inspectionHash)}`,
             `Page type: ${pageTypeDisplay}`,
             ...profileLines,
-            `${view.relation}; ${view.brandDestination ? 'Brand' : 'Selected'} destination: ${view.offerUrl ?? '(none)'}. Mode: ${view.mode}. Available: ${view.modes.join(', ')}.`,
+            `Relation: ${one(view.relation)}; ${view.brandDestination ? 'Brand' : 'Selected'} destination: ${one(view.offerUrl) || '(none)'}. Mode: ${one(view.mode)}. Available: ${one((Array.isArray(view.modes) ? view.modes : []).join(', '))}.`,
             ...(view.emailSignup ? ['Email signup: use --capture-action and --capture-email to connect the form. Standalone downloads cannot submit it.'] : []),
             ...quizFlowLines,
             `Whole-lander swipe depth (--swipe-level / --depth / --level <1-5|L1-L5>, default ${defaultLevel}; Copy + Layout + Images):`,
             ...levels.flatMap(s => [
-                `  ${s.level} (${s.number}) ${s.label} (${s.shortTag})`,
-                `    Holds: ${formatCliSwipeDepthHolds(s, view.detectedProfile)}`,
-                `    Copy: ${s.copySummary}`,
-                `    Layout & Images: ${s.layoutSummary} Images (GPT Image 2.6 Flare): ${s.imageSummary}`,
+                `  ${one(s.level)} (${Number(s.number)}) ${one(s.label)} (${one(s.shortTag)})`,
+                `    Holds: ${one(formatCliSwipeDepthHolds(s, profile))}`,
+                `    Copy: ${one(s.copySummary)}`,
+                `    Layout & Images: ${one(s.layoutSummary)} Images (GPT Image 2.6 Flare): ${one(s.imageSummary)}`,
             ]),
             'Recognized parts (placements checked again when building):',
-            ...view.parts.map(p => `${p.id} (${p.role}): ${p.actions.join(', ') || 'Inspect only'} — ${p.reason}`),
+            ...view.parts.map(p => `  ${one(p.id)} (${one(p.role)}): ${one((Array.isArray(p.actions) ? p.actions : []).join(', ')) || 'Inspect only'} — ${one(p.reason)}`),
         ].join('\n');
     }
     const requestKey = flag('request-key');
@@ -147,12 +152,12 @@ export async function runSwipeRemakeWithLevels(phase, flags) {
         return JSON.stringify(q);
     const depthSpec = q.swipeLevel ? CLI_SWIPE_DEPTH_SPECS[q.swipeLevel] : undefined;
     return [
-        `Nothing started. ${q.providerMode === 'live' ? 'Live paid remake' : 'Offline rehearsal (no provider charge)'} · ${q.mode} · destination: ${q.offerUrl ?? '(none)'} · notes: ${q.notes || '(none)'}`,
+        `Nothing started. ${q.providerMode === 'live' ? 'Live paid remake' : 'Offline rehearsal (no provider charge)'} · ${outsideLine(q.mode)} · destination: ${outsideLine(q.offerUrl) || '(none)'} · notes: ${outsideLine(q.notes) || '(none)'}`,
         ...(depthSpec ? [`Swipe depth: ${depthSpec.level} — ${depthSpec.label} (${depthSpec.shortTag})`] : []),
-        ...(q.signupAction ? [`Sign-up form address: ${q.signupAction}`] : []),
-        ...q.parts.map(c => `${c.target}: ${c.action}${c.words ? ` — ${c.words}` : ''}${c.pictureDigest ? ` · picture ${c.pictureDigest}` : ''}`),
-        ...(q.level ? [`Writing level: ${q.level}`] : []),
+        ...(q.signupAction ? [`Sign-up form address: ${outsideLine(q.signupAction)}`] : []),
+        ...(Array.isArray(q.parts) ? q.parts : []).map(c => `  ${outsideLine(c.target)}: ${outsideLine(c.action)}${c.words ? ` — ${outsideLine(c.words)}` : ''}${c.pictureDigest ? ` · picture ${outsideLine(c.pictureDigest)}` : ''}`),
+        ...(q.level ? [`Writing level: ${outsideLine(q.level)}`] : []),
         `Maximum: ${q.maxCostMicros} USD micros. Expires: ${new Date(q.expiresAt).toISOString()}.`,
-        `To confirm, use start with the same capture and --request-key ${q.requestKey} --max-micros ${q.maxCostMicros} --quote-token ${q.quoteToken}`,
+        `To confirm, use start with the same capture and --request-key ${q.requestKey} --max-micros ${q.maxCostMicros} --quote-token ${outsideLine(q.quoteToken)}`,
     ].join('\n');
 }

@@ -3,7 +3,7 @@
 competitor_signals.py — score a list of brands on the six strength signals using the Atria API.
 
 Usage:
-  python3 competitor_signals.py --names "Brand A" "Brand B" --out sheet.md
+  python3 competitor_signals.py --names 'Brand A' 'Brand B' --out sheet.md
   python3 competitor_signals.py --file brands.txt --out sheet.md --json signals.json
 
 brands.txt: one brand name per line (blank lines and # comments ignored).

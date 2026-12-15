@@ -34,7 +34,7 @@ import {
 } from "../lib/env-write.js";
 import { checkKey, setupStatus, statusLines } from "../lib/setup-check.js";
 import { readEnvValue } from "../lib/keys-sync.js";
-import { BACKUP_AGENT_LINE, restartLines, scaffoldInit, skillReportLines } from "./init.js";
+import { BACKUP_AGENT_LINE, restartLines, localRoot, scaffoldInit, skillReportLines } from "./init.js";
 
 export const helpText = `
 exodus setup — set up Exodus in this folder for your coding agent, and sign in
@@ -357,7 +357,7 @@ async function syncBrandFolders(root: string): Promise<string[] | null> {
  * (a brand subfolder of one); a project's own `.env` further up must not pull the skills and the key into it.
  */
 export function setupRoot(flags: Record<string, string | boolean>, cwd: string = process.cwd()): string {
-  if (typeof flags.root === "string") return path.resolve(flags.root);
+  if (typeof flags.root === "string") return path.resolve(localRoot(flags.root));
   const parent = findParentRoot(cwd);
   return parent === cwd || fs.existsSync(path.join(parent, ".exodus", "state.json")) ? parent : cwd;
 }

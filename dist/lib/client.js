@@ -202,7 +202,8 @@ export async function apiPost(path, body, opts) {
             headers,
             body: opts?.copyImage ?? opts?.workflowPicture ?? JSON.stringify(body),
             ...(opts?.redirect || ["/api/v2/member/workflow/", "/api/v2/member/copy/", "/api/v2/member/presets/",
-                "/api/v2/member/channels/", "/api/v2/member/settings/"].some((p) => path.startsWith(p))
+                "/api/v2/member/channels/", "/api/v2/member/settings/"].some((p) => path.startsWith(p)) ||
+                path === "/api/v2/member/library/upload"
                 ? { redirect: "error" } : {}),
         });
     }
@@ -263,9 +264,15 @@ async function readDashboardJson(res, path) {
         };
     }
 }
-export function getDashboardAttachment(path) {
+export class DashboardSetupError extends Error {
+}
+export async function getDashboardAttachment(path, selectedBrand = false) {
+    const { apiUrl, apiKey } = getConfig();
+    const setup = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    if (setup)
+        throw new DashboardSetupError(setup);
     return fetch(`${getDashboardUrl()}${path}`, { method: "GET", redirect: "error",
-        headers: buildHeaders(getConfig().apiKey, undefined, { activeBrandOverride: "" }) });
+        headers: buildHeaders(apiKey, undefined, selectedBrand ? {} : { activeBrandOverride: "" }) });
 }
 const landersBrand = (path, override) => ["/api/v2/landers/", "/api/landers/", "/api/v2/member/landers/"].some(root => path.startsWith(root)) ? "" : override;
 export async function apiGetDashboard(path, opts) {

@@ -1,3 +1,4 @@
+import { requireLocalPath } from "../lib/read-bytes.js";
 import { apiPostDashboard, getDashboardUrl } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { pkgRef } from "../lib/channel.js";
@@ -145,7 +146,7 @@ async function runRun(flags) {
     let formatsRaw;
     if (formatsFile) {
         try {
-            formatsRaw = readFileSync(formatsFile, "utf8");
+            formatsRaw = readFileSync(requireLocalPath(formatsFile), "utf8");
         }
         catch (err) {
             console.error(`Error: could not read --formats-file "${formatsFile}": ${err instanceof Error ? err.message : err}`);

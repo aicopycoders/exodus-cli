@@ -3,8 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { apiGet, apiPost, getApiUrl } from "../lib/client.js";
 import { workflowFileMatches } from "../lib/file-sniff.js";
-import { checkFolders, readBytes } from "../lib/read-bytes.js";
+import { checkFolders, isLocalPath, readBytes } from "../lib/read-bytes.js";
 import { ASSET_UPLOAD_POLICY } from "./workflow/assetUpload.js";
+import { libraryImages, libraryUsage } from "./files-images.js";
 const base = "/api/v2/member/files";
 const usage = [
     "exodus files remove <id,id,...> [--yes --revision <hash>] [--json]   Permanently delete up to 200 Library images after preview",
@@ -14,11 +15,14 @@ const usage = [
     "exodus files show <id> [--json]",
     "exodus files add --file <path> [--json]   Upload a local workflow input",
     "exodus files get <id> [--out <dir>] [--json]   Save a checked copy without replacing a file",
+    ...libraryUsage,
 ];
 export const helpText = ["exodus files — Manage workflow files and Library images", ...usage,
     "For remove and send, use results.images from exodus runs show <image-run-id> --json.",
     "Use the assetId as the value of a workflow file input."].join("\n");
 export function subcommandHelp() {
+    if (process.argv[3] === "library")
+        return libraryUsage.join("\n");
     return usage.find(line => line.split(" ")[2] === process.argv[3]) ?? null;
 }
 class FileError extends Error {
@@ -62,10 +66,10 @@ async function list(term) {
     }
 }
 function local(file) {
-    const filename = path.basename(file);
+    const filename = /^[a-z]:[\\/]/i.test(file) ? path.win32.basename(file) : path.basename(file);
     const ext = path.extname(filename).toLowerCase();
     const policy = Object.values(ASSET_UPLOAD_POLICY).find(p => p.mimeByExtension[ext]);
-    if (!policy || /^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(file.trim()) || filename.length > 200 ||
+    if (!policy || !isLocalPath(file) || filename.length > 200 ||
         filename.trim() !== filename || /[\\\p{Cc}]/u.test(filename))
         throw Error();
     const mime = policy.mimeByExtension[ext];
@@ -184,7 +188,8 @@ async function execute() {
         return add(option);
     }
     if (!value?.trim() || value.startsWith("--") || !["show", "get"].includes(action) ||
-        !(args.length === 2 || (action === "get" && args.length === 4 && option === "--out" && dir?.trim() && !dir.startsWith("--")))) {
+        !(args.length === 2 || (action === "get" && args.length === 4 && option === "--out" &&
+            dir?.trim() && !dir.startsWith("--") && isLocalPath(dir)))) {
         throw new FileError("Check the arguments with exodus files --help.");
     }
     const { brand, file, url } = checked(await apiGet(base + "/" + action + "?id=" + encodeURIComponent(value)));
@@ -200,6 +205,8 @@ export async function run(flags, occurrences) {
     if (["remove", "send"].includes(library.find(arg => arg !== "--json") ?? ""))
         return libraryFiles(library, !!flags.json);
     try {
+        if (process.argv[3] === "library")
+            return await libraryImages(process.argv.slice(4), !!flags.json, { local, checkFolders });
         if (occurrences.some(({ flag }) => !["json", "out", "file"].includes(flag))) {
             throw new FileError("Check the flags with exodus files --help.");
         }

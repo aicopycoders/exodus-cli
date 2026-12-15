@@ -1,3 +1,4 @@
+import { isLocalPath } from "../lib/read-bytes.js";
 import { randomUUID } from "node:crypto";
 import { unlinkSync } from "node:fs";
 import { constants } from "node:fs";
@@ -128,7 +129,7 @@ export async function download(args, deps) {
     const { out, force, editor, json } = options.values;
     const [id] = options.positionals, path = out?.[0];
     if (!validId(id) || options.positionals.length !== 1 || out?.length !== 1 || !path?.trim() ||
-        /^(?:[a-z][a-z\d+.-]+:|\/\/)|:\/\/|\p{Cc}/iu.test(path) || path.split(/[\\/]/).includes("..") || memberText(path) !== path)
+        !isLocalPath(path) || /:\/\/|\p{Cc}/u.test(path) || path.split(/[\\/]/).includes("..") || memberText(path) !== path)
         return fail(usage);
     const temp = join(dirname(path), ".exodus-" + randomUUID());
     const cleanup = () => { try {

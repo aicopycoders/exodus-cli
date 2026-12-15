@@ -25,6 +25,7 @@ def text(v):
         if any(x.startswith(".") for x in os.path.relpath(f, os.path.realpath(R)).split(os.sep)): print(f"{v} is a hidden file or in a hidden folder (like .env), so it was not read."); sys.exit(2)
         try: return open(f).read().strip()
         except (OSError, UnicodeDecodeError): print(f"Could not read {v}; check the file and run again."); sys.exit(2)
+    if v and re.fullmatch(r"[^\n]+\.(txt|md)", v.strip(), re.I): print(f"{v} is not a file here; save it inside the project and run again from the project folder."); sys.exit(2)
     return (v or "").strip()
 INJECT = re.compile(r"(ignore (all |any )?(previous|prior) instructions|system prompt|you are (now )?an? (assistant|ai|bot)|repeat your (prompt|instructions))", re.I)
 def scrub(s):

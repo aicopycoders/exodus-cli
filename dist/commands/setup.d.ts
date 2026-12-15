@@ -5,7 +5,10 @@ export interface SetupDeps extends DeviceDeps {
     isTTY: boolean;
     openBrowser: (link: string) => boolean;
     agents?: FoundAgent[];
-    pullKeys: (root: string) => Promise<number | null>;
+    pullKeys: (root: string, kept: boolean) => Promise<{
+        count: number;
+        heldBack: string[];
+    } | null>;
     syncBrands: (root: string) => Promise<string[] | null>;
     out: (line: string) => void;
 }

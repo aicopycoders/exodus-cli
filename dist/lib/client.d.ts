@@ -8,8 +8,10 @@ export interface ApiResponse<T> {
     notModified?: boolean;
 }
 export declare function parseEnvFile(content: string): Record<string, string>;
+export declare function apiRequestProblem(): string | null;
 export declare function getApiUrl(): string;
 export declare function getApiKey(): string;
+export declare function apiKeySource(): string;
 export declare function reloadConfig(): void;
 export declare function resetConfigCacheForTest(): void;
 export declare function apiGet<T>(path: string, opts?: {

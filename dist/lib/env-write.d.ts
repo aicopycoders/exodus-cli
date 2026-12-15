@@ -4,6 +4,7 @@ export interface FolderKey {
     name: KeyName;
     key: string;
     apiUrl: string | null;
+    apiUrlInFile: boolean;
 }
 export declare function envPathOf(root: string): string;
 export declare function readFolderKey(root: string, env?: NodeJS.ProcessEnv): FolderKey | null;

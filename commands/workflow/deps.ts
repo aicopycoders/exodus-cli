@@ -1,6 +1,7 @@
 /** Workflow CLI endpoint paths, shared option types, and default dependencies. Moved from exodus/commands/workflow.ts. */
 import fs from "node:fs";
 import { apiGet, apiGetText, apiPost, apiPostDashboard, getDashboardUrl, type ApiResponse } from "../../lib/client.js";
+import { MemberFileError, readMemberText } from "../../lib/member-file.js";
 import { pollUntilDone, type PollOptions, type PollResult } from "../../lib/poll.js";
 import type { VoiceMap } from "../workflow-video-read.js";
 
@@ -11,6 +12,8 @@ export interface WorkflowRunDeps {
   getText: (path: string) => Promise<ApiResponse<string>>;
   post: (path: string, body: unknown) => Promise<ApiResponse<unknown>>;
   readFile: (path: string) => string;
+  // The file `import` and `validate` read. Optional so existing test deps stay valid: they fall back to `readFile`.
+  readWorkflowFile?: (path: string) => string;
   writeFile: (path: string, text: string) => void;
   poll: (opts: PollOptions) => Promise<PollResult>;
   // #1002 (`--out <dir>`): the two seams delivery-file saving needs beyond
@@ -191,11 +194,27 @@ export async function defaultDownloadToFile(url: string, path: string): Promise<
   fs.writeFileSync(path, buf);
 }
 
+/**
+ * The text of a file a flag names (`--input key=@path`, the JSON `@file` flags, `checkpoint edit --file`): an ordinary
+ * file in the member's Exodus folder or the system temp folder. A missing file keeps the reply it always had.
+ */
+export function readInputFile(file: string): string {
+  try {
+    return readMemberText(file);
+  } catch (error) {
+    if (error instanceof MemberFileError && error.reason === "missing") {
+      throw new Error(`ENOENT: no such file or directory, open '${file}'`);
+    }
+    throw error;
+  }
+}
+
 export const defaultDeps: WorkflowRunDeps = {
   get: (path) => apiGet<unknown>(path),
   getText: (path) => apiGetText(path),
   post: (path, body) => apiPost<unknown>(path, body),
-  readFile: (path) => fs.readFileSync(path, "utf-8"),
+  readFile: readInputFile,
+  readWorkflowFile: (path) => fs.readFileSync(path, "utf-8"),
   writeFile: (path, text) => fs.writeFileSync(path, text, "utf-8"),
   poll: (opts) => pollUntilDone(opts),
   mkdirp: defaultMkdirp,

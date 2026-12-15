@@ -31,5 +31,12 @@ export interface FeedbackDeps {
 }
 export declare const NOTE_TIMEOUT_MS = 15000;
 export declare const HAND_REPORT_TIMEOUT_MS = 10000;
+export declare function noteCredentials(): {
+    ok: true;
+    creds: FeedbackCredentials;
+} | {
+    ok: false;
+    message: string;
+};
 export declare function runFeedback(deps: FeedbackDeps): Promise<number>;
 export declare function run(): Promise<void>;

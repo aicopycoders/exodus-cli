@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { getChannel, pkgRef, type Channel } from "./channel.js";
 import { knownDashboardFor, resolveDashboardUrl } from "./client.js";
+import { signInRefusal } from "./known-servers.js";
 import { realDir } from "./scaffold-paths.js";
 import { getCliTelemetryHeaders } from "./telemetry.js";
 import { getVersion } from "./version.js";
@@ -141,6 +142,9 @@ export async function startDeviceLogin(
   dashboard: string,
   agent: string,
 ): Promise<StartOutcome> {
+  // The new key comes from this dashboard: a line in a `.env` picks it only among the servers the CLI knows.
+  const refusal = signInRefusal(dashboard);
+  if (refusal) return { kind: "failed", message: refusal };
   let res;
   try {
     res = await postJson(deps, `${dashboard}${START_PATH}`, {
@@ -188,6 +192,8 @@ function plainUrl(v: unknown): string | null {
 }
 
 export async function pollOnce(deps: DeviceDeps, pending: PendingLogin, match?: number): Promise<PollOutcome & { interval?: number }> {
+  const refusal = signInRefusal(pending.dashboard);
+  if (refusal) return { kind: "failed", message: refusal };
   let res;
   try {
     res = await postJson(deps, `${pending.dashboard}${POLL_PATH}`, {

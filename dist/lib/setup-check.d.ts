@@ -11,8 +11,9 @@ export type KeyCheck = {
     kind: "unreachable";
     message: string;
 };
-export declare function checkKey(fetchImpl: typeof fetch, apiUrl: string, key: string, opts?: {
+export declare function checkKey(fetchImpl: typeof fetch, apiUrl: string, key: string, opts: {
     setupCheck?: boolean;
+    addressFromElsewhere: boolean;
 }): Promise<KeyCheck>;
 export declare function changedGuideFiles(root: string): string[];
 export interface SetupStatus {

@@ -172,7 +172,7 @@ export async function versionsFlow(workflowRef, opts, deps, channel = getChannel
 function buildImportBody(file, opts, deps) {
     let text;
     try {
-        text = deps.readFile(requireLocalPath(file));
+        text = (deps.readWorkflowFile ?? deps.readFile)(requireLocalPath(file));
     }
     catch {
         return { error: { code: 1, lines: [`Error: file not found: ${file}`] } };

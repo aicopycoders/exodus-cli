@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { envForChildCli } from "./known-servers.js";
 import { FEEDBACK_CHILD_ENV } from "./problem-report.js";
 import { getTelemetryOptOutReason } from "./telemetry-opt-out.js";
 export const DOCTOR_LABELS = [
@@ -79,7 +80,7 @@ export function runDoctorForFeedback(opts = {}) {
             timeout: opts.timeoutMs ?? DOCTOR_TIMEOUT_MS,
             maxBuffer: 1024 * 1024,
             env: {
-                ...process.env,
+                ...envForChildCli(),
                 [FEEDBACK_CHILD_ENV]: "1",
                 ...((opts.telemetryOff ?? telemetryIsOff()) ? { EXODUS_NO_TELEMETRY: "1" } : {}),
             },

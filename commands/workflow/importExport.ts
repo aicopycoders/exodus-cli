@@ -240,7 +240,7 @@ function buildImportBody(
 ): { body: Record<string, unknown> } | { error: FlowResult } {
   let text: string;
   try {
-    text = deps.readFile(requireLocalPath(file));
+    text = (deps.readWorkflowFile ?? deps.readFile)(requireLocalPath(file));
   } catch {
     return { error: { code: 1, lines: [`Error: file not found: ${file}`] } };
   }

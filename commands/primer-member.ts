@@ -1,6 +1,6 @@
-import fs from "node:fs";
 import { apiGet, apiPost, type ApiResponse } from "../lib/client.js";
-import { isLocalPath, readBytes } from "../lib/read-bytes.js";
+import { MemberFileError, readMemberText } from "../lib/member-file.js";
+import { isLocalPath } from "../lib/read-bytes.js";
 import { memberError } from "../lib/crash-scrub.js";
 import { memberText } from "../lib/redact-links.js";
 import { terminalText } from "./brand/info.js";
@@ -31,20 +31,12 @@ export function handlesGuide([action, id]: string[], flags: Flags) {
 function read(file: string | boolean) {
   try {
     if (typeof file !== "string" || !isLocalPath(file)) throw Error();
-    const stat = fs.lstatSync(file);
-    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024) throw Error();
-    const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-    try {
-      const current = fs.fstatSync(fd);
-      if (!current.isFile() || current.nlink !== 1 || current.ino !== stat.ino ||
-          current.dev !== stat.dev || current.size !== stat.size) throw Error();
-      const bytes = readBytes(fd, stat.size);
-      if (fs.readSync(fd, Buffer.alloc(1), 0, 1, stat.size)) throw Error();
-      const value = new TextDecoder("utf8", { fatal: true, ignoreBOM: true }).decode(bytes);
-      if (!value.trim() || value.length > 120000) throw Error();
-      return value;
-    } finally { fs.closeSync(fd); }
-  } catch {
+    const value = readMemberText(file, { limit: 1024 * 1024 });
+    if (!value.trim() || value.length > 120000) throw Error();
+    return value;
+  } catch (error) {
+    // A file outside the Exodus folder, a hidden file or a key file gets the sentence that says what to do instead.
+    if (error instanceof MemberFileError && error.reason !== "missing" && error.reason !== "unreadable") throw new GuideError(error.message);
     throw new GuideError("Use --file with a regular local UTF-8 file up to 1 MiB containing 1 to 120,000 characters.");
   }
 }

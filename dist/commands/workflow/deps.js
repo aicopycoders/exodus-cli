@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { apiGet, apiGetText, apiPost, apiPostDashboard, getDashboardUrl } from "../../lib/client.js";
+import { MemberFileError, readMemberText } from "../../lib/member-file.js";
 import { pollUntilDone } from "../../lib/poll.js";
 export const LIST_PATH = "/api/v2/workflows";
 export const RUN_PATH = "/api/v2/workflows/run";
@@ -36,11 +37,23 @@ export async function defaultDownloadToFile(url, path) {
     const buf = Buffer.from(await res.arrayBuffer());
     fs.writeFileSync(path, buf);
 }
+export function readInputFile(file) {
+    try {
+        return readMemberText(file);
+    }
+    catch (error) {
+        if (error instanceof MemberFileError && error.reason === "missing") {
+            throw new Error(`ENOENT: no such file or directory, open '${file}'`);
+        }
+        throw error;
+    }
+}
 export const defaultDeps = {
     get: (path) => apiGet(path),
     getText: (path) => apiGetText(path),
     post: (path, body) => apiPost(path, body),
-    readFile: (path) => fs.readFileSync(path, "utf-8"),
+    readFile: readInputFile,
+    readWorkflowFile: (path) => fs.readFileSync(path, "utf-8"),
     writeFile: (path, text) => fs.writeFileSync(path, text, "utf-8"),
     poll: (opts) => pollUntilDone(opts),
     mkdirp: defaultMkdirp,

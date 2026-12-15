@@ -12,6 +12,7 @@ import {
   formatNonJsonError,
 } from "./client-errors.js";
 import { noteServer } from "./server-notice.js";
+import { API_KEY_NAMES, API_URL_NAMES, dashboardOfBackend, envSetting, fileSource, serverRefusal } from "./known-servers.js";
 
 export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
 
@@ -26,6 +27,9 @@ export interface ApiResponse<T> {
 interface Config {
   apiUrl: string;
   apiKey: string;
+  /** Where the address and the key come from: the path of a `.env`, or the shell (lib/known-servers.ts). */
+  urlSource: string;
+  keySource: string;
 }
 
 let cachedConfig: Config | null = null;
@@ -54,6 +58,9 @@ export function parseEnvFile(content: string): Record<string, string> {
 function loadConfig(): Config {
   // Search up to 8 parent directories for a .env file (brand subfolders in
   // the multi-brand layout add depth below the install root).
+  // Each value is kept with its source (this `.env`, or the environment), for the check before a request.
+  const envUrl = envSetting(API_URL_NAMES);
+  const envKey = envSetting(API_KEY_NAMES);
   let dir = process.cwd();
   for (let i = 0; i < 8; i++) {
     const envPath = path.join(dir, ".env");
@@ -61,22 +68,17 @@ function loadConfig(): Config {
       const content = fs.readFileSync(envPath, "utf-8");
       const vars = parseEnvFile(content);
 
-      const apiUrl =
-        vars["EXODUS_API_URL"] ??
-        vars["CONVEX_SITE_URL"] ??
-        process.env["EXODUS_API_URL"] ??
-        process.env["CONVEX_SITE_URL"] ??
-        "";
-
-      const apiKey =
-        vars["EXODUS_API_KEY"] ??
-        vars["VAD_API_KEY"] ??
-        process.env["EXODUS_API_KEY"] ??
-        process.env["VAD_API_KEY"] ??
-        "";
+      const fileUrl = vars["EXODUS_API_URL"] ?? vars["CONVEX_SITE_URL"];
+      const fileKey = vars["EXODUS_API_KEY"] ?? vars["VAD_API_KEY"];
+      const apiUrl = fileUrl ?? envUrl.value;
 
       if (apiUrl) {
-        return { apiUrl: apiUrl.replace(/\/$/, ""), apiKey };
+        return {
+          apiUrl: apiUrl.replace(/\/$/, ""),
+          apiKey: fileKey ?? envKey.value,
+          urlSource: fileUrl !== undefined ? fileSource(envPath) : envUrl.source,
+          keySource: fileKey !== undefined ? fileSource(envPath) : envKey.source,
+        };
       }
     }
     const parent = path.dirname(dir);
@@ -85,16 +87,12 @@ function loadConfig(): Config {
   }
 
   // Fall back to environment variables only
-  const apiUrl =
-    process.env["EXODUS_API_URL"] ??
-    process.env["CONVEX_SITE_URL"] ??
-    "";
-  const apiKey =
-    process.env["EXODUS_API_KEY"] ??
-    process.env["VAD_API_KEY"] ??
-    "";
-
-  return { apiUrl: apiUrl.replace(/\/$/, ""), apiKey };
+  return {
+    apiUrl: envUrl.value.replace(/\/$/, ""),
+    apiKey: envKey.value,
+    urlSource: envUrl.source,
+    keySource: envKey.source,
+  };
 }
 
 function getConfig(): Config {
@@ -102,6 +100,30 @@ function getConfig(): Config {
     cachedConfig = loadConfig();
   }
   return cachedConfig;
+}
+
+/** The config for a Convex API request, with the reason it cannot be sent (setup, key, or a server the key may not go to). */
+function apiRequestConfig(): Config & { cfgErr: string | null } {
+  const config = getConfig();
+  const cfgErr =
+    apiConfigError(config.apiUrl, config.apiKey) ??
+    serverRefusal(config.apiUrl, { sameSource: config.urlSource === config.keySource });
+  return { ...config, cfgErr };
+}
+
+/** The same for a dashboard request: the key goes to EXODUS_DASHBOARD_URL when set, else to the live or dev dashboard. */
+function dashboardRequestConfig(): Config & { cfgErr: string | null } {
+  const config = getConfig();
+  const override = envSetting(["EXODUS_DASHBOARD_URL"]);
+  const cfgErr =
+    dashboardConfigError(config.apiUrl, config.apiKey, override.value || undefined) ??
+    (override.value ? serverRefusal(override.value, { sameSource: override.source === config.keySource }) : null);
+  return { ...config, cfgErr };
+}
+
+/** Why a request to the back end cannot be sent now, or null: for a sender that builds its own request with the key. */
+export function apiRequestProblem(): string | null {
+  return apiRequestConfig().cfgErr;
 }
 
 /** The resolved EXODUS_API_URL (from .env or env vars). For error messaging. */
@@ -115,6 +137,11 @@ export function getApiKey(): string {
 }
 
 /** Read .env again on the next call: `exodus setup` just wrote a new key. */
+/** Where the key the client sends comes from: the path of a `.env`, or the shell (lib/known-servers.ts). */
+export function apiKeySource(): string {
+  return getConfig().keySource;
+}
+
 export function reloadConfig(): void {
   cachedConfig = null;
 }
@@ -185,8 +212,7 @@ export async function apiGet<T>(
     redirect?: "error";
   },
 ): Promise<ApiResponse<T>> {
-  const { apiUrl, apiKey } = getConfig();
-  const cfgErr = apiConfigError(apiUrl, apiKey);
+  const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
@@ -248,8 +274,7 @@ export async function apiGetText(
   path: string,
   opts?: { skipActiveBrand?: boolean; activeBrandOverride?: string },
 ): Promise<ApiResponse<string>> {
-  const { apiUrl, apiKey } = getConfig();
-  const cfgErr = apiConfigError(apiUrl, apiKey);
+  const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: cfgErr };
   }
@@ -275,8 +300,7 @@ export async function apiPost<T>(
   body: unknown,
   opts?: { ccCommand?: string; activeBrandOverride?: string; workflowPicture?: Blob; copyImage?: Blob; redirect?: "error" }
 ): Promise<ApiResponse<T>> {
-  const { apiUrl, apiKey } = getConfig();
-  const cfgErr = apiConfigError(apiUrl, apiKey);
+  const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
@@ -323,35 +347,23 @@ export async function apiPost<T>(
 //
 // Resolution order:
 //   1. Explicit EXODUS_DASHBOARD_URL override — always wins.
-//   2. Auto-derive from the resolved API URL: an install pointed at a known
-//      DEV backend gets that backend's DEV dashboard, so the internal team
-//      doesn't have to set a second env var to route dashboard commands to dev.
-//   3. Otherwise the canonical PROD alias. A paying customer's config has no
-//      dev marker in its API URL, so this is byte-for-byte the old behavior —
-//      the auto-derive in (2) can never fire for them.
-const DEV_BACKEND_DASHBOARDS: Array<{ match: string; dashboard: string }> = [
-  { match: "good-cod-360", dashboard: "https://dev.xo.copycoders.ai" },
-];
+//   2. Auto-derive from the resolved API URL by its exact host: the dev
+//      backend gets the dev dashboard, so the internal team doesn't have to set
+//      a second env var to route dashboard commands to dev.
+//   3. Otherwise the canonical PROD alias.
 const PROD_DASHBOARD = "https://xo.copycoders.ai";
-
-const PROD_BACKEND = "accomplished-tapir-106";
 
 export function resolveDashboardUrl(opts: {
   override?: string;
   apiUrl?: string;
 }): string {
   if (opts.override) return opts.override.replace(/\/$/, "");
-  const api = opts.apiUrl ?? "";
-  for (const { match, dashboard } of DEV_BACKEND_DASHBOARDS) {
-    if (api.includes(match)) return dashboard;
-  }
-  return PROD_DASHBOARD;
+  return dashboardOfBackend(opts.apiUrl ?? "") ?? PROD_DASHBOARD;
 }
 
-/** The dashboard of a backend this CLI knows (live or dev), or null for any other server. */
+/** The dashboard of a backend this CLI knows (live or dev), by its exact host, or null for any other server. */
 export function knownDashboardFor(apiUrl: string): string | null {
-  if (apiUrl.includes(PROD_BACKEND)) return PROD_DASHBOARD;
-  return DEV_BACKEND_DASHBOARDS.find((d) => apiUrl.includes(d.match))?.dashboard ?? null;
+  return dashboardOfBackend(apiUrl);
 }
 
 export function getDashboardUrl(): string {
@@ -380,9 +392,8 @@ export class DashboardSetupError extends Error {}
 
 /** Authenticated dashboard attachment. Never send the member's key to a storage URL or redirect. */
 export async function getDashboardAttachment(path: string, selectedBrand = false) {
-  const { apiUrl, apiKey } = getConfig();
-  const setup = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
-  if (setup) throw new DashboardSetupError(setup);
+  const { apiKey, cfgErr } = dashboardRequestConfig();
+  if (cfgErr) throw new DashboardSetupError(cfgErr);
   return fetch(`${getDashboardUrl()}${path}`, { method: "GET", redirect: "error",
     headers: buildHeaders(apiKey, undefined, selectedBrand ? {} : { activeBrandOverride: "" }) });
 }
@@ -398,8 +409,7 @@ export async function apiGetDashboard<T>(
   path: string,
   opts?: { timeoutMs?: number; activeBrandOverride?: string; poll?: boolean },
 ): Promise<ApiResponse<T>> {
-  const { apiUrl, apiKey } = getConfig();
-  const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+  const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
@@ -438,8 +448,7 @@ export async function apiPostDashboard<T>(
   body: unknown,
   opts?: { timeoutMs?: number; activeBrandOverride?: string; checkoutMultipart?: true },
 ): Promise<ApiResponse<T>> {
-  const { apiUrl, apiKey } = getConfig();
-  const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+  const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
@@ -483,8 +492,7 @@ export async function apiPostDashboard<T>(
 }
 
 export async function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T>> {
-  const { apiUrl, apiKey } = getConfig();
-  const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+  const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
@@ -506,8 +514,7 @@ export async function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T
 
 /** PATCH a dashboard route with a JSON body (`exodus brand mechanisms edit`). Same headers and errors as the POST. */
 export async function apiPatchDashboard<T>(path: string, body: unknown): Promise<ApiResponse<T>> {
-  const { apiUrl, apiKey } = getConfig();
-  const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+  const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }

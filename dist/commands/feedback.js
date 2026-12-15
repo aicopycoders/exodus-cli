@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
 import { isLocalPath } from "../lib/read-bytes.js";
-import { MISSING_API_KEY_MESSAGE, getApiKey, getApiUrl } from "../lib/client.js";
-import { apiConfigError, formatNetworkError } from "../lib/client-errors.js";
+import { MISSING_API_KEY_MESSAGE, apiRequestProblem, getApiKey, getApiUrl } from "../lib/client.js";
+import { formatNetworkError } from "../lib/client-errors.js";
 import { findExodusRoot, readCliLog } from "../lib/cli-log.js";
 import { readWorkspaceEnv } from "../lib/load-env.js";
 import { runDoctorForFeedback } from "../lib/feedback-doctor.js";
@@ -35,10 +35,10 @@ Turning off telemetry stops problem reports. You can still send a note.
 `.trim();
 export const NOTE_TIMEOUT_MS = 15_000;
 export const HAND_REPORT_TIMEOUT_MS = 10_000;
-function noteCredentials() {
+export function noteCredentials() {
     const apiUrl = getApiUrl();
     const apiKey = getApiKey();
-    const cfgErr = apiConfigError(apiUrl, apiKey);
+    const cfgErr = apiRequestProblem();
     if (cfgErr)
         return { ok: false, message: cfgErr };
     if (!apiKey.trim().startsWith("vad_"))

@@ -6,6 +6,7 @@ export interface WorkflowRunDeps {
     getText: (path: string) => Promise<ApiResponse<string>>;
     post: (path: string, body: unknown) => Promise<ApiResponse<unknown>>;
     readFile: (path: string) => string;
+    readWorkflowFile?: (path: string) => string;
     writeFile: (path: string, text: string) => void;
     poll: (opts: PollOptions) => Promise<PollResult>;
     mkdirp?: (dir: string) => void;
@@ -69,6 +70,7 @@ export declare const CHECKPOINT_RESOLVE_ITEMS_PATH = "/api/v2/workflow/checkpoin
 export declare const RUN_PAGE_PREFIX = "/runs/";
 export declare function defaultMkdirp(dir: string): void;
 export declare function defaultDownloadToFile(url: string, path: string): Promise<void>;
+export declare function readInputFile(file: string): string;
 export declare const defaultDeps: WorkflowRunDeps;
 export interface VoiceTreatmentBody {
     path: string;

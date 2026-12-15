@@ -18,6 +18,8 @@ export interface FolderKey {
   name: KeyName;
   key: string;
   apiUrl: string | null;
+  /** True when the address is a line of the same `.env` as the key; false when it comes from the environment. */
+  apiUrlInFile: boolean;
 }
 
 export function envPathOf(root: string): string {
@@ -32,7 +34,8 @@ export function readFolderKey(root: string, env: NodeJS.ProcessEnv = process.env
   const vars = folderVars(root);
   const name = KEY_NAMES.find((n) => vars[n] !== undefined);
   if (!name || !vars[name]) return null;
-  return { name, key: vars[name], apiUrl: apiUrlOf(vars, env) };
+  const apiUrlInFile = (vars.EXODUS_API_URL ?? vars.CONVEX_SITE_URL) !== undefined;
+  return { name, key: vars[name], apiUrl: apiUrlOf(vars, env), apiUrlInFile };
 }
 
 /** The server this folder talks to, with or without a key in `.env` yet. */

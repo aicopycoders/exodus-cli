@@ -1,5 +1,5 @@
-import { isLocalPath, readBytes } from "../../lib/read-bytes.js";
-import fs from "node:fs";
+import { isLocalPath } from "../../lib/read-bytes.js";
+import { MemberFileError, readMemberText } from "../../lib/member-file.js";
 import path from "node:path";
 import { apiGet, apiPost, getDashboardUrl } from "../../lib/client.js";
 import { redactLinks, redactSecrets } from "../../lib/crash-scrub.js";
@@ -23,24 +23,16 @@ export function terminalText(value) {
 function readNote(file) {
     if (!isLocalPath(file))
         throw Error("Choose a file on this computer.");
+    let content = "";
     try {
-        const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-        try {
-            const stat = fs.fstatSync(fd);
-            if (!stat.isFile() || stat.size > 480000)
-                throw Error();
-            const bytes = readBytes(fd, stat.size);
-            if (fs.readSync(fd, Buffer.alloc(1), 0, 1, stat.size))
-                throw Error();
-            const content = new TextDecoder("utf8", { fatal: true }).decode(bytes).trim();
-            if (content && content.length <= 120000 && !content.includes("\0"))
-                return content;
-        }
-        finally {
-            fs.closeSync(fd);
-        }
+        content = readMemberText(file, { limit: 480000 }).trim();
     }
-    catch { }
+    catch (error) {
+        if (error instanceof MemberFileError && error.reason !== "missing" && error.reason !== "unreadable")
+            throw Error(error.message);
+    }
+    if (content && content.length <= 120000)
+        return content;
     throw Error("Choose a regular UTF-8 file with 1 to 120000 characters. Links are not supported.");
 }
 export async function runInfo(args) {

@@ -7,6 +7,7 @@ import { sha256Text } from "./skill-hash.js";
 import { getVersion } from "./version.js";
 import type { FoundAgent } from "./agents.js";
 import { lastFour, readFolderKey } from "./env-write.js";
+import { serverRefusal } from "./known-servers.js";
 
 /** One key check against the folder's own server: `GET /api/v2/whoami`, the call every old CLI makes too. */
 export type KeyCheck =
@@ -18,8 +19,12 @@ export async function checkKey(
   fetchImpl: typeof fetch,
   apiUrl: string,
   key: string,
-  opts: { setupCheck?: boolean } = {},
+  opts: { setupCheck?: boolean; addressFromElsewhere: boolean },
 ): Promise<KeyCheck> {
+  // The call carries the key: only to a server the key may go to (lib/known-servers.ts). `addressFromElsewhere`: the
+  // address is not from the `.env` that holds the key (`apiUrlInFile` of readFolderKey is false).
+  const refusal = serverRefusal(apiUrl, { sameSource: !opts.addressFromElsewhere });
+  if (refusal) return { kind: "unreachable", message: refusal };
   let res: Response;
   try {
     res = await fetchImpl(`${apiUrl}/api/v2/whoami`, {
@@ -95,7 +100,7 @@ export async function setupStatus(root: string, agents: readonly FoundAgent[], f
   let brand: string | null = readStateFile(root).activeBrand ?? null;
   let problem: string | null = null;
   if (folderKey?.apiUrl) {
-    const check = await checkKey(fetchImpl, folderKey.apiUrl, folderKey.key);
+    const check = await checkKey(fetchImpl, folderKey.apiUrl, folderKey.key, { addressFromElsewhere: !folderKey.apiUrlInFile });
     if (check.kind === "works") {
       works = true;
       account = check.email;

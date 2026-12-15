@@ -6,7 +6,11 @@ import { readStateFile } from "./layout.js";
 import { sha256Text } from "./skill-hash.js";
 import { getVersion } from "./version.js";
 import { lastFour, readFolderKey } from "./env-write.js";
-export async function checkKey(fetchImpl, apiUrl, key, opts = {}) {
+import { serverRefusal } from "./known-servers.js";
+export async function checkKey(fetchImpl, apiUrl, key, opts) {
+    const refusal = serverRefusal(apiUrl, { sameSource: !opts.addressFromElsewhere });
+    if (refusal)
+        return { kind: "unreachable", message: refusal };
     let res;
     try {
         res = await fetchImpl(`${apiUrl}/api/v2/whoami`, {
@@ -66,7 +70,7 @@ export async function setupStatus(root, agents, fetchImpl) {
     let brand = readStateFile(root).activeBrand ?? null;
     let problem = null;
     if (folderKey?.apiUrl) {
-        const check = await checkKey(fetchImpl, folderKey.apiUrl, folderKey.key);
+        const check = await checkKey(fetchImpl, folderKey.apiUrl, folderKey.key, { addressFromElsewhere: !folderKey.apiUrlInFile });
         if (check.kind === "works") {
             works = true;
             account = check.email;

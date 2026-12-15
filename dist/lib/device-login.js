@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { getChannel, pkgRef } from "./channel.js";
 import { knownDashboardFor, resolveDashboardUrl } from "./client.js";
+import { signInRefusal } from "./known-servers.js";
 import { realDir } from "./scaffold-paths.js";
 import { getCliTelemetryHeaders } from "./telemetry.js";
 import { getVersion } from "./version.js";
@@ -70,6 +71,9 @@ async function postJson(deps, url, body) {
     return { status: res.status, data };
 }
 export async function startDeviceLogin(deps, dashboard, agent) {
+    const refusal = signInRefusal(dashboard);
+    if (refusal)
+        return { kind: "failed", message: refusal };
     let res;
     try {
         res = await postJson(deps, `${dashboard}${START_PATH}`, {
@@ -114,6 +118,9 @@ function plainUrl(v) {
     }
 }
 export async function pollOnce(deps, pending, match) {
+    const refusal = signInRefusal(pending.dashboard);
+    if (refusal)
+        return { kind: "failed", message: refusal };
     let res;
     try {
         res = await postJson(deps, `${pending.dashboard}${POLL_PATH}`, {

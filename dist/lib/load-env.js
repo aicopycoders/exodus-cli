@@ -1,21 +1,31 @@
 import fs from "node:fs";
 import path from "node:path";
+import { ALLOW_SERVER_ENV, noteCopiedFromFile } from "./known-servers.js";
 export function loadWorkspaceEnv(startDir = process.cwd()) {
-    for (const [key, value] of readWorkspaceEnv(startDir)) {
-        if (process.env[key] === undefined)
+    const found = readNearestEnv(startDir);
+    for (const [key, value] of found.pairs) {
+        if (key.toUpperCase() === ALLOW_SERVER_ENV)
+            continue;
+        if (process.env[key] === undefined) {
             process.env[key] = value;
+            noteCopiedFromFile(key, value, found.envPath);
+        }
     }
 }
 export function readWorkspaceEnv(startDir = process.cwd()) {
+    return readNearestEnv(startDir).pairs;
+}
+function readNearestEnv(startDir) {
     let contents;
+    let envPath;
     try {
-        const envPath = findEnvFile(startDir, 8);
+        envPath = findEnvFile(startDir, 8);
         if (!envPath)
-            return [];
+            return { envPath: "", pairs: [] };
         contents = fs.readFileSync(envPath, "utf8");
     }
     catch {
-        return [];
+        return { envPath: "", pairs: [] };
     }
     const pairs = [];
     for (const rawLine of contents.split(/\r?\n/)) {
@@ -35,7 +45,7 @@ export function readWorkspaceEnv(startDir = process.cwd()) {
         }
         pairs.push([key, value]);
     }
-    return pairs;
+    return { envPath, pairs };
 }
 function findEnvFile(startDir, maxLevels) {
     let dir = startDir;

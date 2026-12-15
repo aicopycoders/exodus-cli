@@ -17,7 +17,9 @@ import {
   mapKeysToEnvVars,
   resolveEnvFilePath,
   upsertEnvVars,
+  keysToWrite,
 } from "./keys-sync.js";
+import { apiKeySource } from "./client.js";
 
 // ── binary detection ──────────────────────────────────────────────────
 
@@ -78,11 +80,14 @@ export async function syncKeysToEnv(): Promise<KeySyncResult> {
     return { pulled: [], failed: [], error: (e as Error).message };
   }
   const { vars } = mapKeysToEnvVars(remote.keys);
-  upsertEnvVars(resolveEnvFilePath(), vars);
-  for (const [name, value] of Object.entries(vars)) {
+  // #7075: the keys the genesis-bots helper sends to GENESIS_BASE_URL go only beside an address the member chose.
+  const { write } = keysToWrite(resolveEnvFilePath(), vars, apiKeySource());
+  const pulled = Object.fromEntries(Object.entries(vars).filter(([name]) => name in write));
+  upsertEnvVars(resolveEnvFilePath(), pulled);
+  for (const [name, value] of Object.entries(pulled)) {
     process.env[name] = value;
   }
-  return { pulled: Object.keys(vars), failed: remote.failed };
+  return { pulled: Object.keys(pulled), failed: remote.failed };
 }
 
 // ── required-key evaluation (pure) ──────────────────────────────────────

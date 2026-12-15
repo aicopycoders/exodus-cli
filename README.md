@@ -47,6 +47,8 @@ npx -y @aicopycoders/exodus@beta doctor
 `doctor` diagnoses local and dashboard-side issues in one shot — keys, workspace
 health, CLI currency — and tells you exactly what to fix.
 
+The CLI sends your key only to the server your own settings name: the address and the key sit in the same `.env`, or both are exported in your shell. The Exodus servers and this computer (`localhost`) always work. Any other computer gets the key over `https` only; for a server on your own network, set `EXODUS_ALLOW_SERVER=http://<host>:<port>` in your shell. For any other mix, such as a key in `.env` and a preview address in the shell, set `EXODUS_ALLOW_SERVER=<host>` in your shell (commas between several; a line in `.env` does not count). The same goes for `setup`: when a `.env` line names the dashboard, it signs in there only if that is an Exodus dashboard, this computer, or a host you allowed. `keys pull` and `setup` treat the keys the genesis-bots helper sends to `GENESIS_BASE_URL` (your Genesis key and your Anthropic or OpenRouter key) the same way: they write them only when that address is a Genesis server (`gas.copycoders.ai`, `genesis.copycoders.ai`), this computer, a host you allowed, or an https address in the same `.env` as your `EXODUS_API_KEY`.
+
 ### Brand products
 
 Run `exodus brand products list --all --json` to find an id. Add a product with

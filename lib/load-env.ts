@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { ALLOW_SERVER_ENV, noteCopiedFromFile } from "./known-servers.js";
 
 /**
  * Tiny zero-dependency .env loader.
@@ -26,20 +27,33 @@ import path from "node:path";
  * actually needs them.
  */
 export function loadWorkspaceEnv(startDir: string = process.cwd()): void {
-  for (const [key, value] of readWorkspaceEnv(startDir)) {
-    if (process.env[key] === undefined) process.env[key] = value;
+  const found = readNearestEnv(startDir);
+  for (const [key, value] of found.pairs) {
+    // The member allows another server in the shell only (lib/known-servers.ts): a line in a file never sets it, in
+    // any letter case (Windows reads `exodus_allow_server` as the same variable).
+    if (key.toUpperCase() === ALLOW_SERVER_ENV) continue;
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
+      // The key goes with an address from the same place: remember which values came from this file.
+      noteCopiedFromFile(key, value, found.envPath);
+    }
   }
 }
 
 /** Every KEY=value pair of the nearest workspace `.env`, in file order; empty when there is none or it cannot be read. */
 export function readWorkspaceEnv(startDir: string = process.cwd()): Array<[string, string]> {
+  return readNearestEnv(startDir).pairs;
+}
+
+function readNearestEnv(startDir: string): { envPath: string; pairs: Array<[string, string]> } {
   let contents: string;
+  let envPath: string | null;
   try {
-    const envPath = findEnvFile(startDir, 8);
-    if (!envPath) return [];
+    envPath = findEnvFile(startDir, 8);
+    if (!envPath) return { envPath: "", pairs: [] };
     contents = fs.readFileSync(envPath, "utf8");
   } catch {
-    return [];
+    return { envPath: "", pairs: [] };
   }
 
   const pairs: Array<[string, string]> = [];
@@ -60,7 +74,7 @@ export function readWorkspaceEnv(startDir: string = process.cwd()): Array<[strin
     }
     pairs.push([key, value]);
   }
-  return pairs;
+  return { envPath, pairs };
 }
 
 function findEnvFile(startDir: string, maxLevels: number): string | null {

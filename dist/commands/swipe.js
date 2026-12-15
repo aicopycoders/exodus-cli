@@ -1,9 +1,9 @@
+import { MemberFileError, readMemberText } from "../lib/member-file.js";
 import { isLocalPath } from "../lib/read-bytes.js";
 import { positionals } from "../lib/top-library.js";
 import { boardsHelp, runBoards } from "./swipe-boards.js";
 import { competitorCommand, competitors } from "./swipe-competitors.js";
 import { youtube, youtubeArgs, youtubeHelp } from "./swipe-youtube.js";
-import fs from "node:fs";
 import { apiGet, apiPost } from "../lib/client.js";
 import { displayRunStatus, formatError } from "../lib/format.js";
 import { outsideBlock, outsideLine } from "../lib/outside-text.js";
@@ -389,11 +389,16 @@ async function runBrandsBulkImport(positional) {
         console.log("Usage: exodus swipe brands bulk-import <path-to-csv>");
         process.exit(1);
     }
-    if (!isLocalPath(csvPath) || !fs.existsSync(csvPath)) {
-        console.error(`Error: file not found: ${csvPath}`);
+    let text = "";
+    try {
+        if (!isLocalPath(csvPath))
+            throw Error();
+        text = readMemberText(csvPath);
+    }
+    catch (error) {
+        console.error(error instanceof MemberFileError && error.reason !== "missing" ? `Error: ${error.message}` : `Error: file not found: ${csvPath}`);
         process.exit(1);
     }
-    const text = fs.readFileSync(csvPath, "utf-8");
     const brands = parseCsv(text);
     if (brands.length === 0) {
         console.error("Error: no rows parsed. CSV must have at least one row with a 'name' column.");

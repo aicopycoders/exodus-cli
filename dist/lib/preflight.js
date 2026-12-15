@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { fetchRemoteKeys, mapKeysToEnvVars, resolveEnvFilePath, upsertEnvVars, } from "./keys-sync.js";
+import { fetchRemoteKeys, mapKeysToEnvVars, resolveEnvFilePath, upsertEnvVars, keysToWrite, } from "./keys-sync.js";
+import { apiKeySource } from "./client.js";
 export function hasBinary(name) {
     try {
         const res = spawnSync(name, ["-version"], { stdio: "ignore" });
@@ -27,11 +28,13 @@ export async function syncKeysToEnv() {
         return { pulled: [], failed: [], error: e.message };
     }
     const { vars } = mapKeysToEnvVars(remote.keys);
-    upsertEnvVars(resolveEnvFilePath(), vars);
-    for (const [name, value] of Object.entries(vars)) {
+    const { write } = keysToWrite(resolveEnvFilePath(), vars, apiKeySource());
+    const pulled = Object.fromEntries(Object.entries(vars).filter(([name]) => name in write));
+    upsertEnvVars(resolveEnvFilePath(), pulled);
+    for (const [name, value] of Object.entries(pulled)) {
         process.env[name] = value;
     }
-    return { pulled: Object.keys(vars), failed: remote.failed };
+    return { pulled: Object.keys(pulled), failed: remote.failed };
 }
 export const PIXAR_REQUIRED_KEYS = [
     { label: "Genesis", anyOf: ["GENESIS_API_KEY"] },

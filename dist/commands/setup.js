@@ -6,9 +6,10 @@ import { findParentRoot, readStateFile } from "../lib/layout.js";
 import { setCliAgent } from "../lib/telemetry.js";
 import { checkEnvPermissions } from "../lib/doctor-checks.js";
 import { AGENT_WAIT_MS, PENDING_FILE, SERVER_AGENT_IDS, clearEndedLogin, clearPending, openBrowser, pollUntilAnswer, readPending, loginStatus, savePending, setupDashboardUrl, startDeviceLogin, } from "../lib/device-login.js";
-import { ensureGitignoreLine, folderProblem, lastFour, otherKeyLine, readFolderApiUrl, readFolderKey, sameHost, writeKey, } from "../lib/env-write.js";
+import { envPathOf, ensureGitignoreLine, folderProblem, lastFour, otherKeyLine, readFolderApiUrl, readFolderKey, sameHost, writeKey, } from "../lib/env-write.js";
 import { checkKey, setupStatus, statusLines } from "../lib/setup-check.js";
-import { readEnvValue } from "../lib/keys-sync.js";
+import { pullKeysInto, readEnvValue } from "../lib/keys-sync.js";
+import { noteCopiedFromFile } from "../lib/known-servers.js";
 import { BACKUP_AGENT_LINE, restartLines, localRoot, scaffoldInit, skillReportLines } from "./init.js";
 export const helpText = `
 exodus setup — set up Exodus in this folder for your coding agent, and sign in
@@ -114,7 +115,7 @@ export async function runSetup(root, flags, deps) {
         }
         const existing = readFolderKey(root);
         if (existing?.apiUrl && flags["new-key"] !== true) {
-            const check = await checkKey(deps.fetch, existing.apiUrl, existing.key);
+            const check = await checkKey(deps.fetch, existing.apiUrl, existing.key, { addressFromElsewhere: !existing.apiUrlInFile });
             if (check.kind === "works")
                 return finish(root, existing.key, existing.apiUrl, true, agents, folders, deps);
             if (check.kind === "unreachable") {
@@ -230,13 +231,15 @@ async function finish(root, key, apiUrl, kept, agents, folders, deps) {
         clearEndedLogin(root);
         deps.out(`The key in .env (${lastFour(key)}) works, so it was kept. No sign-in needed.`);
     }
-    const pulled = await deps.pullKeys(root);
+    const pulled = await deps.pullKeys(root, kept);
     deps.out(pulled === null
         ? `Could not pull the member's model keys now. Later, run: npx ${pkgRef()} keys pull`
-        : pulled === 0
+        : pulled.count === 0
             ? "No model keys to pull into .env (Settings → Developers)."
-            : `Pulled ${pulled} of the member's model keys into .env.`);
-    if (pulled !== null && !readEnvValue(path.join(root, ".env"), "GENESIS_API_KEY")) {
+            : `Pulled ${pulled.count} of the member's model keys into .env.`);
+    for (const line of pulled?.heldBack ?? [])
+        deps.out(line);
+    if (pulled !== null && !pulled.heldBack.length && !readEnvValue(path.join(root, ".env"), "GENESIS_API_KEY")) {
         deps.out(`No Genesis key yet: on the dashboard, connect Genesis (Settings → Developers), then run: npx ${pkgRef()} keys pull`);
     }
     const brands = await deps.syncBrands(root);
@@ -245,7 +248,8 @@ async function finish(root, key, apiUrl, kept, agents, folders, deps) {
     const perm = checkEnvPermissions(root);
     if (perm)
         deps.out(`${perm.label}: ${perm.detail}. Fix: ${perm.fix}`);
-    const check = await checkKey(deps.fetch, apiUrl, key, { setupCheck: true });
+    const fromElsewhere = !readFolderKey(root)?.apiUrlInFile;
+    const check = await checkKey(deps.fetch, apiUrl, key, { setupCheck: true, addressFromElsewhere: fromElsewhere });
     if (check.kind !== "works") {
         const why = check.kind === "refused" ? `the server refused the key (HTTP ${check.status})` : check.message;
         return stop(deps, "check_failed", [`The test call failed: ${why}. Run: npx ${pkgRef()} doctor`]);
@@ -268,19 +272,6 @@ async function finish(root, key, apiUrl, kept, agents, folders, deps) {
         exitCode: 0,
         json: { ok: true, ready: true, step: "ready", key_kept: kept, key: lastFour(key), account: check.email, brand, folders, agents: agents.map((a) => a.id) },
     };
-}
-async function pullKeysInto(root) {
-    try {
-        const { fetchRemoteKeys, mapKeysToEnvVars, upsertEnvVars, genesisBaseUrlToAdd } = await import("../lib/keys-sync.js");
-        const remote = await fetchRemoteKeys();
-        const { vars } = mapKeysToEnvVars(remote.keys);
-        const file = path.join(root, ".env");
-        upsertEnvVars(file, { ...vars, ...genesisBaseUrlToAdd(file) });
-        return Object.keys(vars).length;
-    }
-    catch {
-        return null;
-    }
 }
 async function syncBrandFolders(root) {
     const { syncBrands } = await import("./init.js");
@@ -313,14 +304,17 @@ export async function run(flags) {
         now: () => Date.now(),
         isTTY: Boolean(process.stdin.isTTY && process.stdout.isTTY),
         openBrowser: (link) => openBrowser(link),
-        pullKeys: (r) => {
+        pullKeys: (r, kept) => {
             const k = readFolderKey(r);
             if (k?.apiUrl) {
                 process.env.EXODUS_API_KEY = k.key;
                 process.env.EXODUS_API_URL = k.apiUrl;
+                noteCopiedFromFile("EXODUS_API_KEY", k.key, envPathOf(r));
+                if (k.apiUrlInFile)
+                    noteCopiedFromFile("EXODUS_API_URL", k.apiUrl, envPathOf(r));
             }
             reloadConfig();
-            return pullKeysInto(r);
+            return pullKeysInto(r, kept);
         },
         syncBrands: syncBrandFolders,
         out: (line) => (json ? console.error(line) : console.log(line)),

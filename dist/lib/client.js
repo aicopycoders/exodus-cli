@@ -5,6 +5,7 @@ import { getCliTelemetryHeaders } from "./telemetry.js";
 import { recordApiAnswer, recordApiNoAnswer } from "./api-outcome.js";
 import { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE, apiConfigError, dashboardConfigError, formatNetworkError, formatNonJsonError, } from "./client-errors.js";
 import { noteServer } from "./server-notice.js";
+import { API_KEY_NAMES, API_URL_NAMES, dashboardOfBackend, envSetting, fileSource, serverRefusal } from "./known-servers.js";
 export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
 let cachedConfig = null;
 export function parseEnvFile(content) {
@@ -27,24 +28,24 @@ export function parseEnvFile(content) {
     return result;
 }
 function loadConfig() {
+    const envUrl = envSetting(API_URL_NAMES);
+    const envKey = envSetting(API_KEY_NAMES);
     let dir = process.cwd();
     for (let i = 0; i < 8; i++) {
         const envPath = path.join(dir, ".env");
         if (fs.existsSync(envPath)) {
             const content = fs.readFileSync(envPath, "utf-8");
             const vars = parseEnvFile(content);
-            const apiUrl = vars["EXODUS_API_URL"] ??
-                vars["CONVEX_SITE_URL"] ??
-                process.env["EXODUS_API_URL"] ??
-                process.env["CONVEX_SITE_URL"] ??
-                "";
-            const apiKey = vars["EXODUS_API_KEY"] ??
-                vars["VAD_API_KEY"] ??
-                process.env["EXODUS_API_KEY"] ??
-                process.env["VAD_API_KEY"] ??
-                "";
+            const fileUrl = vars["EXODUS_API_URL"] ?? vars["CONVEX_SITE_URL"];
+            const fileKey = vars["EXODUS_API_KEY"] ?? vars["VAD_API_KEY"];
+            const apiUrl = fileUrl ?? envUrl.value;
             if (apiUrl) {
-                return { apiUrl: apiUrl.replace(/\/$/, ""), apiKey };
+                return {
+                    apiUrl: apiUrl.replace(/\/$/, ""),
+                    apiKey: fileKey ?? envKey.value,
+                    urlSource: fileUrl !== undefined ? fileSource(envPath) : envUrl.source,
+                    keySource: fileKey !== undefined ? fileSource(envPath) : envKey.source,
+                };
             }
         }
         const parent = path.dirname(dir);
@@ -52,13 +53,12 @@ function loadConfig() {
             break;
         dir = parent;
     }
-    const apiUrl = process.env["EXODUS_API_URL"] ??
-        process.env["CONVEX_SITE_URL"] ??
-        "";
-    const apiKey = process.env["EXODUS_API_KEY"] ??
-        process.env["VAD_API_KEY"] ??
-        "";
-    return { apiUrl: apiUrl.replace(/\/$/, ""), apiKey };
+    return {
+        apiUrl: envUrl.value.replace(/\/$/, ""),
+        apiKey: envKey.value,
+        urlSource: envUrl.source,
+        keySource: envKey.source,
+    };
 }
 function getConfig() {
     if (!cachedConfig) {
@@ -66,11 +66,30 @@ function getConfig() {
     }
     return cachedConfig;
 }
+function apiRequestConfig() {
+    const config = getConfig();
+    const cfgErr = apiConfigError(config.apiUrl, config.apiKey) ??
+        serverRefusal(config.apiUrl, { sameSource: config.urlSource === config.keySource });
+    return { ...config, cfgErr };
+}
+function dashboardRequestConfig() {
+    const config = getConfig();
+    const override = envSetting(["EXODUS_DASHBOARD_URL"]);
+    const cfgErr = dashboardConfigError(config.apiUrl, config.apiKey, override.value || undefined) ??
+        (override.value ? serverRefusal(override.value, { sameSource: override.source === config.keySource }) : null);
+    return { ...config, cfgErr };
+}
+export function apiRequestProblem() {
+    return apiRequestConfig().cfgErr;
+}
 export function getApiUrl() {
     return getConfig().apiUrl;
 }
 export function getApiKey() {
     return getConfig().apiKey;
+}
+export function apiKeySource() {
+    return getConfig().keySource;
 }
 export function reloadConfig() {
     cachedConfig = null;
@@ -107,8 +126,7 @@ function buildHeaders(apiKey, ccCommand, opts) {
     return headers;
 }
 export async function apiGet(path, opts) {
-    const { apiUrl, apiKey } = getConfig();
-    const cfgErr = apiConfigError(apiUrl, apiKey);
+    const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
     if (cfgErr) {
         return { ok: false, status: 0, data: { error: cfgErr } };
     }
@@ -158,8 +176,7 @@ export async function apiGet(path, opts) {
     };
 }
 export async function apiGetText(path, opts) {
-    const { apiUrl, apiKey } = getConfig();
-    const cfgErr = apiConfigError(apiUrl, apiKey);
+    const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
     if (cfgErr) {
         return { ok: false, status: 0, data: cfgErr };
     }
@@ -181,8 +198,7 @@ export async function apiGetText(path, opts) {
     return { ok: res.ok, status: res.status, data: text };
 }
 export async function apiPost(path, body, opts) {
-    const { apiUrl, apiKey } = getConfig();
-    const cfgErr = apiConfigError(apiUrl, apiKey);
+    const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
     if (cfgErr) {
         return { ok: false, status: 0, data: { error: cfgErr } };
     }
@@ -225,25 +241,14 @@ export async function apiPost(path, body, opts) {
     recordApiAnswer(path, body, res.status, data);
     return { ok: res.ok, status: res.status, data: data };
 }
-const DEV_BACKEND_DASHBOARDS = [
-    { match: "good-cod-360", dashboard: "https://dev.xo.copycoders.ai" },
-];
 const PROD_DASHBOARD = "https://xo.copycoders.ai";
-const PROD_BACKEND = "accomplished-tapir-106";
 export function resolveDashboardUrl(opts) {
     if (opts.override)
         return opts.override.replace(/\/$/, "");
-    const api = opts.apiUrl ?? "";
-    for (const { match, dashboard } of DEV_BACKEND_DASHBOARDS) {
-        if (api.includes(match))
-            return dashboard;
-    }
-    return PROD_DASHBOARD;
+    return dashboardOfBackend(opts.apiUrl ?? "") ?? PROD_DASHBOARD;
 }
 export function knownDashboardFor(apiUrl) {
-    if (apiUrl.includes(PROD_BACKEND))
-        return PROD_DASHBOARD;
-    return DEV_BACKEND_DASHBOARDS.find((d) => apiUrl.includes(d.match))?.dashboard ?? null;
+    return dashboardOfBackend(apiUrl);
 }
 export function getDashboardUrl() {
     return resolveDashboardUrl({
@@ -267,17 +272,15 @@ async function readDashboardJson(res, path) {
 export class DashboardSetupError extends Error {
 }
 export async function getDashboardAttachment(path, selectedBrand = false) {
-    const { apiUrl, apiKey } = getConfig();
-    const setup = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
-    if (setup)
-        throw new DashboardSetupError(setup);
+    const { apiKey, cfgErr } = dashboardRequestConfig();
+    if (cfgErr)
+        throw new DashboardSetupError(cfgErr);
     return fetch(`${getDashboardUrl()}${path}`, { method: "GET", redirect: "error",
         headers: buildHeaders(apiKey, undefined, selectedBrand ? {} : { activeBrandOverride: "" }) });
 }
 const landersBrand = (path, override) => ["/api/v2/landers/", "/api/landers/", "/api/v2/member/landers/"].some(root => path.startsWith(root)) ? "" : override;
 export async function apiGetDashboard(path, opts) {
-    const { apiUrl, apiKey } = getConfig();
-    const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    const { apiKey, cfgErr } = dashboardRequestConfig();
     if (cfgErr) {
         return { ok: false, status: 0, data: { error: cfgErr } };
     }
@@ -311,8 +314,7 @@ export async function apiGetDashboard(path, opts) {
     return { ok: res.ok, status: res.status, data };
 }
 export async function apiPostDashboard(path, body, opts) {
-    const { apiUrl, apiKey } = getConfig();
-    const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    const { apiKey, cfgErr } = dashboardRequestConfig();
     if (cfgErr) {
         return { ok: false, status: 0, data: { error: cfgErr } };
     }
@@ -354,8 +356,7 @@ export async function apiPostDashboard(path, body, opts) {
     return { ok: res.ok, status: res.status, data };
 }
 export async function apiDeleteDashboard(path) {
-    const { apiUrl, apiKey } = getConfig();
-    const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    const { apiKey, cfgErr } = dashboardRequestConfig();
     if (cfgErr) {
         return { ok: false, status: 0, data: { error: cfgErr } };
     }
@@ -376,8 +377,7 @@ export async function apiDeleteDashboard(path) {
     return { ok: res.ok, status: res.status, data };
 }
 export async function apiPatchDashboard(path, body) {
-    const { apiUrl, apiKey } = getConfig();
-    const cfgErr = dashboardConfigError(apiUrl, apiKey, process.env["EXODUS_DASHBOARD_URL"]);
+    const { apiKey, cfgErr } = dashboardRequestConfig();
     if (cfgErr) {
         return { ok: false, status: 0, data: { error: cfgErr } };
     }

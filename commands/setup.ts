@@ -22,6 +22,7 @@ import {
   type PendingLogin,
 } from "../lib/device-login.js";
 import {
+  envPathOf,
   ensureGitignoreLine,
   folderProblem,
   lastFour,
@@ -33,7 +34,8 @@ import {
   type FolderKey,
 } from "../lib/env-write.js";
 import { checkKey, setupStatus, statusLines } from "../lib/setup-check.js";
-import { readEnvValue } from "../lib/keys-sync.js";
+import { pullKeysInto, readEnvValue } from "../lib/keys-sync.js";
+import { noteCopiedFromFile } from "../lib/known-servers.js";
 import { BACKUP_AGENT_LINE, restartLines, localRoot, scaffoldInit, skillReportLines } from "./init.js";
 
 export const helpText = `
@@ -69,8 +71,11 @@ export interface SetupDeps extends DeviceDeps {
   isTTY: boolean;
   openBrowser: (link: string) => boolean;
   agents?: FoundAgent[];
-  /** `keys pull` for the member's own model keys; returns how many it wrote, or null when it could not. */
-  pullKeys: (root: string) => Promise<number | null>;
+  /**
+   * `keys pull` for the member's own model keys: how many it wrote and the lines that say which it held back (lib/keys-sync.ts
+   * keysToWrite), or null when it could not. `kept`: the key was already in this .env, not just saved by setup.
+   */
+  pullKeys: (root: string, kept: boolean) => Promise<{ count: number; heldBack: string[] } | null>;
   /** Brand folders; returns the slugs synced, or null when the server could not be reached. */
   syncBrands: (root: string) => Promise<string[] | null>;
   out: (line: string) => void;
@@ -161,7 +166,7 @@ export async function runSetup(root: string, flags: Record<string, string | bool
 
     const existing = readFolderKey(root);
     if (existing?.apiUrl && flags["new-key"] !== true) {
-      const check = await checkKey(deps.fetch, existing.apiUrl, existing.key);
+      const check = await checkKey(deps.fetch, existing.apiUrl, existing.key, { addressFromElsewhere: !existing.apiUrlInFile });
       if (check.kind === "works") return finish(root, existing.key, existing.apiUrl, true, agents, folders, deps);
       if (check.kind === "unreachable") {
         return stop(deps, "unreachable", [`${check.message} The key in .env was not checked, so it was kept. Later, run npx ${pkgRef()} setup.`]);
@@ -287,15 +292,16 @@ async function finish(
     clearEndedLogin(root);
     deps.out(`The key in .env (${lastFour(key)}) works, so it was kept. No sign-in needed.`);
   }
-  const pulled = await deps.pullKeys(root);
+  const pulled = await deps.pullKeys(root, kept);
   deps.out(
     pulled === null
       ? `Could not pull the member's model keys now. Later, run: npx ${pkgRef()} keys pull`
-      : pulled === 0
+      : pulled.count === 0
         ? "No model keys to pull into .env (Settings → Developers)."
-        : `Pulled ${pulled} of the member's model keys into .env.`,
+        : `Pulled ${pulled.count} of the member's model keys into .env.`,
   );
-  if (pulled !== null && !readEnvValue(path.join(root, ".env"), "GENESIS_API_KEY")) {
+  for (const line of pulled?.heldBack ?? []) deps.out(line);
+  if (pulled !== null && !pulled.heldBack.length && !readEnvValue(path.join(root, ".env"), "GENESIS_API_KEY")) {
     deps.out(`No Genesis key yet: on the dashboard, connect Genesis (Settings → Developers), then run: npx ${pkgRef()} keys pull`);
   }
   const brands = await deps.syncBrands(root);
@@ -304,7 +310,8 @@ async function finish(
   const perm = checkEnvPermissions(root);
   if (perm) deps.out(`${perm.label}: ${perm.detail}. Fix: ${perm.fix}`);
   // The one free test call: it also marks the key Ready on the dashboard.
-  const check = await checkKey(deps.fetch, apiUrl, key, { setupCheck: true });
+  const fromElsewhere = !readFolderKey(root)?.apiUrlInFile;
+  const check = await checkKey(deps.fetch, apiUrl, key, { setupCheck: true, addressFromElsewhere: fromElsewhere });
   if (check.kind !== "works") {
     const why = check.kind === "refused" ? `the server refused the key (HTTP ${check.status})` : check.message;
     return stop(deps, "check_failed", [`The test call failed: ${why}. Run: npx ${pkgRef()} doctor`]);
@@ -327,19 +334,6 @@ async function finish(
   };
 }
 
-/** The real `keys pull` part: the member's own model keys into this folder's .env. Never prints a value. */
-async function pullKeysInto(root: string): Promise<number | null> {
-  try {
-    const { fetchRemoteKeys, mapKeysToEnvVars, upsertEnvVars, genesisBaseUrlToAdd } = await import("../lib/keys-sync.js");
-    const remote = await fetchRemoteKeys();
-    const { vars } = mapKeysToEnvVars(remote.keys);
-    const file = path.join(root, ".env");
-    upsertEnvVars(file, { ...vars, ...genesisBaseUrlToAdd(file) });
-    return Object.keys(vars).length;
-  } catch {
-    return null;
-  }
-}
 
 async function syncBrandFolders(root: string): Promise<string[] | null> {
   const { syncBrands } = await import("./init.js");
@@ -376,15 +370,17 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
     now: () => Date.now(),
     isTTY: Boolean(process.stdin.isTTY && process.stdout.isTTY),
     openBrowser: (link) => openBrowser(link),
-    pullKeys: (r) => {
+    pullKeys: (r, kept) => {
       // The key setup just wrote or kept, for the dashboard calls that follow (they read .env and the environment).
       const k = readFolderKey(r);
       if (k?.apiUrl) {
         process.env.EXODUS_API_KEY = k.key;
         process.env.EXODUS_API_URL = k.apiUrl;
+        noteCopiedFromFile("EXODUS_API_KEY", k.key, envPathOf(r)); // where each came from (lib/known-servers.ts)
+        if (k.apiUrlInFile) noteCopiedFromFile("EXODUS_API_URL", k.apiUrl, envPathOf(r));
       }
       reloadConfig();
-      return pullKeysInto(r);
+      return pullKeysInto(r, kept);
     },
     syncBrands: syncBrandFolders,
     out: (line) => (json ? console.error(line) : console.log(line)),

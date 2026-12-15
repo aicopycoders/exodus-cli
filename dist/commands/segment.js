@@ -1,4 +1,5 @@
 import { isLocalPath, requireLocalPath } from "../lib/read-bytes.js";
+import { MemberFileError, readMemberText } from "../lib/member-file.js";
 import { changeMap } from "./segment-map.js";
 import { changePersona } from "./segment-personas.js";
 import fs from "node:fs";
@@ -110,7 +111,9 @@ export async function importFlow(file, opts, deps) {
     try {
         text = deps.readFile(requireLocalPath(file));
     }
-    catch {
+    catch (error) {
+        if (error instanceof MemberFileError && error.reason !== "missing")
+            return { code: 1, lines: [`Error: ${error.message}`], calls };
         return { code: 1, lines: [`Error: file not found: ${file}`], calls };
     }
     let contract;
@@ -248,7 +251,7 @@ async function runImport(positional, flags) {
     }
     const result = await importFlow(file, { yes: !!flags["yes"], json: !!flags["json"] }, {
         post: (path, body) => apiPost(path, body),
-        readFile: (p) => fs.readFileSync(p, "utf-8"),
+        readFile: (p) => readMemberText(p),
     });
     for (const l of result.lines)
         console.log(l);

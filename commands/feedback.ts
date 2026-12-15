@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
 import { isLocalPath } from "../lib/read-bytes.js";
-import { MISSING_API_KEY_MESSAGE, getApiKey, getApiUrl } from "../lib/client.js";
-import { apiConfigError, formatNetworkError } from "../lib/client-errors.js";
+import { MISSING_API_KEY_MESSAGE, apiRequestProblem, getApiKey, getApiUrl } from "../lib/client.js";
+import { formatNetworkError } from "../lib/client-errors.js";
 import { findExodusRoot, readCliLog, type CliLogEntry } from "../lib/cli-log.js";
 import { readWorkspaceEnv } from "../lib/load-env.js";
 import { runDoctorForFeedback, type FeedbackDoctorCheck } from "../lib/feedback-doctor.js";
@@ -69,10 +69,11 @@ export interface FeedbackDeps {
 export const NOTE_TIMEOUT_MS = 15_000;
 export const HAND_REPORT_TIMEOUT_MS = 10_000;
 
-function noteCredentials(): { ok: true; creds: FeedbackCredentials } | { ok: false; message: string } {
+export function noteCredentials(): { ok: true; creds: FeedbackCredentials } | { ok: false; message: string } {
   const apiUrl = getApiUrl();
   const apiKey = getApiKey();
-  const cfgErr = apiConfigError(apiUrl, apiKey);
+  // The note carries the key: the same check as every client request, the server included (lib/known-servers.ts).
+  const cfgErr = apiRequestProblem();
   if (cfgErr) return { ok: false, message: cfgErr };
   if (!apiKey.trim().startsWith("vad_")) return { ok: false, message: MISSING_API_KEY_MESSAGE };
   return { ok: true, creds: { apiUrl: apiUrl.replace(/\/+$/, ""), apiKey: apiKey.trim() } };

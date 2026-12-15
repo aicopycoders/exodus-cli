@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ALLOWED_CLI_ERROR_CODE_SET, ALLOWED_CLI_ERROR_TYPE_SET, extractSafeCliFrames, extractSafeCliMessageHint, MAX_CLI_FRAMES, } from "./crash-scrub.js";
+import { API_KEY_NAMES, API_URL_NAMES, envSetting, fileSource, serverRefusal } from "./known-servers.js";
 import { getActiveCliCommand } from "./telemetry.js";
 import { getTelemetryOptOutReason } from "./telemetry-opt-out.js";
 import { getVersion } from "./version.js";
@@ -32,8 +33,8 @@ function parseSimpleEnv(content) {
 }
 export function resolveCliCrashCredentials(opts = {}) {
     const env = opts.env ?? process.env;
-    let apiUrl = env.EXODUS_API_URL ?? env.CONVEX_SITE_URL ?? "";
-    let apiKey = env.EXODUS_API_KEY ?? env.VAD_API_KEY ?? "";
+    let { value: apiUrl, source: urlSource } = envSetting(API_URL_NAMES, env);
+    let { value: apiKey, source: keySource } = envSetting(API_KEY_NAMES, env);
     if (!apiUrl || !apiKey) {
         let dir = opts.cwd ?? process.cwd();
         for (let i = 0; i < 8; i++) {
@@ -41,10 +42,14 @@ export function resolveCliCrashCredentials(opts = {}) {
             try {
                 if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
                     const vars = parseSimpleEnv(fs.readFileSync(candidate, "utf8"));
-                    if (!apiUrl)
+                    if (!apiUrl) {
                         apiUrl = vars.EXODUS_API_URL ?? vars.CONVEX_SITE_URL ?? "";
-                    if (!apiKey)
+                        urlSource = fileSource(candidate);
+                    }
+                    if (!apiKey) {
                         apiKey = vars.EXODUS_API_KEY ?? vars.VAD_API_KEY ?? "";
+                        keySource = fileSource(candidate);
+                    }
                     if (apiUrl && apiKey)
                         break;
                 }
@@ -62,6 +67,8 @@ export function resolveCliCrashCredentials(opts = {}) {
     if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl))
         return null;
     if (!cleanKey.startsWith("vad_"))
+        return null;
+    if (serverRefusal(cleanUrl, { sameSource: urlSource === keySource, env }) !== null)
         return null;
     return { apiUrl: cleanUrl, apiKey: cleanKey };
 }

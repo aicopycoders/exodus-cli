@@ -1,4 +1,5 @@
-import { GENESIS_KEY_REFUSED_LINES, PROVIDER_ENV_MAP, SERVER_RESOLVED_PROVIDERS, checkGenesisKey, fetchRemoteKeys, genesisBaseUrlToAdd, mapKeysToEnvVars, readEnvValue, resolveEnvFilePath, upsertEnvVars, } from "../lib/keys-sync.js";
+import { GENESIS_KEY_REFUSED_LINES, PROVIDER_ENV_MAP, SERVER_RESOLVED_PROVIDERS, checkGenesisKey, fetchRemoteKeys, genesisRefusalLines, keysToWrite, mapKeysToEnvVars, readEnvValue, resolveEnvFilePath, upsertEnvVars, } from "../lib/keys-sync.js";
+import { apiKeySource } from "../lib/client.js";
 export const helpText = `
 exodus keys — sync your provider API keys from the dashboard to local .env
 
@@ -19,6 +20,10 @@ Notes:
   • 'pull' preserves every other line in your .env and only upserts the keys.
     It also adds GENESIS_BASE_URL (the Genesis server address) when your .env
     has none, and asks Genesis (free) whether it takes your Genesis key.
+  • The Genesis key and the Anthropic or OpenRouter key go beside
+    GENESIS_BASE_URL only when it is a Genesis server, this computer, a host in
+    EXODUS_ALLOW_SERVER (shell), or an https address in the same .env as your
+    EXODUS_API_KEY. Otherwise pull does not write them or check the key.
 `.trim();
 const PROVIDER_LABEL = {
     genesis: "Genesis",
@@ -112,9 +117,10 @@ async function pull() {
     }
     const { vars, serverResolved, skipped } = mapKeysToEnvVars(remote.keys);
     const envPath = resolveEnvFilePath();
+    const { write, withheld, refusal, heldBefore } = keysToWrite(envPath, vars, apiKeySource());
     let written;
     try {
-        written = upsertEnvVars(envPath, { ...vars, ...genesisBaseUrlToAdd(envPath) });
+        written = upsertEnvVars(envPath, write);
     }
     catch (e) {
         const code = e.code ?? e.message;
@@ -142,7 +148,9 @@ async function pull() {
     if (remote.failed.length) {
         console.log(`\n⚠ Could not decrypt: ${remote.failed.join(", ")} — re-save in the dashboard.`);
     }
-    const genesisKey = vars["GENESIS_API_KEY"];
+    if (refusal)
+        console.log(`\n${genesisRefusalLines(envPath, withheld, refusal, heldBefore).join("\n")}`);
+    const genesisKey = write["GENESIS_API_KEY"];
     const genesisBase = readEnvValue(envPath, "GENESIS_BASE_URL");
     if (genesisKey && genesisBase && (await checkGenesisKey(genesisBase, genesisKey)) === "refused") {
         console.log(`\n⚠ ${GENESIS_KEY_REFUSED_LINES.join("\n  ")}`);

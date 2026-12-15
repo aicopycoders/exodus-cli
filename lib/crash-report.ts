@@ -8,6 +8,7 @@ import {
   MAX_CLI_FRAMES,
   type CliCrashFrame,
 } from "./crash-scrub.js";
+import { API_KEY_NAMES, API_URL_NAMES, envSetting, fileSource, serverRefusal } from "./known-servers.js";
 import { getActiveCliCommand } from "./telemetry.js";
 import { getTelemetryOptOutReason, type TelemetryOptOutInput } from "./telemetry-opt-out.js";
 import { getVersion } from "./version.js";
@@ -96,8 +97,9 @@ export function resolveCliCrashCredentials(
   opts: { env?: Record<string, string | undefined>; cwd?: string } = {},
 ): { apiUrl: string; apiKey: string } | null {
   const env = opts.env ?? process.env;
-  let apiUrl = env.EXODUS_API_URL ?? env.CONVEX_SITE_URL ?? "";
-  let apiKey = env.EXODUS_API_KEY ?? env.VAD_API_KEY ?? "";
+  // Each value is kept with its source (the environment, or one `.env`), for the server check below.
+  let { value: apiUrl, source: urlSource } = envSetting(API_URL_NAMES, env);
+  let { value: apiKey, source: keySource } = envSetting(API_KEY_NAMES, env);
 
   if (!apiUrl || !apiKey) {
     let dir = opts.cwd ?? process.cwd();
@@ -106,8 +108,14 @@ export function resolveCliCrashCredentials(
       try {
         if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
           const vars = parseSimpleEnv(fs.readFileSync(candidate, "utf8"));
-          if (!apiUrl) apiUrl = vars.EXODUS_API_URL ?? vars.CONVEX_SITE_URL ?? "";
-          if (!apiKey) apiKey = vars.EXODUS_API_KEY ?? vars.VAD_API_KEY ?? "";
+          if (!apiUrl) {
+            apiUrl = vars.EXODUS_API_URL ?? vars.CONVEX_SITE_URL ?? "";
+            urlSource = fileSource(candidate);
+          }
+          if (!apiKey) {
+            apiKey = vars.EXODUS_API_KEY ?? vars.VAD_API_KEY ?? "";
+            keySource = fileSource(candidate);
+          }
           if (apiUrl && apiKey) break;
         }
       } catch {
@@ -123,6 +131,8 @@ export function resolveCliCrashCredentials(
   const cleanKey = apiKey.trim();
   if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) return null;
   if (!cleanKey.startsWith("vad_")) return null;
+  // A report carries the key: only to a server the key may go to (lib/known-servers.ts). Otherwise nothing is sent.
+  if (serverRefusal(cleanUrl, { sameSource: urlSource === keySource, env }) !== null) return null;
   return { apiUrl: cleanUrl, apiKey: cleanKey };
 }
 

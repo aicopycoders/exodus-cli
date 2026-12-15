@@ -2,7 +2,7 @@ import { isLocalPath } from "../lib/read-bytes.js";
 import fs from "node:fs";
 import path from "node:path";
 import { apiGet, apiPost } from "../lib/client.js";
-import { memberFileProblem, packageFileRules, readMemberBytes } from "../lib/member-file.js";
+import { MemberFileError, memberFileProblem, packageFileRules, readMemberBytes } from "../lib/member-file.js";
 import { contentTypeFor, NOT_MEDIA } from "../lib/winners-media.js";
 import { displayRunStatus, formatError, tickerRunStatus } from "../lib/format.js";
 import { pollUntilDone } from "../lib/poll.js";
@@ -165,11 +165,16 @@ async function runImport(positional, flags) {
         baseDir = process.cwd();
     }
     else {
-        if (!isLocalPath(fileArg) || !fs.existsSync(fileArg)) {
-            console.error(`Error: file not found: ${fileArg}`);
+        try {
+            if (!isLocalPath(fileArg))
+                throw Error();
+            rawText = new TextDecoder("utf8", { fatal: true, ignoreBOM: true }).decode(readMemberBytes(fileArg));
+        }
+        catch (error) {
+            const refused = error instanceof MemberFileError && error.reason !== "missing";
+            console.error(refused ? `Error: ${error.message}` : `Error: file not found: ${fileArg}`);
             process.exit(1);
         }
-        rawText = fs.readFileSync(fileArg, "utf-8");
         baseDir = path.dirname(path.resolve(fileArg));
     }
     let pkg;

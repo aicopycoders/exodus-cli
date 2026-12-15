@@ -13,7 +13,8 @@ export function readFolderKey(root, env = process.env) {
     const name = KEY_NAMES.find((n) => vars[n] !== undefined);
     if (!name || !vars[name])
         return null;
-    return { name, key: vars[name], apiUrl: apiUrlOf(vars, env) };
+    const apiUrlInFile = (vars.EXODUS_API_URL ?? vars.CONVEX_SITE_URL) !== undefined;
+    return { name, key: vars[name], apiUrl: apiUrlOf(vars, env), apiUrlInFile };
 }
 export function readFolderApiUrl(root, env = process.env) {
     return apiUrlOf(folderVars(root), env);

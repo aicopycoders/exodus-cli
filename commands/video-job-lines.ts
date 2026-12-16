@@ -7,6 +7,7 @@
 import { consoleDot } from "../lib/console-dot.js";
 import { jobNoteLine } from "./video-job-notes.js";
 import { prepStepLines, pressUsedIsUpTo } from "./video-job-steps.js";
+import { planStopLines, type JobPlanStop } from "./video-job-plan-stop.js";
 
 /** One step receipt as the server sends it (convex/lib/videoJobs/view.ts). `heldAt` and `paidAt` are optional (newer servers). */
 export interface JobStepRow {
@@ -34,6 +35,7 @@ export interface JobView {
   editProgress?: { part: string; since: number; restarts: number };
   /** `why`: on a `missing` wait, why it did not come out, in plain words. Absent from an older server. */
   wait: { reason: string; item: string; why?: string } | null;
+  planStop?: JobPlanStop;
   blocker: { code: string; why: string } | null;
   version: number;
   lockedVersion: number | null;
@@ -346,7 +348,8 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
   if (job.wait) lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`, ...(job.wait.why ? [job.wait.why] : []));
   if (job.blocker) lines.push(`It is blocked: ${job.blocker.why}`);
   // "Version <n>" stays for a made plan: the exodus-video skill in members' folders reads it (N10 words, Dec 13).
-  lines.push(job.version > 0 ? `Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.` : noPlanLine(job.state));
+  if (job.version > 0) lines.push(`Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.`, ...(job.planStop ? planStopLines(job.planStop, "The new plan stopped. The script:") : []));
+  else lines.push(...(job.planStop ? planStopLines(job.planStop) : [noPlanLine(job.state)]));
   if (job.outOfDate) lines.push("The plan is out of date: update it before Shoot it.");
   if (job.sheet) {
     lines.push("The sheet:");
@@ -374,14 +377,8 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
     const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
     // N10: the film's page, not its raw storage file link, when the dashboard is known; `--json` keeps `film.url`.
     if (job.film.url && sheetUrl) lines.push(`Your film is ready${secs}. Open your film: ${sheetUrl}`);
-    else
-      lines.push(
-        job.film.url
-          ? job.film.seconds
-            ? `Film: ${job.film.url} (${job.film.seconds} s).`
-            : `Film: ${job.film.url}`
-          : `Film: made${secs}. This server sends no link for it yet.`,
-      );
+    else if (job.film.url) lines.push(job.film.seconds ? `Film: ${job.film.url} (${job.film.seconds} s).` : `Film: ${job.film.url}`);
+    else lines.push(`Film: made${secs}. This server sends no link for it yet.`);
   }
   for (const press of job.can) {
     const line = nextLine(job, press);

@@ -1,6 +1,7 @@
 import { consoleDot } from "../lib/console-dot.js";
 import { jobNoteLine } from "./video-job-notes.js";
 import { prepStepLines, pressUsedIsUpTo } from "./video-job-steps.js";
+import { planStopLines } from "./video-job-plan-stop.js";
 const FROM_WORDS = {
     member: "your call",
     "their-ad": "matched to their ad",
@@ -251,7 +252,10 @@ export function jobLines(job, sheetUrl) {
         lines.push(`It waits: ${job.wait.reason} (${job.wait.item}).`, ...(job.wait.why ? [job.wait.why] : []));
     if (job.blocker)
         lines.push(`It is blocked: ${job.blocker.why}`);
-    lines.push(job.version > 0 ? `Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.` : noPlanLine(job.state));
+    if (job.version > 0)
+        lines.push(`Version ${job.version}${job.lockedVersion ? `; version ${job.lockedVersion} was shot` : ""}.`, ...(job.planStop ? planStopLines(job.planStop, "The new plan stopped. The script:") : []));
+    else
+        lines.push(...(job.planStop ? planStopLines(job.planStop) : [noPlanLine(job.state)]));
     if (job.outOfDate)
         lines.push("The plan is out of date: update it before Shoot it.");
     if (job.sheet) {
@@ -288,12 +292,10 @@ export function jobLines(job, sheetUrl) {
         const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
         if (job.film.url && sheetUrl)
             lines.push(`Your film is ready${secs}. Open your film: ${sheetUrl}`);
+        else if (job.film.url)
+            lines.push(job.film.seconds ? `Film: ${job.film.url} (${job.film.seconds} s).` : `Film: ${job.film.url}`);
         else
-            lines.push(job.film.url
-                ? job.film.seconds
-                    ? `Film: ${job.film.url} (${job.film.seconds} s).`
-                    : `Film: ${job.film.url}`
-                : `Film: made${secs}. This server sends no link for it yet.`);
+            lines.push(`Film: made${secs}. This server sends no link for it yet.`);
     }
     for (const press of job.can) {
         const line = nextLine(job, press);

@@ -1,3 +1,4 @@
+import { type JobPlanStop } from "./video-job-plan-stop.js";
 export interface JobStepRow {
     press: string;
     step: string;
@@ -27,6 +28,7 @@ export interface JobView {
         item: string;
         why?: string;
     } | null;
+    planStop?: JobPlanStop;
     blocker: {
         code: string;
         why: string;

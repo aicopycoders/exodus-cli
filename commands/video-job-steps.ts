@@ -48,7 +48,15 @@ function settledCostPart(rows: readonly JobStepRow[]): string {
   return `, ${upTo}${money(total)}`;
 }
 
-function simpleStepLine(label: string, rows: readonly JobStepRow[], isDone?: (row: JobStepRow) => boolean): string | null {
+/** A step with nothing active reads "running" while the job works, and "stopped" once the job itself has stopped. */
+const noneActive = (idle: boolean): string => (idle ? "stopped" : "running");
+
+function simpleStepLine(
+  label: string,
+  rows: readonly JobStepRow[],
+  idle: boolean,
+  isDone?: (row: JobStepRow) => boolean,
+): string | null {
   const relevant = rows.filter((row) => row.state !== "released");
   if (relevant.length === 0) return null;
   if (relevant.some(isStepActive)) return `  ${label}: running.`;
@@ -57,7 +65,7 @@ function simpleStepLine(label: string, rows: readonly JobStepRow[], isDone?: (ro
   const done = isDone ? relevant.some(isDone) : latest.state === "paid";
   if (done) return `  ${label}: done${settledCostPart(relevant)}.`;
   if (relevant.some((row) => row.state === "failed")) return `  ${label}: failed.`;
-  return `  ${label}: running.`;
+  return `  ${label}: ${noneActive(idle)}.`;
 }
 
 function askGroupLine(label: string, asks: readonly JobStepRow[], done: boolean): string {
@@ -90,6 +98,7 @@ function castBranchLine(
   pictureRows: readonly JobStepRow[],
   branchDone: boolean,
   postDraw: { label: string; pattern: RegExp },
+  idle: boolean,
 ): string | null {
   const relevant = rows.filter((row) => row.state !== "released");
   if (relevant.length === 0) return null;
@@ -101,7 +110,7 @@ function castBranchLine(
     if (checkBill) return `  ${label}: waiting on its bill.`;
     if (branchDone) return `  ${label}: done${settledCostPart(relevant)}.`;
     if (relevant.some((row) => row.state === "failed")) return `  ${label}: failed.`;
-    return `  ${label}: running.`;
+    return `  ${label}: ${noneActive(idle)}.`;
   }
   const count = `${drawn} of ${total} drawn`;
   if (checkBill) return `  ${label}: ${count}, waiting on its bill.`;
@@ -114,20 +123,24 @@ function castBranchLine(
   return `  ${label}: ${count}.`;
 }
 
-/** Human summary lines for prep steps in work or done in the current press, in prep order. */
-export function prepStepLines(rows: readonly JobStepRow[]): string[] {
+/**
+ * Human summary lines for prep steps in work or done in the current press, in prep order. `idle` is true while the job
+ * is not prepping (waiting, blocked, cancelled, on its sheet): a step with nothing active then says "stopped", never "running".
+ */
+export function prepStepLines(rows: readonly JobStepRow[], idle = false): string[] {
   const prep = rows.filter((row) => row.step === "prep");
   const lines: string[] = [];
   const push = (line: string | null) => {
     if (line) lines.push(line);
   };
 
-  push(simpleStepLine("Match their ad to your product", prep.filter((row) => row.item === "study-ad")));
-  push(simpleStepLine("Write your script", prep.filter((row) => row.item === "write")));
+  push(simpleStepLine("Match their ad to your product", prep.filter((row) => row.item === "study-ad"), idle));
+  push(simpleStepLine("Write your script", prep.filter((row) => row.item === "write"), idle));
   push(
     simpleStepLine(
       "Record the voice",
       prep.filter((row) => row.item === "record-voice" || row.item.startsWith("record-voice:")),
+      idle,
       (row) => row.item === "record-voice" && row.state === "paid",
     ),
   );
@@ -135,7 +148,7 @@ export function prepStepLines(rows: readonly JobStepRow[]): string[] {
   const planAsks = prep.filter((row) => /^plan-shots:ask-\d+$/.test(row.item));
   const planSummary = prep.filter((row) => row.item === "plan-shots");
   if (planAsks.length > 0) push(askGroupLine("Plan the shots", planAsks, planSummary.some((row) => row.state === "paid")));
-  else push(simpleStepLine("Plan the shots", planSummary));
+  else push(simpleStepLine("Plan the shots", planSummary, idle));
 
   const castSummary = prep.filter((row) => row.item === "cast-and-locations");
   const castDone = castSummary.some((row) => row.state === "paid");
@@ -149,6 +162,7 @@ export function prepStepLines(rows: readonly JobStepRow[]): string[] {
         faceRows.filter((row) => FACE_PICTURE_RE.test(row.item)),
         castDone || faceRows.some((row) => row.item === "cast-and-locations:faces-done" && row.state === "paid"),
         { label: "picking face", pattern: /^cast-and-locations:pick-\d+$/ },
+        idle,
       ),
     );
     push(
@@ -158,16 +172,17 @@ export function prepStepLines(rows: readonly JobStepRow[]): string[] {
         placeRows.filter((row) => PLACE_PICTURE_RE.test(row.item)),
         castDone || placeRows.some((row) => row.item === "cast-and-locations:places-done" && row.state === "paid"),
         { label: "checking picture", pattern: /^cast-and-locations:place-look-\d+-\d+$/ },
+        idle,
       ),
     );
   } else {
-    push(simpleStepLine("Faces and places", castSummary));
+    push(simpleStepLine("Faces and places", castSummary, idle));
   }
 
   const directAsks = prep.filter((row) => row.item === "direct" && row.attempt >= 1);
   const directSummary = prep.filter((row) => row.item === "direct" && row.attempt === 0);
   if (directAsks.length > 0) push(askGroupLine("Direction", directAsks, directSummary.some((row) => row.state === "paid")));
-  else push(simpleStepLine("Direction", directSummary));
+  else push(simpleStepLine("Direction", directSummary, idle));
 
   return lines;
 }

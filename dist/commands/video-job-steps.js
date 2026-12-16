@@ -36,7 +36,8 @@ function settledCostPart(rows) {
     const upTo = billed.some((row) => row.costIsMost) ? "up to " : "";
     return `, ${upTo}${money(total)}`;
 }
-function simpleStepLine(label, rows, isDone) {
+const noneActive = (idle) => (idle ? "stopped" : "running");
+function simpleStepLine(label, rows, idle, isDone) {
     const relevant = rows.filter((row) => row.state !== "released");
     if (relevant.length === 0)
         return null;
@@ -50,7 +51,7 @@ function simpleStepLine(label, rows, isDone) {
         return `  ${label}: done${settledCostPart(relevant)}.`;
     if (relevant.some((row) => row.state === "failed"))
         return `  ${label}: failed.`;
-    return `  ${label}: running.`;
+    return `  ${label}: ${noneActive(idle)}.`;
 }
 function askGroupLine(label, asks, done) {
     const active = asks.some(isStepActive);
@@ -76,7 +77,7 @@ function pictureCounts(pictureRows) {
     }
     return { drawn, total: drawnByItem.size };
 }
-function castBranchLine(label, rows, pictureRows, branchDone, postDraw) {
+function castBranchLine(label, rows, pictureRows, branchDone, postDraw, idle) {
     const relevant = rows.filter((row) => row.state !== "released");
     if (relevant.length === 0)
         return null;
@@ -92,7 +93,7 @@ function castBranchLine(label, rows, pictureRows, branchDone, postDraw) {
             return `  ${label}: done${settledCostPart(relevant)}.`;
         if (relevant.some((row) => row.state === "failed"))
             return `  ${label}: failed.`;
-        return `  ${label}: running.`;
+        return `  ${label}: ${noneActive(idle)}.`;
     }
     const count = `${drawn} of ${total} drawn`;
     if (checkBill)
@@ -107,38 +108,38 @@ function castBranchLine(label, rows, pictureRows, branchDone, postDraw) {
         return `  ${label}: ${count}, failed.`;
     return `  ${label}: ${count}.`;
 }
-export function prepStepLines(rows) {
+export function prepStepLines(rows, idle = false) {
     const prep = rows.filter((row) => row.step === "prep");
     const lines = [];
     const push = (line) => {
         if (line)
             lines.push(line);
     };
-    push(simpleStepLine("Match their ad to your product", prep.filter((row) => row.item === "study-ad")));
-    push(simpleStepLine("Write your script", prep.filter((row) => row.item === "write")));
-    push(simpleStepLine("Record the voice", prep.filter((row) => row.item === "record-voice" || row.item.startsWith("record-voice:")), (row) => row.item === "record-voice" && row.state === "paid"));
+    push(simpleStepLine("Match their ad to your product", prep.filter((row) => row.item === "study-ad"), idle));
+    push(simpleStepLine("Write your script", prep.filter((row) => row.item === "write"), idle));
+    push(simpleStepLine("Record the voice", prep.filter((row) => row.item === "record-voice" || row.item.startsWith("record-voice:")), idle, (row) => row.item === "record-voice" && row.state === "paid"));
     const planAsks = prep.filter((row) => /^plan-shots:ask-\d+$/.test(row.item));
     const planSummary = prep.filter((row) => row.item === "plan-shots");
     if (planAsks.length > 0)
         push(askGroupLine("Plan the shots", planAsks, planSummary.some((row) => row.state === "paid")));
     else
-        push(simpleStepLine("Plan the shots", planSummary));
+        push(simpleStepLine("Plan the shots", planSummary, idle));
     const castSummary = prep.filter((row) => row.item === "cast-and-locations");
     const castDone = castSummary.some((row) => row.state === "paid");
     const faceRows = prep.filter((row) => row.item.startsWith("cast-and-locations:") && FACE_SUB_RE.test(row.item.slice("cast-and-locations:".length)));
     const placeRows = prep.filter((row) => row.item.startsWith("cast-and-locations:") && PLACE_SUB_RE.test(row.item.slice("cast-and-locations:".length)));
     if (faceRows.length > 0 || placeRows.length > 0) {
-        push(castBranchLine("Faces", faceRows, faceRows.filter((row) => FACE_PICTURE_RE.test(row.item)), castDone || faceRows.some((row) => row.item === "cast-and-locations:faces-done" && row.state === "paid"), { label: "picking face", pattern: /^cast-and-locations:pick-\d+$/ }));
-        push(castBranchLine("Places", placeRows, placeRows.filter((row) => PLACE_PICTURE_RE.test(row.item)), castDone || placeRows.some((row) => row.item === "cast-and-locations:places-done" && row.state === "paid"), { label: "checking picture", pattern: /^cast-and-locations:place-look-\d+-\d+$/ }));
+        push(castBranchLine("Faces", faceRows, faceRows.filter((row) => FACE_PICTURE_RE.test(row.item)), castDone || faceRows.some((row) => row.item === "cast-and-locations:faces-done" && row.state === "paid"), { label: "picking face", pattern: /^cast-and-locations:pick-\d+$/ }, idle));
+        push(castBranchLine("Places", placeRows, placeRows.filter((row) => PLACE_PICTURE_RE.test(row.item)), castDone || placeRows.some((row) => row.item === "cast-and-locations:places-done" && row.state === "paid"), { label: "checking picture", pattern: /^cast-and-locations:place-look-\d+-\d+$/ }, idle));
     }
     else {
-        push(simpleStepLine("Faces and places", castSummary));
+        push(simpleStepLine("Faces and places", castSummary, idle));
     }
     const directAsks = prep.filter((row) => row.item === "direct" && row.attempt >= 1);
     const directSummary = prep.filter((row) => row.item === "direct" && row.attempt === 0);
     if (directAsks.length > 0)
         push(askGroupLine("Direction", directAsks, directSummary.some((row) => row.state === "paid")));
     else
-        push(simpleStepLine("Direction", directSummary));
+        push(simpleStepLine("Direction", directSummary, idle));
     return lines;
 }

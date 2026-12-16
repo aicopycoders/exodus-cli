@@ -246,7 +246,8 @@ function stepDetailLines(job: JobView): string[] {
   if (job.steps.length === 0) return [];
   const pressId = job.presses.at(-1)?.pressId ?? job.steps.at(-1)?.press;
   const rows = pressId ? job.steps.filter((row) => row.press === pressId) : job.steps;
-  const lines = prepStepLines(rows);
+  const lines = prepStepLines(rows, job.state !== "prepping");
+  if (job.state === "prepping" && rows.length === 0) lines.push("  Starting: nothing is made on this press yet.");
 
   const seenRetry = new Set<string>();
   for (const { failed, next } of retriedFailures(rows)) {
@@ -368,7 +369,7 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
     lines.push(...stepDetailLines(job));
   }
   const canRetryWrite = job.wait?.reason === "missing" && job.wait.item === "write" && job.can.includes("redo-step");
-  for (const note of job.notes) lines.push(jobNoteLine(note, canRetryWrite));
+  for (const note of job.notes) lines.push(jobNoteLine(note, canRetryWrite, job));
   if (job.film) {
     const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
     // N10: the film's page, not its raw storage file link, when the dashboard is known; `--json` keeps `film.url`.

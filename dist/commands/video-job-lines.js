@@ -152,7 +152,9 @@ function stepDetailLines(job) {
         return [];
     const pressId = job.presses.at(-1)?.pressId ?? job.steps.at(-1)?.press;
     const rows = pressId ? job.steps.filter((row) => row.press === pressId) : job.steps;
-    const lines = prepStepLines(rows);
+    const lines = prepStepLines(rows, job.state !== "prepping");
+    if (job.state === "prepping" && rows.length === 0)
+        lines.push("  Starting: nothing is made on this press yet.");
     const seenRetry = new Set();
     for (const { failed, next } of retriedFailures(rows)) {
         if (next.state !== "held" && next.state !== "ordered")
@@ -281,7 +283,7 @@ export function jobLines(job, sheetUrl) {
     }
     const canRetryWrite = job.wait?.reason === "missing" && job.wait.item === "write" && job.can.includes("redo-step");
     for (const note of job.notes)
-        lines.push(jobNoteLine(note, canRetryWrite));
+        lines.push(jobNoteLine(note, canRetryWrite, job));
     if (job.film) {
         const secs = job.film.seconds ? ` (${job.film.seconds} s)` : "";
         if (job.film.url && sheetUrl)

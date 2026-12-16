@@ -149,11 +149,34 @@ export const CLI_CHECK_FAULT_WORDS: Readonly<Record<string, CliNoteWords>> = {
   },
 };
 
+/** Codes whose words say the job waits for the item; true only while the job waits on something missing. */
+const WAIT_NOTE_CODES: ReadonlySet<string> = new Set(["step-not-made", "missing"]);
+
+/** The job as the note sees it: its state, and what it waits for (null when it waits for nothing named). */
+export type NoteJob = { state: string; wait: { reason: string } | null };
+
+/**
+ * A wait note read against the job now: once the job does not wait for the item, the note is history, so it says the
+ * job no longer waits. It never claims the item is being made again: the note cannot know.
+ */
+function noteText(note: { code: string; item: string }, text: string, job: NoteJob | undefined): string {
+  if (!job || !WAIT_NOTE_CODES.has(note.code)) return text;
+  const { wait } = job;
+  // One stop can leave notes on several steps at once, so any note counts while the job waits on something missing.
+  const waitingNow = job.state === "waiting" && (wait === null || wait.reason === "missing");
+  if (waitingNow) return text;
+  return text.replace(/^(The (?:video|film)) waits for it\..*$/, "$1 no longer waits for it.");
+}
+
 /**
  * Formats one job note in plain member words, naming the shot or prep step it is about ("This shot was not made."
  * needs it), and falls back to the raw code when a newer server sends an unknown code.
  */
-export function jobNoteLine(note: { code: string; item: string; reason?: string; faults?: readonly string[] }, canRetryWrite = false): string {
+export function jobNoteLine(
+  note: { code: string; item: string; reason?: string; faults?: readonly string[] },
+  canRetryWrite = false,
+  job?: NoteJob,
+): string {
   if (note.code === "check-note" && note.faults && note.faults.length > 0) {
     const known = note.faults
       .filter((fault) => Object.hasOwn(CLI_CHECK_FAULT_WORDS, fault))
@@ -164,7 +187,7 @@ export function jobNoteLine(note: { code: string; item: string; reason?: string;
   }
   const words = Object.hasOwn(CLI_NOTE_WORDS, note.code) ? CLI_NOTE_WORDS[note.code] : undefined;
   if (!words) return `Note: ${note.code} (${note.item}).`;
-  const line = `Note on ${note.item}: ${words.title} ${words.text}`;
+  const line = `Note on ${note.item}: ${words.title} ${noteText(note, words.text, job)}`;
   if (canRetryWrite && note.item === "write" && note.reason === "too-many-speakers") {
     return `${line} This format films one speaker per take. You can try writing the script again on this job.`;
   }

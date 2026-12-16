@@ -128,7 +128,17 @@ export const CLI_CHECK_FAULT_WORDS = {
         text: "The light in the place picture looks different from their ad (for example harder, softer, warmer, cooler or from another side). Look at the place picture before you shoot.",
     },
 };
-export function jobNoteLine(note, canRetryWrite = false) {
+const WAIT_NOTE_CODES = new Set(["step-not-made", "missing"]);
+function noteText(note, text, job) {
+    if (!job || !WAIT_NOTE_CODES.has(note.code))
+        return text;
+    const { wait } = job;
+    const waitingNow = job.state === "waiting" && (wait === null || wait.reason === "missing");
+    if (waitingNow)
+        return text;
+    return text.replace(/^(The (?:video|film)) waits for it\..*$/, "$1 no longer waits for it.");
+}
+export function jobNoteLine(note, canRetryWrite = false, job) {
     if (note.code === "check-note" && note.faults && note.faults.length > 0) {
         const known = note.faults
             .filter((fault) => Object.hasOwn(CLI_CHECK_FAULT_WORDS, fault))
@@ -140,7 +150,7 @@ export function jobNoteLine(note, canRetryWrite = false) {
     const words = Object.hasOwn(CLI_NOTE_WORDS, note.code) ? CLI_NOTE_WORDS[note.code] : undefined;
     if (!words)
         return `Note: ${note.code} (${note.item}).`;
-    const line = `Note on ${note.item}: ${words.title} ${words.text}`;
+    const line = `Note on ${note.item}: ${words.title} ${noteText(note, words.text, job)}`;
     if (canRetryWrite && note.item === "write" && note.reason === "too-many-speakers") {
         return `${line} This format films one speaker per take. You can try writing the script again on this job.`;
     }

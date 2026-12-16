@@ -159,7 +159,7 @@ ${auditHelp}
 ${publishHelp}
 ${finishReviewHelp}
   exodus landers variation-sections PAGE --version ID [--json]
-  exodus landers variation|iterate|variations PAGE [--change match-ads|new-angle|fix-weak-spot|visual-refresh|headlines|pictures|both]
+  exodus landers variation|iterate|variations PAGE [--change angle|headlines|images|headlines-images|visual-refresh]
       [--direction TEXT] [--notes TEXT] [--version ID [--sections ID[,ID…]]] --yes --max-spend USD [--request-key UUID] [--json]
   ${compoundVariationHelp}
   ${formatVariationHelp}

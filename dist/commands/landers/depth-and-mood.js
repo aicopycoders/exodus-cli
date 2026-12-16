@@ -109,13 +109,16 @@ export function formatCliSwipeDepthHolds(spec, profile) {
     }
 }
 export const CLI_VARIATION_CHANGE_PRESETS = {
-    'match-ads': 'Match My Ads: align the hero headline, opening hook, and lead promise tightly with our winning ad angle while keeping the rest of the page structure intact.',
+    angle: 'Angle: rewrite the hero hook, lead story, and core direct-response argument from a fresh, distinct angle for this audience.',
     'new-angle': 'New Angle: rewrite the hero hook, lead story, and core direct-response argument from a fresh, distinct angle for this audience.',
-    'fix-weak-spot': 'Fix Weak Spot: audit and strengthen the weakest persuasion section — sharpen the mechanism proof, objection handling, and CTA urgency.',
-    'visual-refresh': 'Visual Refresh: refresh the visual aesthetic, section pacing, and imagery for a stronger scroll-stopping look while preserving our offer and links.',
     headlines: 'Write new headlines and subheadings. Keep the rest of the page as it is.',
+    images: 'Generate fresh, scroll-stopping images. Keep the copy as it is.',
     pictures: 'Use different pictures. Keep the words as they are.',
+    'headlines-images': 'Write new headlines and subheadings, and generate fresh images. Keep the rest of the page as it is.',
     both: 'Write new headlines and subheadings, and use different pictures. Keep the rest of the page as it is.',
+    'visual-refresh': 'Visual Refresh: refresh the visual aesthetic, section pacing, and imagery for a stronger scroll-stopping look while preserving our offer and links.',
+    'match-ads': 'Match My Ads: align the hero headline, opening hook, and lead promise tightly with our winning ad angle while keeping the rest of the page structure intact.',
+    'fix-weak-spot': 'Fix Weak Spot: audit and strengthen the weakest persuasion section — sharpen the mechanism proof, objection handling, and CTA urgency.',
 };
 const CLI_MOOD_ALIASES = {
     'raw-ugc': 'raw-ugc',

@@ -297,7 +297,7 @@ export async function run(flags) {
             const rawDirection = option(flags, 'direction');
             const rawNotes = option(flags, 'notes');
             if (!changePreset && !rawDirection) {
-                throw new Error('Provide --change <match-ads|new-angle|fix-weak-spot|visual-refresh|headlines|pictures|both> or --direction <text>.');
+                throw new Error('Provide --change <angle|headlines|images|headlines-images|visual-refresh> or --direction <text>.');
             }
             resolvedDirection = buildCliVariationInstruction({ changePreset, direction: rawDirection, notes: rawNotes });
             if (!resolvedDirection.trim() || resolvedDirection.length > 2000) {

@@ -73,6 +73,10 @@ export interface JobView {
             kind: string;
             id: string;
         }>;
+        lyrics?: Array<{
+            lineId: string;
+            said: string;
+        }>;
     } | null;
     presses: Array<{
         pressId: string;

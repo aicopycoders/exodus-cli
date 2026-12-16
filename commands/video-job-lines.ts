@@ -47,6 +47,7 @@ export interface JobView {
     shots: Array<{ itemId: string; kind: string; seconds: number; people: string[]; place: string | null }>;
     broll: Array<{ itemId: string; seconds: number; on: string }>;
     needs: Array<{ kind: string; id: string }>;
+    lyrics?: Array<{ lineId: string; said: string }>; // #7155; absent from an older server
   } | null;
   /**
    * `usedIsMost`: `usedCents` counts a cost at its most, a ceiling (COP-610 item 12). `usedUnknown`: the study read's cost is
@@ -356,7 +357,7 @@ export function jobLines(job: JobView, sheetUrl?: string): string[] {
   if (job.sheet) {
     lines.push("The sheet:");
     for (const row of job.sheet.rows) lines.push(sheetRowLine(row));
-    for (const line of job.sheet.script) lines.push(`  line ${line.lineId}, ${line.speaker}: ${line.text}`);
+    for (const line of job.sheet.script) lines.push(`  line ${line.lineId}, ${line.speaker}: ${line.text}`, ...(job.sheet.lyrics ?? []).filter((one) => one.lineId === line.lineId).map((one) => `    It says "${one.said}" from the song in their ad: change this line before Shoot it.`));
     for (const shot of job.sheet.shots) {
       const who = shot.people.length > 0 ? `, ${shot.people.join(" and ")}` : "";
       lines.push(`  shot ${shot.itemId}: ${shot.kind}, ${shot.seconds} s${who}${shot.place ? `, at ${shot.place}` : ""}`);

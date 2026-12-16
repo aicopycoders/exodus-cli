@@ -266,7 +266,7 @@ export function jobLines(job, sheetUrl) {
         for (const row of job.sheet.rows)
             lines.push(sheetRowLine(row));
         for (const line of job.sheet.script)
-            lines.push(`  line ${line.lineId}, ${line.speaker}: ${line.text}`);
+            lines.push(`  line ${line.lineId}, ${line.speaker}: ${line.text}`, ...(job.sheet.lyrics ?? []).filter((one) => one.lineId === line.lineId).map((one) => `    It says "${one.said}" from the song in their ad: change this line before Shoot it.`));
         for (const shot of job.sheet.shots) {
             const who = shot.people.length > 0 ? `, ${shot.people.join(" and ")}` : "";
             lines.push(`  shot ${shot.itemId}: ${shot.kind}, ${shot.seconds} s${who}${shot.place ? `, at ${shot.place}` : ""}`);

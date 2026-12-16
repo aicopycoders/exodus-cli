@@ -243,7 +243,7 @@ export interface CustomerItem {
 }
 
 export const helpText = `
-exodus video — make a video ad with the new video engine (admins)
+exodus video — make a video ad with the new video engine
 
 Usage:
 ${SETUP_CONTEXT_USAGE}

@@ -12,7 +12,7 @@ import { retiredVideoCommand } from "./video-retired.js";
 import { defaultDeps } from "./video-job-deps.js";
 import { appCutOutdates, customerRunPage, isPullSceneIndex, reviewUrl, scenePrefix, } from "./workflow-video-read.js";
 export const helpText = `
-exodus video — make a video ad with the new video engine (admins)
+exodus video — make a video ad with the new video engine
 
 Usage:
 ${SETUP_CONTEXT_USAGE}

@@ -228,7 +228,7 @@ Returns: a table, --json data, or an exported CSV/JSON file
 
 ## exodus-video
 
-Use the installed `exodus-video` skill and `exodus video --help` for commands supported by your release. The new engine defaults to admins only. If the flow is unavailable, stop.
+Use the installed `exodus-video` skill and `exodus video --help` for commands supported by your release. If the flow is unavailable, stop.
 
 Reading a new ad can cost up to $2 before the prep quote. Show that price and wait for an explicit yes before reading it. For each paid prep, shoot, redo or recut, show the quoted maximum and wait for a separate yes through the question tool. One shot covers prep, filming and editing in a single quote.
 

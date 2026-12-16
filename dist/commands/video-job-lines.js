@@ -1,7 +1,7 @@
 import { consoleDot } from "../lib/console-dot.js";
 import { jobNoteLine } from "./video-job-notes.js";
 import { prepStepLines, pressUsedIsUpTo } from "./video-job-steps.js";
-import { planStopLines } from "./video-job-plan-stop.js";
+import { draftNextLine, planStopLines } from "./video-job-plan-stop.js";
 const FROM_WORDS = {
     member: "your call",
     "their-ad": "matched to their ad",
@@ -180,6 +180,9 @@ function stepDetailLines(job) {
 }
 function nextLine(job, press) {
     const id = job.jobId;
+    const draft = job.planStop?.draft && draftNextLine(id, job.planStop.draft, press);
+    if (draft)
+        return draft;
     const v = job.version;
     const lines = {
         edit: `Edit the sheet: exodus video job edit ${id} --version ${v} ...`,

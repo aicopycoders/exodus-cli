@@ -21,6 +21,24 @@ function pairs(p, name, right) {
     }
     return out;
 }
+const cutNumber = (raw) => (/^\d+$/.test(raw) && Number(raw) >= 1 ? Number(raw) : null);
+function draftCuts(p) {
+    const out = [];
+    for (const flag of p.flags.get("cut") ?? []) {
+        const [raw, action] = flag.split(/=(.*)/s, 2);
+        const cut = cutNumber(raw);
+        if (cut === null || !action?.trim())
+            return "--cut takes <cut>=<new action>.";
+        out.push({ cut, action });
+    }
+    for (const flag of p.flags.get("safe-cut") ?? []) {
+        const cut = cutNumber(flag);
+        if (cut === null)
+            return "--safe-cut takes a cut number.";
+        out.push({ cut, safe: true });
+    }
+    return out;
+}
 export async function editOf(p, jobId, version, deps, jobPath) {
     const usage = (line) => ({ kind: "usage", line });
     const edit = { version };
@@ -89,6 +107,11 @@ export async function editOf(p, jobId, version, deps, jobPath) {
             return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
         }
     }
+    const cuts = draftCuts(p);
+    if (typeof cuts === "string")
+        return usage(cuts);
+    if (cuts.length > 0)
+        edit.cuts = cuts;
     const quality = one(p, "quality");
     if (quality !== undefined) {
         if (!EDIT_QUALITIES.includes(quality))
@@ -102,6 +125,6 @@ export async function editOf(p, jobId, version, deps, jobPath) {
         edit.tier = tier;
     }
     if (Object.keys(edit).length === 1)
-        return usage("video job edit needs something to change: --quality, --tier, an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
+        return usage("video job edit needs something to change: --quality, --tier, an edit setting, --notes, --clear-notes, --face, --voice, --script-file, --cut or --safe-cut.");
     return { kind: "body", edit };
 }

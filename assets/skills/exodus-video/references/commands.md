@@ -85,7 +85,8 @@ npx @aicopycoders/exodus video job edit <jobId> --version <n> \
   [--quality 480p|720p|1080p] [--tier light|ultra] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words 1-8] \
   [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] \
   [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] \
-  [--script-file <script.json>] [--json]
+  [--script-file <script.json>] [--cut <n>=<action>]... [--safe-cut <n>]... [--json]
+# A stopped plan's draft (`get` prints "Draft <n> of the plan"): --version <draft number>, then --cut <n>="<action>" rewrites a flagged cut and --safe-cut <n> keeps its "Safe version", both free.
 
 # For each shoot, paid redo or recut, omit --quote first. Show the quoted maximum and wait for a fresh yes through the question tool before "To press it:".
 # --first-take films shot 1 only.

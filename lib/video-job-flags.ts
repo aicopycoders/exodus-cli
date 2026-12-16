@@ -42,6 +42,8 @@ export const VIDEO_JOB_VALUE_FLAGS = new Set([
   "face",
   "voice",
   "script-file",
+  "cut",
+  "safe-cut",
   "confirm",
   "shots",
   "step",

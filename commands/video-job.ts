@@ -42,8 +42,8 @@ ${SWIPE_USAGE}
     Save the finished film, or its editor ZIP with --editor. Only --force can replace a file.
   exodus video job get [<jobId>] [--wait [--timeout <minutes>]] [--json]
     Your jobs on this brand, or one job: its sheet with where each value came from, its presses and prices, its steps, notes and film. --wait polls every 3 s (every 10 s while a paid call runs) until the job stops prepping, shooting or editing (default timeout 30 minutes).
-  exodus video job edit <jobId> --version <n> [--quality 480p|720p|1080p] [--tier light|ultra] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--json]
-    A new version of the sheet. Edit settings, --quality and --tier (before Shoot it) mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan.
+  exodus video job edit <jobId> --version <n> [--quality 480p|720p|1080p] [--tier light|ultra] [--captions on|off] [--caption-look bubble|yellow|purple-box] [--caption-words <1-8>] [--music on|off] [--speed <x>] [--pauses keep|trim|light|medium|hard] [--ending end-card|none] [--notes "..." | --clear-notes] [--face <castId>=<faceId>] [--voice <castId>=<voiceId>] [--script-file <script.json>] [--cut <n>=<action>]... [--safe-cut <n>]... [--json]
+    A new version of the sheet. Edit settings, --quality and --tier (before Shoot it) mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan. On a stopped plan's draft, --version is the draft's number, and --cut, --safe-cut, --script-file and --notes change the draft for free.
   exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
     "Shoot it": a quote, then --quote <id>. --first-take films the first shot alone. A press prints its request id; sent again with --request <id>, it is one press.
   exodus video job cancel <jobId> [--confirm <id>] [--json]
@@ -381,7 +381,7 @@ export async function jobCommand(args: readonly string[], deps: JobDeps, newId: 
   }
 
   const version = Number(one(p, "version"));
-  if (!Number.isInteger(version) || version < 1) return usageResult(`video job ${verb} needs --version <n>, the version the sheet showed.`);
+  if (!Number.isInteger(version) || version < 1) return usageResult(`video job ${verb} needs --version <n>, the version the sheet or draft showed.`);
   if (verb === "shoot") {
     const press = pressPart(p, newId);
     if ("usage" in press) return usageResult(press.usage);

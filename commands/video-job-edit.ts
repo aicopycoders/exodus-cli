@@ -41,6 +41,25 @@ function pairs(p: Parsed, name: string, right: string): Array<[string, string]> 
   return out;
 }
 
+const cutNumber = (raw: string) => (/^\d+$/.test(raw) && Number(raw) >= 1 ? Number(raw) : null);
+
+/** `--cut <n>=<action>` and `--safe-cut <n>`: a stopped plan's draft only, the server refuses them on a sheet (#7255). */
+function draftCuts(p: Parsed): Array<{ cut: number; action: string } | { cut: number; safe: true }> | string {
+  const out: Array<{ cut: number; action: string } | { cut: number; safe: true }> = [];
+  for (const flag of p.flags.get("cut") ?? []) {
+    const [raw, action] = flag.split(/=(.*)/s, 2);
+    const cut = cutNumber(raw);
+    if (cut === null || !action?.trim()) return "--cut takes <cut>=<new action>.";
+    out.push({ cut, action });
+  }
+  for (const flag of p.flags.get("safe-cut") ?? []) {
+    const cut = cutNumber(flag);
+    if (cut === null) return "--safe-cut takes a cut number.";
+    out.push({ cut, safe: true });
+  }
+  return out;
+}
+
 export type EditBody = { kind: "body"; edit: Record<string, unknown> } | { kind: "usage"; line: string } | { kind: "refused"; res: ApiResponse<unknown> };
 
 export async function editOf(p: Parsed, jobId: string, version: number, deps: Pick<VideoDeps, "get" | "readFile">, jobPath: string): Promise<EditBody> {
@@ -98,6 +117,9 @@ export async function editOf(p: Parsed, jobId: string, version: number, deps: Pi
       return usage(`--script-file could not be read as JSON: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+  const cuts = draftCuts(p);
+  if (typeof cuts === "string") return usage(cuts);
+  if (cuts.length > 0) edit.cuts = cuts;
   const quality = one(p, "quality");
   if (quality !== undefined) {
     if (!EDIT_QUALITIES.includes(quality)) return usage(`--quality is one of ${EDIT_QUALITIES.join(", ")}.`);
@@ -108,6 +130,6 @@ export async function editOf(p: Parsed, jobId: string, version: number, deps: Pi
     if (!(VIDEO_TIER_CLI as readonly string[]).includes(tier)) return usage(`--tier is one of ${VIDEO_TIER_CLI.join(", ")}.`);
     edit.tier = tier;
   }
-  if (Object.keys(edit).length === 1) return usage("video job edit needs something to change: --quality, --tier, an edit setting, --notes, --clear-notes, --face, --voice or --script-file.");
+  if (Object.keys(edit).length === 1) return usage("video job edit needs something to change: --quality, --tier, an edit setting, --notes, --clear-notes, --face, --voice, --script-file, --cut or --safe-cut.");
   return { kind: "body", edit };
 }

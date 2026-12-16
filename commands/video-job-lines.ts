@@ -7,7 +7,7 @@
 import { consoleDot } from "../lib/console-dot.js";
 import { jobNoteLine } from "./video-job-notes.js";
 import { prepStepLines, pressUsedIsUpTo } from "./video-job-steps.js";
-import { planStopLines, type JobPlanStop } from "./video-job-plan-stop.js";
+import { draftNextLine, planStopLines, type JobPlanStop } from "./video-job-plan-stop.js";
 
 /** One step receipt as the server sends it (convex/lib/videoJobs/view.ts). `heldAt` and `paidAt` are optional (newer servers). */
 export interface JobStepRow {
@@ -273,6 +273,8 @@ function stepDetailLines(job: JobView): string[] {
 /** The command for each press the job takes now (JobView.can). */
 function nextLine(job: JobView, press: string): string | null {
   const id = job.jobId;
+  const draft = job.planStop?.draft && draftNextLine(id, job.planStop.draft, press);
+  if (draft) return draft;
   const v = job.version;
   const lines: Record<string, string> = {
     edit: `Edit the sheet: exodus video job edit ${id} --version ${v} ...`,

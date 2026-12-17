@@ -119,6 +119,15 @@ const NOTE_REASON_WORDS = {
 export const CLI_CHECK_FAULT_WORDS = {
     "cut-green": { title: "A green background may still show.", text: "Check the small window around the speaker." },
     "cut-emoji": { title: "An emoji was left out.", text: "The video could not display it." },
+    "cut-length": { title: "The runtime differs by more than 5%.", text: "Compare the length with the original ad." },
+    "cut-pace": { title: "The cutting pace may differ.", text: "The detected cuts per minute differ from the original by more than 15%." },
+    "cut-motion": { title: "Check the movement.", text: "The video has less than 80% of the original motion or looks frozen for at least 3% of the time." },
+    "cut-opening": { title: "Check the opening.", text: "Watch the first second for a dark frame, a still picture or a late start to the sound or speech." },
+    "cut-text": { title: "Check the on-screen text.", text: "A label or caption may be missing, hard to read or out of time." },
+    "cut-product": { title: "Check the product.", text: "A take may show the wrong product, a missing pack or lettering that reads backwards." },
+    "cut-continuity": { title: "Check the joins.", text: "A shot may be missing or the people, clothes or room may change." },
+    "cut-words": { title: "Check the spoken lines.", text: "A take may skip, change or repeat words." },
+    "cut-unverified": { title: "Some checks were inconclusive.", text: "Compare the finished video with the original before using it." },
     "place-car-wrong": {
         title: "The car in the place may look wrong.",
         text: "The picture of the place may show a car whose seats, steering wheel or windshield are in the wrong place.",

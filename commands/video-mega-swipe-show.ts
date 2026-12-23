@@ -90,7 +90,7 @@ export type Flags = readonly (readonly [name: string, value: string | number])[]
 export const flagWord = (name: string, value: string): string => `--${name}${/^(--|=)/.test(value) ? "=" : " "}${shellWord(value)}`;
 
 /** One command, ready to run. It always names its swipe. */
-export const commandOf = (verb: string, view: SwipeView, flags: Flags = []): string =>
+export const commandOf = (verb: string, view: Pick<SwipeView, "swipeId">, flags: Flags = []): string =>
   [COMMAND, verb, "--swipe", view.swipeId, ...flags.map(([name, value]) => flagWord(name, String(value)))].join(" ");
 
 /** The last lines of an answer, and the same facts for `--json`. */
@@ -325,7 +325,7 @@ export const workingLines = (view: SwipeView, command: string): string[] => [
 ];
 
 /** A plain file name of ours for a file that the server names. */
-const safeName = (name: string): string => path.basename(name).replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^[.-]+/, "") || "file";
+export const safeName = (name: string): string => path.basename(name).replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^[.-]+/, "") || "file";
 
 /** Where the files of one version go, under the brand's output folder. */
 export function savePlan(folder: string, view: SwipeView, shown: Shown): { folders: string[]; files: { url: string; to: string }[]; text: string | null } {

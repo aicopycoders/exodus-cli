@@ -50,7 +50,7 @@ export const defaultDeps = {
     statFile: (filePath) => {
         try {
             const stat = fs.statSync(filePath);
-            return stat.isFile() ? { size: stat.size } : null;
+            return stat.isFile() ? { size: stat.size, mtimeMs: stat.mtimeMs } : null;
         }
         catch {
             return null;

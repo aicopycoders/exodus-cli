@@ -110,6 +110,7 @@ Q: Your ad | Are the script, voices, people and places right for your ad?
 - **One clip again:** `exodus video mega-swipe film --clip <C1>`.
 - **Model and size,** only on request and before filming, for free: `exodus video mega-swipe edit --model happywan --quality 1080p`. Seedance 2.5 (default) and Muse Video 2 take 720p, HappyWan and Kling 4.0 take 720p or 1080p.
 - **The cut:** `exodus video mega-swipe edit --captions off --speed 1.15 --music on --pauses trim --ending none`. Give only what changes. Settings are free. A new cut has its own price.
+- **An edit on this computer,** when an answer says that you edit the film, or the member asks for it. Every clip must be filmed. Run `exodus video mega-swipe pull`, load the `exodus-video-edit` skill, make the film, send it with the `upload` command that `pull` printed, then `show edit`. All of it is free. Ask only before you install FFmpeg. After one clip is filmed again, pull, edit and upload again.
 - After the first clip no step can change any more. Another film is a new swipe.
 
 ## When something stops
@@ -125,6 +126,8 @@ When unsure run only `exodus video mega-swipe status`. Apply the `--quote` rule 
 | The maximum is used up | The answer has a new price. Ask `yes-steps` again with the new amounts |
 | "You read version" | Nothing changed. Read the new version, then edit again |
 | A clip did not come out in the film, or a bill was lost | Run `film`, never `edit`. It answers one price for all missing clips, and looks up a lost bill for free |
+| "A clip was filmed again" after an upload | Your film was made from the old clip. `pull` again, edit, upload |
+| "Claude needs a full FFmpeg" | Only an edit on this computer needs it. Ask the member before you run the install command that is in the line |
 | No command to go on | The step would stop again. Say why, and stop there |
 
 Never start a new swipe because a step stopped, and never pay again for an answer that is there.

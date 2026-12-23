@@ -7,6 +7,7 @@
  * - A call while clips are filmed only waits, then returns exit code 2 and the command to keep waiting.
  */
 import type { ApiResponse } from "../lib/client.js";
+import { ffmpegLine, type Ffmpeg } from "../lib/ffmpeg.js";
 import { outsideLine } from "../lib/outside-text.js";
 import type { FlowResult, VideoDeps } from "./video-job-deps.js";
 import { one, type Parsed } from "./video-job-edit.js";
@@ -25,7 +26,7 @@ export const FILM_FLAGS: Readonly<Record<FilmVerb, readonly string[]>> = {
   edit: ["model", "quality", "captions", "speed", "music", "pauses", "ending", "quote", "request"],
 };
 
-type Deps = Pick<VideoDeps, "get" | "post" | "sleep" | "now"> & { newId: () => string };
+type Deps = Pick<VideoDeps, "get" | "post" | "sleep" | "now"> & { newId: () => string; findFfmpeg: () => Ffmpeg };
 type ShownStep = Shown & { view: SwipeView };
 /** What every command of a swipe shares (`video-mega-swipe.ts`). */
 export interface Tools<D> {
@@ -100,7 +101,9 @@ function offer(deps: Deps, { view, quote, buys }: FilmAnswer): More {
   // More than one clip again is every clip that the film waits for, and `film` alone means those.
   const flags: [string, string][] = [...(buys.what === "again" && buys.clips.length === 1 ? [["clip", buys.clips[0]] as [string, string]] : []), ["quote", quote.id], ["request", deps.newId()]];
   const yes = commandOf(verb, view, flags);
-  return { lines: [...filmPrice(quote, buys, command(view)), "Say yes with exactly this command:", yes], facts: { quote, buys, command: yes } };
+  // Before the money: nobody pays for clips and learns after it that their computer cannot edit them. A new cut needs none.
+  const ffmpeg = buys.what === "cut" ? null : ffmpegLine(deps.findFfmpeg());
+  return { lines: [...(ffmpeg ? [ffmpeg] : []), ...filmPrice(quote, buys, command(view)), "Say yes with exactly this command:", yes], facts: { ...(ffmpeg ? { ffmpeg } : {}), quote, buys, command: yes } };
 }
 
 const MOST_LOST = 1_700;

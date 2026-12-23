@@ -10,6 +10,7 @@ import { getVersion } from "../lib/version.js";
 import { detectLayout, listBrandDirs, resolveActiveBrand, brandStateDir } from "../lib/layout.js";
 import { auth401Hint, isPlaceholderApiUrl } from "../lib/backend-hint.js";
 import { compareVersions, readPackageVersion } from "../lib/release.js";
+import { checkFfmpeg } from "../lib/ffmpeg.js";
 import { channelOf, pkgRef, stampChannel, type Channel } from "../lib/channel.js";
 import {
   checkEnvPermissions,
@@ -818,6 +819,7 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
   // Local checks first
   results.push(checkNodeVersion());
   results.push(checkClaudeCli());
+  results.push(checkFfmpeg());
   results.push(checkEnvFile());
   const envPerm = checkEnvPermissions();
   if (envPerm) results.push(envPerm);

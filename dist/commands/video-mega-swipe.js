@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { getDashboardUrl } from "../lib/client.js";
 import { openBrowser } from "../lib/device-login.js";
+import { decodeFault, findFfmpeg } from "../lib/ffmpeg.js";
 import { brandOutputDir, resolveActiveBrand } from "../lib/layout.js";
 import { readMemberText } from "../lib/member-file.js";
 import { one } from "./video-job-edit.js";
 import { isRecord } from "./video-job-upload.js";
 import { jobApiError } from "./video-job.js";
+import { EDIT_FILE_FLAGS, pullEdit, uploadEdit } from "./video-mega-swipe-edit.js";
 import { afterShown, FILM_FLAGS, filmOrEdit, filmStepLine, nextAfterTen, waitForFilm } from "./video-mega-swipe-film.js";
 import { linkAd, MEGA_SWIPE_PATH, sendFile, startTexts, wordsOf } from "./video-mega-swipe-input.js";
 import { dataOf, saveStep, writeStep } from "./video-mega-swipe-save.js";
@@ -15,9 +17,9 @@ import { MEGA_SWIPE_USAGE } from "./video-mega-swipe-usage.js";
 import { inSwipeBrand, stepCheck, swipeWait, unconfirmed } from "./video-mega-swipe-wait.js";
 export { MEGA_SWIPE_PATH, MEGA_SWIPE_USAGE };
 export const CLAUDE_CODE_ONLY = "Swiping works in Claude Code only.";
-const VERBS = ["start", "next", "status", "undo", "show", "change", "save", "redo", "sheet", "film", "edit"];
+const VERBS = ["start", "next", "status", "undo", "show", "change", "save", "redo", "sheet", "film", "edit", "pull", "upload"];
 const STEPS = ["breakdown", "strategy", "script", "script-check", "cast", "voice", "pictures", "shot-plan", "plan-check", "video-prompts", "film", "edit"];
-const IN_CLAUDE_CODE = ["start", "next", "redo", "film", "edit"];
+const IN_CLAUDE_CODE = ["start", "next", "redo", "film", "edit", "pull", "upload"];
 const FLAGS = {
     start: ["ad-link", "file", "draft", "product", "buyer", "mechanism", "cast", "exclude", "request"],
     next: ["quote", "request", "at"],
@@ -28,7 +30,7 @@ const FLAGS = {
     change: ["version", "voice", "picture", "field", "words", "words-file", "pick"],
     redo: ["version", "note", "note-file", "more", "look", "quote", "request", "at"],
     sheet: [],
-    ...FILM_FLAGS,
+    ...FILM_FLAGS, ...EDIT_FILE_FLAGS,
 };
 const bad = (line) => ({ code: 1, lines: [line], usage: true });
 function parse(verb, args) {
@@ -68,6 +70,10 @@ export async function megaSwipeCommand(args, deps, localBrand) {
     }
     if (verb === "sheet")
         return sheet(p, deps);
+    if (verb === "pull")
+        return pullEdit(p, deps, tools);
+    if (verb === "upload")
+        return uploadEdit(p, deps, tools);
     if (verb === "film" || verb === "edit")
         return filmOrEdit(verb, p, deps, tools);
     const instead = verb === "undo" || verb === "change" || verb === "save" || verb === "redo" ? filmStepLine(p) : null;
@@ -353,7 +359,7 @@ export async function runMegaSwipeCommand(args, deps) {
     const local = resolveActiveBrand().slug ?? "";
     const mine = {
         env: process.env, readText: (file) => readMemberText(file), outputDir: (slug = local) => brandOutputDir({ slug }), newId: () => `cli-${randomUUID()}`,
-        dashboardUrl: getDashboardUrl, openBrowser: (link) => openBrowser(link),
+        dashboardUrl: getDashboardUrl, openBrowser: (link) => openBrowser(link), findFfmpeg: () => findFfmpeg(), decodeFault,
     };
     const result = await megaSwipeCommand(args.slice(1), {
         ...deps, ...mine,

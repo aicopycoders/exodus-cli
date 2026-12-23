@@ -1,3 +1,4 @@
+import { type Ffmpeg } from "../lib/ffmpeg.js";
 import type { FlowResult, VideoDeps } from "./video-job-deps.js";
 import { MEGA_SWIPE_PATH } from "./video-mega-swipe-input.js";
 import { MEGA_SWIPE_USAGE } from "./video-mega-swipe-usage.js";
@@ -11,6 +12,8 @@ export type MegaSwipeDeps = Pick<VideoDeps, "get" | "post" | "readFile" | "readF
     newId: () => string;
     dashboardUrl: () => string;
     openBrowser: (link: string) => boolean;
+    findFfmpeg: () => Ffmpeg;
+    decodeFault: (program: string, film: string) => string | null;
 };
 export declare function megaSwipeCommand(args: readonly string[], deps: MegaSwipeDeps, localBrand?: string): Promise<FlowResult>;
-export declare function runMegaSwipeCommand(args: readonly string[], deps: Omit<MegaSwipeDeps, "env" | "readText" | "outputDir" | "newId" | "dashboardUrl" | "openBrowser">): Promise<void>;
+export declare function runMegaSwipeCommand(args: readonly string[], deps: Omit<MegaSwipeDeps, "env" | "readText" | "outputDir" | "newId" | "dashboardUrl" | "openBrowser" | "findFfmpeg" | "decodeFault">): Promise<void>;

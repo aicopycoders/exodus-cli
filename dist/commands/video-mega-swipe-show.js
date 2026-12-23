@@ -165,7 +165,7 @@ export const workingLines = (view, command) => [
     `${view.running ? stepLine(view, view.running.step, "still working") : "Still working"}. It goes on without you.`,
     `Go on with: ${command}`,
 ];
-const safeName = (name) => path.basename(name).replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^[.-]+/, "") || "file";
+export const safeName = (name) => path.basename(name).replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^[.-]+/, "") || "file";
 export function savePlan(folder, view, shown) {
     const dirOf = ({ step, version }) => path.join(folder, "swipes", safeName(view.swipeId), `${step}-v${version}`);
     const files = [shown, ...(shown.also ?? [])].flatMap((part) => part.files.map(({ name, url }, i) => ({ url, to: path.join(dirOf(part), `${i + 1}-${safeName(name)}`) })));

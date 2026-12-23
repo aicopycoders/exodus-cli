@@ -11,12 +11,14 @@
 import { randomUUID } from "node:crypto";
 import { getDashboardUrl, type ApiResponse } from "../lib/client.js";
 import { openBrowser } from "../lib/device-login.js";
+import { decodeFault, findFfmpeg, type Ffmpeg } from "../lib/ffmpeg.js";
 import { brandOutputDir, resolveActiveBrand } from "../lib/layout.js";
 import { readMemberText } from "../lib/member-file.js";
 import type { FlowResult, VideoDeps } from "./video-job-deps.js";
 import { one, type Parsed } from "./video-job-edit.js";
 import { isRecord } from "./video-job-upload.js";
 import { jobApiError } from "./video-job.js";
+import { EDIT_FILE_FLAGS, pullEdit, uploadEdit } from "./video-mega-swipe-edit.js";
 import { afterShown, FILM_FLAGS, filmOrEdit, filmStepLine, nextAfterTen, waitForFilm, type Tools } from "./video-mega-swipe-film.js";
 import { linkAd, MEGA_SWIPE_PATH, sendFile, startTexts, wordsOf } from "./video-mega-swipe-input.js";
 import { dataOf, saveStep, writeStep } from "./video-mega-swipe-save.js";
@@ -31,11 +33,11 @@ import { inSwipeBrand, stepCheck, swipeWait, unconfirmed, type StepInput, type S
 export { MEGA_SWIPE_PATH, MEGA_SWIPE_USAGE };
 export const CLAUDE_CODE_ONLY = "Swiping works in Claude Code only.";
 
-const VERBS = ["start", "next", "status", "undo", "show", "change", "save", "redo", "sheet", "film", "edit"] as const;
+const VERBS = ["start", "next", "status", "undo", "show", "change", "save", "redo", "sheet", "film", "edit", "pull", "upload"] as const;
 type Verb = (typeof VERBS)[number];
 const STEPS = ["breakdown", "strategy", "script", "script-check", "cast", "voice", "pictures", "shot-plan", "plan-check", "video-prompts", "film", "edit"];
-/** The commands that work in Claude Code only: the start, and each one that spends money. */
-const IN_CLAUDE_CODE: readonly Verb[] = ["start", "next", "redo", "film", "edit"];
+/** The commands that work in Claude Code only: the start, each one that spends money, and the edit that Claude makes. */
+const IN_CLAUDE_CODE: readonly Verb[] = ["start", "next", "redo", "film", "edit", "pull", "upload"];
 const FLAGS: Readonly<Record<Verb, readonly string[]>> = {
   start: ["ad-link", "file", "draft", "product", "buyer", "mechanism", "cast", "exclude", "request"],
   next: ["quote", "request", "at"],
@@ -46,7 +48,7 @@ const FLAGS: Readonly<Record<Verb, readonly string[]>> = {
   change: ["version", "voice", "picture", "field", "words", "words-file", "pick"],
   redo: ["version", "note", "note-file", "more", "look", "quote", "request", "at"],
   sheet: [],
-  ...FILM_FLAGS,
+  ...FILM_FLAGS, ...EDIT_FILE_FLAGS,
 };
 
 export type MegaSwipeDeps = Pick<VideoDeps, "get" | "post" | "readFile" | "readFileBytes" | "statFile" | "uploadBytes" | "downloadToFile" | "mkdirp" | "writeFile" | "sleep" | "now"> & SwipeScope & {
@@ -57,6 +59,8 @@ export type MegaSwipeDeps = Pick<VideoDeps, "get" | "post" | "readFile" | "readF
   newId: () => string;
   dashboardUrl: () => string;
   openBrowser: (link: string) => boolean;
+  findFfmpeg: () => Ffmpeg;
+  decodeFault: (program: string, film: string) => string | null;
 };
 
 const bad = (line: string): FlowResult => ({ code: 1, lines: [line], usage: true });
@@ -93,6 +97,8 @@ export async function megaSwipeCommand(args: readonly string[], deps: MegaSwipeD
     deps = inSwipeBrand(deps, localBrand ?? "", p);
   }
   if (verb === "sheet") return sheet(p, deps);
+  if (verb === "pull") return pullEdit(p, deps, tools);
+  if (verb === "upload") return uploadEdit(p, deps, tools);
   if (verb === "film" || verb === "edit") return filmOrEdit(verb, p, deps, tools);
   const instead = verb === "undo" || verb === "change" || verb === "save" || verb === "redo" ? filmStepLine(p) : null;
   if (instead) return refuse(p, instead);
@@ -366,11 +372,11 @@ const tools: Tools<MegaSwipeDeps> = { path: MEGA_SWIPE_PATH, bad, answer, refuse
 // ── The command line ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Runs `exodus video mega-swipe ...`; `args` start at "mega-swipe". */
-export async function runMegaSwipeCommand(args: readonly string[], deps: Omit<MegaSwipeDeps, "env" | "readText" | "outputDir" | "newId" | "dashboardUrl" | "openBrowser">): Promise<void> {
+export async function runMegaSwipeCommand(args: readonly string[], deps: Omit<MegaSwipeDeps, "env" | "readText" | "outputDir" | "newId" | "dashboardUrl" | "openBrowser" | "findFfmpeg" | "decodeFault">): Promise<void> {
   const local = resolveActiveBrand().slug ?? "";
   const mine = {
     env: process.env, readText: (file: string) => readMemberText(file), outputDir: (slug = local) => brandOutputDir({ slug }), newId: () => `cli-${randomUUID()}`,
-    dashboardUrl: getDashboardUrl, openBrowser: (link: string) => openBrowser(link),
+    dashboardUrl: getDashboardUrl, openBrowser: (link: string) => openBrowser(link), findFfmpeg: () => findFfmpeg(), decodeFault,
   };
   const result = await megaSwipeCommand(args.slice(1), {
     ...deps, ...mine,

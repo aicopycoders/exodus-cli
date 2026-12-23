@@ -9,6 +9,7 @@ import { getVersion } from "../lib/version.js";
 import { detectLayout, listBrandDirs, resolveActiveBrand, brandStateDir } from "../lib/layout.js";
 import { auth401Hint, isPlaceholderApiUrl } from "../lib/backend-hint.js";
 import { compareVersions, readPackageVersion } from "../lib/release.js";
+import { checkFfmpeg } from "../lib/ffmpeg.js";
 import { channelOf, pkgRef, stampChannel } from "../lib/channel.js";
 import { checkEnvPermissions, checkStateFile, hasConfiguredApiUrl, isInsideExodusRepo, noAnswer, printDoctorJson, printDoctorResult, runDoctorNetworkChecks, SETUP_FIX, } from "../lib/doctor-checks.js";
 export const helpText = `
@@ -608,6 +609,7 @@ export async function run(flags) {
     const results = [];
     results.push(checkNodeVersion());
     results.push(checkClaudeCli());
+    results.push(checkFfmpeg());
     results.push(checkEnvFile());
     const envPerm = checkEnvPermissions();
     if (envPerm)

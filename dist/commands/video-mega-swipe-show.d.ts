@@ -105,7 +105,7 @@ export declare const MOST_PRINTED_CHARS = 30000;
 export declare const namesLine: (view: SwipeView) => string;
 export type Flags = readonly (readonly [name: string, value: string | number])[];
 export declare const flagWord: (name: string, value: string) => string;
-export declare const commandOf: (verb: string, view: SwipeView, flags?: Flags) => string;
+export declare const commandOf: (verb: string, view: Pick<SwipeView, "swipeId">, flags?: Flags) => string;
 export interface More {
     lines: string[];
     facts: object;
@@ -144,6 +144,7 @@ export declare function shownLines(view: SwipeView, shown: Shown, saved: string[
 export declare function statusLines(view: SwipeView, wayOn?: AfterStop | null): string[];
 export declare const stoppedLines: (view: SwipeView, step: string, say: string) => string[];
 export declare const workingLines: (view: SwipeView, command: string) => string[];
+export declare const safeName: (name: string) => string;
 export declare function savePlan(folder: string, view: SwipeView, shown: Shown): {
     folders: string[];
     files: {

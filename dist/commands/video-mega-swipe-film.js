@@ -1,3 +1,4 @@
+import { ffmpegLine } from "../lib/ffmpeg.js";
 import { outsideLine } from "../lib/outside-text.js";
 import { one } from "./video-job-edit.js";
 import { filmLines, filmMoney, filmPrice, isFilming } from "./video-mega-swipe-film-lines.js";
@@ -63,7 +64,8 @@ function offer(deps, { view, quote, buys }) {
     const verb = buys.what === "cut" ? "edit" : buys.what === "all" && buys.of > 1 ? "film --all" : "film";
     const flags = [...(buys.what === "again" && buys.clips.length === 1 ? [["clip", buys.clips[0]]] : []), ["quote", quote.id], ["request", deps.newId()]];
     const yes = commandOf(verb, view, flags);
-    return { lines: [...filmPrice(quote, buys, command(view)), "Say yes with exactly this command:", yes], facts: { quote, buys, command: yes } };
+    const ffmpeg = buys.what === "cut" ? null : ffmpegLine(deps.findFfmpeg());
+    return { lines: [...(ffmpeg ? [ffmpeg] : []), ...filmPrice(quote, buys, command(view)), "Say yes with exactly this command:", yes], facts: { ...(ffmpeg ? { ffmpeg } : {}), quote, buys, command: yes } };
 }
 const MOST_LOST = 1_700;
 const saidOf = ({ say }) => say.map((line) => outsideLine(line, MOST_LOST));

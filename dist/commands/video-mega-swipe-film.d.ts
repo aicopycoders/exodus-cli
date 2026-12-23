@@ -1,4 +1,5 @@
 import type { ApiResponse } from "../lib/client.js";
+import { type Ffmpeg } from "../lib/ffmpeg.js";
 import type { FlowResult, VideoDeps } from "./video-job-deps.js";
 import { type Parsed } from "./video-job-edit.js";
 import { type After, type Shown, type SwipeView } from "./video-mega-swipe-show.js";
@@ -8,6 +9,7 @@ export type FilmVerb = "film" | "edit";
 export declare const FILM_FLAGS: Readonly<Record<FilmVerb, readonly string[]>>;
 type Deps = Pick<VideoDeps, "get" | "post" | "sleep" | "now"> & {
     newId: () => string;
+    findFfmpeg: () => Ffmpeg;
 };
 type ShownStep = Shown & {
     view: SwipeView;

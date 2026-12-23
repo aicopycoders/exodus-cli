@@ -1,3 +1,4 @@
+import { EDIT_FILE_USAGE } from "./video-mega-swipe-edit.js";
 import { FILM_USAGE } from "./video-mega-swipe-film.js";
 import { SAVEABLE } from "./video-mega-swipe-show.js";
 export const MEGA_SWIPE_USAGE = `  exodus video mega-swipe start (--ad-link "<url>" | --file <video>) --product <productId> [--buyer "<who>"] [--mechanism "<how it works>"] [--cast "<who plays>"] [--exclude "<what>"]
@@ -28,4 +29,5 @@ export const MEGA_SWIPE_USAGE = `  exodus video mega-swipe start (--ad-link "<ur
   exodus video mega-swipe sheet [--no-browser]
     Opens the plan on its sheet in your browser, and prints the link. Free. The sheet is read-only. Look, tell Claude what to change, and shoot it there.
 ${FILM_USAGE}
+${EDIT_FILE_USAGE}
   Every command takes --swipe <id> (without it: your newest swipe of this brand) and --json.`;

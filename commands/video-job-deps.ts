@@ -53,7 +53,7 @@ export interface VideoDeps {
   piecesOnly?: true;
   readFile: (filePath: string) => string;
   readFileBytes: (filePath: string) => Uint8Array;
-  statFile: (filePath: string) => { size: number } | null;
+  statFile: (filePath: string) => { size: number; mtimeMs?: number } | null;
   uploadBytes: (
     uploadUrl: string,
     contentType: string,
@@ -94,7 +94,7 @@ export const defaultDeps: VideoDeps = {
   statFile: (filePath) => {
     try {
       const stat = fs.statSync(filePath);
-      return stat.isFile() ? { size: stat.size } : null;
+      return stat.isFile() ? { size: stat.size, mtimeMs: stat.mtimeMs } : null;
     } catch {
       return null;
     }

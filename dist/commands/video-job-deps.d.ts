@@ -21,6 +21,7 @@ export interface VideoDeps {
     readFileBytes: (filePath: string) => Uint8Array;
     statFile: (filePath: string) => {
         size: number;
+        mtimeMs?: number;
     } | null;
     uploadBytes: (uploadUrl: string, contentType: string, bytes: Uint8Array) => Promise<{
         ok: boolean;

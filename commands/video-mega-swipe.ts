@@ -175,7 +175,7 @@ function started(p: Parsed, deps: MegaSwipeDeps, wait: SwipeWait, res: ApiRespon
   if (view.spent) return status({ ...p, flags: new Map([["swipe", [view.swipeId]]]) }, deps, wait);
   const { lines, facts } = offerLines(view, quote, one(p, "request") ?? deps.newId(), "next", []);
   const page = `${deps.dashboardUrl().replace(/\/+$/, "")}/swipe/${view.swipeId}`;
-  return answer(p, 0, [`${namesLine(view)} is ready to start.`, `Its page, where the steps show as they are made: ${page}`, ...lines], { swipe: view, page, ...facts });
+  return answer(p, 0, [`${namesLine(view)} is ready to start.`, `Give the member this link before you ask about the price. Each step shows there as it is made: ${page}`, ...lines], { swipe: view, page, ...facts });
 }
 
 // ── A step that is paid for ──────────────────────────────────────────────────────────────────────────────────────────

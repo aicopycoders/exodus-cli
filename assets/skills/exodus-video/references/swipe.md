@@ -22,14 +22,14 @@ Work in the member's Exodus folder and the right brand. Start is free: it upload
 | An ad that Exodus read before | Ask for the link or the video file of that ad |
 | No ad yet | Ask which one, or find one with the `exodus-top-ads` skill |
 
-- `start` prints the link of the swipe's page. Share it once, with the first price: the member can follow each step there.
+- `start` prints the link of the swipe's page. Send it to the member as its own chat message, before any question about the price: “Here is your swipe. Each step shows there as it is made: <link>”. Share it once.
 - An ad must be an MP4 of at most 16 MB, shorter than 100 seconds, and somebody must speak in it. Check a file on the Mac before `start`. If it does not fit, ask for a smaller one.
 - **Product.** If unknown, run `exodus video products`. Use the only one with a pack photo and say so. If several have one, ask. If none, add a photo with `exodus-brand`.
 - Skip missing optional details without asking. `exodus segment personas` and `exodus brand mechanisms list` show the saved buyers and mechanisms. When the member wants them: `exodus video mega-swipe start --ad-link "<url>" --product <productId> --buyer '@buyer.txt' --mechanism '@mechanism.txt' --cast '@cast.txt' --exclude '@leave-out.txt'`.
 
 ## The yes for money
 
-Every `--quote` is a new purchase, even after a stop. Ask for the exact amounts alone with the question tool. Wait for a fresh clear yes in a later turn, then run the exact command that the answer printed. Never write it yourself. Without `--quote` the command is free or covered. A redo inside the maximum needs no new yes.
+Every `--quote` is a new purchase, even after a stop. Before the first `yes-steps`, the page link must already stand in the chat. A link inside the question goes away with it. Then ask for the exact amounts alone with the question tool. Wait for a fresh clear yes in a later turn, then run the exact command that the answer printed. Never write it yourself. Without `--quote` the command is free or covered. A redo inside the maximum needs no new yes.
 
 ```question-block
 id: yes-steps | spend: true

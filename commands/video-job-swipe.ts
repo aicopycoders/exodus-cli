@@ -12,17 +12,6 @@ export { CLOSENESS_FAULT, CLOSENESS_LEVELS, closenessFault };
 export const AUTHORITY_LEVELS = ["says-it", "wears-it", "is-there"] as const;
 const ID_RE = /^[A-Za-z0-9][\w-]*$/;
 
-export const SWIPE_USAGE = `    For a swipe (--ad-link, --top-ad, --competitor-ad, --video-file, --ad-library, --upload): all swipe flags are optional — pass --mechanism "<how our product works>" (1 to 800 characters; omit for no mechanism so the script uses the product's own info/use), --audience "<who>" (a persona, 1 to 400 characters; omit to swipe for your brand primer without forcing a persona), --closeness <mirror|rewrite> (defaults to mirror). Mirror follows the ad line by line. Rewrite uses new lines and examples in the same order on supported versions. Existing close, retold, same-bones and same-idea requests still work. Choose --actor "<who>" (1 to 120 characters) or --actor-type <typeId> --actor-look <lookId>, --style <real-video|substyleId>, and --authority "<role>" or --authority-preset <id> [--authority-level says-it|wears-it|is-there] (defaults to says-it). Or put choices in --swipe-file <choices.json> (also needed for a segment audience); a choice given both ways is refused:
-    {"audience": {"kind": "persona", "words": "Dog owners whose old dog wakes at night"},
-     "mechanism": "Calms the gut so the dog sleeps through",
-     "closeness": {"levelId": "mirror"},
-     "actor": {"pick": "person", "words": "a woman in her 40s at home"},
-     "style": {"pick": "real-video"},
-     "authority": {"role": "veterinarian", "level": "says-it"}}
-    audience kind: segment or persona. actor: {"pick":"actor","typeId":"...","lookId":"..."} or {"pick":"person","words":"..."}. style: {"pick":"style","substyleId":"..."} or {"pick":"real-video"}. authority: {"role":"...","level":"..."} or {"preset":"...","level":"..."} (level: says-it, wears-it or is-there).
-    A sung swipe keeps its recorded lyric. Leave --script-file out for that job.
-    Use --first-take or --cut-without only when job get offers it. Narrated, words-on-screen and sung swipes need every shot.`;
-
 const inRange = (value: string, most: number) => value.trim().length > 0 && value.trim().length <= most;
 const isId = (value: string, most: number) => value.length > 0 && value.length <= most && ID_RE.test(value);
 

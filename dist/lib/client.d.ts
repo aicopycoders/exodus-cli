@@ -17,9 +17,11 @@ export declare function resetConfigCacheForTest(): void;
 export declare function apiGet<T>(path: string, opts?: {
     skipActiveBrand?: boolean;
     activeBrandOverride?: string;
+    expectedWorkspaceId?: string;
     ifNoneMatch?: string;
     poll?: boolean;
     redirect?: "error";
+    signal?: AbortSignal;
 }): Promise<ApiResponse<T>>;
 export declare function apiGetText(path: string, opts?: {
     skipActiveBrand?: boolean;
@@ -28,9 +30,11 @@ export declare function apiGetText(path: string, opts?: {
 export declare function apiPost<T>(path: string, body: unknown, opts?: {
     ccCommand?: string;
     activeBrandOverride?: string;
+    expectedWorkspaceId?: string;
     workflowPicture?: Blob;
     copyImage?: Blob;
     redirect?: "error";
+    signal?: AbortSignal;
 }): Promise<ApiResponse<T>>;
 export declare function resolveDashboardUrl(opts: {
     override?: string;

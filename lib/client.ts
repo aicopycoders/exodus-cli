@@ -157,6 +157,7 @@ function buildHeaders(
   opts?: {
     skipActiveBrand?: boolean;
     activeBrandOverride?: string;
+    expectedWorkspaceId?: string;
     ifNoneMatch?: string;
     poll?: boolean;
   },
@@ -174,6 +175,7 @@ function buildHeaders(
   if (opts?.ifNoneMatch) {
     headers["If-None-Match"] = opts.ifNoneMatch;
   }
+  if (opts?.expectedWorkspaceId) headers["X-Exodus-Workspace"] = opts.expectedWorkspaceId;
   // Active brand: one key + folder/pointer routing (lib/layout.ts) — the
   // brand subfolder you run from wins, else the `brand use` pointer.
   // Server-side auth honors this header for admin keys and for brands the
@@ -207,9 +209,11 @@ export async function apiGet<T>(
   opts?: {
     skipActiveBrand?: boolean;
     activeBrandOverride?: string;
+    expectedWorkspaceId?: string;
     ifNoneMatch?: string;
     poll?: boolean;
     redirect?: "error";
+    signal?: AbortSignal;
   },
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
@@ -223,6 +227,7 @@ export async function apiGet<T>(
     res = await fetch(url, {
       method: "GET",
       ...(opts?.redirect ? { redirect: opts.redirect } : {}),
+      ...(opts?.signal ? { signal: opts.signal } : {}),
       headers: buildHeaders(apiKey, undefined, { ...opts, activeBrandOverride: landersBrand(path, opts?.activeBrandOverride) }),
       ...(path === "/api/v2/member/channels" ? { redirect: "error" } : {}),
     });
@@ -298,7 +303,7 @@ export async function apiGetText(
 export async function apiPost<T>(
   path: string,
   body: unknown,
-  opts?: { ccCommand?: string; activeBrandOverride?: string; workflowPicture?: Blob; copyImage?: Blob; redirect?: "error" }
+  opts?: { ccCommand?: string; activeBrandOverride?: string; expectedWorkspaceId?: string; workflowPicture?: Blob; copyImage?: Blob; redirect?: "error"; signal?: AbortSignal }
 ): Promise<ApiResponse<T>> {
   const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
   if (cfgErr) {
@@ -317,6 +322,7 @@ export async function apiPost<T>(
     res = await fetch(url, {
       method: "POST",
       headers,
+      ...(opts?.signal ? { signal: opts.signal } : {}),
       body: opts?.copyImage ?? opts?.workflowPicture ?? JSON.stringify(body),
       ...(opts?.redirect || ["/api/v2/member/workflow/", "/api/v2/member/copy/", "/api/v2/member/presets/",
         "/api/v2/member/channels/", "/api/v2/member/settings/"].some((p) => path.startsWith(p)) ||

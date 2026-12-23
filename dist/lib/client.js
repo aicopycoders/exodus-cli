@@ -109,6 +109,8 @@ function buildHeaders(apiKey, ccCommand, opts) {
     if (opts?.ifNoneMatch) {
         headers["If-None-Match"] = opts.ifNoneMatch;
     }
+    if (opts?.expectedWorkspaceId)
+        headers["X-Exodus-Workspace"] = opts.expectedWorkspaceId;
     if (!opts?.skipActiveBrand) {
         const activeBrand = opts?.activeBrandOverride ?? resolveActiveBrand().slug;
         if (activeBrand) {
@@ -137,6 +139,7 @@ export async function apiGet(path, opts) {
         res = await fetch(url, {
             method: "GET",
             ...(opts?.redirect ? { redirect: opts.redirect } : {}),
+            ...(opts?.signal ? { signal: opts.signal } : {}),
             headers: buildHeaders(apiKey, undefined, { ...opts, activeBrandOverride: landersBrand(path, opts?.activeBrandOverride) }),
             ...(path === "/api/v2/member/channels" ? { redirect: "error" } : {}),
         });
@@ -216,6 +219,7 @@ export async function apiPost(path, body, opts) {
         res = await fetch(url, {
             method: "POST",
             headers,
+            ...(opts?.signal ? { signal: opts.signal } : {}),
             body: opts?.copyImage ?? opts?.workflowPicture ?? JSON.stringify(body),
             ...(opts?.redirect || ["/api/v2/member/workflow/", "/api/v2/member/copy/", "/api/v2/member/presets/",
                 "/api/v2/member/channels/", "/api/v2/member/settings/"].some((p) => path.startsWith(p)) ||

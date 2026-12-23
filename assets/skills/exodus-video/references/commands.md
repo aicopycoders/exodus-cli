@@ -1,7 +1,8 @@
 # Exodus video command reference
 
-A sung swipe keeps its recorded lyric. Leave `--script-file` out. Use `--first-take` or `--cut-without` only when `job get` offers it. Narrated, words-on-screen and sung swipes need every shot. Redoing a voice source also remakes shots that use its voice, including kept shots. A first-take preview still covers only the first shot.
+To swipe an ad, read [`swipe.md`](swipe.md) in this folder. This page is for films from a format or a song, for jobs that are there already, and for the free reads.
 
+A sung swipe keeps its recorded lyric. Leave `--script-file` out. Use `--first-take` or `--cut-without` only when `job get` offers it. Narrated, words-on-screen and sung swipes need every shot. Redoing a voice source also remakes shots that use its voice, including kept shots. A first-take preview still covers only the first shot.
 
 All commands run via `npx @aicopycoders/exodus` (shortened to `exodus` below). Every video job command accepts `--json`.
 
@@ -37,43 +38,29 @@ Also check `state/brand-profile.md` inside the active brand folder when present 
 ## Free ad discovery (Top ads, Top brands, and competitor video ads)
 
 ```bash
-# Browse this brand's mined competitor video ads (free). Pass any id to --competitor-ad.
+# Browse this brand's mined competitor video ads (free). To swipe one, open it in Find on the dashboard.
 npx @aicopycoders/exodus video find [--brand "<name>"] [--limit <n>] [--json]
 
-# Browse or search Top ads and Top brands (free). Use top-ads show <id> for the watchable Video link,
-# then swipe with --top-ad <id> (tries Meta first, falls back to the saved Top ads video if Meta dropped it).
+# Browse or search Top ads and Top brands (free). top-ads show <id> prints the watchable Video link and the Meta Ad
+# Library link. A swipe starts with the Meta Ad Library link (swipe.md).
 npx @aicopycoders/exodus top-ads list [--list top500|new|trending] [--sort top|newest|longest] [--brand "<name>"] [--filter "<value>"] [--limit <n>] [--json]
 npx @aicopycoders/exodus top-ads search "<words>" [--list top500|new|trending] [--limit <n>] [--json]
 npx @aicopycoders/exodus top-ads show <id> [--json]
 npx @aicopycoders/exodus top-brands list [--limit <n>] [--json]
 
 # Free catalog of preset actor types, actor looks, visual styles, authority presets, and levels:
-npx @aicopycoders/exodus video starts [--product <productId> --ad <topAdId>] [--json]
+npx @aicopycoders/exodus video starts [--json]
 npx @aicopycoders/exodus video starts picks --format ugc-one-take [--json]
 ```
 
 ## Video job commands
 
 ```bash
-# First omit both --make-breakdown and --quote. Before --make-breakdown, show the ad read price (at most 2 USD) and wait for a clear yes.
-# Show the prep maximum and wait for a separate yes before running the printed "To press it:" command.
-# Mirror follows the ad line by line by default. Rewrite uses new lines and examples in the same order.
-# Use Rewrite when both the CLI and server support it. Existing close, retold, same-bones and same-idea requests still work.
-# All swipe choices are optional (omit --mechanism for No mechanism; omit --audience to use brand/product info).
-# Give each choice once, by flag or in --swipe-file. Mode: --guided (default: stops on the pre-production sheet) or --one-shot (one quote covers prep, shoot, and edit).
-npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
-  (--ad-link "<url>" [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file "<path>" [--make-breakdown] | --ad-library <id> | --upload <ref>) \
-  [--audience "<who>"] [--mechanism "<how it works>"] [--closeness <mirror|rewrite>] \
-  [--actor "<who>" | --actor-type <typeId> --actor-look <lookId>] \
-  [--style real-video|<substyleId>] \
-  [--authority "<role>" | --authority-preset <id> [--authority-level says-it|wears-it|is-there]] \
-  [--swipe-file <choices.json>] \
-  [--quality 480p|720p|1080p] [--tier light|ultra] [--guided | --one-shot] [--notes "..."] [--quote <id>] [--request <id>] [--json]
-
 # Format or song start. Show the free quote and wait for a clear yes before "To press it:".
+# Mode: --guided (default: stops on the pre-production sheet) or --one-shot (one quote covers prep, shoot, and edit).
 npx @aicopycoders/exodus video job prep --name "<name>" --product <productId> \
   --format <ugc-one-take|suno-song> [--choices-file <choices.json>] [--lines-file <lines.json>] \
-  [--quality 480p|720p|1080p] [--tier light|ultra] [--one-shot (not on a song)] [--notes "..."] [--quote <id>] [--request <id>] [--json]
+  [--quality 480p|720p|1080p] [--tier light|ultra] [--guided | --one-shot (not on a song)] [--notes "..."] [--quote <id>] [--request <id>] [--json]
 
 # List jobs or read one job. Free.
 npx @aicopycoders/exodus video job get [<jobId>] [--json]
@@ -131,14 +118,14 @@ Always pass `--version <n>` from the latest `get`.
 | Member notes (any job) | `--notes "..."` or `--clear-notes` | Marks a song's plan out of date; on other jobs, marks nothing |
 | Script or voice (`v1` to `v6`) | `--script-file <script.json>`, `--voice <castId>=<voiceId>` | Yes: run `redo <jobId> --plan` first |
 
-Some sheet edits exist only in the browser. Direct the member to `/make/<jobId>` or `/make/pick` instead of hunting for a missing CLI flag:
+Some sheet edits exist only in the browser. Direct the member to `/make/<jobId>` instead of hunting for a missing CLI flag:
 
 | Edit | Where it happens |
 |---|---|
 | Captions, music, speed, pauses, ending, quality, tier (before shooting), notes | CLI (`exodus video job edit`) or web sheet |
 | Pick a drawn face (`--face`), pick voice (`--voice`), edit script (`--script-file`) | CLI (`exodus video job edit`) or web sheet |
 | Swap a place/location, upload a custom face or place photo, draw more faces | Web sheet (`/make/<jobId>`) only |
-| Pick preset actor, style, or authority before prep | CLI (`exodus video starts picks --format ugc-one-take --json` + prep flags / `--swipe-file`) or dashboard set-up (`/make/pick`) |
+| Pick preset actor, style, or authority before prep | CLI (`exodus video starts picks --format ugc-one-take --json` + `--choices-file`) or the dashboard's Make page |
 
 `--script-file <script.json>` format (keep `lineId` and `speaker` from `get`):
 
@@ -150,28 +137,10 @@ Some sheet edits exist only in the browser. Direct the member to `/make/<jobId>`
 }
 ```
 
-## `--swipe-file` JSON shape
-
-Never duplicate a choice in both a flag and `--swipe-file` (the CLI refuses duplicates). Mix distinct choices freely; every choice is optional (omit `mechanism` for **No mechanism** and omit `audience` to use brand/product info). Two examples follow.
-
-1. **Optional overrides merged with CLI flags** (or pass `--actor`, `--actor-type`/`--actor-look`, `--style`, `--authority`/`--authority-preset`/`--authority-level` directly without a file):
-
-```json
-{
-  "actor": { "pick": "person", "words": "woman in her 40s at home" },
-  "style": { "pick": "real-video" },
-  "authority": { "role": "vet tech", "level": "says-it" }
-}
-```
-
-2. **File only.** Use `{"closeness":{"levelId":"rewrite"}}` for Rewrite. Omit `closeness` for Mirror or set its `levelId` to `"mirror"`. Always use an object for `closeness`. A segment needs `audience` in the file, such as `{"kind":"segment","words":"Dog owners"}`. Use `"persona"` for a persona. The other fields are optional, including `mechanism`, `actor`, `style` and `authority`. Omit `mechanism` for No mechanism.
-
-- `authority` takes either `{"role": "...", "level": "..."}` or `{"preset": "<presetId>", "level": "..."}` where `level` is `"says-it"`, `"wears-it"`, or `"is-there"`.
-- `exodus video starts picks --format <format> --json` (for example `--format ugc-one-take`) lists available `actors`, `looks`, `styles`, `authority` presets, and levels. Locked choices give empty lists. Use `{"pick": "person", "words": "..."}` and `{"pick": "real-video"}`, or leave them out so they match their ad. For a preset use `{"pick":"actor","typeId":"...","lookId":"..."}` or `{"pick":"style","substyleId":"..."}`.
-
-## Other starts: formats and songs
+## Starts: formats and songs
 
 The engine ships two format slugs: `ugc-one-take` and `suno-song`. Any other slug is refused by the server.
 
 - **Format start (`--format ugc-one-take`):** `exodus video job prep --name "<name>" --product <productId> --format ugc-one-take [--choices-file <choices.json>]`. The quote lists what the format sets under `The format sets:`, marked `(locked)` or `(you can change it)`. `--choices-file` can set `style`, `actor`, `authority`, `closeness`, or `place` (a locked one is refused with `LOCKED_CHOICE`), and on `ugc-one-take` may also set `"language": "Spanish"` (default English) and `"audience": {"kind": "persona"|"segment", "words": "..."}`.
+- **Actor, style and authority in `--choices-file`:** `exodus video starts picks --format <format> --json` lists the `actors`, `looks`, `styles`, `authority` presets and levels. Locked choices give empty lists. An actor is `{"pick": "person", "words": "..."}` or `{"pick": "actor", "typeId": "...", "lookId": "..."}`. A style is `{"pick": "real-video"}` or `{"pick": "style", "substyleId": "..."}`. An authority is `{"role": "...", "level": "..."}`, and `level` is `"says-it"`, `"wears-it"` or `"is-there"`.
 - **Song start (`--format suno-song`):** `exodus video job prep --name "<name>" --product <productId> --format suno-song --lines-file <lines.json>`. Supply lines once, either there or in the `script` field of `--choices-file`. The server refuses `--one-shot` on a song (`ONE_SHOT_NOT_YET`): a song always stops on the sheet. Only a song takes `--lines-file`: `{"lines": [{"speaker": "SINGER", "text": "My dog sleeps all night now"}]}` (1 to 60 lines, up to 300 characters each).

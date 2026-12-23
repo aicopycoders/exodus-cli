@@ -1,11 +1,11 @@
 ---
 name: ugc-ads
-description: Write UGC talking-head ad SCRIPTS (text with no video: one person talking to their phone camera) across three doors: swipe a UGC ad transcript, write from one of 19 proven UGC script types, or write from scratch via 8 angles. Trigger on "UGC script", "write me a UGC script", "swipe this UGC script", "UGC template", "write a Live Demo script", "Failed-Fixes Story", "write me a yapper script", "talking head script", or "UGC angles". Calls the UGC bots on Genesis via `scripts/run.py` on the member's own provider key; always shows the cost ceiling and waits for yes before calling a bot. Not for making a video: an ad given as a video file or video link, or a video asked for ("a UGC video like theirs"), goes to `exodus-video` (`exodus video job prep`). Not for dashboard copy/image swipes at L1 to L5 (`swipe`) or song ads.
+description: Write UGC talking-head ad SCRIPTS (text with no video: one person talking to their phone camera) across three doors: swipe a UGC ad transcript, write from one of 19 proven UGC script types, or write from scratch via 8 angles. Trigger on "UGC script", "write me a UGC script", "swipe this UGC script", "UGC template", "write a Live Demo script", "Failed-Fixes Story", "write me a yapper script", "talking head script", or "UGC angles". Calls the UGC bots on Genesis via `scripts/run.py` on the member's own provider key; always shows the cost ceiling and waits for yes before calling a bot. Not for making a video: an ad given as a video file or video link, or a video asked for ("a UGC video like theirs"), goes to `exodus-video` (`exodus video mega-swipe`). Not for dashboard copy/image swipes at L1 to L5 (`swipe`) or song ads.
 ---
 
 # UGC ads: talking-head ad scripts
 
-**Scripts only.** This skill writes text; nothing here films. When the member gives a competitor's ad as a video file or video link, or asks for a video ("a UGC video like theirs"), load `exodus-video` (`npx @aicopycoders/exodus video job prep`). Stay here only when they ask for the script alone, or when the video engine is not turned on for them.
+**Scripts only.** This skill writes text; nothing here films. When the member gives a competitor's ad as a video file or video link, or asks for a video ("a UGC video like theirs"), load `exodus-video` (`npx @aicopycoders/exodus video mega-swipe`, in Claude Code only). Stay here only when they ask for the script alone, or when the video engine is not turned on for them.
 
 For dashboard copy or image swipes by closeness level (L1 to L5), hand off to the `swipe` skill (`npx @aicopycoders/exodus swipe text` / `swipe image`).
 
@@ -59,11 +59,11 @@ The three doors, each listed once:
 
 - **Pasted transcript**: save to `ugc/<brand>/ad-<id>.txt`.
 - **Top ads**: search with `npx @aicopycoders/exodus top-ads search "<words>"` and read the transcript with `npx @aicopycoders/exodus top-ads show <id>` (see `exodus-top-ads`).
-- **Video link or video file**: if they want a video ad, hand off to `exodus-video` with `--ad-link "<url>"` for a link or `--video-file "<path>"` for a file. If they want a UGC script only from a link that is not in Top ads, ask them to paste the transcript.
+- **Video link or video file**: if they want a video ad, hand off to `exodus-video` with the link or the file. If they want a UGC script only from a link that is not in Top ads, ask them to paste the transcript.
 
 ### 2. Confirm choices and cost
 
-Ask once for anything missing, explain the UGC script closeness levels (`1` same script with product/mechanism/proof swapped; `2` same beats with a new speaker and moment; `3` same point with a fresh script — separate from `swipe` L1 to L5 and `exodus-video` `mirror` or `rewrite`), state the rough cost ceiling (roughly `at most ~$0.40` per bot call on their provider key; `run.py` gives no live quote and provider token rates apply), and wait for an explicit **yes**.
+Ask once for anything missing, explain the UGC script closeness levels (`1` same script with product/mechanism/proof swapped; `2` same beats with a new speaker and moment; `3` same point with a fresh script — separate from `swipe` L1 to L5), state the rough cost ceiling (roughly `at most ~$0.40` per bot call on their provider key; `run.py` gives no live quote and provider token rates apply), and wait for an explicit **yes**.
 
 Recommend a level: 1 when the ad's buyer matches the product's buyer; 2 when the buyer differs (different age, gender, pet versus person); 3 when only the argument transfers.
 

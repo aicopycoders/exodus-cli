@@ -39,9 +39,10 @@ export function checkDownloadSize(received: number, headers: Pick<Headers, "get"
   }
 }
 
+interface RequestOptions { signal?: AbortSignal; activeBrandOverride?: string; expectedWorkspaceId?: string }
 export interface VideoDeps {
-  get: (path: string) => Promise<ApiResponse<unknown>>;
-  post: (path: string, body: unknown) => Promise<ApiResponse<unknown>>;
+  get: (path: string, options?: RequestOptions) => Promise<ApiResponse<unknown>>;
+  post: (path: string, body: unknown, options?: RequestOptions) => Promise<ApiResponse<unknown>>;
   mkdirp: (dir: string) => void;
   writeFile: (filePath: string, text: string) => void;
   downloadToFile: (url: string, filePath: string) => Promise<void>;
@@ -67,8 +68,8 @@ export interface VideoDeps {
 }
 
 export const defaultDeps: VideoDeps = {
-  get: (p) => apiGet<unknown>(p),
-  post: (p, body) => apiPost<unknown>(p, body),
+  get: (p, options) => apiGet<unknown>(p, options),
+  post: (p, body, options) => apiPost<unknown>(p, body, options),
   mkdirp: (dir) => {
     fs.mkdirSync(dir, { recursive: true });
   },

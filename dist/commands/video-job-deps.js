@@ -23,8 +23,8 @@ export function checkDownloadSize(received, headers) {
     }
 }
 export const defaultDeps = {
-    get: (p) => apiGet(p),
-    post: (p, body) => apiPost(p, body),
+    get: (p, options) => apiGet(p, options),
+    post: (p, body, options) => apiPost(p, body, options),
     mkdirp: (dir) => {
         fs.mkdirSync(dir, { recursive: true });
     },

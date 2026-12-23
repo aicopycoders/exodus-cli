@@ -7,18 +7,17 @@ import { adLinkDeps, adLinkOf, adLinkRef, shellWord } from "./video-job-ad.js";
 import { download } from "./video-job-download.js";
 import { editOf, one } from "./video-job-edit.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
+import { MEGA_SWIPE_START, swipeMoved } from "./video-job-moved.js";
 import { money, quoteLines } from "./video-job-quote.js";
-import { replaceSourceFlag, resolvePrepSource } from "./video-job-source.js";
 import { startOf } from "./video-job-start.js";
-import { SWIPE_USAGE } from "./video-job-swipe.js";
 import { JOB_WAIT_MAX_MINUTES, waitForJob } from "./video-job-wait.js";
 export const JOB_PATH = "/api/v2/video/job";
-export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> (--format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] | --ad-link <url> [--make-breakdown] | --top-ad <id> [--make-breakdown] | --competitor-ad <id> [--make-breakdown] | --video-file <path> [--make-breakdown] | --ad-library <id> | --upload <breakdownId>) [--audience "<who>"] [--mechanism "<how>"] [--closeness <mirror|rewrite>] [--actor "<who>" | --actor-type <id> --actor-look <id>] [--style <real-video|substyleId>] [--authority "<role>" | --authority-preset <id> [--authority-level says-it|wears-it|is-there]] [--swipe-file <choices.json>] [--quality 480p|720p|1080p] [--tier light|ultra] [--guided | --one-shot] [--notes "..."] [--quote <id>] [--json]
-    The new video engine. "Prep it" ("Swipe it" from their ad): without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives a format start's style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --ad-link takes their ad's link: its breakdown in this brand is used, and waited for while it is read (free); with none, --make-breakdown breaks it down first (a few minutes), then quotes. --top-ad takes a Top ads id (tries Meta first, and falls back to the saved Top ads video when Meta drops the link). --competitor-ad takes a mined competitor video ad id from exodus video find. --video-file uploads a local video (MP4/MOV/WebM/MKV, up to 300 MB) and reads it with --make-breakdown. --upload takes a finished breakdown id from Video → Ad breakdowns → New breakdown (/video/breakdowns/new) in the dashboard, not a local file path. --lines-file gives a song's own lines (only a song takes them), as:
+export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <productId> --format <slug> [--choices-file <choices.json>] [--lines-file <lines.json>] [--quality 480p|720p|1080p] [--tier light|ultra] [--guided | --one-shot] [--notes "..."] [--quote <id>] [--json]
+    A film from a format. "Prep it": without --quote it prints the most it can cost, what the format sets, and a quote id; the same command with --quote <id> presses it. --choices-file gives the style, actor, authority, closeness or place (a locked one cannot change), and may give the script's language and audience. --lines-file gives a song's own lines (only a song takes them), as:
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
     ]}
-${SWIPE_USAGE}
+    To swipe a video ad: ${MEGA_SWIPE_START}
   exodus video job download <jobId> --out <path> [--editor] [--force] [--json]
     Save the finished film, or its editor ZIP with --editor. Only --force can replace a file.
   exodus video job get [<jobId>] [--wait [--timeout <minutes>]] [--json]
@@ -27,6 +26,7 @@ ${SWIPE_USAGE}
     A new version of the sheet. Edit settings, --quality and --tier (before Shoot it) mark nothing; --voice takes an offered id (v1 to v6); any other edit puts the plan out of date until redo --plan. On a stopped plan's draft, --version is the draft's number, and --cut, --safe-cut, --script-file and --notes change the draft for free.
   exodus video job shoot <jobId> --version <n> [--first-take] [--quote <id>] [--request <id>] [--json]
     "Shoot it": a quote, then --quote <id>. --first-take films the first shot alone. A press prints its request id; sent again with --request <id>, it is one press.
+    Use --first-take or --cut-without only when job get offers it. Narrated, words-on-screen and sung swipes need every shot. A sung swipe keeps its recorded lyric. Leave --script-file out for that job.
   exodus video job cancel <jobId> [--confirm <id>] [--json]
     Deletes the job's work for good, a done job's film too. Without --confirm it says what goes and prints the confirm id.
   exodus video job redo <jobId> (--shots <id,id> | --step <prep step> | --plan | --cut-without | --check-again) [--quote <id>] [--json]
@@ -123,7 +123,7 @@ function answerLines(body, again, requestId, dashboardUrl) {
         lines.push(`Request id: ${requestId}. Sent again with --request ${requestId}, it is one press.`);
     return lines;
 }
-async function answer(res, json, again, requestId, dashboardUrl, resolvedSource) {
+async function answer(res, json, again, requestId, dashboardUrl) {
     if (!res.ok) {
         const line = jobApiError(res);
         return {
@@ -136,8 +136,7 @@ async function answer(res, json, again, requestId, dashboardUrl, resolvedSource)
     const body = (res.data ?? {});
     const sheetUrl = sheetUrlOf(body.job, dashboardUrl);
     if (json) {
-        const pressCommand = resolvedSource && body.quote ? again("--quote", body.quote.quoteId) : undefined;
-        const payload = { ok: true, ...body, ...(sheetUrl ? { sheetUrl } : {}), ...(requestId && body.pressed ? { requestId } : {}), ...(resolvedSource ? { resolvedSource } : {}), ...(pressCommand ? { pressCommand } : {}) };
+        const payload = { ok: true, ...body, ...(sheetUrl ? { sheetUrl } : {}), ...(requestId && body.pressed ? { requestId } : {}) };
         return { code: 0, lines: [JSON.stringify(payload)] };
     }
     const lines = answerLines(body, again, requestId, dashboardUrl);
@@ -206,6 +205,9 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
         return usageResult("--timeout goes with get --wait: exodus video job get <jobId> --wait --timeout <minutes>");
     }
     if (verb === "prep") {
+        const moved = swipeMoved(p);
+        if (moved)
+            return { code: 1, lines: [json ? JSON.stringify({ ok: false, error: moved }) : moved] };
         const name = one(p, "name");
         const productId = one(p, "product");
         if (!name || !productId)
@@ -232,14 +234,12 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
         const press = pressPart(p, newId);
         if ("usage" in press)
             return usageResult(press.usage);
-        const canMakeBreakdown = p.flags.has("ad-link") || p.flags.has("top-ad") || p.flags.has("competitor-ad") || p.flags.has("video-file");
-        if (p.bools.has("make-breakdown") && !canMakeBreakdown) {
-            return usageResult("--make-breakdown is for --ad-link, --top-ad, --competitor-ad, or --video-file.");
+        if (p.bools.has("make-breakdown") && !p.flags.has("ad-link")) {
+            return usageResult("--make-breakdown reads their ad for a swipe: leave it out with --format.");
         }
         if (p.bools.has("make-breakdown") && press.requestId) {
             return usageResult("--make-breakdown goes with the first command, the quote: leave it out with --quote.");
         }
-        let pressAgain = again;
         const typed = one(p, "ad-link");
         if (typed !== undefined) {
             const value = adLinkOf(typed);
@@ -258,21 +258,6 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
                 start.ref = ref.ref;
             }
         }
-        const prepSource = await resolvePrepSource(p, Boolean(press.requestId), again("--make-breakdown", "").trimEnd(), JOB_PATH, deps, jobApiError);
-        if (prepSource.kind === "usage")
-            return usageResult(prepSource.line);
-        if (prepSource.kind === "api-error")
-            return answer(prepSource.res, json, again);
-        if (prepSource.kind === "stop")
-            return { code: 1, lines: json ? [JSON.stringify({ ok: false, error: prepSource.lines.join(" ") })] : prepSource.lines };
-        let resolvedSource;
-        if (prepSource.kind === "ref") {
-            const start = choices.start;
-            start.source = prepSource.source;
-            start.ref = prepSource.ref;
-            resolvedSource = { source: prepSource.source, ref: prepSource.ref };
-            pressAgain = againLine(replaceSourceFlag(args, prepSource.fromFlag, one(p, prepSource.fromFlag) ?? "", prepSource.rewriteFlag, prepSource.ref));
-        }
         const res = await deps.post(`${JOB_PATH}/prep`, {
             name,
             mode: p.bools.has("one-shot") ? "one-shot" : "guided",
@@ -281,7 +266,7 @@ export async function jobCommand(args, deps, newId = () => `cli-${randomUUID()}`
             ...videoModelBody(videoModel, one(p, "tier")),
             ...press.body,
         });
-        const done = await answer(res, json, pressAgain, press.requestId, deps.dashboardUrl, resolvedSource);
+        const done = await answer(res, json, again, press.requestId, deps.dashboardUrl);
         if (!res.ok && !json && /^Only a song takes your own lines/.test(done.lines[0] ?? ""))
             done.lines.push(p.flags.has("lines-file") ? "Leave --lines-file out." : "Leave the choices file's script out.");
         return done;

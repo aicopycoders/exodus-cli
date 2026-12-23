@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { memberText, redactSecrets } from "../lib/crash-scrub.js";
 import { sanitizeForTerminal } from "../lib/meta-ads.js";
 import { missingRouteLine } from "../lib/route-support.js";
+import { SWIPE_MOVED_LINE } from "./video-job-moved.js";
 export const validId = (id) => !!id && /^[\w][\w-]{0,63}$/.test(id) && memberText(id) === id;
 export function memberJson(body, fields) {
     return JSON.stringify(body, function (key, value) {
@@ -21,8 +22,8 @@ export function memberError(res, command) {
     return missingRouteLine(res, command) ?? (typeof message === "string" && !/<html|https?:/i.test(message)
         ? redactSecrets(sanitizeForTerminal(message)).replace(/\s+/g, " ") : "The request failed. Check your connection and account.");
 }
-export const STARTS_USAGE = `  exodus video starts [--product ID] [--ad ID] [--json]
-    Give both ids to see the dashboard's One shot swipe maximum.
+export const STARTS_USAGE = `  exodus video starts [--json]
+    The formats a film can start from, and what each one sets. Free.
   exodus video starts picks --format F [--json]`;
 export async function starts(args, deps) {
     const fail = (error) => memberFailure(args, error);
@@ -38,8 +39,10 @@ export async function starts(args, deps) {
     const picks = parsed.positionals[0] === "picks";
     if (parsed.positionals.length !== Number(picks) || (picks ? !format || product || ad : format))
         return fail(STARTS_USAGE);
+    if (ad)
+        return fail(SWIPE_MOVED_LINE);
     const params = new URLSearchParams();
-    for (const [key, ids] of Object.entries({ product, ad, format })) {
+    for (const [key, ids] of Object.entries({ product, format })) {
         if (!ids)
             continue;
         if (ids.length !== 1 || !validId(ids[0]))
@@ -62,9 +65,7 @@ export async function starts(args, deps) {
     const lines = body.sets?.length ? ["The format sets", ...body.sets] : [];
     for (const f of body.formats ?? [])
         lines.push(f.id + "  " + f.name, ...f.sets.map(s => "  " + s));
-    if (!picks)
-        lines.push(body.quote?.line ?? "Give both --product and --ad to see the One shot swipe maximum.");
-    else
+    if (picks)
         for (const key of ["actors", "looks", "styles", "authority", "levels"]) {
             if (body[key]?.length)
                 lines.push(key, ...body[key].map(o => "  " + o.id + "  " + o.name));

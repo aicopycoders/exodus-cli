@@ -4,6 +4,7 @@ import { memberText, redactSecrets } from "../lib/crash-scrub.js";
 import { sanitizeForTerminal } from "../lib/meta-ads.js";
 import { missingRouteLine } from "../lib/route-support.js";
 import type { FlowResult, VideoDeps } from "./video-job-deps.js";
+import { SWIPE_MOVED_LINE } from "./video-job-moved.js";
 
 export const validId = (id?: string) => !!id && /^[\w][\w-]{0,63}$/.test(id) && memberText(id) === id;
 
@@ -28,13 +29,13 @@ export function memberError(res: ApiResponse<unknown>, command: string) {
     ? redactSecrets(sanitizeForTerminal(message)).replace(/\s+/g, " ") : "The request failed. Check your connection and account.");
 }
 
-export const STARTS_USAGE = `  exodus video starts [--product ID] [--ad ID] [--json]
-    Give both ids to see the dashboard's One shot swipe maximum.
+export const STARTS_USAGE = `  exodus video starts [--json]
+    The formats a film can start from, and what each one sets. Free.
   exodus video starts picks --format F [--json]`;
 
 type Option = { id: string; name: string };
 type Choices = {
-  formats?: (Option & { sets: string[] })[]; quote?: { line: string };
+  formats?: (Option & { sets: string[] })[];
   sets?: string[]; actors?: Option[]; looks?: Option[]; styles?: Option[]; authority?: Option[]; levels?: Option[];
 };
 
@@ -48,8 +49,9 @@ export async function starts(args: readonly string[], deps: Pick<VideoDeps, "get
   const { product, ad, format, json } = parsed.values;
   const picks = parsed.positionals[0] === "picks";
   if (parsed.positionals.length !== Number(picks) || (picks ? !format || product || ad : format)) return fail(STARTS_USAGE);
+  if (ad) return fail(SWIPE_MOVED_LINE);
   const params = new URLSearchParams();
-  for (const [key, ids] of Object.entries({ product, ad, format })) {
+  for (const [key, ids] of Object.entries({ product, format })) {
     if (!ids) continue;
     if (ids.length !== 1 || !validId(ids[0])) return fail(STARTS_USAGE);
     params.set(key, ids[0]);
@@ -67,8 +69,7 @@ export async function starts(args: readonly string[], deps: Pick<VideoDeps, "get
   }
   const lines = body.sets?.length ? ["The format sets", ...body.sets] : [];
   for (const f of body.formats ?? []) lines.push(f.id+"  "+f.name, ...f.sets.map(s => "  "+s));
-  if (!picks) lines.push(body.quote?.line ?? "Give both --product and --ad to see the One shot swipe maximum.");
-  else for (const key of ["actors", "looks", "styles", "authority", "levels"] as const) {
+  if (picks) for (const key of ["actors", "looks", "styles", "authority", "levels"] as const) {
     if (body[key]?.length) lines.push(key, ...body[key].map(o => "  "+o.id+"  "+o.name));
   }
   return { code: 0, lines: lines.map(line => memberText(sanitizeForTerminal(line))) };

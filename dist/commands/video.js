@@ -6,6 +6,7 @@ import { printResult } from "../lib/top-library.js";
 import { JOB_USAGE, runJobCommand } from "./video-job.js";
 export { parsePositional };
 import { PRODUCTS_USAGE, runProductsCommand } from "./video-products.js";
+import { MEGA_SWIPE_USAGE, runMegaSwipeCommand } from "./video-mega-swipe.js";
 import { FIND_USAGE, runFindCommand } from "./video-find.js";
 import { SETUP_CONTEXT_USAGE, defaultSetupContextDeps, runSetupContextCommand } from "./video-setup-context.js";
 import { retiredVideoCommand } from "./video-retired.js";
@@ -20,6 +21,7 @@ ${PRODUCTS_USAGE}
 ${FIND_USAGE}
 ${STARTS_USAGE}
 ${JOB_USAGE}
+${MEGA_SWIPE_USAGE}
 
 The old video commands were removed with the old video engine. For one release
 each one prints the exodus video job command that does its work now.
@@ -700,7 +702,7 @@ export function subcommandHelp(words = parsePositional()) {
     for (const line of block.slice(0, block.indexOf("\n\n")).split("\n")) {
         if (line.startsWith("  exodus video "))
             entries.push([line]);
-        else if (line.startsWith("    ") && entries.length > 0)
+        else if (line.startsWith("  ") && entries.length > 0)
             entries[entries.length - 1].push(line);
     }
     const typed = words.filter((word) => !word.startsWith("-"));
@@ -731,6 +733,8 @@ export async function run(_flags, _occurrences) {
         return printResult(await starts(process.argv.slice(4), defaultDeps));
     if (sub === "job")
         return runJobCommand(process.argv.slice(3), defaultDeps);
+    if (sub === "mega-swipe")
+        return runMegaSwipeCommand(process.argv.slice(3), defaultDeps);
     if (sub === "template")
         return retiredVideoCommand(sub);
     if (sub === "shows")

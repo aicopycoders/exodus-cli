@@ -62,10 +62,10 @@ For accounts with video and engine access, run `npx -y @aicopycoders/exodus@beta
 Use `video products` to find the product id and `video starts` to see available formats.
 The old `video start`, `video pull` and `video song` commands now print directions and exit.
 
-Start with `video job prep` without `--make-breakdown` or `--quote`. Reading a new
-ad with `--make-breakdown` is a separate paid step. Show its price and wait for
-an explicit yes first. For each paid job action, show the quoted maximum and wait
-for a fresh yes before running the printed command with `--quote`.
+To swipe a video ad, run `video mega-swipe start --ad-link "<url>" --product <productId>` in
+Claude Code. It makes the film one step at a time. `video job prep --format <slug>` makes a film
+from a format. Run it without `--quote` first. For each paid job action, show the quoted maximum
+and wait for a fresh yes before running the printed command with `--quote`.
 
 Use `video job get <jobId> --wait` to follow the job. Review the sheet before
 `video job shoot <jobId> --version <n>`. Use `video job download <jobId> --out film.mp4` for the film,

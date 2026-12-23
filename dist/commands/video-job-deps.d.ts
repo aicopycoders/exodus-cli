@@ -5,9 +5,14 @@ export interface FlowResult {
     usage?: true;
 }
 export declare function checkDownloadSize(received: number, headers: Pick<Headers, "get">): void;
+interface RequestOptions {
+    signal?: AbortSignal;
+    activeBrandOverride?: string;
+    expectedWorkspaceId?: string;
+}
 export interface VideoDeps {
-    get: (path: string) => Promise<ApiResponse<unknown>>;
-    post: (path: string, body: unknown) => Promise<ApiResponse<unknown>>;
+    get: (path: string, options?: RequestOptions) => Promise<ApiResponse<unknown>>;
+    post: (path: string, body: unknown, options?: RequestOptions) => Promise<ApiResponse<unknown>>;
     mkdirp: (dir: string) => void;
     writeFile: (filePath: string, text: string) => void;
     downloadToFile: (url: string, filePath: string) => Promise<void>;
@@ -30,3 +35,4 @@ export interface VideoDeps {
     cutScriptOf?: () => string | null;
 }
 export declare const defaultDeps: VideoDeps;
+export {};

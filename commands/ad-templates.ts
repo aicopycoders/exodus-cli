@@ -40,8 +40,8 @@ Show:
   its script. In a script, words in [CAPITALS] are blanks to fill with your own
   product's details; "fills with" says what goes in each.
 
-To make a video from an example ad:
-  exodus video job prep --name "<name>" --product <productId> --ad-link "<its Meta Ad Library link>" --swipe-file <choices.json>
+To make a video from an example ad, in Claude Code:
+  exodus video mega-swipe start --ad-link "<its Meta Ad Library link>" --product <productId>
 
 Notes:
   • These are not the same as \`exodus template\` (static image templates) or
@@ -131,7 +131,7 @@ export function formatShow(data: { template?: AdTemplateDetail }): string[] {
     const fills = (ref.fills ?? []).map((fill) => `     ${one(fill.blank)} fills with ${one(fill.fills)}`);
     if (fills.length > 0) lines.push("   Blanks:", ...fills);
   });
-  if (refs.some((ref) => safeText(ref.adLibraryUrl))) lines.push("", 'To make a video from an example ad:  exodus video job prep --name "<name>" --product <productId> --ad-link "<its Meta Ad Library link>" --swipe-file <choices.json>');
+  if (refs.some((ref) => safeText(ref.adLibraryUrl))) lines.push("", 'To make a video from an example ad, in Claude Code:  exodus video mega-swipe start --ad-link "<its Meta Ad Library link>" --product <productId>');
   return lines;
 }
 

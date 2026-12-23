@@ -53,9 +53,9 @@ Before swiping words or pictures, use the swipe skill to show the price and wait
   npx @aicopycoders/exodus swipe image --top-ad <id> --levels "L1=1"   → the picture, remade for the brand
   npx @aicopycoders/exodus swipe whole --top-ad <id> --levels "L1=1"   → both, as one whole ad
 
-Swipe a Top ad into a video (tries Meta first, falls back to the saved Top ads video if Meta dropped it):
+Swipe a Top ad into a video (Claude Code only):
   npx @aicopycoders/exodus top-ads show <id>                  → prints its direct Video link and Meta Ad Library link
-  Load exodus-video and pass --top-ad <id> with the name and product during prep.
+  Load exodus-video and start with the Meta Ad Library link. No link? Open the ad in Find → Top ads and press Make this ad yours.
 
 Facts baked into the CLI:
   • Everyone reads the same weekly chart. Bookmarks belong to one member and the active brand.
@@ -107,7 +107,7 @@ When you're going to analyze rather than skim (comparing hooks across 20 ads, gr
 
 ## Swiping a Top ad into a video
 
-Show the ad with `top-ads show <id>` (sharing its direct `Video:` link so the member can watch it even if Meta dropped the Ad Library page), then load `exodus-video` to run `exodus video job prep --name "<name>" --product <productId> --top-ad <id>`:
+Show the ad with `top-ads show <id>` (sharing its direct `Video:` link so the member can watch it even if Meta dropped the Ad Library page), then load `exodus-video`. It starts the swipe with the ad's Meta Ad Library link (Claude Code only):
 
 ```bash
 npx @aicopycoders/exodus top-ads show 120210000000000
@@ -115,7 +115,7 @@ npx @aicopycoders/exodus top-ads show 120210000000000
 # … Meta Ad Library: https://www.facebook.com/ads/library/?id=120210000000000
 ```
 
-Passing `--top-ad <id>` tries Meta Ad Library first and automatically falls back to the saved Top ads video when Meta drops the link. Hand over to `exodus-video` for product lookup, choices, ad read and prep quotes, approvals, and shooting. A template's example ads print their Meta links in `ad-templates show` (keep `--ad-link "<url>"` in quotes because `?` trips some shells).
+When Meta dropped the ad, Exodus uses the video that Top ads saved, from the same link. When the ad has no Meta link, open it in Find → Top ads on the dashboard and press **Make this ad yours**: it makes a prompt for Claude Code. Hand over to `exodus-video` for the product, the price, the steps and the film. A template's example ads print their Meta links in `ad-templates show` (keep a link in quotes because `?` trips some shells).
 
 ## Reading a template's scripts
 
@@ -151,6 +151,6 @@ Tell the member that plainly, in your own words: Top ads, Top brands and Ad temp
 - **The member's own synced Meta ads and their numbers**: `exodus-ads`.
 - **Importing the member's own winning ads**: `exodus-winners`.
 - **Swiping its words or picture for the brand**: `swipe` (`exodus swipe text` or `exodus swipe image` with `--top-ad <id>`).
-- **Making the video**: `exodus-video` (`exodus video job prep --name "<name>" --product <productId> --top-ad <id>` for Top ads, or `--ad-link "<link>"` for other links).
+- **Making the video**: `exodus-video` (`exodus video mega-swipe start --ad-link "<link>" --product <productId>`, in Claude Code only).
 - **Static image templates** (`exodus template`) and **video formats** (`--format <slug>` during video prep): different things that happen to share the word "template".
 - **Following a brand or page, or copying a template**: done on the dashboard page.

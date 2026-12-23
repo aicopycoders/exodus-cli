@@ -1,10 +1,12 @@
 import { safeText, truncate } from "../lib/meta-ads.js";
+import { MEGA_SWIPE_START } from "./video-job-moved.js";
 import { jobApiError } from "./video-job.js";
 export const SWIPE_LIBRARY_PATH = "/api/v2/swipe-library?limit=200";
 export const FIND_DEFAULT_LIMIT = 20;
 export const FIND_MAX_LIMIT = 200;
+const SWIPE_ONE = `To swipe one, open it on the dashboard: Find → Competitors. With the ad's own link: ${MEGA_SWIPE_START}`;
 export const FIND_USAGE = `  exodus video find [--brand "<name>"] [--limit <n>] [--json]
-    Your brand's mined competitor video ads (free). Pass any ad's id to video job prep --competitor-ad <id>.`;
+    Your brand's mined competitor video ads (free). ${SWIPE_ONE}`;
 const usageError = (line) => ({ code: 1, lines: [line], usage: true });
 function parseFindArgs(args) {
     let brand;
@@ -147,7 +149,7 @@ export async function findCommand(args, deps) {
     if (filtered.length > shown.length) {
         lines.push("", `More with --limit (up to ${FIND_MAX_LIMIT}) or narrow with --brand "<name>".`);
     }
-    lines.push("", 'To swipe one into a video: exodus video job prep --name "<name>" --product <productId> --competitor-ad <id> --audience "<who>" --mechanism "<how>"');
+    lines.push("", SWIPE_ONE);
     return { code: 0, lines };
 }
 export async function runFindCommand(args, deps) {

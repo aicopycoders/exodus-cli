@@ -43,9 +43,9 @@ Show:
   Prints one ad: its words, its transcript, its tags and its Meta Ad Library
   link. The id is the one in the list's "id" column.
 
-To make a video from a Top ad:
+To make a video from a Top ad, in Claude Code:
   exodus top-ads show <id>
-  exodus video job prep --name "<name>" --product <productId> --top-ad <id> --audience "<who>" --mechanism "<how>"
+  exodus video mega-swipe start --ad-link "<its Meta Ad Library link>" --product <productId>
 
 Notes:
   • Top ads is one chart for every member; it is updated once a week.
@@ -219,10 +219,12 @@ export function formatShow(data) {
     const tags = (ad.tags ?? []).map((tag) => `${outsideLine(tag.field)}: ${outsideLine(tag.value)}`).filter((tag) => tag !== ": ");
     if (tags.length > 0)
         lines.push("", "Tags:", ...tags.map((tag) => `  ${tag}`));
-    const topId = idOf(ad);
-    if (/^[\w-]+$/.test(topId) && (safeText(ad.adLibraryUrl) || safeText(ad.videoUrl))) {
-        lines.push("", `To make a video from this ad:  exodus video job prep --name "<name>" --product <productId> --top-ad ${topId} --audience "<who>" --mechanism "<how>"`);
+    const link = safeText(ad.adLibraryUrl);
+    if (/^https:\/\/www\.facebook\.com\/ads\/library\/\?id=\d+$/.test(link)) {
+        lines.push("", `To make a video from this ad, in Claude Code:  exodus video mega-swipe start --ad-link "${link}" --product <productId>`);
     }
+    else if (safeText(ad.videoUrl))
+        lines.push("", "To make a video from this ad, download the video from its link above, then in Claude Code:  exodus video mega-swipe start --file '<path>' --product <productId>");
     return lines;
 }
 export function formatFilters(data) {

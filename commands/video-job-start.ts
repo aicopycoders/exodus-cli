@@ -4,6 +4,7 @@
  */
 import { requireLocalPath } from "../lib/read-bytes.js";
 import { one, type Parsed } from "./video-job-edit.js";
+import { MEGA_SWIPE_START } from "./video-job-moved.js";
 import { hasSwipeFlags, swipeOf } from "./video-job-swipe.js";
 import { notesFault, uploadRefFault } from "../lib/video-job-flags.js";
 
@@ -44,7 +45,7 @@ export function startOf(p: Parsed, readFile: (path: string) => string): Record<s
   const format = one(p, "format");
   // One start: a format beside their ad is a later item (the main session, Dec 6: U4).
   if (ads.length + (format ? 1 : 0) !== 1) {
-    return "video job prep needs one of --format <slug>, --ad-link <url>, --top-ad <id>, --competitor-ad <id>, --video-file <path>, --ad-library <id>, --upload <breakdownId>.";
+    return `video job prep needs --format <slug>. To swipe a video ad: ${MEGA_SWIPE_START}`;
   }
   const notes = one(p, "notes");
   const badNotes = notesFault(notes);
@@ -62,7 +63,7 @@ export function startOf(p: Parsed, readFile: (path: string) => string): Record<s
     ) {
       return "--actor, --style and --authority are for a swipe; a format start's choices go in --choices-file.";
     }
-    if (hasSwipeFlags(p)) return "--audience, --mechanism and --closeness are for a swipe (--ad-link).";
+    if (hasSwipeFlags(p)) return "--audience, --mechanism and --closeness are for a swipe: leave them out with --format.";
     const choices = jsonFile(p, "choices-file", readFile);
     if (typeof choices === "string") return choices;
     const script = scriptOf(p, choices?.value, readFile);

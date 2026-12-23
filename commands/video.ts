@@ -14,6 +14,7 @@ import { printResult } from "../lib/top-library.js";
 import { JOB_USAGE, runJobCommand } from "./video-job.js";
 export { parsePositional };
 import { PRODUCTS_USAGE, runProductsCommand } from "./video-products.js";
+import { MEGA_SWIPE_USAGE, runMegaSwipeCommand } from "./video-mega-swipe.js";
 import { FIND_USAGE, runFindCommand } from "./video-find.js";
 import { SETUP_CONTEXT_USAGE, defaultSetupContextDeps, runSetupContextCommand } from "./video-setup-context.js";
 import { retiredVideoCommand } from "./video-retired.js";
@@ -61,7 +62,6 @@ export type CustomerRunStage =
   | "failed"
   | "cancelled";
 
-
 export interface CustomerRunScene {
   sceneIndex: number;
   line: string | null;
@@ -83,7 +83,6 @@ export interface CustomerRunScene {
   } | null;
 }
 
-
 /** COP-277, #4733: one scene the cut waits on, in the server's sentence. */
 /** #4755: `voice`, held only for its voice change, which `exodus video revoice` tries again without filming. */
 /** `voiceLocked`, and on a kind that locks every voice, so it can't be kept as it is. `voiceToo` (#4955): held for its
@@ -97,7 +96,6 @@ export type CustomerHeldScene = {
   voiceToo?: true;
   voiceLocked?: true;
 };
-
 
 export type CustomerStopReason =
   | { kind: "out-of-credits" }
@@ -251,6 +249,7 @@ ${PRODUCTS_USAGE}
 ${FIND_USAGE}
 ${STARTS_USAGE}
 ${JOB_USAGE}
+${MEGA_SWIPE_USAGE}
 
 The old video commands were removed with the old video engine. For one release
 each one prints the exodus video job command that does its work now.
@@ -1395,7 +1394,7 @@ export function subcommandHelp(words: readonly string[] = parsePositional()): st
   const entries: string[][] = [];
   for (const line of block.slice(0, block.indexOf("\n\n")).split("\n")) {
     if (line.startsWith("  exodus video ")) entries.push([line]);
-    else if (line.startsWith("    ") && entries.length > 0) entries[entries.length - 1].push(line);
+    else if (line.startsWith("  ") && entries.length > 0) entries[entries.length - 1].push(line);
   }
   const typed = words.filter((word) => !word.startsWith("-"));
   for (let n = typed.length; n > 0; n--) {
@@ -1425,6 +1424,7 @@ export async function run(
   if (sub === "find") return runFindCommand(process.argv.slice(3), defaultDeps);
   if (sub === "starts") return printResult(await starts(process.argv.slice(4), defaultDeps));
   if (sub === "job") return runJobCommand(process.argv.slice(3), defaultDeps);
+  if (sub === "mega-swipe") return runMegaSwipeCommand(process.argv.slice(3), defaultDeps);
 
   // COP-590: the old commands left with the old video engine. For one release each prints the new command and exits 1.
   if (sub === "template") return retiredVideoCommand(sub);

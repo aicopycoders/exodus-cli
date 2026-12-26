@@ -11,10 +11,12 @@ import { pinDownloadRequest } from './landers-format-pin.js';
 const DOWNLOAD_LIMIT = 25 * 1024 * 1024;
 const tooLarge = () => new Error('The export is larger than Landers allows. Nothing was saved.');
 
-/** https, or plain http only to this computer (a local dashboard). */
+/** https, or plain http only to this computer (a local dashboard). Relative paths resolve against dashboard URL. */
 function exportAddress(raw: string) {
   let url: URL;
-  try { url = new URL(raw); } catch { throw new Error('Invalid export URL.'); }
+  try {
+    url = raw.startsWith('/') ? new URL(raw, getDashboardUrl()) : new URL(raw);
+  } catch { throw new Error('Invalid export URL.'); }
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
   if (url.username || url.password || !(url.protocol === 'https:' || url.protocol === 'http:' && local)) throw new Error('Invalid export URL.');
   return url;
@@ -36,7 +38,7 @@ export async function downloadPage(workspaceId: string, pageId: string, versionI
     const result = await api.download(order);
     if ('kind' in result) {
       order.requestKey = await pinDownloadRequest(scope, { previous: order.requestKey, next: result.requestKey });
-      console.error(`Download Check ${result.reason}; ${result.reason === 'superseded' ? 'continuing from the newer passing Check' : 'starting a new Check'}.`);
+      console.error(`Download step ${result.reason}; ${result.reason === 'superseded' ? 'continuing from the newer passing Check' : 'retrying with a new request key'}.`);
       continue;
     }
     if ('jobId' in result) {

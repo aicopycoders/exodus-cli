@@ -22,12 +22,14 @@ const docSrcs = [
   join(repoRoot, "workspace", "PIPELINES.md"),
 ];
 const standardsSrc = join(repoRoot, "workspace", "STANDARDS.md");
+const fontsSrc = join(repoRoot, "scout", "src", "landers", "v2", "assets", "fonts");
 
 const assetsDir = join(exodusDir, "assets");
 const skillsDest = join(assetsDir, "skills");
 const refsDest = join(assetsDir, "references");
 const docsDest = join(assetsDir, "docs");
 const templatesDest = join(assetsDir, "templates");
+const fontsDest = join(assetsDir, "fonts");
 
 // ── Forbidden patterns (client-name leak-check) ───────────────────────────
 const FORBIDDEN = [/grounding co\b/i, /grounding company/i, /matt beard/i];
@@ -115,7 +117,16 @@ if (!existsSync(skillsSrc)) {
     cpSync(standardsSrc, join(templatesDest, "STANDARDS.md"));
   }
 
-  console.log(`bundle-assets: copied skills + docs -> ${assetsDir}`);
+  if (existsSync(fontsSrc)) {
+    mkdirSync(fontsDest, { recursive: true });
+    for (const entry of readdirSync(fontsSrc, { withFileTypes: true })) {
+      if (entry.isFile() && (/\.woff2$/i.test(entry.name) || entry.name === "OFL.txt")) {
+        cpSync(join(fontsSrc, entry.name), join(fontsDest, entry.name));
+      }
+    }
+  }
+
+  console.log(`bundle-assets: copied skills + docs + fonts -> ${assetsDir}`);
 }
 
 if (!existsSync(join(templatesDest, "STANDARDS.md"))) {

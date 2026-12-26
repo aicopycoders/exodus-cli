@@ -1,19 +1,20 @@
-import { requireLocalPath } from '../../lib/read-bytes.js';
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
-import { readLocalJson, readLocalText } from "../../lib/landers-local-file.js";
+import { readLocalText } from "../../lib/landers-local-file.js";
 import { promisify } from "node:util";
+import { formatBrandFlagHint, normalizeBrandSlug } from "../../lib/command-brand.js";
 import { captureFields } from "../../lib/landers-capture-fields.js";
 import * as api from "../../lib/landers-api.js";
-import { apiPostDashboard } from "../../lib/client.js";
 import { answerFor, pick, promptAnswer, readPictureFile, text } from "../../lib/landers-input.js";
 import { promptText, promptYesNo } from "../../lib/prompts.js";
 import { downloadPage, savedVersion } from "../../lib/landers-download.js";
 import { checkoutBuild, checkoutBuildOptions } from "../../lib/landers-checkout-build.js";
 import { requestReviewedBuild, reviewedBuildQuote } from "../../lib/landers-image-plan.js";
 import { micros, usd } from "../../lib/landers-money.js";
+import { parseCliModelOverrides } from "../../lib/landers-model-flags.js";
+import { resumeAdmittedOrder } from "../../lib/landers-retry.js";
 import { parseFromAd } from "../../lib/landers-publish.js";
+import { parseStyleId } from "../../lib/landers-style.js";
 import { CLI_QUIZ_DEFAULT_QUESTIONS, parseCliVisualMood, parseIntFlag, } from "./depth-and-mood.js";
 export function option(flags, key) {
     const v = flags[key];
@@ -30,7 +31,7 @@ export function required(flags, key) {
     return v;
 }
 export function byId(items, id, label) {
-    const item = items.find(i => i.id === id);
+    const item = items.find(i => i.id === id || (i.slug !== undefined && normalizeBrandSlug(i.slug) === normalizeBrandSlug(id)));
     if (!item)
         throw new Error(`${label} ${id} isn't in this workspace's offered choices.`);
     return item;
@@ -42,42 +43,93 @@ export function orderKey(flags) {
         throw new Error('--request-key takes the UUID printed by an earlier run.');
     return key ?? randomUUID();
 }
+export class QuotedLimit extends api.LandersCliError {
+    plan;
+    constructor(message, meta, plan) {
+        super(message, meta);
+        this.plan = plan;
+    }
+}
 export async function approve(order, flags, guided) {
     const cap = option(flags, 'max-spend');
     const limit = cap === undefined ? undefined : micros(cap);
-    const options = 'kind' in order && order.kind === 'funnel-build' ? { activeBrandOverride: '' } : undefined;
-    const q = await api.quote(order, options);
+    const followOpts = api.followOptionsFromFlags(flags);
+    const retryCtx = { explicitKey: flags['request-key'] !== undefined, wait: flags.wait !== false, followOpts };
+    let q;
+    try {
+        q = await api.quote(order);
+    }
+    catch (err) {
+        const resumed = await resumeAdmittedOrder(order, err, retryCtx);
+        if (resumed)
+            return resumed;
+        throw err;
+    }
     console.error(`Upper spending limit: ${usd(q.maxCostMicros)} USD. This is a ceiling, not an expected charge.`);
-    if (limit !== undefined && q.maxCostMicros > limit)
-        throw new Error('Quote exceeds --max-spend. Nothing started.');
+    const plan = { kind: order.kind === 'variation' ? 'multiply' : 'build', count: 1, templateId: order.templateId,
+        pageId: order.pageId, maxCostMicros: q.maxCostMicros };
+    if (limit !== undefined && q.maxCostMicros > limit) {
+        throw new QuotedLimit('Quote exceeds --max-spend. Nothing started.', { code: 'SPEND_CAP_EXCEEDED', requestKey: order.requestKey }, plan);
+    }
     if (guided) {
         if (!await promptYesNo('Start this job at the quoted limit?')) {
             console.log('Nothing started.');
             return;
         }
     }
-    else if (flags.yes !== true || limit === undefined)
-        throw new Error('Nothing started. Scripts must supply --yes and --max-spend USD.');
+    else if (flags.yes !== true || limit === undefined) {
+        throw new QuotedLimit('Nothing started. Scripts must supply --yes and --max-spend USD.', { code: 'APPROVAL_REQUIRED', requestKey: order.requestKey }, plan);
+    }
     const resume = `To resume without paying twice, repeat the same command with --request-key ${order.requestKey}.`;
     console.error(`Request key: ${order.requestKey}. ${resume}`);
     let started;
     try {
-        started = await api.start(order.workspaceId, order.requestKey, q, options);
+        started = await api.start(order.workspaceId, order.requestKey, q);
     }
     catch (err) {
-        throw new Error(`${err instanceof Error ? err.message : String(err)}. ${resume}`);
+        const resumed = await resumeAdmittedOrder(order, err, { ...retryCtx, maxCostMicros: q.maxCostMicros });
+        if (resumed)
+            return resumed;
+        throw new api.LandersCliError(`${err instanceof Error ? err.message : String(err)}. ${resume}`, { code: 'START_FAILED', requestKey: order.requestKey });
     }
-    return api.follow(started.jobId, options);
+    if (flags.wait === false) {
+        return { ...started, requestKey: order.requestKey, maxCostMicros: q.maxCostMicros };
+    }
+    return api.follow(started.jobId, followOpts);
 }
 export function report(job, flags) {
     const links = api.links(job);
-    if (flags.json === true)
+    if (flags.json === true) {
         console.log(JSON.stringify({ ...job, links }));
-    else
-        console.log([`${job.jobId}: ${job.status}`, job.progress, job.error, ...links].filter(Boolean).join('\n'));
+        return;
+    }
+    const extra = (job.status === 'queued' || job.status === 'running')
+        ? [job.requestKey ? `Request key: ${job.requestKey}` : undefined, `Follow with: exodus landers status ${job.jobId}${formatBrandFlagHint()}`]
+        : [];
+    console.log([`${job.jobId}: ${job.status}`, job.progress, job.completionNotice, job.error, ...extra, ...links].filter(Boolean).join('\n'));
 }
 const nameOf = (item) => item.name;
-export async function build(flags, guided) {
+export async function build(flags, guided, occurrences = [], positionals = []) {
+    const styleId = parseStyleId(flags.style);
+    const templateLook = option(flags, 'page-look') ?? 'brand';
+    const redesign = option(flags, 'redesign')?.trim();
+    if (!['template', 'brand', 'fresh'].includes(templateLook))
+        throw Error('--page-look takes template, brand or fresh.');
+    if (templateLook === 'fresh' ? !redesign || redesign.length > 400 : redesign !== undefined) {
+        throw Error('Use --page-look fresh with --redesign and a short description (up to 400 characters).');
+    }
+    if (flags['page-look'] !== undefined && checkoutBuildOptions.some(key => flags[key] !== undefined)) {
+        throw Error('--page-look is for template builds, not private checkout.');
+    }
+    const templatePath = option(flags, 'template-path');
+    if (templatePath && templatePath !== 'frozen')
+        throw new Error('--template-path takes frozen. Omit it for the default build.');
+    if (templatePath && (flags['review-image-plan'] || checkoutBuildOptions.some(key => flags[key] !== undefined))) {
+        throw new Error('--template-path is for whole-page template builds.');
+    }
+    if (styleId && checkoutBuildOptions.some(key => flags[key] !== undefined)) {
+        throw new Error('--style does not apply to the private checkout Build.');
+    }
     const [ctx, choices] = await Promise.all([api.context(), api.catalog()]);
     const brand = guided ? await pick('Brand', ctx.brands, nameOf) : byId(ctx.brands, required(flags, 'brand'), 'Brand');
     const product = option(flags, 'product');
@@ -97,7 +149,14 @@ export async function build(flags, guided) {
         template = byId(choices.forms.flatMap(f => f.templates), required(flags, 'template'), 'Template');
     const defaultName = template.name;
     const name = guided ? await promptText(`Name (Enter for ${defaultName}):`) || defaultName : option(flags, 'name') ?? defaultName;
-    const brief = guided ? await text('What is this page about?') : required(flags, 'brief');
+    let copy = option(flags, 'copy');
+    if (guided && await pick('Who supplies the words?', ['Write it for me', 'I have my copy'], s => s) === 'I have my copy')
+        copy = await text('Copy file path:');
+    const brief = copy ? option(flags, 'brief') ?? '' : guided ? await text('What is this page about?') : required(flags, 'brief');
+    const endings = { vsl: 'Video page', pdp: 'Product page', checkout: 'Checkout', quiz: 'Quiz' };
+    const sendsTo = guided ? await pick('Sends people to', Object.keys(endings), kind => endings[kind]) : option(flags, 'sends-to');
+    if (sendsTo && !['vsl', 'pdp', 'checkout', 'quiz'].includes(sendsTo))
+        throw Error('--sends-to takes vsl, pdp, checkout or quiz.');
     const offerUrl = guided ? await text(template.hasDecline ? 'Yes link:' : 'Offer link:') : required(flags, 'offer-url');
     const declineUrl = guided && template.hasDecline ? await promptText('No thanks link (leave empty to finish later):') : option(flags, 'decline-url');
     if (declineUrl && !template.hasDecline)
@@ -114,13 +173,15 @@ export async function build(flags, guided) {
         if (!Array.isArray(purchaseOptions) || !purchaseOptions.length)
             throw Error('--options needs a nonempty array of purchase options.');
     }
-    const base = { workspaceId: brand.id, productId, name, brief, offerUrl, ...(declineUrl && { declineUrl }) };
+    const base = { workspaceId: brand.id, productId, name, brief, offerUrl, ...(declineUrl && { declineUrl }), ...(styleId && { styleId }) };
     if (checkoutBuildOptions.some(key => flags[key] !== undefined)) {
+        if (sendsTo && sendsTo !== 'checkout')
+            throw Error('This checkout takes --sends-to checkout only.');
         if (optionJson)
             throw Error('Use ordinary Build for --options, or the reviewed checkout’s own kit flags.');
         if (captureFields(flags))
             throw Error('Checkout Build does not take signup fields.');
-        return { job: await checkoutBuild({ ...base, templateId: template.id }, flags), workspaceId: brand.id };
+        return { job: await checkoutBuild({ ...base, templateId: template.id }, flags, { positionals, occurrences }), workspaceId: brand.id };
     }
     const ctaText = option(flags, 'cta-text');
     const mood = parseCliVisualMood(option(flags, 'mood'));
@@ -151,14 +212,9 @@ export async function build(flags, guided) {
         videoReveal = Number(videoRevealRaw);
     }
     const memberPicturePaths = [];
-    for (let i = 4; i < process.argv.length; i++) {
-        const arg = process.argv[i];
-        if (arg === '--member-picture' && process.argv[i + 1] && !process.argv[i + 1].startsWith('--')) {
-            memberPicturePaths.push(...process.argv[i + 1].split(',').map(s => s.trim()).filter(Boolean));
-            i++;
-        }
-        else if (arg.startsWith('--member-picture=')) {
-            memberPicturePaths.push(...arg.slice('--member-picture='.length).split(',').map(s => s.trim()).filter(Boolean));
+    for (const occ of occurrences) {
+        if (occ.flag === 'member-picture' && occ.value && !occ.value.startsWith('--')) {
+            memberPicturePaths.push(...occ.value.split(',').map(s => s.trim()).filter(Boolean));
         }
     }
     if (!memberPicturePaths.length && flags['member-picture'] !== undefined) {
@@ -175,21 +231,24 @@ export async function build(flags, guided) {
             askForAnswer = nonQuizAsk;
     }
     const answer = await answerFor(askForAnswer, rawAnswer);
-    let copy = option(flags, 'copy');
-    if (guided && await pick('Who supplies the words?', ['Write it for me', 'I have my copy'], s => s) === 'I have my copy')
-        copy = await text('Copy file path:');
     let ownCopy;
     if (copy) {
         const contents = await readLocalText(copy, 1024 * 1024);
         if (!contents.trim())
             throw new Error('The copy file is empty.');
-        ownCopy = { text: contents, fillGaps: guided ? await promptYesNo('Write missing sections?', true) : flags['fill-gaps'] !== false };
+        ownCopy = { text: contents, fillGaps: true };
     }
+    const omitBrandImages = flags['brand-photos'] === false;
+    const modelOverrides = parseCliModelOverrides(flags);
     const order = {
         ...base,
         kind: 'page',
         templateId: template.id,
+        templateLook,
+        ...(redesign && { redesign }),
+        ...(templatePath && { templatePath }),
         answer,
+        ...(sendsTo && { sendsTo }),
         ownCopy,
         ...(count !== undefined && { count }),
         ...(quizQuestions !== undefined && { quizQuestions }),
@@ -202,17 +261,23 @@ export async function build(flags, guided) {
         ...(videoUrl && { videoUrl }),
         ...(videoReveal !== undefined && { videoReveal }),
         ...(memberPictures?.length && { memberPictures }),
+        ...(omitBrandImages && { omitBrandImages: true }),
+        ...modelOverrides,
         capture: captureFields(flags),
         ...(optionJson && { options: purchaseOptions }),
     };
     if (flags['review-image-plan'] === true) {
-        if (flags.yes !== true && template.id !== 'advertorial/warning-signs') {
+        if (flags.yes !== true) {
             const quote = await reviewedBuildQuote(order, required(flags, 'request-key'));
-            console.log(flags.json ? JSON.stringify(quote) : `Nothing started. Build ceiling: ${usd(quote.requiredMicros)}. Confirm the same setup and key with ${quote.standInOnly ? "" : `--max-spend ${quote.requiredMicros / 1e6} `}--yes. Pictures require separate confirmation.`);
+            console.log(flags.json ? JSON.stringify(quote) : `Nothing started. Build ceiling: ${usd(quote.requiredMicros)}. Confirm the same setup and key with ${quote.standInOnly ? "" : `--max-spend ${usd(quote.requiredMicros).slice(1)} `}--yes. Pictures require separate confirmation.`);
             return { workspaceId: brand.id, job: undefined };
         }
+        const followOpts = api.followOptionsFromFlags(flags);
         const receipt = await requestReviewedBuild(order, flags);
-        const job = await api.follow(receipt.jobId);
+        if (flags.wait === false) {
+            return { job: { jobId: receipt.jobId, status: 'queued', requestKey: receipt.requestKey, requiredMicros: receipt.requiredMicros }, workspaceId: brand.id };
+        }
+        const job = await api.follow(receipt.jobId, followOpts);
         if (job.jobId !== receipt.jobId || !job.pageId || !job.versionId)
             throw new Error('Missing reviewed page or version. Retry the original Build with the same request key.');
         return { job: { ...job, requestKey: receipt.requestKey, requiredMicros: receipt.requiredMicros }, workspaceId: brand.id };
@@ -224,6 +289,7 @@ export async function vary(workspaceId, pageId, versionId, direction, flags, gui
         throw new Error('Direction must be 1–2,000 characters.');
     const order = {
         kind: 'variation',
+        ...parseCliModelOverrides(flags),
         workspaceId,
         pageId,
         versionId,
@@ -249,40 +315,30 @@ function describeTemplateInputs(t) {
         const out = ti?.quizOutcomes ?? { min: 3, max: 5, default: 3 };
         parts.push(`--outcomes <${out.min}-${out.max}> (default ${out.default})`);
     }
-    if (ti?.calculatorMetric || t.id === 'quiz/calculator-playback') {
+    if (ti?.calculatorMetric || t.id === 'quiz/calculator-playback')
         parts.push('--calc-metric <text>');
-    }
     if (ti?.calendarLink || t.id === 'quiz/qualification-call' || t.id === 'opt-in/book-a-call' || t.asks?.some(a => a.field === 'calendar_link')) {
         parts.push('--calendar-link <https://...>');
     }
     const countRange = ti?.count ?? (t.ask?.kind === 'count' ? t.ask.range : undefined);
-    if (countRange) {
+    if (countRange)
         parts.push(`--count/--items <${countRange.min}-${countRange.max}> (default ${countRange.default})`);
-    }
-    else if (t.ask?.kind === 'choice') {
+    else if (t.ask?.kind === 'choice')
         parts.push(`--answer <${t.ask.choices.map(c => c.value).join('|')}>`);
-    }
-    else if (t.ask?.kind === 'video') {
+    else if (t.ask?.kind === 'video')
         parts.push('--video-url <https://...> [--video-reveal <sec>]');
-    }
-    else if (t.ask?.kind === 'five-picks') {
+    else if (t.ask?.kind === 'five-picks')
         parts.push(`--answer <${t.ask.lines} newline-separated picks>`);
-    }
-    else if (t.ask?.kind === 'picture') {
+    else if (t.ask?.kind === 'picture')
         parts.push('--answer <image-path>');
-    }
-    else if (t.ask?.kind === 'real-input' && t.ask.field !== 'calendar_link') {
+    else if (t.ask?.kind === 'real-input' && t.ask.field !== 'calendar_link')
         parts.push(`--answer <${t.ask.label}>`);
-    }
-    if (t.options?.slots.length) {
+    if (t.options?.slots.length)
         parts.push(`--options <${t.options.min}-${t.options.max} items>`);
-    }
-    if (t.capture) {
+    if (t.capture)
         parts.push('--capture-action <https://...> --capture-email <field>');
-    }
-    if (t.hasDecline) {
+    if (t.hasDecline)
         parts.push('--decline-url <https://...>');
-    }
     return parts;
 }
 export async function runTemplatesCommand(flags) {
@@ -309,77 +365,6 @@ export async function runTemplatesCommand(flags) {
         }
     }
     return lines.join('\n');
-}
-export async function runGuidedQuoteWithParity(flags) {
-    const workspaceId = required(flags, 'brand');
-    const requestKey = required(flags, 'request-key');
-    const out = requireLocalPath(required(flags, 'out'));
-    const setupRaw = await readLocalJson(required(flags, 'setup'), 1024 * 1024);
-    const isRec = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-    if (!isRec(setupRaw) || Object.keys(setupRaw).some(k => !['name', 'templateId', 'brandSelection', 'fields'].includes(k))) {
-        throw new Error('Check the guided setup file fields.');
-    }
-    let ownCopy;
-    if (flags.copy !== undefined) {
-        ownCopy = { text: await readLocalText(required(flags, 'copy'), 1024 * 1024), fillGaps: flags['fill-gaps'] !== false };
-    }
-    else if (flags['fill-gaps'] !== undefined) {
-        throw new Error('--no-fill-gaps requires --copy.');
-    }
-    const readPic = async (p) => {
-        if (typeof p !== 'string' || !p.trim())
-            throw new Error('Provide a local picture path.');
-        return answerFor({ kind: 'picture', label: 'Member picture', field: 'picture', upload: { ask: 'Choose your picture.' } }, p);
-    };
-    const paths = flags.pictures === undefined ? [] : JSON.parse(required(flags, 'pictures'));
-    if (!Array.isArray(paths) || paths.length > 12)
-        throw new Error('--pictures takes an ordered JSON list of up to 12 image paths.');
-    const proof = flags['proof-pictures'] === undefined ? {} : JSON.parse(required(flags, 'proof-pictures'));
-    if (!isRec(proof))
-        throw new Error('--proof-pictures takes a JSON object of proof fields to image paths.');
-    const proofPictures = Object.fromEntries(await Promise.all(Object.entries(proof).map(async ([field, p]) => [field, await readPic(p)])));
-    const mood = parseCliVisualMood(option(flags, 'mood'));
-    const sourceAdId = flags['from-ad'] === undefined ? undefined : parseFromAd(required(flags, 'from-ad'));
-    const quizQuestions = parseIntFlag(option(flags, 'questions'), 'questions', 3, 12);
-    const quizOutcomes = parseIntFlag(option(flags, 'outcomes'), 'outcomes', 2, 5);
-    const calculatorMetric = option(flags, 'calc-metric')?.trim();
-    if (calculatorMetric !== undefined && calculatorMetric.length > 160) {
-        throw new Error('--calc-metric must be at most 160 characters.');
-    }
-    const calendarLink = option(flags, 'calendar-link')?.trim();
-    const countFromFlag = parseIntFlag(option(flags, 'count'), 'count', 1, 30);
-    const itemsFromFlag = parseIntFlag(option(flags, 'items'), 'items', 1, 30);
-    if (countFromFlag !== undefined && itemsFromFlag !== undefined && countFromFlag !== itemsFromFlag) {
-        throw new Error('Conflicting --count and --items values.');
-    }
-    const count = countFromFlag ?? itemsFromFlag;
-    const res = await apiPostDashboard('/api/v2/landers/guided/quote', {
-        ...setupRaw,
-        workspaceId,
-        requestKey,
-        ownCopy,
-        ...(mood ? { mood } : {}),
-        ...(sourceAdId ? { sourceAdId } : {}),
-        ...(count !== undefined ? { count } : {}),
-        ...(quizQuestions !== undefined ? { quizQuestions } : {}),
-        ...(quizOutcomes !== undefined ? { quizOutcomes } : {}),
-        ...(calculatorMetric ? { calculatorMetric } : {}),
-        ...(calendarLink ? { calendarLink } : {}),
-        memberPictures: await Promise.all(paths.map(readPic)),
-        proofPictures,
-    }, { activeBrandOverride: '' });
-    if (!res.ok)
-        throw new Error(res.data?.error || `Guided request failed (HTTP ${res.status}).`);
-    const quote = res.data;
-    if (!isRec(quote) || Object.keys(quote).length !== 6 ||
-        !['workspaceId', 'requestKey', 'sessionId', 'quoteToken'].every(k => typeof quote[k] === 'string' && quote[k]) ||
-        quote.currency !== 'USD' || typeof quote.maxCostMicros !== 'number' || !Number.isSafeInteger(quote.maxCostMicros) || quote.maxCostMicros <= 0 ||
-        quote.workspaceId !== workspaceId || quote.requestKey !== requestKey) {
-        throw new Error('The quote did not match this request. Nothing started.');
-    }
-    await writeFile(out, JSON.stringify(quote) + '\n', { flag: 'wx', mode: 0o600 });
-    const summary = { workspaceId, sessionId: quote.sessionId, requestKey, maxCostMicros: quote.maxCostMicros, currency: quote.currency, quoteFile: out };
-    return flags.json === true ? JSON.stringify(summary) : `Upper spending limit: $${quote.maxCostMicros / 1_000_000} USD. Nothing started. Quote saved to ${out}.`;
 }
 export async function resultActions(workspaceId, job) {
     const [url] = api.links(job);

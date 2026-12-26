@@ -13,7 +13,7 @@ export async function compoundVariationCommand(pageId: string, flags: Record<str
       json !== undefined && typeof json !== 'boolean' || Object.keys(flags).some(k => !['version', 'direction', 'file', 'json'].includes(k))) throw Error(compoundVariationHelp);
   const base64 = (await readLocalBytes(file, 2_000_000)).toString('base64');
   const { ok, data, status } = await apiPostDashboard<{ sourcePageId: string; sourceVersionId: string; jobId: string; attempt: number; error?: string }>(
-    '/api/v2/landers/compound-variation', { pageId, versionId, direction, filename: basename(file), base64 }, { activeBrandOverride: '' });
+    '/api/v2/landers/compound-variation', { pageId, versionId, direction, filename: basename(file), base64 });
   if (!ok) throw Error(data?.error || `Variation unavailable (HTTP ${status}). Repeat the same command with the original file.`);
   if (data.sourcePageId !== pageId || data.sourceVersionId !== versionId || !data.jobId || data.attempt !== 1) throw Error('The receipt is not for this saved version.');
   const result: Job = await follow(data.jobId);

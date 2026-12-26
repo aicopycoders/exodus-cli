@@ -1,6 +1,7 @@
 import { readLocalBytes } from './landers-local-file.js';
 import { apiPostDashboard } from './client.js';
 import { follow } from './landers-api.js';
+import { hasDuplicateFlagOccurrence } from './landers-input.js';
 export const checkoutBuildOptions = ['hero-gif', 'one-kit-gif', 'two-kit-gif', 'one-kit-url', 'two-kit-url'];
 export const checkoutBuildHelp = `  exodus landers build --template sales/pdp-cold-bundle --brand ID --product ID --brief TEXT --offer-url URL
       --one-kit-url URL --two-kit-url URL --hero-gif HERO.gif --one-kit-gif ONE.gif --two-kit-gif TWO.gif
@@ -15,13 +16,13 @@ async function original(path, role) {
         throw Error(`Choose the original ${role} GIF.`);
     return new File([new Uint8Array(bytes)], `${role}.gif`, { type: 'image/gif' });
 }
-export async function checkoutBuild(choices, flags) {
+export async function checkoutBuild(choices, flags, guard) {
     const allowed = ['brand', 'product', 'template', 'name', 'brief', 'offer-url', 'request-key', 'review-image-plan', 'yes', 'json', ...checkoutBuildOptions];
-    const words = Object.entries(flags).reduce((n, [, v]) => n + (typeof v === 'string' ? 2 : 1), 4);
     const requestKey = flags['request-key'];
-    if (choices.templateId !== 'sales/pdp-cold-bundle' || !choices.productId || flags['review-image-plan'] !== true || flags.yes !== true ||
+    if ((guard?.positionals && guard.positionals.length !== 0) || hasDuplicateFlagOccurrence(guard?.occurrences) ||
+        choices.templateId !== 'sales/pdp-cold-bundle' || !choices.productId || flags['review-image-plan'] !== true || flags.yes !== true ||
         flags.json !== undefined && flags.json !== true || typeof requestKey !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestKey) ||
-        Object.keys(flags).some(k => !allowed.includes(k)) || process.argv.length !== words)
+        Object.keys(flags).some(k => !allowed.includes(k)))
         throw Error(checkoutBuildHelp);
     const value = (key) => { const s = flags[key]; if (typeof s !== 'string' || !s.trim() || s !== s.trim())
         throw Error(checkoutBuildHelp); return s; };
@@ -32,7 +33,7 @@ export async function checkoutBuild(choices, flags) {
         form.set(field, await original(value(flag), field));
     async function submit(intent) {
         form.set('intent', intent);
-        const { ok, status, data } = await apiPostDashboard('/api/v2/landers/image-plan', form, { checkoutMultipart: true, activeBrandOverride: '' })
+        const { ok, status, data } = await apiPostDashboard('/api/v2/landers/image-plan', form, { checkoutMultipart: true })
             .catch(() => { throw Error(`Checkout Build response lost. ${retry}`); });
         if (!ok)
             throw Error(`${data?.error || `Checkout Build unavailable (HTTP ${status}).`} ${retry}`);

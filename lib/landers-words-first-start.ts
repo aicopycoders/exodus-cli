@@ -2,6 +2,8 @@ import { requireLocalPath } from './read-bytes.js';
 import { readLocalJson } from './landers-local-file.js';
 import { dirname, resolve } from 'node:path';
 import { apiPostDashboard } from './client.js';
+import { formatBrandFlagHint } from './command-brand.js';
+import { resolveBrandWorkspaceId } from './landers-brand-pin.js';
 import { answerFor } from './landers-input.js';
 
 type Flags = Record<string, string | boolean>;
@@ -31,16 +33,18 @@ function required(flags: Flags, key: string) {
   return v;
 }
 async function post<T>(path: string, body: object) {
-  const res = await apiPostDashboard<T & { error?: string }>(`/api/v2/landers/words/${path}`, body, { activeBrandOverride: '' });
+  const res = await apiPostDashboard<T & { error?: string }>(`/api/v2/landers/words/${path}`, body);
   if (!res.ok || res.data?.error) throw new Error(res.data?.error || `Words-first request failed (HTTP ${res.status}).`);
   return res.data;
 }
 
 export async function runWordsFirst(sub: keyof typeof wordsFirstSwitches, flags: Flags, sessionId?: string): Promise<void> {
-  const workspaceId = required(flags, 'brand');
+  const rawBrand = required(flags, 'brand');
   if (sub === 'words-setup') {
     if (flags.private !== undefined && typeof flags.private !== 'boolean') throw new Error('--private does not take a value.');
-    const result = await post<Setup>('setup', { workspaceId, templateId: required(flags, 'template'), source: flags.private ? 'private' : 'bundled' });
+    const templateId = required(flags, 'template');
+    const workspaceId = await resolveBrandWorkspaceId(rawBrand);
+    const result = await post<Setup>('setup', { workspaceId, templateId, source: flags.private ? 'private' : 'bundled' });
     console.log(flags.json ? JSON.stringify(result) : [`${result.source} template ${result.templateId} · version ${result.version}`,
       ...result.questions.map(q => `${q.label}${q.required ? ' (required)' : ''}: ${q.fields.join(', ')}${q.choices ? ` [${q.choices.map(c => c.value).join(' | ')}]` : ''}${q.hint ? ` — ${q.hint}` : ''}`)].join('\n'));
     return;
@@ -57,14 +61,16 @@ export async function runWordsFirst(sub: keyof typeof wordsFirstSwitches, flags:
       }
       setup.fields[key] = await answerFor({ kind: 'picture', field: key, label: key, upload: { ask: key } }, resolve(dirname(path), requireLocalPath(value.file)));
     }
+    const workspaceId = await resolveBrandWorkspaceId(rawBrand);
     const result = await post<Started>('start', { ...setup, workspaceId, requestKey });
-    console.log(flags.json ? JSON.stringify(result) : `Job ${result.jobId}: ${result.status}\nCheck: exodus landers status ${result.jobId}\nOpen after completion: exodus landers words-open ${result.sessionId} --brand ${workspaceId} --revision ${result.revision}`);
+    console.log(flags.json ? JSON.stringify(result) : `Job ${result.jobId}: ${result.status}\nCheck: exodus landers status ${result.jobId}${formatBrandFlagHint()}\nOpen after completion: exodus landers words-open ${result.sessionId} --brand ${workspaceId} --revision ${result.revision}`);
     return;
   }
   const raw = flags.revision === undefined ? undefined : required(flags, 'revision');
   if (!sessionId || sessionId.startsWith('-') || raw !== undefined && (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 1)) {
     throw new Error('Provide the Words-first session ID and, if selected, a positive --revision.');
   }
+  const workspaceId = await resolveBrandWorkspaceId(rawBrand);
   const result = await post<Opened>('open', { workspaceId, sessionId, ...(raw !== undefined && { revision: Number(raw) }) });
   if (flags.json) { console.log(JSON.stringify(result)); return; }
   const doc = result.document, sections = new Map(doc.sections.map(s => [s.id, s])), pictures = new Map(doc.pictures.map(p => [p.id, p]));

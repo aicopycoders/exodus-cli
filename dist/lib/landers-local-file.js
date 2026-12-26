@@ -68,11 +68,11 @@ export async function readLocalJson(name, limit) {
         throw new Error(`Could not read JSON from ${path.basename(name)}.`);
     }
 }
-async function stage(name, text, mode) {
+async function stage(name, data, mode) {
     const temp = path.join(path.dirname(name), `.${path.basename(name)}.pending-${randomUUID()}`);
     const handle = await open(temp, 'wx', mode);
     try {
-        await handle.writeFile(text, 'utf8');
+        await handle.writeFile(data);
         await handle.sync();
     }
     catch (error) {
@@ -98,17 +98,23 @@ export async function replaceLocalText(name, text) {
         throw error;
     }
 }
-export async function createLocalText(name, text) {
-    localFileName(name);
-    const temp = await stage(name, text, 0o644);
+export async function publishLocalFile(temp, name) {
     try {
-        await link(temp, name).catch((error) => {
-            if (error.code === 'EEXIST')
-                throw new Error(`${path.basename(name)} already exists. Choose a new file for --out; nothing was replaced.`);
-            throw error;
-        });
+        await link(temp, name);
+    }
+    catch (error) {
+        if (error.code === 'EEXIST')
+            throw new Error(`${path.basename(name)} already exists. Choose a new file for --out; nothing was replaced.`);
+        throw error;
+    }
+}
+export async function createLocalFile(name, data) {
+    localFileName(name);
+    const temp = await stage(name, data, 0o644);
+    try {
+        await publishLocalFile(temp, name);
     }
     finally {
-        await unlink(temp).catch(() => undefined);
+        await unlink(temp);
     }
 }

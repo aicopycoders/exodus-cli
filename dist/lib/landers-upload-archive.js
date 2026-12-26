@@ -88,14 +88,26 @@ export function uploadPageChoices(files) {
         throw new LanderUploadError(UPLOAD_WORDS.noHtml);
     return candidates.sort((a, b) => a.path.localeCompare(b.path));
 }
-export function selectUploadPage(candidates, requested) {
+const importPageLimit = { bytes: UPLOAD_LIMITS.htmlBytes, words: UPLOAD_WORDS.htmlSize };
+export function selectUploadPage(candidates, requested, limit = importPageLimit) {
     const path = requested ? uploadPath(requested) : candidates.length === 1 ? candidates[0].path : null;
     const page = candidates.find(candidate => candidate.path === path);
     if (!page)
         throw new LanderUploadError(requested ? UPLOAD_WORDS.missingPage : UPLOAD_WORDS.choosePage);
-    if (!page.size || page.size > UPLOAD_LIMITS.htmlBytes)
-        throw new LanderUploadError(UPLOAD_WORDS.htmlSize);
+    if (!page.size || page.size > limit.bytes)
+        throw new LanderUploadError(limit.words);
     return page.path;
+}
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+    for (let bit = 0; bit < 8; bit++)
+        n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
+    return n;
+});
+export function crc32(bytes, previous = 0) {
+    let crc = ~previous;
+    for (let i = 0; i < bytes.length; i++)
+        crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xff];
+    return ~crc >>> 0;
 }
 export function inspectUploadZip(bytes) {
     if (bytes.length > UPLOAD_LIMITS.archiveBytes)

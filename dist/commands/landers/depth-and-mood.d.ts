@@ -4,6 +4,11 @@ import { type CliSwipeDepthLevel, type CliSwipeDepthSpec, type CliSwipeDetectedP
 export declare const CLI_SWIPE_DEPTH_SPECS: Readonly<Record<CliSwipeDepthLevel, CliSwipeDepthSpec>>;
 export declare function formatCliSwipeDepthHolds(spec: CliSwipeDepthSpec, profile?: CliSwipeDetectedProfile | null): string;
 export declare const CLI_VARIATION_CHANGE_PRESETS: {
+    readonly concept: "Lead with another supported claim, proof or mechanism.";
+    readonly demographic: "Adapt the wording for the chosen audience.";
+    readonly style: "Change the visual style of the imagery.";
+    readonly template: "Change the named part of the template.";
+    readonly custom: "";
     readonly angle: "Angle: rewrite the hero hook, lead story, and core direct-response argument from a fresh, distinct angle for this audience.";
     readonly 'new-angle': "New Angle: rewrite the hero hook, lead story, and core direct-response argument from a fresh, distinct angle for this audience.";
     readonly headlines: "Write new headlines and subheadings. Keep the rest of the page as it is.";

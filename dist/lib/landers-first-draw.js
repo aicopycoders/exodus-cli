@@ -33,7 +33,7 @@ export async function readFirstDraw(page, version, digest, output, json) {
         console.log(json ? JSON.stringify({ file: output, sha256: digest }) : output);
         return;
     }
-    const { ok, status, data } = await apiGetDashboard(path, { activeBrandOverride: '' });
+    const { ok, status, data } = await apiGetDashboard(path);
     if (!ok)
         throw Error(`Private build review unavailable (HTTP ${status}).`);
     console.log(json ? JSON.stringify(data) : !data.recorded ? data.message : [

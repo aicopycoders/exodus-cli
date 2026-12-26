@@ -22,7 +22,7 @@ export async function readFirstDraw(page: string, version: string, digest: strin
     } catch (error) { await file.close(); await unlink(output); throw error; }
     await file.close(); console.log(json ? JSON.stringify({ file: output, sha256: digest }) : output); return;
   }
-  const { ok, status, data } = await apiGetDashboard<Review>(path, { activeBrandOverride: '' });
+  const { ok, status, data } = await apiGetDashboard<Review>(path);
   if (!ok) throw Error(`Private build review unavailable (HTTP ${status}).`);
   console.log(json ? JSON.stringify(data) : !data.recorded ? data.message : [
     `First draw: ${data.firstPackageHash}`, `Saved result: ${data.finalPackageHash}`,

@@ -95,12 +95,28 @@ export function uploadPageChoices(files: readonly UploadPageChoice[]) {
   return candidates.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-export function selectUploadPage(candidates: readonly UploadPageChoice[], requested?: string) {
+/** Swipes keep the same archive checks, but accept a larger page than an import. */
+export type UploadPageLimit = { bytes: number; words: string };
+const importPageLimit: UploadPageLimit = { bytes: UPLOAD_LIMITS.htmlBytes, words: UPLOAD_WORDS.htmlSize };
+
+export function selectUploadPage(candidates: readonly UploadPageChoice[], requested?: string, limit = importPageLimit) {
   const path = requested ? uploadPath(requested) : candidates.length === 1 ? candidates[0].path : null;
   const page = candidates.find(candidate => candidate.path === path);
   if (!page) throw new LanderUploadError(requested ? UPLOAD_WORDS.missingPage : UPLOAD_WORDS.choosePage);
-  if (!page.size || page.size > UPLOAD_LIMITS.htmlBytes) throw new LanderUploadError(UPLOAD_WORDS.htmlSize);
+  if (!page.size || page.size > limit.bytes) throw new LanderUploadError(limit.words);
   return page.path;
+}
+
+// ZIP CRC-32. Browsers and Node 20 lack zlib.crc32.
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let bit = 0; bit < 8; bit++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
+  return n;
+});
+/** Pass the previous result to continue over the next chunk. */
+export function crc32(bytes: Uint8Array, previous = 0) {
+  let crc = ~previous;
+  for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]!) & 0xff]!;
+  return ~crc >>> 0;
 }
 
 export type ZipEntry = { path: string; start: number; compressed: number; size: number; crc: number; method: 0 | 8; directory: boolean };

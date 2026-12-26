@@ -18,81 +18,81 @@ export const CLI_SWIPE_DEPTH_SPECS: Readonly<Record<CliSwipeDepthLevel, CliSwipe
     number: 1,
     label: 'Near-clone',
     shortTag: 'Word for word',
-    holds: 'Core format, page skeleton, section beats, page conceit, exact layout & image framing.',
-    frees: 'Brand, product, links, claims — or just the exact words/parts you direct.',
+    holds: 'Core format, page skeleton, section beats, page conceit, exact layout, colors, fonts & image framing.',
+    frees: 'Brand, product/offer, links, and any exact words/parts you direct.',
     copySummary:
-      'Word-for-word minimum changes; keep sentence rhythm and wording intact except brand/product/links and any specific lines you change.',
-    layoutSummary: 'Locked 1:1 skeleton, spacing, section order, and visual hierarchy.',
+      'Closest Mad-Libs copy swap: keep sentence rhythm and wording intact except brand, product/offer, links, and any specific lines you direct.',
+    layoutSummary: 'Exact 1:1 layout, reference color palette, reference fonts, spacing, and visual hierarchy.',
     imageSummary:
-      'Camera angle, crop, placement, setting, and lighting HELD — swap only brand/product identity, logo, and labels.',
-    keeps: 'Core format, page skeleton, section beats, page conceit, exact layout & image framing.',
-    changes: 'Brand, product, links, claims — or just the exact words/parts you direct.',
+      'Image-to-image lock holding camera angle, crop, placement, setting, lighting, and visual style — swap only brand/product identity, logo, and labels.',
+    keeps: 'Core format, page skeleton, section beats, page conceit, exact layout, colors, fonts & image framing.',
+    changes: 'Brand, product/offer, links, and any exact words/parts you direct.',
   },
   L2: {
     level: 'L2',
     number: 2,
     label: 'Close',
     shortTag: 'Same beats',
-    holds: 'Core format, page skeleton, section beats, and page conceit.',
-    frees: 'Hero hook wording, brand voice, brand palette accents, lighting & small props.',
+    holds: 'Core format, page skeleton, section beats, page conceit, layout, and reference fonts.',
+    frees: 'Fresh hero hook, brand accent/CTA/highlight colors, brand voice, lighting & small props.',
     copySummary:
-      "Rewrite the hero headline/opening hook in your brand's voice; keep body sections after the hook beat-for-beat (same rhythm and length), lightly reworded for your brand & persona.",
-    layoutSummary: 'Locked section order and layout grid; adapt palette accents and button colors to your brand.',
+      "Write a fresh hero headline/opening hook in your brand's voice; keep body sections after the hook beat-for-beat (same rhythm and length), reworded for your brand & audience.",
+    layoutSummary: 'Exact reference layout, paper/ground, and fonts; adapt accent, CTA, and highlight colors to your brand.',
     imageSummary:
-      'Camera angle, crop, placement, and setting HELD — refresh lighting, color grade, and small props/surface dressing for your brand.',
-    keeps: 'Core format, page skeleton, section beats, and page conceit.',
-    changes: 'Hero hook wording, brand voice, brand palette accents, lighting & small props.',
+      'Reference camera angle, crop, placement, and setting HELD — refresh lighting, color grade, and small props/surface dressing for your brand.',
+    keeps: 'Core format, page skeleton, section beats, page conceit, layout, and reference fonts.',
+    changes: 'Fresh hero hook, brand accent/CTA/highlight colors, brand voice, lighting & small props.',
   },
   L3: {
     level: 'L3',
     number: 3,
     label: 'Reinterpreted',
     shortTag: 'Same conceit',
-    holds: 'Core format, page skeleton, and page conceit (the wrapper & conversion device).',
-    frees: 'Hook, angle, mechanism, proof copy, and picture backgrounds/settings.',
+    holds: 'Core format, proven section skeleton, and page conceit (the wrapper & conversion device).',
+    frees: 'Full brand color palette & brand fonts, fresh angle, mechanism, proof copy, and brand-native image backgrounds/settings.',
     copySummary:
-      'Keep the same page wrapper/conceit and section roles; rewrite headlines, hooks, angle, mechanism, and proof copy freshly for your brand & persona.',
+      'Keep the same page wrapper/conceit and section roles; write fresh headlines, hook, angle, mechanism, and proof copy for your brand & audience.',
     layoutSummary:
-      'Keep proven section skeleton and conversion cadence; restyle accents, badges, and surface feel for your brand.',
+      'Keep the proven section skeleton and conversion cadence; shift to your full brand color palette and brand fonts.',
     imageSummary:
-      'Hero placement and slot framing HELD — generate fresh brand-native backgrounds, settings, lighting, and props.',
-    keeps: 'Core format, page skeleton, and page conceit (the wrapper & conversion device).',
-    changes: 'Hook, angle, mechanism, proof copy, and picture backgrounds/settings.',
+      'Same shot type and framing HELD — generate fresh brand-native backgrounds, settings, lighting, and props.',
+    keeps: 'Core format, proven section skeleton, and page conceit (the wrapper & conversion device).',
+    changes: 'Full brand color palette & brand fonts, fresh angle, mechanism, proof copy, and brand-native image backgrounds/settings.',
   },
   L4: {
     level: 'L4',
     number: 4,
     label: 'Loose',
     shortTag: 'Same skeleton',
-    holds: 'Core format and page skeleton (section order & conversion arc) ONLY.',
-    frees: 'Page conceit (new wrapper/story device), hook, angle, mechanism, visual rhythm, and closer editorial framing.',
+    holds: 'Core format and section order / conversion arc ONLY.',
+    frees: 'Page conceit (brand-new persuasion story/voice/angle), modernized cards/spacing/rhythm in brand design system, new camera angle & closer crop.',
     copySummary:
-      "Keep only the section-by-section conversion skeleton; drop the source's conceit/wrapper and write a brand-new persuasion story, angle, and mechanism for your brand.",
+      'Keep only the section order and conversion arc; drop the source conceit/wrapper for a brand-new persuasion story, voice, hook, angle, and mechanism.',
     layoutSummary:
-      'Keep the high-level section sequence and conversion flow; freely modernize card layout, typography emphasis, and visual pacing for your brand.',
+      'Keep section order & conversion arc only; modernize cards, spacing, and visual rhythm in your full brand palette & fonts.',
     imageSummary:
-      'Hero role/placement HELD — new setting, different time-of-day light, closer editorial framing, new props, and brand-led art direction.',
-    keeps: 'Core format and page skeleton (section order & conversion arc) ONLY.',
+      'Same visual role HELD — new camera angle, closer editorial crop, new setting/lighting, and brand-led art direction.',
+    keeps: 'Core format and section order / conversion arc ONLY.',
     changes:
-      'Page conceit (new wrapper/story device), hook, angle, mechanism, visual rhythm, and closer editorial framing.',
+      'Page conceit (brand-new persuasion story/voice/angle), modernized cards/spacing/rhythm in brand design system, new camera angle & closer crop.',
   },
   L5: {
     level: 'L5',
     number: 5,
     label: 'Inspired',
     shortTag: 'Format only',
-    holds: 'Core format ONLY (e.g., Top-5 stays Top-5, Listicle stays Listicle, Quiz stays Quiz, VSL stays VSL, PDP stays PDP).',
-    frees: 'Everything else — new page skeleton, new section cadence, new conceit, fresh copy, fresh visual design, and brand-new scenes.',
+    holds: 'Core format ONLY (listicle stays listicle, PDP stays PDP, quiz stays quiz, story stays story, VSL stays VSL).',
+    frees: 'Everything else — brand-new page skeleton, section cadence, bespoke dividers/cards, brand palette & fonts, fresh copy & scenes.',
     copySummary:
-      'Keep ONLY the core lander format and conversion goal; build a fresh section arc, fresh conceit, fresh headlines, and 100% original brand-native copy.',
+      'Keep ONLY the core format and conversion goal; build a brand-new page skeleton, section cadence, conceit, headlines, and 100% original brand-native copy.',
     layoutSummary:
-      'Redesign layout rhythm, section cadence, card styling, and palette natively for your brand while keeping the core format.',
+      'Keep ONLY the core format; invent a brand-new page skeleton, section cadence, bespoke dividers/cards, brand palette, and fonts.',
     imageSummary:
-      'Brand-new scenes (~50%+ transformed) — new composition, framing, setting, lighting, and photography direction native to your brand.',
+      'Brand-new scenes — new composition, framing, setting, lighting, and photography direction native to your brand.',
     keeps:
-      'Core format ONLY (e.g., Top-5 stays Top-5, Listicle stays Listicle, Quiz stays Quiz, VSL stays VSL, PDP stays PDP).',
+      'Core format ONLY (listicle stays listicle, PDP stays PDP, quiz stays quiz, story stays story, VSL stays VSL).',
     changes:
-      'Everything else — new page skeleton, new section cadence, new conceit, fresh copy, fresh visual design, and brand-new scenes.',
+      'Everything else — brand-new page skeleton, section cadence, bespoke dividers/cards, brand palette & fonts, fresh copy & scenes.',
   },
 };
 
@@ -143,6 +143,11 @@ export function formatCliSwipeDepthHolds(
 }
 
 export const CLI_VARIATION_CHANGE_PRESETS = {
+  concept: 'Lead with another supported claim, proof or mechanism.',
+  demographic: 'Adapt the wording for the chosen audience.',
+  style: 'Change the visual style of the imagery.',
+  template: 'Change the named part of the template.',
+  custom: '',
   angle:
     'Angle: rewrite the hero hook, lead story, and core direct-response argument from a fresh, distinct angle for this audience.',
   'new-angle':

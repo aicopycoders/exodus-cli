@@ -65,3 +65,142 @@ export async function answerFor(ask, value) {
     }
     return value;
 }
+const ALWAYS_BOOL_FLAGS = new Set([
+    'json', 'yes', 'wait', 'fill-gaps', 'brand-photos', 'run', 'all-sections', 'variations',
+    'first-draw', 'review-image-plan', 'as-variation', 'confirm-pictures',
+    'generate', 'private', 'winners', 'all', 'help', 'fail-on-error',
+]);
+function isBoolFlagForSub(key, sub) {
+    if (ALWAYS_BOOL_FLAGS.has(key))
+        return true;
+    if (key === 'archived' && sub === 'library-list')
+        return true;
+    if (key === 'capture' && sub === 'visual-review')
+        return true;
+    return false;
+}
+export function parseLandersInvocation(argvRest, rawFlags, incomingOccurrences) {
+    const flags = {};
+    const occurrences = [];
+    const positionals = [];
+    const fromArgv = new Set();
+    let sub;
+    let subIndex = -1;
+    let afterDoubleDash = false;
+    let i = 0;
+    while (i < argvRest.length) {
+        const arg = argvRest[i];
+        if (afterDoubleDash) {
+            if (sub === undefined) {
+                sub = arg;
+                subIndex = i;
+            }
+            else {
+                positionals.push(arg);
+            }
+            i++;
+            continue;
+        }
+        if (arg === '--') {
+            afterDoubleDash = true;
+            i++;
+            continue;
+        }
+        if (arg === '--help' || arg === '-h') {
+            flags.help = true;
+            fromArgv.add('help');
+            i++;
+            continue;
+        }
+        if (arg.startsWith('--') && arg.length > 2) {
+            const rawKey = arg.slice(2);
+            const eq = rawKey.indexOf('=');
+            if (eq !== -1) {
+                const key = rawKey.slice(0, eq);
+                const val = rawKey.slice(eq + 1);
+                occurrences.push({ flag: key, value: val });
+                flags[key] = val;
+                fromArgv.add(key);
+                i++;
+                continue;
+            }
+            if (rawKey.startsWith('no-') && rawKey.length > 3) {
+                const baseKey = rawKey.slice(3);
+                occurrences.push({ flag: rawKey, value: undefined });
+                flags[baseKey] = false;
+                fromArgv.add(baseKey);
+                i++;
+                continue;
+            }
+            if (isBoolFlagForSub(rawKey, sub)) {
+                occurrences.push({ flag: rawKey, value: undefined });
+                flags[rawKey] = true;
+                fromArgv.add(rawKey);
+                i++;
+                continue;
+            }
+            const next = argvRest[i + 1];
+            if (next !== undefined && !next.startsWith('--') && next !== '-h') {
+                occurrences.push({ flag: rawKey, value: next });
+                flags[rawKey] = next;
+                fromArgv.add(rawKey);
+                i += 2;
+            }
+            else {
+                occurrences.push({ flag: rawKey, value: undefined });
+                flags[rawKey] = true;
+                fromArgv.add(rawKey);
+                i++;
+            }
+            continue;
+        }
+        if (sub === undefined) {
+            sub = arg;
+            subIndex = i;
+        }
+        else {
+            positionals.push(arg);
+        }
+        i++;
+    }
+    for (const [rawKey, rawVal] of Object.entries(rawFlags)) {
+        const eq = rawKey.indexOf('=');
+        if (eq !== -1) {
+            const key = rawKey.slice(0, eq);
+            const val = rawKey.slice(eq + 1);
+            if (!fromArgv.has(key)) {
+                flags[key] = val;
+                occurrences.push({ flag: key, value: val });
+            }
+        }
+        else if (!fromArgv.has(rawKey)) {
+            flags[rawKey] = rawVal;
+        }
+    }
+    const finalOccurrences = occurrences.length > 0 ? occurrences : (incomingOccurrences ?? []);
+    const rawAfterSub = [];
+    for (let j = 0; j < argvRest.length; j++) {
+        if (j === subIndex)
+            continue;
+        const tok = argvRest[j];
+        if (tok.startsWith('--cursor=')) {
+            rawAfterSub.push('--cursor', tok.slice('--cursor='.length));
+        }
+        else {
+            rawAfterSub.push(tok);
+        }
+    }
+    return { sub, positionals, flags, occurrences: finalOccurrences, rawAfterSub };
+}
+export function hasDuplicateFlagOccurrence(occurrences) {
+    if (!occurrences?.length)
+        return false;
+    const seen = new Set();
+    for (const occ of occurrences) {
+        const key = occ.flag.startsWith('no-') && occ.flag.length > 3 ? occ.flag.slice(3) : occ.flag;
+        if (seen.has(key))
+            return true;
+        seen.add(key);
+    }
+    return false;
+}

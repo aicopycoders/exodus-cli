@@ -1,43 +1,219 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { apiGetDashboard, apiPostDashboard } from './client.js';
-import type { Job } from './landers-api.js';
+import { apiGetDashboard, apiPostDashboard, type ApiResponse } from './client.js';
+import { formatBrandFlagHint } from './command-brand.js';
+import { resolveBrandWorkspaceId } from './landers-brand-pin.js';
+import { savedSwipeFile, savedSwipeFlags, type SavedSwipe } from './landers-swipe-source.js';
+import { transferLanderFile } from './landers-upload-transfer.js';
+import {
+  DEFAULT_FOLLOW_MAX_RETRIES,
+  DEFAULT_FOLLOW_TIMEOUT_SECONDS,
+  followOptionsFromFlags,
+  isTransientPollStatus,
+  LandersCliError,
+  type FollowOptions,
+  type Job,
+} from './landers-api.js';
 
-export const swipeCaptureSwitches = { 'swipe-capture': ['brand', 'request-key', 'product', 'json'], 'swipe-choices': ['json'] };
-export const swipeCaptureHelp = `  exodus landers swipe-capture URL --brand ID --request-key KEY [--product ID] [--json]
-Capture a public page as a private reference. No remake is started. Omit --product to use the dashboard default.
+export const swipeCaptureSwitches = {
+  'swipe-capture': ['brand', 'request-key', 'source', 'entry', 'product', 'brand-photos', 'wait', 'timeout', 'json'],
+  'swipe-choices': ['json'],
+};
+export const swipeCaptureHelp = `  exodus landers swipe-capture URL --brand ID --request-key KEY [--product ID] [--brand-photos|--no-brand-photos] [--no-wait] [--timeout SECONDS] [--json]
+      [--source HTML-OR-ZIP-OR-FOLDER-OR-PDF] [--entry EXACT/PAGE.html]
+For a blocked link, keep the URL and supply its saved page. HTML, ZIP or folder: 8 MB with its pictures. PDFs: 25 MB, up to 60 pages, selectable text.
+Capture a public page as a private reference. No remake is started. Omit --product to use the dashboard default. --no-brand-photos freezes the capture with no workspace product photos and no default product photo.
 Use 8–100 letters, digits, underscores or hyphens for KEY. If interrupted, repeat the same command and key.`;
 export const swipeChoicesHelp = `  exodus landers swipe-choices CAPTURE_JOB [--json]
 List the possible choices for your saved reference in the active brand. This does not check the preview or start a remake.`;
 const root = '/api/v2/landers/swipes';
-type Capture = Pick<Job, 'jobId' | 'status' | 'pageId' | 'versionId' | 'error'> & { sessionId: string };
+export type SwipeCaptureReceipt = Pick<Job, 'jobId' | 'status' | 'pageId' | 'versionId' | 'error' | 'errorCode'> & {
+  sessionId: string;
+  requestKey?: string;
+};
 
-export async function swipeCaptureCommand(sourceUrl: string | undefined, flags: Record<string, string | boolean>): Promise<string> {
-  const { brand: workspaceId, 'request-key': requestKey, product: productId } = flags;
-  if (!sourceUrl || sourceUrl.startsWith('-') || typeof workspaceId !== 'string' || !workspaceId.trim() ||
-      typeof requestKey !== 'string' || !/^[\w-]{8,100}$/.test(requestKey) ||
-      (productId !== undefined && (typeof productId !== 'string' || !productId.trim()))) throw new Error(swipeCaptureHelp);
-  let response = await apiPostDashboard<Capture>(root + '/capture',
-    { workspaceId, sourceUrl, requestKey, ...(productId && { productId }) }, { activeBrandOverride: '' });
-  for (;;) {
-    if (!response.ok) throw new Error(response.data?.error || `Capture request failed (HTTP ${response.status}). Retry with the same key.`);
-    const capture = response.data;
-    if (!capture?.jobId || !capture.sessionId) throw new Error('Missing capture reference. Retry the same command with the same key.');
+export async function runSwipeCapture(
+  input: { workspaceId: string; sourceUrl: string; requestKey: string; productId?: string; omitBrandImages?: boolean;
+    saved?: SavedSwipe; wait?: boolean },
+  pollOpts?: FollowOptions,
+): Promise<SwipeCaptureReceipt> {
+  const { workspaceId, sourceUrl, requestKey, productId, omitBrandImages, wait = true } = input;
+  const timeoutMs = pollOpts?.timeoutMs ?? DEFAULT_FOLLOW_TIMEOUT_SECONDS * 1000;
+  const pollIntervalMs = pollOpts?.pollIntervalMs ?? 2000;
+  const maxRetries = pollOpts?.maxTransientRetries ?? DEFAULT_FOLLOW_MAX_RETRIES;
+  const retryBaseDelayMs = pollOpts?.retryBaseDelayMs ?? 1000;
+  const sleepFn = pollOpts?.sleepFn ?? (ms => sleep(ms));
+  const nowFn = pollOpts?.nowFn ?? (() => Date.now());
+
+  const file = input.saved && await savedSwipeFile(input.saved);
+  const body = { workspaceId, sourceUrl, requestKey, ...(!omitBrandImages && productId ? { productId } : {}),
+    ...(omitBrandImages && { omitBrandImages: true }), ...(file && { source: file.metadata }) };
+  const submit = () => apiPostDashboard<SwipeCaptureReceipt | { uploadUrl: string; error?: string }>(root + '/capture', body);
+  let initial = await submit();
+  if (file && initial.ok && initial.data && 'uploadUrl' in initial.data) {
+    await transferLanderFile(initial.data.uploadUrl, file.bytes, file.metadata.contentType, file.metadata.sha256);
+    initial = await submit();
+  }
+  if (!initial.ok) {
+    throw new LandersCliError(
+      initial.data?.error || `Capture request failed (HTTP ${initial.status}). Retry with the same key.`,
+      { code: 'CAPTURE_FAILED', requestKey, httpStatus: initial.status || undefined },
+    );
+  }
+  if (!initial.data || !('jobId' in initial.data) || !initial.data.jobId || !initial.data.sessionId) {
+    throw new LandersCliError('Missing capture reference. Retry the same command with the same key.', {
+      code: 'CAPTURE_MISSING_REF',
+      requestKey,
+    });
+  }
+  let capture: SwipeCaptureReceipt = initial.data;
+  if (!wait) {
+    return { ...capture, requestKey };
+  }
+
+  const deadline = nowFn() + timeoutMs;
+  let consecutiveErrors = 0;
+
+  while (true) {
     switch (capture.status) {
       case 'done':
-        if (!capture.pageId || !capture.versionId) throw new Error('The saved capture version is unavailable.');
-        return flags.json ? JSON.stringify(capture) : [
-          `Saved reference: page ${capture.pageId}, version ${capture.versionId}`,
-          `Swipe session: ${capture.sessionId}. Capture job: ${capture.jobId}. No remake was started.`,
-          `Show the saved versions: exodus landers versions ${capture.pageId}`,
-        ].join('\n');
-      case 'failed': case 'cancelled': throw new Error(`Capture ${capture.jobId} ${capture.status}: ${capture.error || 'No reference saved.'}`);
-      case 'queued': case 'running':
-        await sleep(2000);
-        response = await apiGetDashboard<Capture>(`${root}/${encodeURIComponent(capture.jobId)}`, { activeBrandOverride: '' });
+        if (!capture.pageId || !capture.versionId) {
+          throw new LandersCliError('The saved capture version is unavailable.', {
+            code: 'CAPTURE_INCOMPLETE',
+            jobId: capture.jobId,
+            requestKey,
+          });
+        }
+        return { ...capture, requestKey };
+      case 'failed':
+      case 'cancelled': {
+        const serverCode = typeof capture.errorCode === 'string' && capture.errorCode.trim() ? capture.errorCode.trim() : undefined;
+        throw new LandersCliError(
+          `Capture ${capture.jobId} ${capture.status}: ${capture.error || 'No reference saved.'}`,
+          {
+            code: serverCode ?? (capture.status === 'failed' ? 'JOB_FAILED' : 'JOB_CANCELLED'),
+            ...(serverCode ? { errorCode: serverCode } : {}),
+            jobId: capture.jobId,
+            requestKey,
+          },
+        );
+      }
+      case 'queued':
+      case 'running': {
+        const remaining = deadline - nowFn();
+        if (remaining <= 0) {
+          throw new LandersCliError(
+            `Timed out waiting for capture ${capture.jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${capture.jobId}${formatBrandFlagHint()}`,
+            { code: 'POLL_TIMEOUT', jobId: capture.jobId, requestKey },
+          );
+        }
+        await sleepFn(Math.min(pollIntervalMs, remaining));
         break;
-      default: throw new Error('Unknown capture status. Retry the same command with the same key.');
+      }
+      default:
+        throw new LandersCliError('Unknown capture status. Retry the same command with the same key.', {
+          code: 'UNKNOWN_JOB_STATUS',
+          jobId: capture.jobId,
+          requestKey,
+        });
+    }
+
+    // Poll capture status with exponential-backoff retry on transient 5xx / 429 / network failures.
+    while (true) {
+      let res: ApiResponse<SwipeCaptureReceipt> | undefined;
+      let transientMessage: string | undefined;
+      let transientStatus: number | undefined;
+      try {
+        res = await apiGetDashboard<SwipeCaptureReceipt>(
+          `${root}/${encodeURIComponent(capture.jobId)}`,
+          { poll: true },
+        );
+        if (!res.ok) {
+          if (isTransientPollStatus(res.status)) {
+            transientMessage = res.data?.error || `HTTP ${res.status || 'network error'}`;
+            transientStatus = res.status;
+          } else {
+            throw new LandersCliError(
+              res.data?.error || `Capture request failed (HTTP ${res.status}). Retry with the same key.`,
+              { code: 'CAPTURE_FAILED', jobId: capture.jobId, requestKey, httpStatus: res.status || undefined },
+            );
+          }
+        }
+      } catch (err) {
+        if (err instanceof LandersCliError) throw err;
+        transientMessage = err instanceof Error ? err.message : String(err);
+        transientStatus = 0;
+      }
+
+      if (transientMessage !== undefined) {
+        consecutiveErrors += 1;
+        if (consecutiveErrors > maxRetries) {
+          throw new LandersCliError(
+            `Capture ${capture.jobId} polling failed after ${maxRetries} transient retries (${transientMessage}). Retry with the same key.`,
+            { code: 'POLL_TRANSIENT_FAILURE', jobId: capture.jobId, requestKey, httpStatus: transientStatus || undefined },
+          );
+        }
+        const remaining = deadline - nowFn();
+        if (remaining <= 0) {
+          throw new LandersCliError(
+            `Timed out waiting for capture ${capture.jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${capture.jobId}${formatBrandFlagHint()}`,
+            { code: 'POLL_TIMEOUT', jobId: capture.jobId, requestKey },
+          );
+        }
+        const backoffMs = Math.min(retryBaseDelayMs * 2 ** (consecutiveErrors - 1), 30_000);
+        console.error(`Transient capture poll error (${transientMessage}); retry ${consecutiveErrors}/${maxRetries} in ${Math.round(backoffMs / 1000)}s...`);
+        await sleepFn(Math.min(backoffMs, remaining));
+        continue;
+      }
+
+      consecutiveErrors = 0;
+      const next = res!.data;
+      if (!next?.jobId || !next.sessionId) {
+        throw new LandersCliError('Missing capture reference. Retry the same command with the same key.', {
+          code: 'CAPTURE_MISSING_REF',
+          jobId: capture.jobId,
+          requestKey,
+        });
+      }
+      capture = next;
+      break;
     }
   }
+}
+
+export async function swipeCaptureCommand(
+  sourceUrl: string | undefined,
+  flags: Record<string, string | boolean>,
+  pollOpts?: FollowOptions,
+): Promise<string> {
+  const { brand: rawBrand, 'request-key': requestKey, product: productId } = flags;
+  if (!sourceUrl || sourceUrl.startsWith('-') || typeof rawBrand !== 'string' || !rawBrand.trim() ||
+      typeof requestKey !== 'string' || !/^[\w-]{8,100}$/.test(requestKey) ||
+      (productId !== undefined && (typeof productId !== 'string' || !productId.trim()))) throw new Error(swipeCaptureHelp);
+  const workspaceId = await resolveBrandWorkspaceId(rawBrand);
+  const effectivePollOpts = pollOpts ?? followOptionsFromFlags(flags);
+  const wait = flags.wait !== false;
+  const omitBrandImages = flags['brand-photos'] === false;
+  const capture = await runSwipeCapture(
+    { workspaceId, sourceUrl, requestKey, saved: savedSwipeFlags(flags), productId: typeof productId === 'string' ? productId : undefined, ...(omitBrandImages && { omitBrandImages: true }), wait },
+    effectivePollOpts,
+  );
+  const brandHint = formatBrandFlagHint();
+  if (!wait) {
+    return flags.json
+      ? JSON.stringify({ ...capture, requestKey, waited: false })
+      : [
+          `Submitted capture job ${capture.jobId} (${capture.status}).`,
+          `Swipe session: ${capture.sessionId}. Request key: ${requestKey}.`,
+          `Follow status: exodus landers status ${capture.jobId}${brandHint}`,
+        ].join('\n');
+  }
+  return flags.json
+    ? JSON.stringify(capture)
+    : [
+        `Saved reference: page ${capture.pageId}, version ${capture.versionId}`,
+        `Swipe session: ${capture.sessionId}. Capture job: ${capture.jobId}. No remake was started.`,
+        `Show the saved versions: exodus landers versions ${capture.pageId}${brandHint}`,
+      ].join('\n');
 }
 
 const modeNames = { copy: 'Copy only', both: 'Copy and pictures' };
@@ -51,14 +227,16 @@ type SwipeChoices = {
 };
 
 export async function swipeChoicesCommand(args: string[]): Promise<string> {
-  const [jobId, format] = args;
+  const nonFlag = args.filter(a => a !== '--json');
+  const jsonFlag = args.includes('--json');
+  const [jobId] = nonFlag;
   if (!jobId || jobId.startsWith('-') || jobId.length > 128 || /[\s./\\:?#]/u.test(jobId) ||
-      args.length > 2 || (format !== undefined && format !== '--json')) throw new Error(swipeChoicesHelp);
-  const response = await apiGetDashboard<SwipeChoices>(`${root}/${encodeURIComponent(jobId)}/choices`, { activeBrandOverride: '' });
+      nonFlag.length !== 1 || args.filter(a => a === '--json').length > 1) throw new Error(swipeChoicesHelp);
+  const response = await apiGetDashboard<SwipeChoices>(`${root}/${encodeURIComponent(jobId)}/choices`);
   if (!response.ok) throw new Error(`Could not read the saved choices (HTTP ${response.status}). Use a current capture from your active brand.`);
   const view = response.data;
   if (view?.jobId !== jobId || !view.pageId || !view.versionId) throw new Error('The reply did not identify this saved capture.');
-  if (format === '--json') return JSON.stringify(view);
+  if (jsonFlag) return JSON.stringify(view);
   return [
     `Saved Swipe: page ${view.pageId}, version ${view.versionId}`,
     `${sourceNames[view.sourceRelation]}. Possible modes: ${view.modes.map(m => modeNames[m]).join(', ')}. Default: ${modeNames[view.defaultMode]}.`,

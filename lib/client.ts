@@ -1,6 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { resolveActiveBrand } from "./layout.js";
+import { resolveActiveBrand, type ActiveBrand } from "./layout.js";
+import {
+  getCommandActiveBrand,
+  getCommandResolvedBrand,
+  isLandersBrandPinActive,
+  normalizeBrandSlug,
+  resetCommandBrandState,
+  setCommandActiveBrand,
+  setCommandResolvedBrand,
+} from "./command-brand.js";
 import { getCliTelemetryHeaders } from "./telemetry.js";
 import { recordApiAnswer, recordApiNoAnswer } from "./api-outcome.js";
 import {
@@ -142,13 +151,28 @@ export function apiKeySource(): string {
   return getConfig().keySource;
 }
 
+interface CachedKeyBrand {
+  cacheKey: string;
+  workspaceId: string | null;
+  workspaceSlug: string | null;
+  workspaceName: string | null;
+}
+
+let cachedKeyBrand: CachedKeyBrand | null = null;
+
+export { normalizeBrandSlug, setCommandActiveBrand };
+
 export function reloadConfig(): void {
   cachedConfig = null;
+  cachedKeyBrand = null;
+  resetCommandBrandState();
 }
 
 /** Clear cached .env/env config between unit tests. */
 export function resetConfigCacheForTest(): void {
   cachedConfig = null;
+  cachedKeyBrand = null;
+  resetCommandBrandState();
 }
 
 function buildHeaders(
@@ -186,7 +210,9 @@ function buildHeaders(
   // `exodus update` to refresh every brand folder's profile in one pass.
   if (!opts?.skipActiveBrand) {
     const activeBrand =
-      opts?.activeBrandOverride ?? resolveActiveBrand().slug;
+      opts?.activeBrandOverride !== undefined
+        ? opts.activeBrandOverride
+        : (getCommandActiveBrand() ?? resolveActiveBrand().slug);
     if (activeBrand) {
       headers["X-Active-Brand"] = activeBrand;
     }
@@ -228,7 +254,7 @@ export async function apiGet<T>(
       method: "GET",
       ...(opts?.redirect ? { redirect: opts.redirect } : {}),
       ...(opts?.signal ? { signal: opts.signal } : {}),
-      headers: buildHeaders(apiKey, undefined, { ...opts, activeBrandOverride: landersBrand(path, opts?.activeBrandOverride) }),
+      headers: buildHeaders(apiKey, undefined, opts),
       ...(path === "/api/v2/member/channels" ? { redirect: "error" } : {}),
     });
   } catch {
@@ -305,9 +331,15 @@ export async function apiPost<T>(
   body: unknown,
   opts?: { ccCommand?: string; activeBrandOverride?: string; expectedWorkspaceId?: string; workflowPicture?: Blob; copyImage?: Blob; redirect?: "error"; signal?: AbortSignal }
 ): Promise<ApiResponse<T>> {
+  const pinRefusal = await ensureCommandBrandPinnedBeforeRequest<T>(path, opts);
+  if (pinRefusal) return pinRefusal;
   const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
+  }
+  if (isLandersPath(path)) {
+    const mismatch = await checkLandersWriteBrandMismatch<T>(path, body, opts?.activeBrandOverride);
+    if (mismatch) return mismatch;
   }
   noteServer(apiUrl);
   const url = `${apiUrl}${path}`;
@@ -397,31 +429,412 @@ async function readDashboardJson<T>(res: Response, path: string): Promise<T> {
 export class DashboardSetupError extends Error {}
 
 /** Authenticated dashboard attachment. Never send the member's key to a storage URL or redirect. */
-export async function getDashboardAttachment(path: string, selectedBrand = false) {
+export async function getDashboardAttachment(path: string, selectedBrand = true) {
   const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) throw new DashboardSetupError(cfgErr);
   return fetch(`${getDashboardUrl()}${path}`, { method: "GET", redirect: "error",
     headers: buildHeaders(apiKey, undefined, selectedBrand ? {} : { activeBrandOverride: "" }) });
 }
 
+export class LandersBrandMismatchError extends Error {
+  readonly code = "BRAND_MISMATCH" as const;
+  readonly localBrand?: string;
+  readonly landersBrand: string;
+  readonly requestedBrand?: string;
+
+  constructor(
+    message: string,
+    meta: { localBrand?: string; landersBrand: string; requestedBrand?: string },
+  ) {
+    super(message);
+    this.name = "LandersBrandMismatchError";
+    this.localBrand = meta.localBrand;
+    this.landersBrand = meta.landersBrand;
+    this.requestedBrand = meta.requestedBrand;
+  }
+}
+
+export interface LandersBrandAlignmentInput {
+  localActiveBrand?: ActiveBrand;
+  keyWorkspaceId?: string | null;
+  keyWorkspaceSlug?: string | null;
+  keyWorkspaceName?: string | null;
+  requestedBrand?: string | null;
+}
+
+export type LandersBrandAlignmentResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: string;
+      localBrand?: string;
+      landersBrand: string;
+      requestedBrand?: string;
+    };
+
 /**
- * Landers acts on the API key's own brand, and its routes refuse an X-Active-Brand header, so every Landers request
- * leaves it off. One command's calls then all reach the same brand.
+ * Verifies that the local workspace's active brand (folder marker or `.exodus/state.json`
+ * pointer) and any explicit `--brand` flag agree with the API key's Landers brand.
+ * Prevents CLI brand reads from targeting brand A while Landers silently saves to brand B.
  */
-const landersBrand = (path: string, override?: string) =>
-  ["/api/v2/landers/", "/api/landers/", "/api/v2/member/landers/"].some(root => path.startsWith(root)) ? "" : override;
+export function checkLandersBrandAlignment(
+  input: LandersBrandAlignmentInput,
+): LandersBrandAlignmentResult {
+  const keyId = input.keyWorkspaceId?.trim() || null;
+  const keySlug = input.keyWorkspaceSlug?.trim() || null;
+  const keyName = input.keyWorkspaceName?.trim() || null;
+  const keyLabel = keySlug || keyName || keyId || "unknown";
+
+  const requested = input.requestedBrand?.trim() || null;
+  if (requested && keyId) {
+    const requestedMatches =
+      requested === keyId ||
+      (keySlug !== null && normalizeBrandSlug(requested) === normalizeBrandSlug(keySlug));
+    if (!requestedMatches) {
+      return {
+        ok: false,
+        requestedBrand: requested,
+        landersBrand: keyLabel,
+        reason: `Brand mismatch: --brand "${requested}" does not match the API key's Landers brand "${keyLabel}" (${keyId}). Landers routes always target the API key's bound brand — switch to that brand's API key or pass --brand ${keyId}.`,
+      };
+    }
+  }
+
+  const localSlug = input.localActiveBrand?.slug?.trim() || null;
+  if (!localSlug) return { ok: true };
+
+  const normalizedLocal = normalizeBrandSlug(localSlug);
+  const matchesId = keyId !== null && localSlug === keyId;
+  const matchesSlug = keySlug !== null && normalizedLocal === normalizeBrandSlug(keySlug);
+  const matchesName =
+    keySlug === null && keyName !== null && normalizedLocal === normalizeBrandSlug(keyName);
+
+  if (matchesId || matchesSlug || matchesName) {
+    return { ok: true };
+  }
+
+  const sourceLabel =
+    input.localActiveBrand?.source === "folder"
+      ? "brand folder"
+      : input.localActiveBrand?.source === "pointer"
+        ? "active brand setting (.exodus/state.json)"
+        : "local workspace";
+  return {
+    ok: false,
+    localBrand: localSlug,
+    landersBrand: keyLabel,
+    ...(requested ? { requestedBrand: requested } : {}),
+    reason: `Brand mismatch: this ${sourceLabel} targets "${localSlug}", but your API key's Landers brand is "${keyLabel}"${keyId && keyId !== keyLabel ? ` (${keyId})` : ""}. Non-Landers CLI reads use "${localSlug}" while Landers saves to "${keyLabel}". Switch to the matching brand folder/key or run \`exodus brand use ${keySlug ?? keyLabel}\` so both target the same brand.`,
+  };
+}
+
+interface LandersContextBrand {
+  id: string;
+  name?: string;
+  slug?: string;
+}
+
+interface LandersContextShape {
+  workspaceId: string;
+  brands?: ReadonlyArray<LandersContextBrand>;
+}
+
+interface KeyWhoamiShape {
+  workspaceId?: string | null;
+  workspaceSlug?: string | null;
+  workspaceName?: string | null;
+}
+
+async function fetchKeyBrandIdentity(activeBrandOverride?: string): Promise<KeyWhoamiShape | null> {
+  const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
+  if (cfgErr || !apiUrl || !apiKey) return null;
+  try {
+    const res = await fetch(`${apiUrl}/api/v2/whoami`, {
+      method: "GET",
+      headers: buildHeaders(
+        apiKey,
+        undefined,
+        activeBrandOverride !== undefined ? { activeBrandOverride } : undefined,
+      ),
+    });
+    if (!res.ok) return null;
+    const text = await res.text();
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as KeyWhoamiShape;
+  } catch {
+    return null;
+  }
+}
+
+function resolveSelectedBrandForAlignment(activeBrandOverride?: string): ActiveBrand {
+  if (activeBrandOverride !== undefined) {
+    const slug = activeBrandOverride.trim() || null;
+    return { slug, source: null };
+  }
+  const cmdBrand = getCommandActiveBrand();
+  if (cmdBrand) {
+    return { slug: cmdBrand, source: null };
+  }
+  return resolveActiveBrand();
+}
+
+/**
+ * Checks a Landers `/context` payload against the local active brand (and optional `--brand`)
+ * and throws `LandersBrandMismatchError` if they target different brands.
+ */
+export async function assertLandersBrandMatchesActiveWorkspace(opts: {
+  landersContext: LandersContextShape;
+  requestedBrand?: string | null;
+  localActiveBrand?: ActiveBrand;
+  activeBrandOverride?: string;
+}): Promise<string> {
+  const local = opts.localActiveBrand ?? resolveSelectedBrandForAlignment(opts.activeBrandOverride);
+  const keyId = opts.landersContext.workspaceId;
+  const keyBrand =
+    opts.landersContext.brands?.find((b) => b.id === keyId) ?? opts.landersContext.brands?.[0];
+  let keySlug = keyBrand?.slug?.trim() || null;
+  let keyName = keyBrand?.name?.trim() || null;
+
+  const initial = checkLandersBrandAlignment({
+    localActiveBrand: local,
+    keyWorkspaceId: keyId,
+    keyWorkspaceSlug: keySlug,
+    keyWorkspaceName: keyName,
+    requestedBrand: opts.requestedBrand,
+  });
+  if (initial.ok) return keyId;
+
+  // When /context omitted `slug` (only display `name` was returned), confirm the resolved
+  // authoritative workspace slug via `/api/v2/whoami` (sending the exact same X-Active-Brand) before refusing.
+  if (!keySlug && local.slug) {
+    const whoami = await fetchKeyBrandIdentity(opts.activeBrandOverride);
+    if (whoami) {
+      const confirmedId = whoami.workspaceId?.trim() || keyId;
+      if (whoami.workspaceSlug?.trim()) keySlug = whoami.workspaceSlug.trim();
+      if (!keyName && whoami.workspaceName?.trim()) keyName = whoami.workspaceName.trim();
+      rememberKeyBrand({
+        workspaceId: confirmedId,
+        workspaceSlug: keySlug,
+        workspaceName: keyName,
+      }, opts.activeBrandOverride);
+      const confirmed = checkLandersBrandAlignment({
+        localActiveBrand: local,
+        keyWorkspaceId: confirmedId,
+        keyWorkspaceSlug: keySlug,
+        keyWorkspaceName: keyName,
+        requestedBrand: opts.requestedBrand,
+      });
+      if (confirmed.ok) return keyId;
+      throw new LandersBrandMismatchError(confirmed.reason, {
+        localBrand: confirmed.localBrand,
+        landersBrand: confirmed.landersBrand,
+        requestedBrand: confirmed.requestedBrand,
+      });
+    }
+  }
+
+  throw new LandersBrandMismatchError(initial.reason, {
+    localBrand: initial.localBrand,
+    landersBrand: initial.landersBrand,
+    requestedBrand: initial.requestedBrand,
+  });
+}
+
+function isLandersContextPayload(value: unknown): value is LandersContextShape {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const rec = value as Record<string, unknown>;
+  return typeof rec.workspaceId === "string" && rec.workspaceId.length > 0 && Array.isArray(rec.brands);
+}
+
+function isLandersPath(path: string): boolean {
+  return ["/api/v2/landers/", "/api/landers/", "/api/v2/member/landers/"].some((root) =>
+    path.startsWith(root),
+  );
+}
+
+function effectiveBrandSlug(activeBrandOverride?: string): string {
+  if (activeBrandOverride !== undefined) return activeBrandOverride.trim();
+  return (getCommandActiveBrand() ?? resolveActiveBrand().slug ?? "").trim();
+}
+
+function currentKeyBrandCacheKey(activeBrandOverride?: string): string {
+  const cfg = getConfig();
+  return `${cfg.apiKey}|${cfg.apiUrl}|${getDashboardUrl()}|${effectiveBrandSlug(activeBrandOverride)}`;
+}
+
+function rememberKeyBrand(info: Omit<CachedKeyBrand, "cacheKey">, activeBrandOverride?: string): void {
+  const cacheKey = currentKeyBrandCacheKey(activeBrandOverride);
+  const prev = cachedKeyBrand && cachedKeyBrand.cacheKey === cacheKey ? cachedKeyBrand : null;
+  // Preserve previously confirmed `workspaceSlug` / `workspaceId` / `workspaceName` for the same key+workspace
+  // so a subsequent `/context` response that only carries display `name` never erases the confirmed slug!
+  const sameWorkspace =
+    prev !== null &&
+    (prev.workspaceId === null || info.workspaceId === null || prev.workspaceId === info.workspaceId);
+  cachedKeyBrand = {
+    cacheKey,
+    workspaceId: info.workspaceId ?? (sameWorkspace ? prev!.workspaceId : null),
+    workspaceSlug: info.workspaceSlug ?? (sameWorkspace ? prev!.workspaceSlug : null),
+    workspaceName: info.workspaceName ?? (sameWorkspace ? prev!.workspaceName : null),
+  };
+}
+
+function requestedBrandFromBody(body: unknown): string | null {
+  if (!body || typeof body !== "object" || Array.isArray(body) || body instanceof FormData) return null;
+  const ws = (body as Record<string, unknown>).workspaceId;
+  return typeof ws === "string" && ws.trim() ? ws.trim() : null;
+}
+
+async function resolveKeyBrandForWrite(activeBrandOverride?: string): Promise<CachedKeyBrand | null> {
+  const cacheKey = currentKeyBrandCacheKey(activeBrandOverride);
+  if (cachedKeyBrand && cachedKeyBrand.cacheKey === cacheKey) {
+    return cachedKeyBrand;
+  }
+
+  // Prefer `/api/v2/whoami` (sending the exact same X-Active-Brand) for the authoritative workspace slug + id.
+  const whoami = await fetchKeyBrandIdentity(activeBrandOverride);
+  if (whoami && (whoami.workspaceId || whoami.workspaceSlug || whoami.workspaceName)) {
+    const entry: CachedKeyBrand = {
+      cacheKey,
+      workspaceId: whoami.workspaceId?.trim() || null,
+      workspaceSlug: whoami.workspaceSlug?.trim() || null,
+      workspaceName: whoami.workspaceName?.trim() || null,
+    };
+    cachedKeyBrand = entry;
+    return entry;
+  }
+
+  // Fallback to `/api/v2/landers/context` when `/api/v2/whoami` is unavailable.
+  const { apiKey, cfgErr } = dashboardRequestConfig();
+  if (cfgErr) return null;
+  try {
+    const res = await fetch(`${getDashboardUrl()}/api/v2/landers/context`, {
+      method: "GET",
+      headers: buildHeaders(
+        apiKey,
+        undefined,
+        activeBrandOverride !== undefined ? { activeBrandOverride } : undefined,
+      ),
+    });
+    if (res.ok) {
+      const ctxData = await readDashboardJson<unknown>(res, "/api/v2/landers/context");
+      if (isLandersContextPayload(ctxData)) {
+        const keyBrand = ctxData.brands?.find((b) => b.id === ctxData.workspaceId) ?? ctxData.brands?.[0];
+        const entry: CachedKeyBrand = {
+          cacheKey,
+          workspaceId: ctxData.workspaceId,
+          workspaceSlug: keyBrand?.slug?.trim() || null,
+          workspaceName: keyBrand?.name?.trim() || null,
+        };
+        cachedKeyBrand = entry;
+        return entry;
+      }
+    }
+  } catch {
+    // Network errors will surface on the actual write call.
+  }
+  return null;
+}
+
+let landersBrandPinInFlight: Promise<ApiResponse<unknown> | null> | null = null;
+
+async function ensureCommandBrandPinnedBeforeRequest<T>(
+  path: string,
+  opts?: { skipActiveBrand?: boolean; activeBrandOverride?: string },
+): Promise<ApiResponse<T> | null> {
+  if (
+    !isLandersBrandPinActive() ||
+    getCommandResolvedBrand() ||
+    opts?.skipActiveBrand ||
+    opts?.activeBrandOverride !== undefined ||
+    path === "/api/v2/landers/context" ||
+    path === "/api/v2/whoami"
+  ) {
+    return null;
+  }
+  if (!landersBrandPinInFlight) {
+    landersBrandPinInFlight = (async () => {
+      const ctxRes = await apiGetDashboard<LandersContextShape & { error?: string; code?: string }>(
+        "/api/v2/landers/context",
+      );
+      if (ctxRes.ok) return null;
+      const errMsg = typeof ctxRes.data?.error === "string" ? ctxRes.data.error : "";
+      if (
+        ctxRes.status === 401 ||
+        ctxRes.status === 403 ||
+        ctxRes.status === 409 ||
+        (ctxRes.status === 404 && /brand/i.test(errMsg))
+      ) {
+        return ctxRes as ApiResponse<unknown>;
+      }
+      return null;
+    })().finally(() => {
+      landersBrandPinInFlight = null;
+    });
+  }
+  return (await landersBrandPinInFlight) as ApiResponse<T> | null;
+}
+
+async function checkLandersWriteBrandMismatch<T>(
+  path: string,
+  body?: unknown,
+  activeBrandOverride?: string,
+): Promise<ApiResponse<T> | null> {
+  const local = resolveSelectedBrandForAlignment(activeBrandOverride);
+  const requestedBrand = requestedBrandFromBody(body);
+  const hasCached = cachedKeyBrand !== null && cachedKeyBrand.cacheKey === currentKeyBrandCacheKey(activeBrandOverride);
+  if (!local.slug && (!requestedBrand || !hasCached)) return null;
+
+  let keyBrand = await resolveKeyBrandForWrite(activeBrandOverride);
+  if (!keyBrand || (!keyBrand.workspaceId && !keyBrand.workspaceSlug && !keyBrand.workspaceName)) {
+    return null;
+  }
+
+  let alignment = checkLandersBrandAlignment({
+    localActiveBrand: local,
+    keyWorkspaceId: keyBrand.workspaceId,
+    keyWorkspaceSlug: keyBrand.workspaceSlug,
+    keyWorkspaceName: keyBrand.workspaceName,
+    requestedBrand,
+  });
+  if (!alignment.ok && !keyBrand.workspaceSlug && local.slug) {
+    const whoami = await fetchKeyBrandIdentity(activeBrandOverride);
+    if (whoami) {
+      rememberKeyBrand({
+        workspaceId: whoami.workspaceId?.trim() || keyBrand.workspaceId,
+        workspaceSlug: whoami.workspaceSlug?.trim() || null,
+        workspaceName: whoami.workspaceName?.trim() || keyBrand.workspaceName,
+      }, activeBrandOverride);
+      keyBrand = cachedKeyBrand!;
+      alignment = checkLandersBrandAlignment({
+        localActiveBrand: local,
+        keyWorkspaceId: keyBrand.workspaceId,
+        keyWorkspaceSlug: keyBrand.workspaceSlug,
+        keyWorkspaceName: keyBrand.workspaceName,
+        requestedBrand,
+      });
+    }
+  }
+  if (alignment.ok) return null;
+
+  const mismatch = { error: alignment.reason, code: "BRAND_MISMATCH" } as T;
+  recordApiAnswer(path, body, 409, mismatch);
+  return { ok: false, status: 409, data: mismatch };
+}
 
 export async function apiGetDashboard<T>(
   path: string,
   opts?: { timeoutMs?: number; activeBrandOverride?: string; poll?: boolean },
 ): Promise<ApiResponse<T>> {
+  const pinRefusal = await ensureCommandBrandPinnedBeforeRequest<T>(path, opts);
+  if (pinRefusal) return pinRefusal;
   const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
   const url = `${getDashboardUrl()}${path}`;
   const headers = buildHeaders(apiKey, undefined, {
-    activeBrandOverride: landersBrand(path, opts?.activeBrandOverride),
+    activeBrandOverride: opts?.activeBrandOverride,
     poll: opts?.poll,
   });
   // Optional abort timeout so callers (e.g. `update`'s brand lookups) can't hang
@@ -445,6 +858,52 @@ export async function apiGetDashboard<T>(
   }
 
   const data = await readDashboardJson<T>(res, path);
+  if (res.ok && path === "/api/v2/landers/context") {
+    if (isLandersContextPayload(data)) {
+      const keyBrand = data.brands?.find((b) => b.id === data.workspaceId) ?? data.brands?.[0];
+      rememberKeyBrand({
+        workspaceId: data.workspaceId,
+        workspaceSlug: keyBrand?.slug?.trim() || null,
+        workspaceName: keyBrand?.name?.trim() || null,
+      }, opts?.activeBrandOverride);
+      const local = resolveSelectedBrandForAlignment(opts?.activeBrandOverride);
+      if (local.slug) {
+        try {
+          await assertLandersBrandMatchesActiveWorkspace({
+            landersContext: data,
+            localActiveBrand: local,
+            activeBrandOverride: opts?.activeBrandOverride,
+          });
+        } catch (err) {
+          if (err instanceof LandersBrandMismatchError) {
+            const mismatch = { error: err.message, code: err.code } as T;
+            recordApiAnswer(path, undefined, 409, mismatch);
+            return { ok: false, status: 409, data: mismatch };
+          }
+          throw err;
+        }
+      }
+      if (isLandersBrandPinActive() && opts?.activeBrandOverride === undefined) {
+        const resolvedSlug = keyBrand?.slug?.trim() || undefined;
+        setCommandResolvedBrand({
+          workspaceId: data.workspaceId,
+          ...(resolvedSlug ? { slug: resolvedSlug } : {}),
+        });
+        if (resolvedSlug) {
+          setCommandActiveBrand(resolvedSlug);
+          rememberKeyBrand({
+            workspaceId: data.workspaceId,
+            workspaceSlug: resolvedSlug,
+            workspaceName: keyBrand?.name?.trim() || null,
+          });
+        } else if (!getCommandActiveBrand()) {
+          setCommandActiveBrand(data.workspaceId);
+        }
+      }
+    } else {
+      rememberKeyBrand({ workspaceId: null, workspaceSlug: null, workspaceName: null }, opts?.activeBrandOverride);
+    }
+  }
   recordApiAnswer(path, undefined, res.status, data);
   return { ok: res.ok, status: res.status, data };
 }
@@ -454,13 +913,19 @@ export async function apiPostDashboard<T>(
   body: unknown,
   opts?: { timeoutMs?: number; activeBrandOverride?: string; checkoutMultipart?: true },
 ): Promise<ApiResponse<T>> {
+  const pinRefusal = await ensureCommandBrandPinnedBeforeRequest<T>(path, opts);
+  if (pinRefusal) return pinRefusal;
   const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
+  if (isLandersPath(path)) {
+    const mismatch = await checkLandersWriteBrandMismatch<T>(path, body, opts?.activeBrandOverride);
+    if (mismatch) return mismatch;
+  }
   const url = `${getDashboardUrl()}${path}`;
   const headers = buildHeaders(apiKey, undefined, {
-    activeBrandOverride: landersBrand(path, opts?.activeBrandOverride),
+    activeBrandOverride: opts?.activeBrandOverride,
   });
   const multipart = opts?.checkoutMultipart === true;
   if (multipart) {
@@ -498,9 +963,15 @@ export async function apiPostDashboard<T>(
 }
 
 export async function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T>> {
+  const pinRefusal = await ensureCommandBrandPinnedBeforeRequest<T>(path);
+  if (pinRefusal) return pinRefusal;
   const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
+  }
+  if (isLandersPath(path)) {
+    const mismatch = await checkLandersWriteBrandMismatch<T>(path);
+    if (mismatch) return mismatch;
   }
   const url = `${getDashboardUrl()}${path}`;
   let res: Response;
@@ -520,14 +991,24 @@ export async function apiDeleteDashboard<T>(path: string): Promise<ApiResponse<T
 
 /** PATCH a dashboard route with a JSON body (`exodus brand mechanisms edit`). Same headers and errors as the POST. */
 export async function apiPatchDashboard<T>(path: string, body: unknown): Promise<ApiResponse<T>> {
+  const pinRefusal = await ensureCommandBrandPinnedBeforeRequest<T>(path);
+  if (pinRefusal) return pinRefusal;
   const { apiKey, cfgErr } = dashboardRequestConfig();
   if (cfgErr) {
     return { ok: false, status: 0, data: { error: cfgErr } as T };
   }
+  if (isLandersPath(path)) {
+    const mismatch = await checkLandersWriteBrandMismatch<T>(path, body);
+    if (mismatch) return mismatch;
+  }
   const url = `${getDashboardUrl()}${path}`;
   let res: Response;
   try {
-    res = await fetch(url, { method: "PATCH", headers: buildHeaders(apiKey), body: JSON.stringify(body) });
+    res = await fetch(url, {
+      method: "PATCH",
+      headers: buildHeaders(apiKey),
+      body: JSON.stringify(body),
+    });
   } catch {
     recordApiNoAnswer(path, body);
     return { ok: false, status: 0, data: { error: formatNetworkError(url) } as T };

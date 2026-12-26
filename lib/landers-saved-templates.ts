@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
 import { apiPostDashboard } from './client.js';
+import { resolveBrandWorkspaceId } from './landers-brand-pin.js';
 
 export const savedTemplatesSwitches = {
   'template-save': ['brand', 'version', 'quote-token', 'max-micros', 'json'],
@@ -21,9 +22,10 @@ export async function savedTemplatesCommand(sub: keyof typeof savedTemplatesSwit
     if (typeof v !== 'string' || !v.trim()) throw Error(`Provide --${key} with a value.`);
     return v;
   };
-  const workspaceId = value('brand');
+  const rawBrand = value('brand');
   async function post<T>(phase: string, body: object) {
-    const res = await apiPostDashboard<T & { error?: string }>(`/api/v2/landers/saved-templates/${phase}`, { workspaceId, ...body }, { activeBrandOverride: '' });
+    const workspaceId = await resolveBrandWorkspaceId(rawBrand);
+    const res = await apiPostDashboard<T & { error?: string }>(`/api/v2/landers/saved-templates/${phase}`, { workspaceId, ...body });
     if (!res.ok || res.data?.error) throw Error(res.data?.error || `Saved template request failed (HTTP ${res.status}).`);
     return res.data;
   }

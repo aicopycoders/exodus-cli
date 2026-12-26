@@ -1,26 +1,35 @@
 import { apiPostDashboard } from './client.js';
+import { parseCliModelOverrides } from './landers-model-flags.js';
 import { context, follow } from './landers-api.js';
+import { parseStyleId } from './landers-style.js';
 export const CHAT_EDIT_CAP_MICROS = 1_500_000;
 export const chatEditSwitches = {
-    edit: ['version', 'aim', 'section', 'slot', 'max-spend', 'yes', 'json'], 'edit-review': ['version', 'proposal', 'json'],
+    edit: ['image-model', 'version', 'style', 'aim', 'section', 'slot', 'max-spend', 'yes', 'json'], 'edit-review': ['version', 'proposal', 'json'],
     'edit-apply': ['version', 'proposal', 'review', 'as-variation', 'confirm-pictures', 'max-spend', 'yes', 'json'], 'edit-dismiss': ['version', 'proposal', 'review', 'json'],
 };
 export const chatEditHelp = `  exodus landers edit PAGE --version V "instruction" [--aim page | --section ID | --slot N] [--yes --max-spend USD] [--json]
+  exodus landers edit PAGE --version V --style STYLE_ID [--yes --max-spend USD] [--json]
   exodus landers edit-review PAGE --version V --proposal JOB [--json]
   exodus landers edit-apply PAGE --version V --proposal JOB --review CODE [--as-variation] [--confirm-pictures --max-spend USD --yes] [--json]
   exodus landers edit-dismiss PAGE --version V --proposal JOB --review CODE [--json]`;
-const locked = { activeBrandOverride: '' };
 const digest = /^[a-f0-9]{64}$/;
 export async function chatEditCommand(command, args, flags, micros, usd) {
     const value = (key) => { const v = flags[key]; if (typeof v !== 'string' || !v.trim())
         throw Error(`Provide --${key}.`); return v; };
+    const styleId = command === 'edit' ? parseStyleId(flags.style) : undefined;
     const positional = args.filter((v, i) => !v.startsWith('--') && !(i && args[i - 1].startsWith('--') && args[i - 1] !== '--json' && args[i - 1] !== '--yes'));
-    if (positional.length !== (command === 'edit' ? 2 : 1) || args[0] !== positional[0])
+    if (positional.length !== (command === 'edit' && styleId === undefined ? 2 : 1) || args[0] !== positional[0])
         throw Error(chatEditHelp);
+    if (styleId !== undefined && flags['image-model'] !== undefined)
+        throw Error('--style does not draw pictures. Omit --image-model.');
+    if (styleId !== undefined && (flags.aim !== undefined || flags.section !== undefined || flags.slot !== undefined)) {
+        throw Error('--style switches the whole page; omit --aim, --section and --slot.');
+    }
     const pageId = positional[0], versionId = value('version');
-    const { workspaceId } = await context(locked);
+    let workspaceId;
     const request = async (options) => {
-        const res = await apiPostDashboard('/api/v2/landers/chat-edit', { workspaceId, pageId, versionId, ...options }, locked);
+        workspaceId ??= (await context()).workspaceId;
+        const res = await apiPostDashboard('/api/v2/landers/chat-edit', { workspaceId, pageId, versionId, ...options });
         if (!res.ok || !res.data || res.data.error)
             throw Error(res.data?.error ?? `Landers request failed (HTTP ${res.status}).`);
         return res.data;
@@ -40,14 +49,30 @@ export async function chatEditCommand(command, args, flags, micros, usd) {
             throw Error('For live writing, provide both --yes and --max-spend USD.');
         if (flags.yes !== true) {
             const cap = usd(CHAT_EDIT_CAP_MICROS);
-            return `This edit costs up to ${cap} USD on your own AI key; you pay the actual cost. Nothing started.\nRun it again with --yes --max-spend ${cap.slice(1)} to write the proposal.`;
+            const message = styleId
+                ? `Nothing started. Run it again with --yes --max-spend ${cap.slice(1)} to switch styles (spending ceiling ${cap} USD).`
+                : `This edit costs up to ${cap} USD on your own AI key; you pay the actual cost. Nothing started.\nRun it again with --yes --max-spend ${cap.slice(1)} to write the proposal.`;
+            if (flags.json === true) {
+                return JSON.stringify({ ok: false, started: false, maxCostMicros: CHAT_EDIT_CAP_MICROS, currency: 'USD', message });
+            }
+            return message;
         }
-        const maxCostMicros = flags.yes ? micros(value('max-spend')) : undefined;
-        const result = await request({ operation: 'propose', instruction: positional[1], aim, section, slot: slot ? Number(slot) : undefined, maxCostMicros });
+        const maxCostMicros = micros(value('max-spend'));
+        if (styleId !== undefined) {
+            const result = await request({ operation: 'style-switch', styleId, maxCostMicros });
+            if (!result.jobId)
+                throw Error('The style switch was not confirmed. Repeat the unchanged edit command.');
+            const job = await follow(result.jobId);
+            if (job.pageId !== pageId || !job.versionId || job.versionId === versionId)
+                throw Error('The style switch did not confirm a new version of this page.');
+            return flags.json ? JSON.stringify({ pageId, versionId: job.versionId, jobId: result.jobId })
+                : `Switched page ${pageId} to style ${styleId}. Saved version ${job.versionId}.`;
+        }
+        const result = await request({ operation: 'propose', ...parseCliModelOverrides(flags), instruction: positional[1], aim, section, slot: slot ? Number(slot) : undefined, maxCostMicros });
         if (!result.jobId)
             throw Error('The proposal was not confirmed. Repeat the unchanged edit command.');
         proposalJobId = result.jobId;
-        await follow(proposalJobId, locked);
+        await follow(proposalJobId);
     }
     else
         proposalJobId = value('proposal');
@@ -74,7 +99,7 @@ export async function chatEditCommand(command, args, flags, micros, usd) {
         }
         if (!decision.jobId)
             throw Error('Apply was not confirmed. Repeat the unchanged decision.');
-        const job = await follow(decision.jobId, locked);
+        const job = await follow(decision.jobId);
         if (!job.pageId || (asVariation ? job.pageId === pageId : job.pageId !== pageId) || !job.versionId || job.versionId === versionId)
             throw Error('The saved version could not be confirmed.');
         return flags.json ? JSON.stringify({ pageId: job.pageId, versionId: job.versionId, proposalJobId, jobId: decision.jobId }) :

@@ -21,6 +21,7 @@ Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 
 | The user wants… | Route to |
 |---|---|
+| Build, swipe, edit, preview-check, upload, multiply, funnel, or publish a landing page / advertorial / listicle / sales page / quiz lander ("build me a lander", "swipe this landing page", "preview-check my lander", "upload this page to exodus", "quote lander pictures", "multiply this lander", "publish my lander") | `exodus-landers` (defaults to writing in this session on the member's included plan with Opus 5.6 by API offered upfront; runs local `preview-check`, uploads with clickable dashboard URL, and quotes before any paid step) |
 | Write ad copy, has a brief, "where do I start" | `exodus-write` (the copy front door — it sequences onboarding → writing) |
 | Run the full writing pipeline on a brief | `exodus-genesis` |
 | Static image ads ("make images", "statics", "render this ad", native / copy-derived / ref-match, or any of the 102 ad-type formats) | `exodus-image` (covers all static engines and 102 template formats; confirms cost before firing). A competitor's image ad remade for the brand is the image-swipe row below |

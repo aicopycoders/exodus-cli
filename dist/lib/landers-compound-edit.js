@@ -21,7 +21,7 @@ export const compoundEditHelp = `  exodus landers compound-edit-propose PAGE --v
 const hex = /^[0-9a-f]{64}$/;
 const maxFrame = 50 * 1024 ** 2;
 async function request(body) {
-    const { ok, status, data } = await apiPostDashboard('/api/v2/landers/compound-edit', body, { activeBrandOverride: '' });
+    const { ok, status, data } = await apiPostDashboard('/api/v2/landers/compound-edit', body);
     if (!ok || !data || data.error)
         throw Error(data?.error ?? `The private Edit was refused (HTTP ${status}).`);
     return data;

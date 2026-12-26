@@ -1,4 +1,5 @@
 import { apiGetDashboard, apiPostDashboard } from './client.js';
+import { resolveBrandWorkspaceId } from './landers-brand-pin.js';
 import { AD_IN_FRONT_FLAGS, appendCliAdInFrontNote, formatCliAdInFrontNote, formatCliAdInFrontSummary, parseCliAdInFrontFlags, } from './landers-ad-in-front.js';
 export const funnelSwitches = {
     'funnel-list': ['json'], 'funnel-open': ['json'],
@@ -62,16 +63,17 @@ export async function funnelCommand(command, routeId, flags) {
         const revision = Number(rev);
         if (!routeId || routeId.startsWith('-') || !hopId || !versionId || !rev || !/^[1-9]\d*$/.test(rev) || !Number.isSafeInteger(revision))
             throw new Error('Usage: exodus landers funnel-accept ROUTE --hop HOP --revision REV --version VERSION [--json]');
-        const accepted = result(await apiPostDashboard(`${root}/${encodeURIComponent(routeId)}/accept`, { hopId, revision, versionId }, { activeBrandOverride: '' }));
+        const accepted = result(await apiPostDashboard(`${root}/${encodeURIComponent(routeId)}/accept`, { hopId, revision, versionId }));
         if (accepted?.routeId !== routeId || accepted.hopId !== hopId || accepted.revision !== revision || accepted.versionId !== versionId)
             throw new Error('Acceptance was not confirmed. Retry only the same funnel, hop, revision and version.');
         return flags.json ? JSON.stringify({ routeId, hopId, revision, versionId }) : `Accepted version ${versionId} for hop ${hopId} of funnel ${routeId} (r${revision}).`;
     }
-    const workspaceId = value(flags, 'brand'), requestKey = value(flags, 'request-key');
+    const rawBrand = value(flags, 'brand'), requestKey = value(flags, 'request-key');
     const presetId = value(flags, 'preset'), roles = value(flags, 'roles')?.split(',').map(role => role.trim());
-    if (!workspaceId || !requestKey || Boolean(presetId) === Boolean(roles)) {
+    if (!rawBrand || !requestKey || Boolean(presetId) === Boolean(roles)) {
         throw new Error('Provide --brand and --request-key and choose either --preset or --roles. See exodus landers --help.');
     }
+    const workspaceId = await resolveBrandWorkspaceId(rawBrand);
     const selection = value(flags, 'brand-selection');
     let brandSelection;
     if (selection !== undefined) {
@@ -92,7 +94,7 @@ export async function funnelCommand(command, routeId, flags) {
     const adNote = formatCliAdInFrontNote(adInFront);
     let savedRevision;
     try {
-        const progress = result(await apiPostDashboard(root + '/progress', { workspaceId, routeId: draft.routeId, expectedRevision: 1 }, { activeBrandOverride: '' }));
+        const progress = result(await apiPostDashboard(root + '/progress', { workspaceId, routeId: draft.routeId, expectedRevision: 1 }));
         if (!progress.draft) {
             throw new Error('Funnel draft could not be loaded.');
         }
@@ -106,7 +108,7 @@ export async function funnelCommand(command, routeId, flags) {
                 routeId: draft.routeId,
                 expectedRevision: progress.revision ?? 1,
                 draft: { ...progress.draft, copyDirection: updatedDirection },
-            }, { activeBrandOverride: '' }));
+            }));
             savedRevision = saved.revision;
         }
         else {

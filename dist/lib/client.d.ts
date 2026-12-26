@@ -1,3 +1,5 @@
+import { type ActiveBrand } from "./layout.js";
+import { normalizeBrandSlug, setCommandActiveBrand } from "./command-brand.js";
 import { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE } from "./client-errors.js";
 export { MISSING_API_KEY_MESSAGE, SETUP_REQUIRED_MESSAGE };
 export interface ApiResponse<T> {
@@ -12,6 +14,7 @@ export declare function apiRequestProblem(): string | null;
 export declare function getApiUrl(): string;
 export declare function getApiKey(): string;
 export declare function apiKeySource(): string;
+export { normalizeBrandSlug, setCommandActiveBrand };
 export declare function reloadConfig(): void;
 export declare function resetConfigCacheForTest(): void;
 export declare function apiGet<T>(path: string, opts?: {
@@ -45,6 +48,49 @@ export declare function getDashboardUrl(): string;
 export declare class DashboardSetupError extends Error {
 }
 export declare function getDashboardAttachment(path: string, selectedBrand?: boolean): Promise<Response>;
+export declare class LandersBrandMismatchError extends Error {
+    readonly code: "BRAND_MISMATCH";
+    readonly localBrand?: string;
+    readonly landersBrand: string;
+    readonly requestedBrand?: string;
+    constructor(message: string, meta: {
+        localBrand?: string;
+        landersBrand: string;
+        requestedBrand?: string;
+    });
+}
+export interface LandersBrandAlignmentInput {
+    localActiveBrand?: ActiveBrand;
+    keyWorkspaceId?: string | null;
+    keyWorkspaceSlug?: string | null;
+    keyWorkspaceName?: string | null;
+    requestedBrand?: string | null;
+}
+export type LandersBrandAlignmentResult = {
+    ok: true;
+} | {
+    ok: false;
+    reason: string;
+    localBrand?: string;
+    landersBrand: string;
+    requestedBrand?: string;
+};
+export declare function checkLandersBrandAlignment(input: LandersBrandAlignmentInput): LandersBrandAlignmentResult;
+interface LandersContextBrand {
+    id: string;
+    name?: string;
+    slug?: string;
+}
+interface LandersContextShape {
+    workspaceId: string;
+    brands?: ReadonlyArray<LandersContextBrand>;
+}
+export declare function assertLandersBrandMatchesActiveWorkspace(opts: {
+    landersContext: LandersContextShape;
+    requestedBrand?: string | null;
+    localActiveBrand?: ActiveBrand;
+    activeBrandOverride?: string;
+}): Promise<string>;
 export declare function apiGetDashboard<T>(path: string, opts?: {
     timeoutMs?: number;
     activeBrandOverride?: string;

@@ -49,7 +49,12 @@ export type UploadPageChoice = {
     size: number;
 };
 export declare function uploadPageChoices(files: readonly UploadPageChoice[]): UploadPageChoice[];
-export declare function selectUploadPage(candidates: readonly UploadPageChoice[], requested?: string): string;
+export type UploadPageLimit = {
+    bytes: number;
+    words: string;
+};
+export declare function selectUploadPage(candidates: readonly UploadPageChoice[], requested?: string, limit?: UploadPageLimit): string;
+export declare function crc32(bytes: Uint8Array, previous?: number): number;
 export type ZipEntry = {
     path: string;
     start: number;

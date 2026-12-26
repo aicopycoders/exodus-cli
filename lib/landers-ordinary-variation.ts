@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { apiPostDashboard } from './client.js';
+import { hasDuplicateFlagOccurrence, type StrictInvocationGuard } from './landers-input.js';
 import { readLocalBytes } from './landers-local-file.js';
 
 const pin = ['version','proposal','attempt','json'];
@@ -29,10 +30,9 @@ const prose = (s:unknown):s is string => typeof s === 'string' && s.trim().lengt
 const positive = (n:unknown):n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 const attemptArg = (s:unknown) => typeof s === 'string' && /^[1-9]\d*$/.test(s) && positive(Number(s));
 
-export async function ordinaryVariationCommand(command:keyof typeof ordinaryVariationSwitches, pageId:string, flags:Flags) {
+export async function ordinaryVariationCommand(command:keyof typeof ordinaryVariationSwitches, pageId:string, flags:Flags, guard?:StrictInvocationGuard) {
   const { version:versionId, proposal:proposalJobId, attempt, digest, direction, image, upload, section, 'picture-section':sliceId, picture:imageId } = flags;
-  const words = 5 + Object.values(flags).reduce<number>((n,v)=>n+(typeof v === 'string'?2:1),0);
-  if (!id(pageId) || !id(versionId) || process.argv.length !== words) throw Error(ordinaryVariationHelp);
+  if ((guard?.positionals && guard.positionals.length !== 1) || hasDuplicateFlagOccurrence(guard?.occurrences) || !id(pageId) || !id(versionId)) throw Error(ordinaryVariationHelp);
   let body:object, expectedImageHash:string|undefined;
   if (command === 'variation-propose') {
     if (!prose(direction) || direction.trim() !== direction || direction.length > 2000 || !address(sliceId) || !address(imageId) ||
@@ -62,7 +62,7 @@ export async function ordinaryVariationCommand(command:keyof typeof ordinaryVari
       body = {...body,jobId:flags.job,failedAttempt:Number(flags['failed-attempt'])};
     }
   }
-  const {ok,status,data:r} = await apiPostDashboard<Reply>('/api/v2/landers/ordinary-variation',body,{activeBrandOverride:''});
+  const {ok,status,data:r} = await apiPostDashboard<Reply>('/api/v2/landers/ordinary-variation',body);
   if (!ok || !r || r.error) throw Error(r?.error || `Variation could not be confirmed (HTTP ${status}).`);
   const invalid = () => Error('The reply does not confirm the exact saved variation. Inspect the original proposal and attempt.');
   const retry = command === 'variation-retry', fork = r.jobId !== r.proposalJobId, review = r.review;

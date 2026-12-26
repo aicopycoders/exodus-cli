@@ -25,7 +25,7 @@ type Reply = Partial<Review> & { html?:string;standInOnly?:boolean;requiredMicro
 const hex = /^[0-9a-f]{64}$/;
 const maxFrame = 50 * 1024**2; // Local projection's bounded expansion, including embedded assets.
 async function request(body:object) {
-  const {ok,status,data} = await apiPostDashboard<Reply>('/api/v2/landers/compound-edit',body,{activeBrandOverride:''});
+  const {ok,status,data} = await apiPostDashboard<Reply>('/api/v2/landers/compound-edit',body);
   if (!ok || !data || data.error) throw Error(data?.error ?? `The private Edit was refused (HTTP ${status}).`);
   return data;
 }

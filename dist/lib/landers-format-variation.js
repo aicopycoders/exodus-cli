@@ -2,28 +2,28 @@ import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { apiGetDashboard, apiPostDashboard, getDashboardUrl } from './client.js';
 import { pinFormatRequest } from './landers-format-pin.js';
+import { hasDuplicateFlagOccurrence } from './landers-input.js';
 const destination = 'sales/pdp-confirmation';
 export const formatVariationHelp = `exodus landers variation PAGE --version CURRENT --template ${destination} --direction TEXT --request-key UUID --yes [--json]
   Private $0 stand-in: only an eligible current approved sales/pdp-cold-bundle checkout can use this format. Retry with the same UUID and unchanged command.`;
-const root = '/api/v2/landers', auth = { activeBrandOverride: '' };
+const root = '/api/v2/landers';
 const uuid4 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const validId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 128 && id.trim() === id;
 const retry = 'Repeat the original format command with the same request key.';
-export async function formatVariationCommand(pageId, flags) {
+export async function formatVariationCommand(pageId, flags, guard) {
     const { version: versionId, template, direction, 'request-key': requestKey, yes, json } = flags;
-    let words = 5;
+    if ((guard?.positionals && guard.positionals.length !== 1) || hasDuplicateFlagOccurrence(guard?.occurrences))
+        throw Error(formatVariationHelp);
     for (const name in flags) {
         if (!['version', 'template', 'direction', 'request-key', 'yes', 'json'].includes(name))
             throw Error(formatVariationHelp);
-        words += typeof flags[name] === 'string' ? 2 : 1;
     }
     if (!validId(pageId) || pageId.startsWith('-') || !validId(versionId) || template !== destination || typeof direction !== 'string' ||
         direction.length < 1 || direction.length > 2000 || direction.trim() !== direction || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f<>]/.test(direction) ||
-        typeof requestKey !== 'string' || requestKey.length !== 36 || !uuid4.test(requestKey) || yes !== true ||
-        process.argv.length !== words)
+        typeof requestKey !== 'string' || requestKey.length !== 36 || !uuid4.test(requestKey) || yes !== true)
         throw Error(formatVariationHelp);
     const source = { pageId, versionId };
-    const plan = await apiPostDashboard(root + '/format-variation/read', source, auth);
+    const plan = await apiPostDashboard(root + '/format-variation/read', source);
     if (!plan.ok)
         throw Error(plan.data?.error || `Format discovery unavailable (HTTP ${plan.status}).`);
     if (!plan.data || plan.data.pageId !== pageId || plan.data.versionId !== versionId || plan.data.destination !== destination ||
@@ -33,7 +33,7 @@ export async function formatVariationCommand(pageId, flags) {
     const material = { ...source, destination, direction, requestKey, binding: plan.data.binding, yes };
     await pinFormatRequest(requestKey, createHash('sha256').update(JSON.stringify([getDashboardUrl(), material])).digest('hex'));
     async function submit() {
-        const res = await apiPostDashboard(root + '/format-variation/submit', material, auth)
+        const res = await apiPostDashboard(root + '/format-variation/submit', material)
             .catch(() => { throw Error(`Format response lost. ${retry}`); });
         if (!res.ok)
             throw Error(`${res.data?.error || `Format unavailable (HTTP ${res.status}).`} ${retry}`);
@@ -48,7 +48,7 @@ export async function formatVariationCommand(pageId, flags) {
     if (receipt.status === 'running' || receipt.status === 'queued') {
         console.error(`Following format job ${jobId}. ${retry}`);
         for (;;) {
-            const res = await apiGetDashboard(root + '/jobs/' + encodeURIComponent(jobId), auth);
+            const res = await apiGetDashboard(root + '/jobs/' + encodeURIComponent(jobId));
             if (!res.ok || res.data?.jobId !== jobId)
                 throw Error(`Could not read the original job. ${retry}`);
             if (res.data.status === 'done')

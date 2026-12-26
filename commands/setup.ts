@@ -1,15 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getChannel, pkgRef } from "../lib/channel.js";
+import { pkgRef } from "../lib/channel.js";
 import { findAgents, type FoundAgent } from "../lib/agents.js";
 import { findParentRoot, readStateFile } from "../lib/layout.js";
 import { setCliAgent } from "../lib/telemetry.js";
-import { checkEnvPermissions } from "../lib/doctor-checks.js";
 import {
   AGENT_WAIT_MS,
   PENDING_FILE,
   SERVER_AGENT_IDS,
-  clearEndedLogin,
   clearPending,
   openBrowser,
   pollUntilAnswer,
@@ -26,7 +24,6 @@ import {
   ensureGitignoreLine,
   folderProblem,
   lastFour,
-  otherKeyLine,
   readFolderApiUrl,
   readFolderKey,
   sameHost,
@@ -34,9 +31,10 @@ import {
   type FolderKey,
 } from "../lib/env-write.js";
 import { checkKey, setupStatus, statusLines } from "../lib/setup-check.js";
-import { pullKeysInto, readEnvValue } from "../lib/keys-sync.js";
+import { pullKeysInto } from "../lib/keys-sync.js";
 import { noteCopiedFromFile } from "../lib/known-servers.js";
-import { BACKUP_AGENT_LINE, restartLines, localRoot, scaffoldInit, skillReportLines } from "./init.js";
+import { BACKUP_AGENT_LINE, localRoot, scaffoldInit, skillReportLines } from "./init.js";
+import { finish, stop } from "./setup-finish.js";
 
 export const helpText = `
 exodus setup — set up Exodus in this folder for your coding agent, and sign in
@@ -45,6 +43,7 @@ Usage:
   exodus setup skip-drive [--yes] [--json]  Preview skipping Google Drive for this account
   exodus setup finish [--yes] [--json]      Preview finishing Setup guide for this account
   npx ${pkgRef()} setup                  Write the skills and guide files, sign in, check
+  npx ${pkgRef()} setup --sign-in-only   Connect this folder without installing files or pulling model keys
   npx ${pkgRef()} setup --wait           Go on with a sign-in that is waiting for Allow
   npx ${pkgRef()} setup --wait --match <number>
                                          Give the 4-digit number the Allow page showed
@@ -102,12 +101,27 @@ const NOT_HERE_LINES = [
   `Then run: npx ${pkgRef()} setup`,
 ];
 
-function stop(deps: SetupDeps, step: string, lines: string[], exitCode: 1 | 2 = 1, extra: Record<string, unknown> = {}): SetupResult {
-  for (const l of lines) deps.out(l);
-  return { exitCode, json: { ok: false, ready: false, step, message: lines.join(" "), ...extra } };
-}
+const SIGN_IN_STEP: Record<string, string> = {
+  waiting: "waiting",
+  needs_match: "needs_match",
+  wrong_match: "wrong_match",
+  not_switched_on: "not_switched_on",
+  access_denied: "ended",
+  expired_token: "ended",
+  invalid_grant: "ended",
+};
 
 export async function runSetup(root: string, flags: Record<string, string | boolean>, deps: SetupDeps): Promise<SetupResult> {
+  if (flags["sign-in-only"] !== true) return setup(root, flags, deps);
+  // Keep the browser flow, but no workspace changes, account details or key hints.
+  const result = await setup(root, { ...flags, status: false }, { ...deps, agents: [], out: () => {} });
+  if (result.exitCode === 0) return result;
+  const step = typeof result.json.step === "string" ? SIGN_IN_STEP[result.json.step] : undefined;
+  return { exitCode: result.exitCode, json: step ? { ok: false, step } : { ok: false } };
+}
+
+async function setup(root: string, flags: Record<string, string | boolean>, deps: SetupDeps): Promise<SetupResult> {
+  const signInOnly = flags["sign-in-only"] === true;
   const agents = deps.agents ?? findAgents();
   const agent = pickAgent(flags.agent, agents);
   setCliAgent(agent === "other" ? null : agent);
@@ -145,28 +159,36 @@ export async function runSetup(root: string, flags: Record<string, string | bool
     if (!pending) return stop(deps, "no_request", [`No sign-in is waiting in this folder. Run: npx ${pkgRef()} setup`]);
     replaced = readFolderKey(root);
   } else {
-    let r: ReturnType<typeof scaffoldInit>;
-    try {
-      r = scaffoldInit(root, { agents });
-    } catch (err) {
-      // A read-only folder, or a file where a folder should be: say so plainly; no key was touched.
-      const e = err as NodeJS.ErrnoException;
-      const where = e.path ? ` (${path.relative(root, e.path) || "."})` : "";
-      return stop(deps, "files", [`Could not write the Exodus files here: ${e.code ?? e.message}${where}. Nothing in .env was changed.`]);
-    }
-    folders.push(...r.skillFolders);
-    ensureGitignoreLine(root, PENDING_FILE.split(path.sep).join("/"));
-    deps.out(`Wrote ${r.skills.length} Exodus skills into ${r.skillFolders.map((f) => `${f}/`).join(" and ")}, and AGENTS.md and CLAUDE.md.`);
-    for (const line of skillReportLines(r)) deps.out(line);
-    for (const [file, backup] of [["CLAUDE.md", r.claudeMdBackup], ["AGENTS.md", r.agentsMdBackup]] as const) {
-      if (!backup) continue;
-      deps.out(`The member's ${file} had their own lines. A copy is at ${backup}; the new ${file} is in place.`);
-      deps.out(`For the agent: ${BACKUP_AGENT_LINE}`);
+    if (signInOnly) {
+      ensureGitignoreLine(root, ".env");
+      ensureGitignoreLine(root, PENDING_FILE.split(path.sep).join("/"));
+    } else {
+      let r: ReturnType<typeof scaffoldInit>;
+      try {
+        r = scaffoldInit(root, { agents });
+      } catch (err) {
+        // A read-only folder, or a file where a folder should be: say so plainly; no key was touched.
+        const e = err as NodeJS.ErrnoException;
+        const where = e.path ? ` (${path.relative(root, e.path) || "."})` : "";
+        return stop(deps, "files", [`Could not write the Exodus files here: ${e.code ?? e.message}${where}. Nothing in .env was changed.`]);
+      }
+      folders.push(...r.skillFolders);
+      ensureGitignoreLine(root, PENDING_FILE.split(path.sep).join("/"));
+      deps.out(`Wrote ${r.skills.length} Exodus skills into ${r.skillFolders.map((f) => `${f}/`).join(" and ")}, and AGENTS.md and CLAUDE.md.`);
+      for (const line of skillReportLines(r)) deps.out(line);
+      for (const [file, backup] of [["CLAUDE.md", r.claudeMdBackup], ["AGENTS.md", r.agentsMdBackup]] as const) {
+        if (!backup) continue;
+        deps.out(`The member's ${file} had their own lines. A copy is at ${backup}; the new ${file} is in place.`);
+        deps.out(`For the agent: ${BACKUP_AGENT_LINE}`);
+      }
     }
 
     const existing = readFolderKey(root);
     if (existing?.apiUrl && flags["new-key"] !== true) {
       const check = await checkKey(deps.fetch, existing.apiUrl, existing.key, { addressFromElsewhere: !existing.apiUrlInFile });
+      if (signInOnly && check.kind === "works") {
+        return { exitCode: 0, json: { ok: true, brand: check.brand ?? check.brandSlug ?? null } };
+      }
       if (check.kind === "works") return finish(root, existing.key, existing.apiUrl, true, agents, folders, deps);
       if (check.kind === "unreachable") {
         return stop(deps, "unreachable", [`${check.message} The key in .env was not checked, so it was kept. Later, run npx ${pkgRef()} setup.`]);
@@ -276,64 +298,13 @@ export async function runSetup(root: string, flags: Record<string, string | bool
     // server refused needs no such line ("is not accepted any more" already said it).
     deps.out(`Setup did not revoke the old key (${lastFour(replaced.key)}). To revoke it, open Settings → Developers and choose Revoke.`);
   }
+  if (signInOnly) {
+    const check = await checkKey(deps.fetch, apiUrl, answer.key, { setupCheck: true, addressFromElsewhere: false });
+    if (check.kind !== "works") return { exitCode: 1, json: { ok: false } };
+    return { exitCode: 0, json: { ok: true, brand: check.brand ?? check.brandSlug ?? null } };
+  }
   return finish(root, answer.key, apiUrl, false, agents, folders, deps);
 }
-
-async function finish(
-  root: string,
-  key: string,
-  apiUrl: string,
-  kept: boolean,
-  agents: readonly FoundAgent[],
-  folders: string[],
-  deps: SetupDeps,
-): Promise<SetupResult> {
-  if (kept) {
-    clearEndedLogin(root);
-    deps.out(`The key in .env (${lastFour(key)}) works, so it was kept. No sign-in needed.`);
-  }
-  const pulled = await deps.pullKeys(root, kept);
-  deps.out(
-    pulled === null
-      ? `Could not pull the member's model keys now. Later, run: npx ${pkgRef()} keys pull`
-      : pulled.count === 0
-        ? "No model keys to pull into .env (Settings → Developers)."
-        : `Pulled ${pulled.count} of the member's model keys into .env.`,
-  );
-  for (const line of pulled?.heldBack ?? []) deps.out(line);
-  if (pulled !== null && !pulled.heldBack.length && !readEnvValue(path.join(root, ".env"), "GENESIS_API_KEY")) {
-    deps.out(`No Genesis key yet: on the dashboard, connect Genesis (Settings → Developers), then run: npx ${pkgRef()} keys pull`);
-  }
-  const brands = await deps.syncBrands(root);
-  if (brands?.length) deps.out(`Brand folders: ${brands.join(", ")}`);
-
-  const perm = checkEnvPermissions(root);
-  if (perm) deps.out(`${perm.label}: ${perm.detail}. Fix: ${perm.fix}`);
-  // The one free test call: it also marks the key Ready on the dashboard.
-  const fromElsewhere = !readFolderKey(root)?.apiUrlInFile;
-  const check = await checkKey(deps.fetch, apiUrl, key, { setupCheck: true, addressFromElsewhere: fromElsewhere });
-  if (check.kind !== "works") {
-    const why = check.kind === "refused" ? `the server refused the key (HTTP ${check.status})` : check.message;
-    return stop(deps, "check_failed", [`The test call failed: ${why}. Run: npx ${pkgRef()} doctor`]);
-  }
-  const other = otherKeyLine(root);
-  if (other) {
-    deps.out(`.env also has ${other.name} (${other.lastFour}), which Exodus does not use. If it is not needed, revoke it on the dashboard.`);
-  }
-  if (check.email) deps.out(`The key belongs to ${check.email}.`);
-  const brand = check.brand ?? check.brandSlug ?? readStateFile(root).activeBrand ?? null;
-  const names = agents.filter((a) => SERVER_AGENT_IDS.has(a.id)).map((a) => a.label);
-  deps.out("");
-  deps.out(`Ready. Exodus works in ${names.length ? names.join(", ") : "this folder"}.`);
-  for (const line of restartLines(agents)) deps.out(line);
-  const ref = getChannel() === "latest" ? "@aicopycoders/exodus" : pkgRef();
-  deps.out(`Try: Run npx ${ref} whoami and tell me which brand is active.`);
-  return {
-    exitCode: 0,
-    json: { ok: true, ready: true, step: "ready", key_kept: kept, key: lastFour(key), account: check.email, brand, folders, agents: agents.map((a) => a.id) },
-  };
-}
-
 
 async function syncBrandFolders(root: string): Promise<string[] | null> {
   const { syncBrands } = await import("./init.js");
@@ -352,6 +323,7 @@ async function syncBrandFolders(root: string): Promise<string[] | null> {
  */
 export function setupRoot(flags: Record<string, string | boolean>, cwd: string = process.cwd()): string {
   if (typeof flags.root === "string") return path.resolve(localRoot(flags.root));
+  if (flags["sign-in-only"] === true) return cwd;
   const parent = findParentRoot(cwd);
   return parent === cwd || fs.existsSync(path.join(parent, ".exodus", "state.json")) ? parent : cwd;
 }
@@ -386,5 +358,6 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
     out: (line) => (json ? console.error(line) : console.log(line)),
   });
   if (json) console.log(JSON.stringify(result.json));
+  else if (flags["sign-in-only"] === true) console.log(result.json.ok ? `Connected: yes. Brand: ${result.json.brand ?? "none"}` : "Connected: no.");
   process.exitCode = result.exitCode;
 }

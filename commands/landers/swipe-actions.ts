@@ -1,6 +1,7 @@
 import { captureFields, captureFlags } from "../../lib/landers-capture-fields.js";
-import * as api from "../../lib/landers-api.js";
 import { apiPostDashboard } from "../../lib/client.js";
+import { resolveBrandWorkspaceId } from "../../lib/landers-brand-pin.js";
+import { MODEL_OVERRIDE_FLAGS, parseCliModelOverrides } from "../../lib/landers-model-flags.js";
 import { swipeRemakeCommand, swipeRemakeHelp } from "../../lib/landers-swipe-remake.js";
 import { AD_IN_FRONT_FLAGS, parseCliAdInFrontFlags } from "../../lib/landers-ad-in-front.js";
 import {
@@ -27,7 +28,7 @@ import {
   formatCliSwipeDepthHolds,
   parseCliSwipeLevelFlags,
 } from "./depth-and-mood.js";
-import { type Flags } from "./build-actions.js";
+import type { Flags } from "./build-actions.js";
 import { outsideLine } from "../../lib/outside-text.js";
 
 export async function runSwipeRemakeWithLevels(phase: string | undefined, flags: Flags): Promise<string> {
@@ -54,6 +55,7 @@ export async function runSwipeRemakeWithLevels(phase: string | undefined, flags:
     'offer-note',
     'angle',
     ...AD_IN_FRONT_FLAGS,
+    ...MODEL_OVERRIDE_FLAGS,
     'choices',
     ...captureFlags,
   ];
@@ -95,7 +97,8 @@ export async function runSwipeRemakeWithLevels(phase: string | undefined, flags:
       parts: { id: string; role: string; actions: string[]; reason: string }[];
       error?: string;
     };
-    const r = await apiPostDashboard<OpenView>(`${root}/open`, { ...capture, ...steering }, { activeBrandOverride: '' });
+    const workspaceId = await resolveBrandWorkspaceId(capture.workspaceId);
+    const r = await apiPostDashboard<OpenView>(`${root}/open`, { ...capture, workspaceId, ...steering });
     if (!r.ok || r.data?.error) throw new Error(r.data?.error || `Swipe request failed (HTTP ${r.status}). Retry the same step.`);
     const view = r.data;
     if (!view.inspectionHash || !Array.isArray(view.parts)) throw new Error('The saved capture could not be opened.');
@@ -152,6 +155,7 @@ export async function runSwipeRemakeWithLevels(phase: string | undefined, flags:
   if (!requestKey || !/^[\w-]{8,100}$/.test(requestKey)) throw new Error(swipeRemakeHelp);
   if (!/^[a-f0-9]{64}$/.test(flag('inspection') ?? '')) throw new Error(swipeRemakeHelp);
   const { swipeLevel, level } = parseCliSwipeLevelFlags(flags);
+  const modelOverrides = parseCliModelOverrides(flags);
   const dynamicInputs = parseCliSwipeDynamicInputFlags(flags);
   const adInFront = parseCliAdInFrontFlags(flags);
   const hasDynamicInputs = Object.keys(dynamicInputs).length > 0;
@@ -190,18 +194,21 @@ export async function runSwipeRemakeWithLevels(phase: string | undefined, flags:
     swipeLevel?: CliSwipeDepthLevel;
     error?: string;
   };
+  const workspaceId = await resolveBrandWorkspaceId(capture.workspaceId);
   const body = {
     ...capture,
+    workspaceId,
     ...steering,
     requestKey,
     notes: combinedNotes,
     ...(level ? { level } : {}),
     ...(swipeLevel ? { swipeLevel } : {}),
+    ...modelOverrides,
     captureFields: captureFields(flags),
     inspectionHash: flag('inspection'),
     choices: json === undefined ? [] : JSON.parse(json),
   };
-  const r = await apiPostDashboard<QuoteView>(`${root}/quote`, body, { activeBrandOverride: '' });
+  const r = await apiPostDashboard<QuoteView>(`${root}/quote`, body);
   if (!r.ok || r.data?.error) throw new Error(r.data?.error || `Swipe request failed (HTTP ${r.status}). Retry the same step.`);
   const q = r.data;
   if ((q.providerMode !== 'stand-in' && q.providerMode !== 'live') || q.currency !== 'USD' || !Number.isSafeInteger(q.maxCostMicros) || q.maxCostMicros <= 0 || !q.quoteToken || q.requestKey !== requestKey) {

@@ -1,0 +1,302 @@
+import { lstat, mkdir, opendir, readdir, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { defaultTreeAdapter as tree, parse } from 'parse5';
+import { auditLocalHtml } from './landers-audit.js';
+import { localFileName, readLocalBytes, readLocalJson, readLocalText } from './landers-local-file.js';
+import { DOWNLOAD_IMAGE_MAX_EDGE, expectedImageFormatForPath, probeImageBytes, } from './landers-image-probe.js';
+import { computeEffectivePageBytesLocal, evaluateLocalPreflightScorecard, } from './landers-preflight-local.js';
+import { computeTileSlices, DESKTOP_TILE_HEIGHT, DESKTOP_TILE_WIDTH, encodeAssetUrlPath, PHONE_TILE_HEIGHT, PHONE_TILE_WIDTH, renderPreviewWithPlaywright, safeDecodeRequestPath, TABLET_TILE_HEIGHT, TABLET_TILE_WIDTH, } from './landers-preview-browser.js';
+import { previewAssetPathLocal, projectPreviewLocal, } from './landers-preview-policy.js';
+import { unpackInlineHtml, writeStagedUnpack } from './landers-unpack-inline.js';
+import { isIgnoredUploadPath } from './landers-upload.js';
+import { UPLOAD_LIMITS } from './landers-upload-archive.js';
+import { checkFolders, requireLocalPath } from './read-bytes.js';
+export { computeTileSlices, DESKTOP_TILE_HEIGHT, DESKTOP_TILE_WIDTH, DOWNLOAD_IMAGE_MAX_EDGE, encodeAssetUrlPath, PHONE_TILE_HEIGHT, PHONE_TILE_WIDTH, previewAssetPathLocal, projectPreviewLocal, safeDecodeRequestPath, TABLET_TILE_HEIGHT, TABLET_TILE_WIDTH, };
+export const previewCheckSwitches = { 'preview-check': ['entry', 'ref', 'out', 'writer-mode', 'browser', 'json'] };
+export const previewCheckHelp = `  exodus landers preview-check FOLDER-OR-HTML [--entry PAGE.html] [--ref REF-FOLDER] [--out DIR] [--writer-mode TEXT] [--no-browser] [--json]
+      Run Exodus preview sanitizer parity checks, local Chromium desktop (1280x1500 tiles) + tablet (768x1400 tiles) + phone (390x1400 tiles),
+      overflow & broken-image checks, height-paired reference comparison, offline CRO audit, and run-record.json
+      without touching index.html.`;
+async function collectFolderFiles(root, entryPath) {
+    const assets = new Map(), styles = new Map(), assetSizes = [];
+    const normEntry = entryPath.replace(/^\/+/, '').normalize('NFC');
+    async function walk(rel) {
+        for await (const item of await opendir(path.join(root, rel))) {
+            const member = rel ? `${rel}/${item.name}` : item.name;
+            if (isIgnoredUploadPath(member, item.isDirectory()))
+                continue;
+            if (item.isDirectory())
+                await walk(member);
+            else if (item.isFile()) {
+                const norm = member.normalize('NFC');
+                const full = path.join(root, member);
+                assets.set(norm, encodeAssetUrlPath(norm));
+                if (norm !== normEntry) {
+                    const info = await lstat(full).catch(() => undefined);
+                    if (info?.isFile())
+                        assetSizes.push({ path: norm, size: info.size });
+                }
+                if (/\.css$/i.test(item.name)) {
+                    styles.set(norm, await readLocalText(full, UPLOAD_LIMITS.previewCssBytes));
+                }
+            }
+        }
+    }
+    await walk('');
+    return { assets, styles, assetSizes };
+}
+function buildHeightPairs(pageTiles, refTiles, sliceHeight) {
+    const count = Math.max(pageTiles.length, refTiles.length);
+    const pairs = [];
+    for (let i = 0; i < count; i++) {
+        const pt = pageTiles[i];
+        const yStart = pt?.yStart ?? i * sliceHeight;
+        const yEnd = pt?.yEnd ?? (i + 1) * sliceHeight;
+        pairs.push({ index: i + 1, yStart, yEnd, pageTile: pt?.path ?? null, refTile: refTiles[i] ?? null });
+    }
+    return pairs;
+}
+export function computePreviewVerdict(projected, browser, failedChecks) {
+    const w = projected.warnings;
+    const hasDefects = w.strippedSvgCount > 0 || w.strippedScriptCount > 0 || w.strippedBaseCount > 0 ||
+        w.strippedEventHandlerCount > 0 || w.strippedIframeCount > 0 ||
+        w.blockedExternalFonts.length > 0 || w.blockedExternalStylesheets.length > 0 ||
+        w.blockedExternalImages.length > 0 || w.missingLocalAssets.length > 0 ||
+        projected.stylesIncomplete ||
+        browser.brokenImages.length > 0 ||
+        (browser.tabletOverflowPx !== undefined && browser.tabletOverflowPx !== null && browser.tabletOverflowPx > 2) ||
+        (browser.mobileOverflowPx !== null && browser.mobileOverflowPx > 2) ||
+        failedChecks.length > 0;
+    if (hasDefects)
+        return { passed: false, verdict: 'needs fixes' };
+    if (!browser.rendered)
+        return { passed: false, verdict: 'not looked at' };
+    return { passed: true, verdict: 'PASS' };
+}
+const STALE_PREVIEW_FILE_RE = /^(?:(?:desktop|tablet|phone)-\d+\.(?:jpg|jpeg|png|webp)|preview-(?:desktop|tablet|mobile)\.(?:jpg|jpeg|png|webp)|preview-sanitized\.html)$/i;
+async function inspectLocalImageParity(folder, entryPath, html, folderAssets) {
+    const fails = [];
+    const warns = [];
+    const doc = parse(html);
+    const imgs = [];
+    const iconLinks = [];
+    const stack = [doc];
+    while (stack.length) {
+        const node = stack.pop();
+        if (tree.isElementNode(node)) {
+            if (node.tagName === 'img')
+                imgs.push(node);
+            else if (node.tagName === 'link') {
+                const rel = node.attrs.find(a => a.name === 'rel')?.value?.toLowerCase() ?? '';
+                if (/\b(?:icon|apple-touch-icon)\b/.test(rel))
+                    iconLinks.push(node);
+            }
+        }
+        if ('childNodes' in node && node.childNodes) {
+            for (let i = node.childNodes.length - 1; i >= 0; i--)
+                stack.push(node.childNodes[i]);
+        }
+    }
+    const cache = new Map();
+    const probeRel = async (rel) => {
+        const cached = cache.get(rel);
+        if (cached)
+            return cached;
+        const abs = path.resolve(folder, rel);
+        if (!folderAssets.has(rel) || !abs.startsWith(folder + path.sep))
+            return { ok: false, missing: true };
+        const bytes = await readLocalBytes(abs, UPLOAD_LIMITS.fileBytes, { allowEmpty: true });
+        const info = probeImageBytes(bytes);
+        const result = info ? { ok: true, info } : { ok: false };
+        cache.set(rel, result);
+        return result;
+    };
+    for (const rel of folderAssets.keys()) {
+        if (!rel.toLowerCase().endsWith('.webp'))
+            continue;
+        const probed = await probeRel(rel);
+        if (!probed.ok) {
+            if (!probed.missing)
+                fails.push(`Image integrity: Corrupt or unreadable WEBP image "${rel}".`);
+            continue;
+        }
+        const { format, width, height } = probed.info;
+        if (format !== 'webp') {
+            fails.push(`Image format mismatch: "${rel}" has a .webp extension but contains ${format.toUpperCase()} bytes (download rejects non-WebP .webp files).`);
+        }
+        if (Math.max(width, height) > DOWNLOAD_IMAGE_MAX_EDGE) {
+            fails.push(`Image bounds: "${rel}" is ${width}x${height}px, exceeding the ${DOWNLOAD_IMAGE_MAX_EDGE}px download max edge.`);
+        }
+    }
+    for (const link of iconLinks) {
+        const rawHref = link.attrs.find(a => a.name === 'href')?.value?.trim();
+        if (!rawHref)
+            continue;
+        const rel = previewAssetPathLocal(rawHref, entryPath);
+        if (!rel)
+            continue;
+        const expectedFmt = expectedImageFormatForPath(rel);
+        if (expectedFmt !== 'png')
+            continue;
+        const probed = await probeRel(rel);
+        if (!probed.ok) {
+            if (!probed.missing)
+                fails.push(`Image integrity: Corrupt or unreadable PNG icon "${rel}".`);
+            continue;
+        }
+        const { format, width, height } = probed.info;
+        if (format !== 'png') {
+            fails.push(`Image format mismatch: linked icon "${rel}" has a .png extension but contains ${format.toUpperCase()} bytes.`);
+        }
+        if (Math.max(width, height) > DOWNLOAD_IMAGE_MAX_EDGE) {
+            fails.push(`Image bounds: linked PNG icon "${rel}" is ${width}x${height}px, exceeding the ${DOWNLOAD_IMAGE_MAX_EDGE}px download max edge.`);
+        }
+    }
+    for (const el of imgs) {
+        const attr = (name) => el.attrs.find(a => a.name === name)?.value;
+        const rawSrc = attr('src')?.trim();
+        if (!rawSrc)
+            continue;
+        const rel = previewAssetPathLocal(rawSrc, entryPath);
+        if (!rel)
+            continue;
+        const expectedFmt = expectedImageFormatForPath(rel);
+        if (!expectedFmt)
+            continue;
+        const probed = await probeRel(rel);
+        if (!probed.ok) {
+            if (!probed.missing && expectedFmt !== 'webp') {
+                fails.push(`Image integrity: Corrupt or unreadable ${expectedFmt.toUpperCase()} image "${rel}".`);
+            }
+            continue;
+        }
+        const { width, height } = probed.info;
+        const sourceFrame = attr('data-source-frame') === 'preserve';
+        if (sourceFrame && attr('data-size') !== `${width}x${height}`) {
+            fails.push(`Image size mismatch: preserved frame "${rel}" declares data-size="${attr('data-size') ?? ''}" but file pixels are ${width}x${height}.`);
+        }
+        const declW = Number(attr('width'));
+        const declH = Number(attr('height'));
+        if (Number.isFinite(declW) && declW > 0 && Number.isFinite(declH) && declH > 0 && (declW !== width || declH !== height)) {
+            warns.push(`Image dimensions: "${rel}" declares width="${declW}" height="${declH}" but file is ${width}x${height}px.`);
+        }
+    }
+    return { fails: [...new Set(fails)], warns: [...new Set(warns)] };
+}
+async function cleanStalePreviewFiles(outDir) {
+    for (const name of await readdir(outDir).catch(() => [])) {
+        if (STALE_PREVIEW_FILE_RE.test(name)) {
+            await unlink(path.join(outDir, name)).catch(() => undefined);
+        }
+    }
+}
+async function copyFolderAssetsToStage(srcRoot, dstRoot, skipPaths) {
+    async function walk(rel) {
+        for await (const item of await opendir(path.join(srcRoot, rel))) {
+            const member = rel ? `${rel}/${item.name}` : item.name;
+            if (isIgnoredUploadPath(member, item.isDirectory()))
+                continue;
+            if (item.isDirectory()) {
+                await walk(member);
+                continue;
+            }
+            if (!item.isFile())
+                continue;
+            const norm = member.normalize('NFC');
+            if (skipPaths.has(norm))
+                continue;
+            const dest = path.join(dstRoot, member);
+            await mkdir(path.dirname(dest), { recursive: true });
+            await writeFile(dest, await readLocalBytes(path.join(srcRoot, member), UPLOAD_LIMITS.fileBytes, { allowEmpty: true }));
+        }
+    }
+    await walk('');
+}
+export async function runPreviewCheck(target, options = {}) {
+    const absTarget = path.resolve(localFileName(target)), stat = await lstat(absTarget);
+    const folder = stat.isDirectory() ? absTarget : path.dirname(absTarget);
+    const entryPath = stat.isDirectory() ? (options.entry?.trim() || 'index.html') : path.basename(absTarget);
+    const entryFull = path.resolve(folder, localFileName(entryPath));
+    if (!entryFull.startsWith(folder + path.sep) && entryFull !== folder)
+        throw new Error('Entry path must stay inside the page folder.');
+    try {
+        checkFolders(path.dirname(entryFull));
+    }
+    catch {
+        throw new Error('Choose the page folder itself, not a symbolic link.');
+    }
+    const originalHtml = await readLocalText(entryFull, UPLOAD_LIMITS.archiveBytes);
+    const unpacked = unpackInlineHtml(originalHtml, entryPath);
+    const staged = unpacked.changed ? await writeStagedUnpack(entryPath, unpacked, 'exodus-preview-unpack-') : null;
+    try {
+        if (staged && stat.isDirectory()) {
+            const skip = new Set([entryPath.replace(/^\/+/, '').normalize('NFC')]);
+            for (const rel of unpacked.assets.keys())
+                skip.add(rel.replace(/^\/+/, '').normalize('NFC'));
+            await copyFolderAssetsToStage(folder, staged.dir, skip);
+        }
+        const effectiveFolder = staged ? staged.dir : folder;
+        const effectiveHtml = staged ? unpacked.html : originalHtml;
+        const { assets, styles, assetSizes } = await collectFolderFiles(effectiveFolder, entryPath);
+        const projected = projectPreviewLocal(effectiveHtml, entryPath, assets, styles);
+        const effectiveBytes = computeEffectivePageBytesLocal({
+            html: effectiveHtml,
+            entryPath,
+            htmlSize: Buffer.byteLength(effectiveHtml, 'utf8'),
+            assets: assetSizes,
+            cssByPath: styles,
+        });
+        const preflight = evaluateLocalPreflightScorecard(effectiveHtml, { totalBytes: effectiveBytes });
+        const auditReport = auditLocalHtml(effectiveHtml);
+        const outDir = path.resolve(options.outDir ? requireLocalPath(options.outDir) : path.join(path.dirname(folder), `${path.basename(folder)}-preview`));
+        await mkdir(outDir, { recursive: true });
+        await cleanStalePreviewFiles(outDir);
+        const sanitizedOutPath = path.join(outDir, 'preview-sanitized.html');
+        if (!sanitizedOutPath.startsWith(folder + path.sep))
+            await writeFile(sanitizedOutPath, projected.html, 'utf8');
+        const browser = options.skipBrowser
+            ? { rendered: false, desktopTiles: [], mobileTiles: [], brokenImages: [], mobileOverflowPx: null }
+            : await (options.renderBrowser ?? renderPreviewWithPlaywright)(effectiveFolder, entryPath, projected.html, outDir);
+        let refComparison, refMeta;
+        if (options.refDir) {
+            const refDir = path.resolve(localFileName(options.refDir)), names = [];
+            if ((await lstat(refDir)).isSymbolicLink())
+                throw new Error('Choose the reference folder itself, not a symbolic link.');
+            for await (const e of await opendir(refDir))
+                if (e.isFile())
+                    names.push(e.name);
+            names.sort();
+            const desktopRefs = names.filter(n => /^ref-desktop-.*\.(?:jpg|jpeg|png|webp)$/i.test(n)).map(n => path.join(refDir, n));
+            const mobileRefs = names.filter(n => /^ref-mobile-.*\.(?:jpg|jpeg|png|webp)$/i.test(n)).map(n => path.join(refDir, n));
+            refComparison = {
+                refDir, desktopRefs, mobileRefs,
+                desktopPairs: buildHeightPairs(browser.desktopTiles, desktopRefs, DESKTOP_TILE_HEIGHT),
+                mobilePairs: buildHeightPairs(browser.mobileTiles, mobileRefs, PHONE_TILE_HEIGHT),
+            };
+            if (names.includes('meta.json'))
+                refMeta = await readLocalJson(path.join(refDir, 'meta.json'), 1024 * 1024);
+        }
+        const imageParity = await inspectLocalImageParity(effectiveFolder, entryPath, effectiveHtml, assets);
+        const failedChecks = [
+            ...auditReport.checks.filter(c => c.status === 'fail').map(c => `${c.title}: ${c.detail}`),
+            ...imageParity.fails,
+        ];
+        const warnChecks = [
+            ...auditReport.checks.filter(c => c.status === 'warn').map(c => `${c.title}: ${c.detail}`),
+            ...imageParity.warns,
+        ];
+        const { passed, verdict } = computePreviewVerdict(projected, browser, failedChecks);
+        const runRecordPath = path.join(outDir, 'run-record.json');
+        const audit = { score: auditReport.score, grade: auditReport.grade, summary: auditReport.summary, metrics: auditReport.metrics, failedChecks, warnChecks };
+        await writeFile(runRecordPath, JSON.stringify({
+            schemaVersion: 1, checkedAt: new Date().toISOString(), folder, entryPath, originalUntouched: true,
+            writerMode: options.writerMode ?? 'session-included',
+            ...(refMeta ? { sourceUrl: refMeta.sourceUrl ?? null, sourceCaptureJobId: refMeta.captureJobId ?? null } : {}),
+            passed, verdict, warnings: projected.warnings, browser, preflight, audit, ...(refComparison ? { refComparison } : {}),
+        }, null, 2) + '\n', 'utf8');
+        return { passed, verdict, folder, entryPath, outDir, originalUntouched: true, runRecordPath, warnings: projected.warnings, browser, preflight, audit, ...(refComparison ? { refComparison } : {}) };
+    }
+    finally {
+        await staged?.cleanup();
+    }
+}

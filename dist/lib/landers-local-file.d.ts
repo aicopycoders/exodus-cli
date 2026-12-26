@@ -7,5 +7,6 @@ export declare function readLocalBytes(name: string, limit: number, rules?: Read
 export declare function readLocalText(name: string, limit: number): Promise<string>;
 export declare function readLocalJson(name: string, limit: number): Promise<unknown>;
 export declare function replaceLocalText(name: string, text: string): Promise<void>;
-export declare function createLocalText(name: string, text: string): Promise<void>;
+export declare function publishLocalFile(temp: string, name: string): Promise<void>;
+export declare function createLocalFile(name: string, data: string | Uint8Array): Promise<void>;
 export {};

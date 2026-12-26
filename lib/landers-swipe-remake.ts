@@ -1,17 +1,24 @@
 import { apiPostDashboard } from './client.js';
+import { resolveBrandWorkspaceId } from './landers-brand-pin.js';
+import { follow, followOptionsFromFlags, links } from './landers-api.js';
 import { captureFlags, captureFields } from './landers-capture-fields.js';
 import { AD_IN_FRONT_FLAGS, appendCliAdInFrontNote, parseCliAdInFrontFlags } from './landers-ad-in-front.js';
+import { MODEL_OVERRIDE_FLAGS, parseCliModelOverrides } from './landers-model-flags.js';
 
 const pins = ['brand', 'session', 'capture', 'page', 'version'];
-const options = { open: ['offer', 'mode'], quote: ['offer', 'mode', 'request-key', 'inspection', 'notes', 'level', 'choices', ...AD_IN_FRONT_FLAGS, ...captureFlags], start: ['request-key', 'quote-token', 'max-micros'] };
+const options = {
+  open: ['offer', 'mode'],
+  quote: ['offer', 'mode', 'request-key', 'inspection', 'notes', 'level', 'swipe-level', 'choices', ...AD_IN_FRONT_FLAGS, ...MODEL_OVERRIDE_FLAGS, ...captureFlags],
+  start: ['request-key', 'quote-token', 'max-micros', 'wait', 'timeout'],
+};
 export const swipeRemakeSwitches = { 'swipe-remake': [...pins, ...new Set(Object.values(options).flat()), 'json'] };
 export const swipeRemakeHelp = `exodus landers swipe-remake open|quote|start --brand ID --session ID --capture JOB --page ID --version ID [--json]
 open: show recognized parts and conditional choices. [--offer URL] [--mode copy|both]
-quote: add --inspection HASH --request-key KEY [--notes TEXT] [--level rhythm|new-angle] [--ad-hook TEXT] [--ad-angle TEXT] [--ad-format static|video|ugc] [--choices JSON|-]. Nothing starts. Repeat the same choices and key to recover a lost quote.
+quote: add --inspection HASH --request-key KEY [--notes TEXT] [--swipe-level L1|L2|L3|L4|L5] [--level rhythm|new-angle] [--writer-model opus-5.6|sonnet-5.6|haiku-5.5|fable-5.2] [--image-model auto|flare|nano-banana-pro|seedream] [--ad-hook TEXT] [--ad-angle TEXT] [--ad-format static|video|ugc] [--choices JSON|-]. Nothing starts. Repeat the same choices and key to recover a lost quote.
 For an email signup, add --capture-action HTTPS --capture-email FIELD [--capture-hidden 'list=weekly']. This is not your offer link.
 Choices are an array, e.g. [{"target":"headline-123","action":"literal","words":"My headline","consent":true}].
 For keep/replace include consent:true and picture:{contentType,base64} with your exact file bytes (10 MiB each, 64 MiB total). Use --choices - to read JSON from stdin. No file paths or remote references.
-start: pass the same pins, --request-key KEY --quote-token TOKEN --max-micros N. If interrupted repeat that exact start, not quote.`;
+start: pass the same pins, --request-key KEY --quote-token TOKEN --max-micros N [--wait|--no-wait] [--timeout SECONDS]. If interrupted repeat that exact start, not quote.`;
 const root = '/api/v2/landers/swipes/remake';
 
 type Review = { sessionId: string; jobId: string; pageId: string; versionId: string; inspectionHash: string; mode: string; modes: string[];
@@ -20,8 +27,9 @@ type Quote = { requestKey: string; quoteToken: string; maxCostMicros: number; ex
   providerMode: 'stand-in' | 'live';
   signupAction?: string; parts: {target: string; action: string; words?: string; pictureDigest?: string}[]; level?: string };
 
-async function post<T>(phase: string, body: unknown) {
-  const r = await apiPostDashboard<T & { error?: string }>(`${root}/${phase}`, body, { activeBrandOverride: '' });
+async function post<T>(phase: string, body: Record<string, unknown>) {
+  const workspaceId = typeof body.workspaceId === 'string' ? await resolveBrandWorkspaceId(body.workspaceId) : body.workspaceId;
+  const r = await apiPostDashboard<T & { error?: string }>(`${root}/${phase}`, { ...body, workspaceId });
   if (!r.ok || r.data?.error) throw Error(r.data?.error || `Swipe request failed (HTTP ${r.status}). Retry the same step.`);
   return r.data;
 }
@@ -29,7 +37,7 @@ async function post<T>(phase: string, body: unknown) {
 export async function swipeRemakeCommand(phase: string | undefined, flags: Record<string, string | boolean>) {
   if (phase !== 'open' && phase !== 'quote' && phase !== 'start') throw Error(swipeRemakeHelp);
   const allowed = [...pins, 'json', ...options[phase]];
-  if (Object.keys(flags).some(k => !allowed.includes(k) || (k !== 'json' && typeof flags[k] !== 'string'))) throw Error(swipeRemakeHelp);
+  if (Object.keys(flags).some(k => !allowed.includes(k) || (k !== 'json' && k !== 'wait' && typeof flags[k] !== 'string') || (k === 'wait' && typeof flags[k] !== 'boolean'))) throw Error(swipeRemakeHelp);
   const flag = (k: string) => typeof flags[k] === 'string' ? flags[k] as string : undefined;
   if (pins.some(k => !flag(k)?.trim())) throw Error(swipeRemakeHelp);
   const capture = { workspaceId: flag('brand'), sessionId: flag('session'), jobId: flag('capture'), pageId: flag('page'), versionId: flag('version') };
@@ -63,7 +71,13 @@ export async function swipeRemakeCommand(phase: string | undefined, flags: Recor
     }
     const adInFront = parseCliAdInFrontFlags(flags);
     const notes = appendCliAdInFrontNote(flag('notes'), adInFront);
+    const modelOverrides = parseCliModelOverrides(flags);
+    const rawSwipeLevel = flag('swipe-level')?.trim().toUpperCase();
+    const swipeLevel = rawSwipeLevel && /^[1-5]$/.test(rawSwipeLevel) ? `L${rawSwipeLevel}` : rawSwipeLevel;
+    if (swipeLevel && !/^L[1-5]$/.test(swipeLevel)) throw Error('--swipe-level must be L1, L2, L3, L4, or L5.');
     const q = await post<Quote>(phase, { ...capture, ...steering, requestKey, notes, level: flag('level'),
+      ...(swipeLevel ? { swipeLevel } : {}),
+      ...modelOverrides,
       captureFields: captureFields(flags), inspectionHash: flag('inspection'), choices: json === undefined ? [] : JSON.parse(json) });
     if ((q.providerMode !== 'stand-in' && q.providerMode !== 'live') || q.currency !== 'USD' || !Number.isSafeInteger(q.maxCostMicros) || q.maxCostMicros <= 0 || !q.quoteToken || q.requestKey !== requestKey) throw Error('Invalid quote. Nothing started.');
     return flags.json ? JSON.stringify(q) : [`Nothing started. ${q.providerMode === 'live' ? 'Live paid remake' : 'Offline rehearsal (no provider charge)'} · ${q.mode} · destination: ${q.offerUrl ?? '(none)'} · notes: ${q.notes || '(none)'}`,
@@ -74,7 +88,18 @@ export async function swipeRemakeCommand(phase: string | undefined, flags: Recor
   }
   const quoteToken = flag('quote-token'), amount = flag('max-micros');
   if (!quoteToken || !amount || !/^[1-9]\d*$/.test(amount) || !Number.isSafeInteger(Number(amount))) throw Error(swipeRemakeHelp);
-  const job = await post<{jobId: string; status: string}>(phase, { ...capture, requestKey, quoteToken, maxCostMicros: Number(amount) });
+  const followOpts = followOptionsFromFlags(flags);
+  const job = await post<{ jobId: string; status: string }>(phase, { ...capture, requestKey, quoteToken, maxCostMicros: Number(amount) });
   if (!job.jobId || !job.status) throw Error('Missing job receipt. Repeat the exact start to recover it.');
-  return flags.json ? JSON.stringify(job) : `Remake ${job.jobId}: ${job.status}. Follow with exodus landers status ${job.jobId}.`;
+  if (flags.wait === true) {
+    const done = await follow(job.jobId, followOpts);
+    const jobLinks = links(done);
+    return flags.json
+      ? JSON.stringify({ ...done, requestKey, links: jobLinks })
+      : [`${done.jobId}: ${done.status}`, done.progress, done.error, ...jobLinks].filter(Boolean).join('\n');
+  }
+  const payload = { ...job, requestKey, waited: false };
+  return flags.json
+    ? JSON.stringify(payload)
+    : `Remake ${job.jobId}: ${job.status} (request key: ${requestKey}). Follow with exodus landers status ${job.jobId}.`;
 }

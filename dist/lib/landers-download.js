@@ -11,7 +11,7 @@ const tooLarge = () => new Error('The export is larger than Landers allows. Noth
 function exportAddress(raw) {
     let url;
     try {
-        url = new URL(raw);
+        url = raw.startsWith('/') ? new URL(raw, getDashboardUrl()) : new URL(raw);
     }
     catch {
         throw new Error('Invalid export URL.');
@@ -37,7 +37,7 @@ export async function downloadPage(workspaceId, pageId, versionId, folder) {
         const result = await api.download(order);
         if ('kind' in result) {
             order.requestKey = await pinDownloadRequest(scope, { previous: order.requestKey, next: result.requestKey });
-            console.error(`Download Check ${result.reason}; ${result.reason === 'superseded' ? 'continuing from the newer passing Check' : 'starting a new Check'}.`);
+            console.error(`Download step ${result.reason}; ${result.reason === 'superseded' ? 'continuing from the newer passing Check' : 'retrying with a new request key'}.`);
             continue;
         }
         if ('jobId' in result) {

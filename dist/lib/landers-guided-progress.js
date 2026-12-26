@@ -1,16 +1,18 @@
 import { requireLocalPath } from "./read-bytes.js";
+import { parseCliModelOverrides } from './landers-model-flags.js';
 import { writeFile } from 'node:fs/promises';
 import { readLocalJson } from './landers-local-file.js';
 import { readPrivateReceipt } from './landers-private-receipt.js';
 import { apiPostDashboard } from './client.js';
+import { resolveBrandWorkspaceId } from './landers-brand-pin.js';
 export const guidedProgressSwitches = {
     'guided-follow': ['brand', 'request-key', 'out', 'json'], 'guided-accept': ['view', 'yes', 'json'],
-    'guided-step-quote': ['view', 'step', 'slice', 'instruction', 'request-key', 'out', 'json'],
+    'guided-step-quote': ['image-model', 'view', 'step', 'slice', 'instruction', 'request-key', 'out', 'json'],
     'guided-step-confirm': ['quote', 'yes', 'max-spend', 'json'],
 };
 export const guidedProgressHelp = `  exodus landers guided-follow SESSION --brand ID [--request-key UUID] [--out VIEW] [--json]
   exodus landers guided-accept --view VIEW --yes [--json]
-  exodus landers guided-step-quote --view VIEW --step write|rewrite|finish --request-key NEW_UUID --out QUOTE [--json]
+  exodus landers guided-step-quote --view VIEW --step write|rewrite|finish --request-key NEW_UUID --out QUOTE [--image-model auto|flare|nano-banana-pro|seedream] [--json]
       For rewrite, also supply --slice ID --instruction TEXT (up to 2,000 characters).
   exodus landers guided-step-confirm --quote QUOTE --yes --max-spend USD [--json]
 Follow opens your current saved draft; pass a request key to read that exact receipt instead. Approve saves just this candidate, without starting work.
@@ -25,7 +27,7 @@ const value = (flags, key) => {
 };
 const text = (s) => s.replace(/[^\S\n ]|[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, ' ');
 async function post(path, body) {
-    const { ok, status, data } = await apiPostDashboard('/api/v2/landers/guided/' + path, body, { activeBrandOverride: '' });
+    const { ok, status, data } = await apiPostDashboard('/api/v2/landers/guided/' + path, body);
     if (!ok)
         throw Error(text(data?.error || `Guided request failed (HTTP ${status}).`));
     return data;
@@ -50,8 +52,9 @@ export async function guidedProgressCommand(command, sessionId, flags) {
     if (command === 'guided-follow') {
         if (!sessionId || sessionId.startsWith('-'))
             throw Error('Provide the saved guided session ID.');
-        const workspaceId = value(flags, 'brand'), requestKey = flags['request-key'] === undefined ? undefined : value(flags, 'request-key');
+        const rawBrand = value(flags, 'brand'), requestKey = flags['request-key'] === undefined ? undefined : value(flags, 'request-key');
         const out = flags.out === undefined ? undefined : value(flags, 'out');
+        const workspaceId = await resolveBrandWorkspaceId(rawBrand);
         const opened = await post('follow', { sessionId, workspaceId, ...(requestKey && { requestKey }) });
         if (!isSource(opened) || opened.sessionId !== sessionId || opened.workspaceId !== workspaceId || requestKey !== undefined && opened.requestKey !== requestKey)
             throw Error('The receipt is for another request.');
@@ -101,8 +104,10 @@ export async function guidedProgressCommand(command, sessionId, flags) {
     if (step !== 'write' && step !== 'rewrite' && step !== 'finish' || step !== 'rewrite' && (flags.slice !== undefined || flags.instruction !== undefined))
         throw Error('Choose write, rewrite with --slice and --instruction, or finish.');
     const intent = step === 'rewrite' ? { step, slice: value(flags, 'slice'), instruction: value(flags, 'instruction').trim() } : { step };
-    const quote = await post('step-quote', { workspaceId, sessionId: savedSession, sourceKey, requestKey, pin, intent });
+    const { imageModel } = parseCliModelOverrides(flags);
+    const quote = await post('step-quote', { workspaceId, sessionId: savedSession, sourceKey, requestKey, pin, intent, imageModel });
     if (!isQuote(quote) || quote.workspaceId !== workspaceId || quote.sessionId !== savedSession || quote.requestKey !== requestKey || quote.sourceKey !== sourceKey ||
+        imageModel && quote.imageModel !== imageModel ||
         quote.pin.fileHash !== pin.fileHash || quote.pin.revision !== pin.revision || quote.pin.candidateHash !== pin.candidateHash || quote.pin.manifestHash !== pin.manifestHash ||
         quote.pin.partId !== pin.partId || quote.intent.step !== intent.step || quote.intent.step === 'rewrite' && (intent.step !== 'rewrite' || quote.intent.slice !== intent.slice || quote.intent.instruction !== intent.instruction))
         throw Error('The quote is for another step. Nothing started.');

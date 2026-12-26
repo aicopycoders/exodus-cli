@@ -2,15 +2,15 @@ import JSZip from "jszip";
 import { inspectUploadZip, LanderUploadError, selectUploadPage, UPLOAD_LIMITS, UPLOAD_PATH_DIAGNOSTIC, UPLOAD_WORDS, uploadPageChoices, uploadPath, } from "./landers-upload-archive.js";
 const archiveMaxBytes = UPLOAD_LIMITS.archiveBytes;
 const tooBig = (what) => new LanderUploadError(`${what} is over ${archiveMaxBytes / 1024 / 1024} MB, the most Landers takes in one upload. Make it smaller and try again.`);
-export async function prepareUploadSource(files, folder) {
+export async function prepareUploadSource(files, folder, limit) {
     if (folder)
-        return prepareUploadFolder(files.map(file => ({ path: file.webkitRelativePath, file })));
+        return prepareUploadFolder(files.map(file => ({ path: file.webkitRelativePath, file })), limit);
     const first = files[0];
     if (!first || files.length !== 1)
         throw new LanderUploadError("Choose one HTML file, ZIP, or folder.");
     if (/\.html?$/i.test(first.name)) {
         const pages = uploadPageChoices([{ path: uploadPath(first.name), size: first.size }]);
-        selectUploadPage(pages);
+        selectUploadPage(pages, undefined, limit);
         return { format: "html", file: first, pages, name: first.name.replace(/\.html?$/i, ""),
             filename: first.name, size: first.size, fileCount: 1 };
     }
@@ -22,11 +22,25 @@ export async function prepareUploadSource(files, folder) {
     const entries = inspectUploadZip(new Uint8Array(bytes)).filter(entry => !entry.directory);
     const pages = uploadPageChoices(entries);
     if (pages.length === 1)
-        selectUploadPage(pages);
+        selectUploadPage(pages, undefined, limit);
     return { format: "zip", bytes, entries, pages, name: first.name.replace(/\.zip$/i, ""),
         filename: first.name, size: first.size, fileCount: entries.length };
 }
-export function prepareUploadFolder(files) {
+export function uploadFolderLimits() {
+    const utf8 = new TextEncoder();
+    let files = 0, packaged = 22, cssBytes = 0;
+    return (path, size) => {
+        if (++files > UPLOAD_LIMITS.assets + 1)
+            throw new LanderUploadError(UPLOAD_WORDS.assetCount);
+        const length = utf8.encode(path).length;
+        packaged += size + 76 + 2 * (length + (length === path.length ? 0 : 9 + length));
+        if (packaged > archiveMaxBytes)
+            throw tooBig("The folder");
+        if (/\.css$/i.test(path) && (cssBytes += size) > UPLOAD_LIMITS.previewCssBytes)
+            throw new LanderUploadError(UPLOAD_WORDS.cssSize);
+    };
+}
+export function prepareUploadFolder(files, limit) {
     if (!files.length)
         throw new LanderUploadError("Choose a folder that contains an HTML page.");
     if (files.length > UPLOAD_LIMITS.assets + 1)
@@ -38,8 +52,8 @@ export function prepareUploadFolder(files) {
     const root = firstPath.slice(0, slash);
     uploadPath(root);
     const names = new Set();
-    const utf8 = new TextEncoder();
-    let packaged = 22, cssBytes = 0, size = 0;
+    const countFile = uploadFolderLimits();
+    let size = 0;
     const entries = files.map(({ path: relativePath, file }) => {
         if (!relativePath.startsWith(`${root}/`))
             throw new LanderUploadError("Every file must be inside the chosen folder.");
@@ -48,20 +62,13 @@ export function prepareUploadFolder(files) {
         if (names.has(key))
             throw new LanderUploadError(`${UPLOAD_PATH_DIAGNOSTIC.duplicate}${path}`);
         names.add(key);
-        if (/\.css$/i.test(path))
-            cssBytes += file.size;
+        countFile(path, file.size);
         size += file.size;
-        const length = utf8.encode(path).length;
-        packaged += file.size + 76 + 2 * (length + (length === path.length ? 0 : 9 + length));
         return { path, file };
     });
-    if (packaged > archiveMaxBytes)
-        throw tooBig("The folder");
-    if (cssBytes > UPLOAD_LIMITS.previewCssBytes)
-        throw new LanderUploadError(UPLOAD_WORDS.cssSize);
     const pages = uploadPageChoices(entries.map(({ path, file }) => ({ path, size: file.size })));
     if (pages.length === 1)
-        selectUploadPage(pages);
+        selectUploadPage(pages, undefined, limit);
     return { format: "folder", entries, pages, name: root, filename: root, size, fileCount: entries.length };
 }
 export async function uploadPacket(source) {

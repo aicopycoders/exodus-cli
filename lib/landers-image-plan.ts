@@ -11,11 +11,13 @@ import { micros } from './landers-money.js';
 export const imagePlanSwitches={
   'image-plan-read':['version','json'], 'image-plan-open':['version','out','json'], 'image-plan-prepare':['version','generate','json'],
   'image-plan-resume':['version','json'], 'image-plan-choose':['version','file','out','json'],
-  'image-plan-steer':['version','plan','selections','json'],
+  'image-plan-steer':['version','plan','selections','picture','scene','json'],
   'image-plan-confirm':['version','choice','generate','freeze','plan','request-key','max-spend','yes','json'],
 };
 export const imagePlanHelp=`  exodus landers build … --review-image-plan --request-key UUID [--max-spend USD --yes]
       See the Build ceiling before spending. Confirm with the exact quoted USD and the SAME key and setup. Stand-in builds cost $0.
+  exodus landers image-plan-steer PAGE --version VERSION --plan PLAN --picture 2 --scene "A hiker drinks tea under a cedar."
+      Change one picture's sentence. Use the returned version, plan and price to confirm.
   exodus landers image-plan-steer PAGE --version VERSION --plan PLAN --selections 0,1,0
       One option index per frame, in order. Read the returned version and plan before confirming.
   exodus landers image-plan-confirm PAGE --version VERSION --plan PLAN --max-spend USD --request-key KEY --yes
@@ -41,7 +43,7 @@ type Review={phase:'ready'|'choose'|'working'|'closed'|'failed'|'saved'|'ordinar
   fragment?:string;requiredMicros?:number;standInOnly?:boolean;canConfirm?:boolean;html?:string;message?:string;step?:string;status?:string;
   branch?:null|'generate'|'supplied'|'checkout'|'first-build';label?:string;freezeSha256?:string;action?:'generate';frames?:{width:390|1280;boxWidth:number;boxHeight:number}[];canResume?:boolean;
   delivery?:string|{delivered:number[];missing:{ordinal:number;held:boolean}[]};
-  slots?:{ordinal:number;role:string;medium:string;width:number;height:number;fit:string;options:string[];selected:number}[];
+  slots?:{ordinal:number;where?:string;scene?:string;note?:string;hasProduct?:boolean;model?:string;role:string;medium:string;width:number;height:number;fit:string;options:string[];selected:number}[];
   job?:{jobId:string;status:string}; requestKey?:string; confirmation?:{jobId:string;requestKey:string;status:string};
   retry?:{requestKey:string;requiredMicros:number};
   slot?:{ordinal:number;role:string;required:boolean;options:string[];selected:string|null}};
@@ -65,7 +67,6 @@ export async function reviewedBuildQuote(choices:Record<string,unknown>,requestK
 /** Only the opt-in arm of the existing Build command calls this with its exact choices and a recoverable key. */
 export async function requestReviewedBuild(choices:Record<string,unknown>,flags:Flags){
   const requestKey=value(flags,'request-key');
-  if(choices.templateId==='advertorial/warning-signs' && flags['max-spend']!==undefined)throw Error('This is a $0 reviewed Build. Omit --max-spend.');
   if(flags['review-image-plan']!==true || flags.yes!==true || !uuid.test(requestKey))throw Error('Confirm the reviewed Build with --yes and its original --request-key UUID.');
   const maxCostMicros=flags['max-spend']===undefined?undefined:micros(value(flags,'max-spend'));
   const job=await request<BuildReceipt>({...choices,requestKey,operation:'build',reviewImagePlan:true,yes:true,maxCostMicros});
@@ -141,9 +142,23 @@ export async function imagePlanCommand(command:keyof typeof imagePlanSwitches,pa
     const planId=value(flags,'plan');
     if(!sha256.test(planId)) throw Error('Use the plan ID from this exact version.');
     if(command==='image-plan-steer'){
-      const raw=value(flags,'selections');
-      if(!/^[012](?:,[012]){0,127}$/.test(raw))throw Error('Give one option index per frame, separated by commas.');
-      r=await request<Review>({...pin,operation:'steer',planId,selections:raw.split(',').map(Number)});
+      if(flags.picture!==undefined || flags.scene!==undefined){
+        const ordinal=value(flags,'picture'), scene=value(flags,'scene').trim();
+        if(flags.selections!==undefined || !/^[1-9][0-9]{0,2}$/.test(ordinal) || scene.length>500)
+          throw Error('Use one --picture number and a sentence of up to 500 characters.');
+        const current=await request<Review>({...pin,operation:'read'});
+        if(current.branch!=='first-build' || current.pageId!==pageId || current.versionId!==versionId || current.planId!==planId || !current.slots)
+          throw Error('Read the current picture plan and try again.');
+        const slot=current.slots[Number(ordinal)-1];
+        if(!slot || slot.ordinal!==Number(ordinal) || !slot.options[slot.selected]?.startsWith('draw'))
+          throw Error('Choose a picture that will be drawn.');
+        const notes=current.slots.map(s=>s.ordinal===slot.ordinal ? scene : s.note ?? '');
+        r=await request<Review>({...pin,operation:'steer',planId,selections:current.slots.map(s=>s.selected),notes});
+      }else{
+        const raw=value(flags,'selections');
+        if(!/^[0-7](?:,[0-7]){0,127}$/.test(raw))throw Error('Give one option index per frame, separated by commas.');
+        r=await request<Review>({...pin,operation:'steer',planId,selections:raw.split(',').map(Number)});
+      }
     }else{
       const requestKey=value(flags,'request-key');
       if(flags.generate!==undefined || flags.choice!==undefined || flags.freeze!==undefined || flags.yes!==true ||
@@ -189,7 +204,8 @@ export async function imagePlanCommand(command:keyof typeof imagePlanSwitches,pa
     if(r.job)return flags.json?JSON.stringify(r):`Confirmed ${price} · ${r.job.status}. Check exodus landers status ${r.job.jobId} for the saved page.`;
     if(!Array.isArray(r.slots))throw Error('No frame selections in this plan.');
     return flags.json?JSON.stringify(r):[`Version ${r.versionId} · Plan ${r.planId} · ${price}`,...r.slots.map(s=>
-      `${s.ordinal}. ${s.role} · ${s.medium} · ${s.width} × ${s.height} · ${s.fit}: ${s.options.map((o,i)=>i+': '+o+(i===s.selected?' (selected)':'')).join(', ')}`),
+      [`${s.ordinal}. ${s.where || s.role}`,s.scene ?? s.note,s.hasProduct===undefined ? undefined : s.hasProduct ? 'With product' : 'No product',s.model,
+        s.options.map((o,i)=>i+': '+o+(i===s.selected?' (selected)':'')).join(', ')].filter(Boolean).join(' · ')),
       r.confirmation?`Picture order: ${r.confirmation.status} · ${r.confirmation.jobId} · original key: ${r.confirmation.requestKey}`:r.canConfirm?`Ready to confirm with --max-spend ${r.requiredMicros/1e6} --request-key review:${r.planId} --yes.`:'This plan cannot be confirmed.',
       ...(typeof r.delivery==='object' ? [`Saved frames: ${r.delivery.delivered.join(', ') || 'none'}. Missing frames: ${r.delivery.missing.map(s=>s.ordinal).join(', ')}.`]:[]),
       ...(r.retry?[`Make the missing pictures only: --max-spend ${r.retry.requiredMicros/1e6} --request-key ${r.retry.requestKey} --yes.`]:[])].join('\n');

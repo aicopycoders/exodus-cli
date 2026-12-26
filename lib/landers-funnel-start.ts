@@ -1,4 +1,5 @@
 import { apiGetDashboard, apiPostDashboard, type ApiResponse } from './client.js';
+import { resolveBrandWorkspaceId } from './landers-brand-pin.js';
 import {
   AD_IN_FRONT_FLAGS,
   appendCliAdInFrontNote,
@@ -74,16 +75,17 @@ export async function funnelCommand(command: keyof typeof funnelSwitches, routeI
     if (!routeId || routeId.startsWith('-') || !hopId || !versionId || !rev || !/^[1-9]\d*$/.test(rev) || !Number.isSafeInteger(revision))
       throw new Error('Usage: exodus landers funnel-accept ROUTE --hop HOP --revision REV --version VERSION [--json]');
     const accepted = result(await apiPostDashboard<{ routeId: string; hopId: string; revision: number; versionId: string; error?: string }>(
-      `${root}/${encodeURIComponent(routeId)}/accept`, { hopId, revision, versionId }, { activeBrandOverride: '' }));
+      `${root}/${encodeURIComponent(routeId)}/accept`, { hopId, revision, versionId }));
     if (accepted?.routeId !== routeId || accepted.hopId !== hopId || accepted.revision !== revision || accepted.versionId !== versionId)
       throw new Error('Acceptance was not confirmed. Retry only the same funnel, hop, revision and version.');
     return flags.json ? JSON.stringify({ routeId, hopId, revision, versionId }) : `Accepted version ${versionId} for hop ${hopId} of funnel ${routeId} (r${revision}).`;
   }
-  const workspaceId = value(flags, 'brand'), requestKey = value(flags, 'request-key');
+  const rawBrand = value(flags, 'brand'), requestKey = value(flags, 'request-key');
   const presetId = value(flags, 'preset'), roles = value(flags, 'roles')?.split(',').map(role => role.trim());
-  if (!workspaceId || !requestKey || Boolean(presetId) === Boolean(roles)) {
+  if (!rawBrand || !requestKey || Boolean(presetId) === Boolean(roles)) {
     throw new Error('Provide --brand and --request-key and choose either --preset or --roles. See exodus landers --help.');
   }
+  const workspaceId = await resolveBrandWorkspaceId(rawBrand);
   const selection = value(flags, 'brand-selection');
   let brandSelection: unknown;
   if (selection !== undefined) {
@@ -110,7 +112,6 @@ export async function funnelCommand(command: keyof typeof funnelSwitches, routeI
     const progress = result(await apiPostDashboard<{ revision?: number; draft?: SavedDraftShape; error?: string }>(
       root + '/progress',
       { workspaceId, routeId: draft.routeId, expectedRevision: 1 },
-      { activeBrandOverride: '' },
     ));
     if (!progress.draft) {
       throw new Error('Funnel draft could not be loaded.');
@@ -128,7 +129,6 @@ export async function funnelCommand(command: keyof typeof funnelSwitches, routeI
           expectedRevision: progress.revision ?? 1,
           draft: { ...progress.draft, copyDirection: updatedDirection },
         },
-        { activeBrandOverride: '' },
       ));
       savedRevision = saved.revision;
     } else {

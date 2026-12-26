@@ -1,6 +1,6 @@
 import { requireLocalPath } from './read-bytes.js';
 import { resolve } from 'node:path';
-import { createLocalText, readLocalText, replaceLocalText } from './landers-local-file.js';
+import { createLocalFile, readLocalText, replaceLocalText } from './landers-local-file.js';
 import { defaultTreeAdapter as tree, parse } from 'parse5';
 export const CLI_MOTION_MEDIA_KINDS = ['gif', 'mp4', 'youtube', 'vimeo', 'wistia', 'loom'];
 export const CLI_MOTION_MEDIA_MODES = ['loop', 'vsl'];
@@ -450,7 +450,7 @@ export async function injectCliMotionMediaIntoFile(options) {
         throw new Error(`Media slot ${slotIndex} not found in ${options.filePath} (found ${injected.totalSlots} replaceable media ${injected.totalSlots === 1 ? 'slot' : 'slots'}).`);
     }
     const outPath = options.outPath?.trim() || options.filePath;
-    await (resolve(requireLocalPath(outPath)) === resolve(options.filePath) ? replaceLocalText(outPath, injected.html) : createLocalText(outPath, injected.html));
+    await (resolve(requireLocalPath(outPath)) === resolve(options.filePath) ? replaceLocalText(outPath, injected.html) : createLocalFile(outPath, injected.html));
     const bytesWritten = Buffer.byteLength(injected.html, 'utf8');
     return {
         action: 'injected',

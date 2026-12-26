@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { apiPostDashboard } from './client.js';
+import { hasDuplicateFlagOccurrence } from './landers-input.js';
 import { readLocalBytes } from './landers-local-file.js';
 const pin = ['version', 'proposal', 'attempt', 'json'];
 export const ordinaryVariationSwitches = {
@@ -21,10 +22,9 @@ const hash = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
 const prose = (s) => typeof s === 'string' && s.trim().length > 0 && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(s);
 const positive = (n) => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 const attemptArg = (s) => typeof s === 'string' && /^[1-9]\d*$/.test(s) && positive(Number(s));
-export async function ordinaryVariationCommand(command, pageId, flags) {
+export async function ordinaryVariationCommand(command, pageId, flags, guard) {
     const { version: versionId, proposal: proposalJobId, attempt, digest, direction, image, upload, section, 'picture-section': sliceId, picture: imageId } = flags;
-    const words = 5 + Object.values(flags).reduce((n, v) => n + (typeof v === 'string' ? 2 : 1), 0);
-    if (!id(pageId) || !id(versionId) || process.argv.length !== words)
+    if ((guard?.positionals && guard.positionals.length !== 1) || hasDuplicateFlagOccurrence(guard?.occurrences) || !id(pageId) || !id(versionId))
         throw Error(ordinaryVariationHelp);
     let body, expectedImageHash;
     if (command === 'variation-propose') {
@@ -68,7 +68,7 @@ export async function ordinaryVariationCommand(command, pageId, flags) {
             body = { ...body, jobId: flags.job, failedAttempt: Number(flags['failed-attempt']) };
         }
     }
-    const { ok, status, data: r } = await apiPostDashboard('/api/v2/landers/ordinary-variation', body, { activeBrandOverride: '' });
+    const { ok, status, data: r } = await apiPostDashboard('/api/v2/landers/ordinary-variation', body);
     if (!ok || !r || r.error)
         throw Error(r?.error || `Variation could not be confirmed (HTTP ${status}).`);
     const invalid = () => Error('The reply does not confirm the exact saved variation. Inspect the original proposal and attempt.');

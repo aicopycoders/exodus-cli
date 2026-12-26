@@ -912,7 +912,6 @@ export function auditLocalHtml(html: string): CliCroAuditReport {
     };
   } else if (
     missingAltCount > 0 ||
-    missingLazy ||
     brokenVideoCount > 0 ||
     unsafeAutoplayVideoCount > 0 ||
     nonResponsiveIframeCount > 0
@@ -920,9 +919,6 @@ export function auditLocalHtml(html: string): CliCroAuditReport {
     const notes: string[] = [];
     if (missingAltCount > 0) {
       notes.push(`${missingAltCount} of ${imageCount} ${imageCount === 1 ? 'image is' : 'images are'} missing an alt attribute`);
-    }
-    if (missingLazy) {
-      notes.push(`below-the-fold images (${imageCount} total) are missing loading="lazy"`);
     }
     if (brokenVideoCount > 0) {
       notes.push(`${brokenVideoCount} <video> ${brokenVideoCount === 1 ? 'element has' : 'elements have'} an empty or invalid src`);
@@ -947,6 +943,12 @@ export function auditLocalHtml(html: string): CliCroAuditReport {
       detail: `${notes.join(' and ')}.`,
     };
   } else {
+    const lazyNote =
+      imageCount >= 4
+        ? missingLazy
+          ? ' (tip: add loading="lazy" to below-the-fold images)'
+          : ' with loading="lazy"'
+        : '';
     mediaScore = 15;
     mediaCheck = {
       id: 'images-media-integrity',
@@ -960,8 +962,8 @@ export function auditLocalHtml(html: string): CliCroAuditReport {
           : imageCount === 0
             ? `All ${videoCount} video ${videoCount === 1 ? 'embed is' : 'embeds are'} valid and mobile-responsive.`
             : videoCount > 0
-              ? `All ${imageCount} ${imageCount === 1 ? 'image' : 'images'} and ${videoCount} video ${videoCount === 1 ? 'embed' : 'embeds'} are valid and mobile-responsive${imageCount >= 4 ? ' with loading="lazy"' : ''}.`
-              : `All ${imageCount} ${imageCount === 1 ? 'image has' : 'images have'} valid src and alt attributes${imageCount >= 4 ? ' with loading="lazy"' : ''}.`,
+              ? `All ${imageCount} ${imageCount === 1 ? 'image' : 'images'} and ${videoCount} video ${videoCount === 1 ? 'embed' : 'embeds'} are valid and mobile-responsive${lazyNote}.`
+              : `All ${imageCount} ${imageCount === 1 ? 'image has' : 'images have'} valid src and alt attributes${lazyNote}.`,
     };
   }
 

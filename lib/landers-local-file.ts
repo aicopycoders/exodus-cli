@@ -66,11 +66,11 @@ export async function readLocalJson(name: string, limit: number): Promise<unknow
   try { return JSON.parse(text); } catch { throw new Error(`Could not read JSON from ${path.basename(name)}.`); }
 }
 
-/** Writes `text` to a new private file beside `name` and returns its path. */
-async function stage(name: string, text: string, mode: number) {
+/** Stages a complete file beside its destination so it can be published in one step. */
+async function stage(name: string, data: string | Uint8Array, mode: number) {
   const temp = path.join(path.dirname(name), `.${path.basename(name)}.pending-${randomUUID()}`);
   const handle = await open(temp, 'wx', mode);
-  try { await handle.writeFile(text, 'utf8'); await handle.sync(); }
+  try { await handle.writeFile(data); await handle.sync(); }
   catch (error) { await handle.close(); await unlink(temp).catch(() => undefined); throw error; }
   await handle.close();
   return temp;
@@ -88,14 +88,18 @@ export async function replaceLocalText(name: string, text: string): Promise<void
   try { await rename(temp, name); } catch (error) { await unlink(temp).catch(() => undefined); throw error; }
 }
 
-/** Writes `text` to a new file. An existing file, link or network path is refused, never replaced. */
-export async function createLocalText(name: string, text: string): Promise<void> {
+/** Hard-link the complete staged file into place without replacing even a dangling symlink. */
+export async function publishLocalFile(temp: string, name: string): Promise<void> {
+  try { await link(temp, name); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`${path.basename(name)} already exists. Choose a new file for --out; nothing was replaced.`);
+    throw error;
+  }
+}
+
+export async function createLocalFile(name: string, data: string | Uint8Array): Promise<void> {
   localFileName(name);
-  const temp = await stage(name, text, 0o644);
-  try {
-    await link(temp, name).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'EEXIST') throw new Error(`${path.basename(name)} already exists. Choose a new file for --out; nothing was replaced.`);
-      throw error;
-    });
-  } finally { await unlink(temp).catch(() => undefined); }
+  const temp = await stage(name, data, 0o644);
+  try { await publishLocalFile(temp, name); }
+  finally { await unlink(temp); }
 }

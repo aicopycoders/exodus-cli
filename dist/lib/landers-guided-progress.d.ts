@@ -4,7 +4,7 @@ export declare const guidedProgressSwitches: {
     'guided-step-quote': string[];
     'guided-step-confirm': string[];
 };
-export declare const guidedProgressHelp = "  exodus landers guided-follow SESSION --brand ID [--request-key UUID] [--out VIEW] [--json]\n  exodus landers guided-accept --view VIEW --yes [--json]\n  exodus landers guided-step-quote --view VIEW --step write|rewrite|finish --request-key NEW_UUID --out QUOTE [--json]\n      For rewrite, also supply --slice ID --instruction TEXT (up to 2,000 characters).\n  exodus landers guided-step-confirm --quote QUOTE --yes --max-spend USD [--json]\nFollow opens your current saved draft; pass a request key to read that exact receipt instead. Approve saves just this candidate, without starting work.\nAfter approval, follow the same request again for the accepted revision. Only finish funds the template\u2019s optional pictures.\nIf confirmation is interrupted, guided-follow reads the original request without sending it. To resume that exact attempt,\nrepeat guided-step-confirm with its saved quote and spending limit. Never choose a new request key to retry it.";
+export declare const guidedProgressHelp = "  exodus landers guided-follow SESSION --brand ID [--request-key UUID] [--out VIEW] [--json]\n  exodus landers guided-accept --view VIEW --yes [--json]\n  exodus landers guided-step-quote --view VIEW --step write|rewrite|finish --request-key NEW_UUID --out QUOTE [--image-model auto|flare|nano-banana-pro|seedream] [--json]\n      For rewrite, also supply --slice ID --instruction TEXT (up to 2,000 characters).\n  exodus landers guided-step-confirm --quote QUOTE --yes --max-spend USD [--json]\nFollow opens your current saved draft; pass a request key to read that exact receipt instead. Approve saves just this candidate, without starting work.\nAfter approval, follow the same request again for the accepted revision. Only finish funds the template\u2019s optional pictures.\nIf confirmation is interrupted, guided-follow reads the original request without sending it. To resume that exact attempt,\nrepeat guided-step-confirm with its saved quote and spending limit. Never choose a new request key to retry it.";
 export type GuidedProgressPin = {
     revision: number;
     manifestHash: string;
@@ -43,6 +43,7 @@ export type GuidedStepReceipt = Source & {
             slices: Label[];
         } | null;
         legacyPictureSlots: number;
+        imageModel?: 'auto' | import('./landers-model-flags.js').CliImageModel;
         standInOnly: boolean;
     } | null;
 };

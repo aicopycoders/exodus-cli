@@ -2,14 +2,11 @@ import { apiGetDashboard, apiPostDashboard } from './client.js';
 export const LANDER_VISUAL_MOODS = ['raw-ugc', 'editorial', 'clinical', 'bold-dr'];
 export const publishSwitches = {
     preflight: ['version', 'json'],
-    publish: ['version', 'slug', 'json'],
     'publish-status': ['json'],
     'publish-target': ['json'],
 };
 export const publishHelp = `  exodus landers preflight PAGE [--version ID] [--json]
-      Run the 0-100 Conversion & Ad-Policy Pre-Flight Scorecard on a saved page.
-  exodus landers publish PAGE [--version ID] [--slug SLUG] [--json]
-      Deploy a saved page to the connected Cloudflare Pages target and return the live URL.
+      Run the 0-100 Technical Pre-Flight Scorecard (conversion, mobile, attribution, and link checks) on a saved page.
   exodus landers publish-status [--json]      Show connected Cloudflare target, pixels, and recent deployments
   exodus landers publish-target [--json]      Alias for publish-status`;
 function opt(flags, key) {
@@ -45,7 +42,7 @@ function unwrap(res, fallback) {
     return res.data;
 }
 export function formatPreflightTable(scorecard) {
-    const verdict = scorecard.readyForPaidTraffic ? 'READY FOR PAID TRAFFIC' : 'NEEDS ATTENTION';
+    const verdict = scorecard.readyForPaidTraffic ? 'READY TO PUBLISH' : 'NEEDS ATTENTION';
     const metrics = [
         scorecard.estimatedMobileLcpMs !== undefined ? `Est. Mobile LCP: ${scorecard.estimatedMobileLcpMs}ms` : undefined,
         scorecard.totalBytes !== undefined ? `Size: ${(scorecard.totalBytes / 1024).toFixed(1)} KB` : undefined,
@@ -100,25 +97,10 @@ export async function publishCommand(sub, pageId, flags) {
         return flags.json === true ? JSON.stringify(target) : formatPublishTargetStatus(target);
     }
     if (!pageId || pageId.startsWith('-')) {
-        throw new Error(sub === 'preflight'
-            ? 'Usage: exodus landers preflight <pageId> [--version <versionId>] [--json]'
-            : 'Usage: exodus landers publish <pageId> [--version <versionId>] [--slug <slug>] [--json]');
+        throw new Error('Usage: exodus landers preflight <pageId> [--version <versionId>] [--json]');
     }
     const versionId = opt(flags, 'version');
-    if (sub === 'preflight') {
-        const raw = unwrap(await apiPostDashboard('/api/landers/publish/preflight', { pageId, ...(versionId ? { versionId } : {}) }), 'Pre-flight check failed');
-        const scorecard = raw.scorecard ?? raw;
-        return flags.json === true ? JSON.stringify(scorecard) : formatPreflightTable(scorecard);
-    }
-    const slug = opt(flags, 'slug');
-    const deployed = unwrap(await apiPostDashboard('/api/landers/publish/deploy', { pageId, ...(versionId ? { versionId } : {}), ...(slug ? { slug } : {}) }), 'Publish deploy failed');
-    if (flags.json === true)
-        return JSON.stringify(deployed);
-    const scorecard = deployed.preflightScorecard ?? deployed.scorecard;
-    return [
-        `Published live: ${deployed.url}`,
-        `Deployment ID: ${deployed.deploymentId}`,
-        deployed.slug ? `Slug: ${deployed.slug}` : undefined,
-        scorecard ? `Pre-Flight Score: ${scorecard.score}/100 (${scorecard.readyForPaidTraffic ? 'READY FOR PAID TRAFFIC' : 'NEEDS ATTENTION'})` : undefined,
-    ].filter(Boolean).join('\n');
+    const raw = unwrap(await apiPostDashboard('/api/landers/publish/preflight', { pageId, ...(versionId ? { versionId } : {}) }), 'Pre-flight check failed');
+    const scorecard = raw.scorecard ?? raw;
+    return flags.json === true ? JSON.stringify(scorecard) : formatPreflightTable(scorecard);
 }

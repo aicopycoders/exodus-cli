@@ -113,7 +113,8 @@ export async function runImagesList() {
         const entries = res.data[kind] ?? [];
         console.log(`${kind}: ${entries.length}`);
         for (const e of entries) {
-            console.log(`  ${e.url ?? e.storageId}`);
+            const meta = [kind, e.contentType].filter(Boolean).join(", ");
+            console.log(`  [${meta}] ${e.url ?? e.storageId}`);
         }
     }
 }

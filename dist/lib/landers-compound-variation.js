@@ -10,7 +10,7 @@ export async function compoundVariationCommand(pageId, flags) {
         json !== undefined && typeof json !== 'boolean' || Object.keys(flags).some(k => !['version', 'direction', 'file', 'json'].includes(k)))
         throw Error(compoundVariationHelp);
     const base64 = (await readLocalBytes(file, 2_000_000)).toString('base64');
-    const { ok, data, status } = await apiPostDashboard('/api/v2/landers/compound-variation', { pageId, versionId, direction, filename: basename(file), base64 }, { activeBrandOverride: '' });
+    const { ok, data, status } = await apiPostDashboard('/api/v2/landers/compound-variation', { pageId, versionId, direction, filename: basename(file), base64 });
     if (!ok)
         throw Error(data?.error || `Variation unavailable (HTTP ${status}). Repeat the same command with the original file.`);
     if (data.sourcePageId !== pageId || data.sourceVersionId !== versionId || !data.jobId || data.attempt !== 1)

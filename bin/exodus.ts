@@ -83,6 +83,8 @@ const HIDDEN_COMMANDS = new Set([
   "idea",
   "swipe",
   "video",
+  // `script` is behind a feature gate too. Its skill and `exodus script --help` lead to it.
+  "script",
 ]);
 
 // Curated examples; each is shown only if its leading command is installed.

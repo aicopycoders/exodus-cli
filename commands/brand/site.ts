@@ -14,9 +14,15 @@ export const SITE_HELP = `
     The quote is also the request id. For retries, reuse it with --quote and optionally --request.
     Review the colors and buyer suggestions with status before choosing a buyer.`;
 
+const FACTS = {
+  ready: "yes",
+  "to-place": "found on the page, not on a product yet. Pick the product on /scripts, in Setup, and save them there",
+  "none-found": "the page was read and gave none. Write them on /scripts, in Setup",
+  missing: "none yet",
+};
 type Buyer = { id: string; name: string; who: string; hook: string; inMap: boolean };
 type Reply = {
-  brand: string | null; name?: string; site?: string; hasKey: boolean; status: string;
+  brand: string | null; name?: string; site?: string; hasKey: boolean; facts?: string; foundFacts?: string[]; status: string;
   readId?: string; reason?: string; step?: string; pagesRead?: number; colors: string[]; suggestedColors: string[];
   buyerReadId?: string; buyers: Buyer[]; host?: string; repeated?: boolean;
   quote?: { maxCents: number; quoteId: string }; accepted?: string; added?: boolean; dismissed?: string;
@@ -78,6 +84,8 @@ export async function runSite(args: string[]) {
     const readId = data.readId && memberText(data.readId);
     if (action === "status") {
       const { pagesRead, hasKey } = data;
+      const facts = data.facts !== undefined && Object.hasOwn(FACTS, data.facts) ? data.facts as keyof typeof FACTS : undefined;
+      const foundFacts = data.foundFacts?.map(f => memberText(f, true));
       const status = memberText(data.status), step = data.step && memberText(data.step);
       const buyerReadId = data.buyerReadId && memberText(data.buyerReadId);
       const name = data.name && memberText(data.name, true), site = data.site && memberText(data.site);
@@ -90,12 +98,13 @@ export async function runSite(args: string[]) {
         brand ? [brand, name, site, status, step, (pagesRead ?? 0) + " pages"].filter(Boolean).join(" · ")
           : "No brand yet. Use exodus brand site find <url>.",
         ...(reason ? [reason] : []),
+        ...(facts ? ["Product facts: " + FACTS[facts], ...(foundFacts ?? []).map(f => "- " + label(f))] : []),
         "Brand colors: " + (colors.join(", ") || "none"),
         "Site colors: " + (suggestedColors.join(", ") || "none"),
         "Buyer suggestions:",
         ...buyers.map(b => [b.id, label(b.name), label(b.who), label(b.hook), b.inMap ? "in map" : ""].join(" ")),
       ];
-      return display({ brand, name, site, hasKey, status, reason, readId, step, pagesRead,
+      return display({ brand, name, site, hasKey, facts, foundFacts, status, reason, readId, step, pagesRead,
         colors, suggestedColors, buyerReadId, buyers }, lines.join("\n"));
     }
     if (action === "accept" || action === "dismiss") {

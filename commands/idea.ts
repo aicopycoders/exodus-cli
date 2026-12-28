@@ -2,7 +2,7 @@ import { apiGet, apiPost } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { formatCcCommand } from "../lib/cc-command.js";
 import { captureReelAndWrite } from "../lib/reel-write.js";
-import { outsideLine } from "../lib/outside-text.js";
+import { listLines, type IdeaRow } from "./idea-list.js";
 
 export const helpText = `
 exodus idea — capture, curate, and write from your brand-agnostic Idea Bank
@@ -12,11 +12,12 @@ escalate to the Genesis writer. Capture ideas three ways, add one directly, or
 write from the ones you like.
 
 Usage:
+  exodus script ideas                     Find new ideas in your saved swipes, winning ads and comments (price first)
   exodus idea gambit "<brain-dump>"       Split a freeform dump into discrete ideas
   exodus idea organic "<url> ..." [--write]   Pull one idea from each reel (--write: bank AND write now)
   exodus idea swipe [--limit n]           Extract concepts from your saved swipe library
   exodus idea add "<hook>" [--desc "<concept>"] [--source gambit|organic|swipe] [--ref "<x>"] [--notes "<x>"]
-  exodus idea list [--source ..] [--since YYYY-MM-DD] [--status raw|writing|written|archived] [--limit n]
+  exodus idea list [--source gambit|organic|swipe|winners|comments] [--since YYYY-MM-DD] [--status raw|writing|written|archived] [--starred] [--limit n]
   exodus idea note <KEY> "<notes>"        Attach persistent steering to an idea
   exodus idea edit <KEY> "<new concept>"  Edit an idea's description
   exodus idea write <KEYS> [--awareness <level>] [--passes n] [--stop-at-hooks|--auto-hooks]   Fire-and-forget; one run per key (default 1 pass = 2 variants)
@@ -37,8 +38,11 @@ Examples:
 
 const SOURCES = ["gambit", "organic", "swipe"] as const;
 type Source = (typeof SOURCES)[number];
+/** What `list` can filter on: also the places that only `exodus script ideas` finds ideas in. */
+const LIST_SOURCES = [...SOURCES, "winners", "comments"] as const;
+type ListSource = (typeof LIST_SOURCES)[number];
 
-const KEY_RE = /^[GOSgos]\d+$/;
+const KEY_RE = /^[GOSWC]\d+$/i;
 
 /** Split "G1,S4, O2" into validated keys, or null if any is malformed/empty. */
 export function parseKeys(raw: string): string[] | null {
@@ -50,7 +54,7 @@ export function parseKeys(raw: string): string[] | null {
 
 export type IdeaAction =
   | { kind: "add"; hook: string; description: string; source: Source; sourceRef?: string; notes?: string }
-  | { kind: "list"; source?: Source; since?: string; status?: string; limit?: number }
+  | { kind: "list"; source?: ListSource; since?: string; status?: string; starred: boolean; limit?: number }
   | { kind: "note"; key: string; notes: string }
   | { kind: "edit"; key: string; description: string }
   | { kind: "write"; keys: string[]; awarenessLevel: string; variantCount?: number; stopAtHooks?: boolean }
@@ -164,15 +168,16 @@ export function resolveIdeaAction(
 
   if (sub === "list") {
     const sourceRaw = str(flags["source"]);
-    if (sourceRaw && !SOURCES.includes(sourceRaw as Source)) {
-      return { kind: "error", message: `--source must be one of: ${SOURCES.join(", ")}` };
+    if (sourceRaw && !LIST_SOURCES.includes(sourceRaw as ListSource)) {
+      return { kind: "error", message: `--source must be one of: ${LIST_SOURCES.join(", ")}` };
     }
     const limitRaw = str(flags["limit"]);
     return {
       kind: "list",
-      source: sourceRaw as Source | undefined,
+      source: sourceRaw as ListSource | undefined,
       since: str(flags["since"]),
       status: str(flags["status"]),
+      starred: flags["starred"] === true,
       limit: limitRaw ? Math.max(1, parseInt(limitRaw, 10) || 50) : undefined,
     };
   }
@@ -196,10 +201,6 @@ export function resolveIdeaAction(
   if (sub === "write") {
     const keys = positionals[1] ? parseKeys(positionals[1]) : null;
     if (!keys) return { kind: "error", message: 'write needs keys: exodus idea write G1,S4' };
-    // Variant count: friendly knob is --passes (writing passes per bot, 1 pass =
-    // 1 Mario + 1 Infeed = 2 variants). --variants is an advanced raw total override
-    // that wins when both are given. parseInt("0") is a valid 0, so guard NaN
-    // explicitly or `--passes 0`/`--variants 0` falls through to the default.
     return {
       kind: "write",
       keys,
@@ -268,37 +269,6 @@ function parsePositional(): string[] {
     i++;
   }
   return out;
-}
-
-interface IdeaRow {
-  key?: string;
-  source?: string;
-  hook?: string;
-  description?: string;
-  status?: string;
-  notes?: string | null;
-  outputDocUrl?: string | null;
-  createdAt?: string;
-}
-
-function renderList(ideas: IdeaRow[]): void {
-  if (ideas.length === 0) {
-    console.log("Idea Bank is empty.");
-    console.log('Add one:  exodus idea add "<hook>" --desc "<concept>"');
-    return;
-  }
-  console.log(`## Idea Bank (${ideas.length})`);
-  console.log("");
-  for (const i of ideas) {
-    // An idea's words come from reels, ads and notes: each stays on one line behind its label.
-    console.log(`  ${outsideLine(i.key) || "?"}  [${outsideLine(i.source) || "?"}] ${outsideLine(i.hook)}`);
-    if (i.description) console.log(`      ${outsideLine(i.description)}`);
-    console.log(`      (${[outsideLine(i.status) || "raw", outsideLine(i.createdAt).slice(0, 10)].filter(Boolean).join(" · ")})`);
-    if (i.notes) console.log(`      notes: ${outsideLine(i.notes)}`);
-    if (i.outputDocUrl) console.log(`      doc: ${outsideLine(i.outputDocUrl)}`);
-  }
-  console.log("");
-  console.log("Write from some:  exodus idea write G1,S4");
 }
 
 export async function run(flags: Record<string, string | boolean>): Promise<void> {
@@ -394,13 +364,14 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
       if (action.source) params.set("source", action.source);
       if (action.since) params.set("since", action.since);
       if (action.status) params.set("status", action.status);
+      if (action.starred) params.set("starred", "true");
       if (action.limit) params.set("limit", String(action.limit));
       const qs = params.toString();
       const res = await apiGet<{ ideas?: IdeaRow[]; error?: string }>(
         `/api/v2/idea-bank${qs ? `?${qs}` : ""}`,
       );
       if (!res.ok) { console.log(formatError(res)); process.exit(1); }
-      renderList(Array.isArray(res.data.ideas) ? res.data.ideas : []);
+      for (const line of listLines(Array.isArray(res.data.ideas) ? res.data.ideas : [], action.starred)) console.log(line);
       return;
     }
 

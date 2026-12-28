@@ -1,6 +1,8 @@
 export declare const helpText: string;
 declare const SOURCES: readonly ["gambit", "organic", "swipe"];
 type Source = (typeof SOURCES)[number];
+declare const LIST_SOURCES: readonly ["gambit", "organic", "swipe", "winners", "comments"];
+type ListSource = (typeof LIST_SOURCES)[number];
 export declare function parseKeys(raw: string): string[] | null;
 export type IdeaAction = {
     kind: "add";
@@ -11,9 +13,10 @@ export type IdeaAction = {
     notes?: string;
 } | {
     kind: "list";
-    source?: Source;
+    source?: ListSource;
     since?: string;
     status?: string;
+    starred: boolean;
     limit?: number;
 } | {
     kind: "note";

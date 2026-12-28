@@ -64,6 +64,7 @@ const HIDDEN_COMMANDS = new Set([
     "idea",
     "swipe",
     "video",
+    "script",
 ]);
 const EXAMPLES = [
     "exodus brand preview <slug>",

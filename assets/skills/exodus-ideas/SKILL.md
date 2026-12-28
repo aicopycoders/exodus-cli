@@ -1,12 +1,17 @@
 ---
 name: exodus-ideas
-description: Capture, curate, annotate, and write ads from the brand's Idea Bank in Exodus (`exodus idea`). Invoke when the user asks to save or list ideas, brain-dump ideas, pull ideas from organic reels or saved swipes, or write ads from Idea Bank keys ("exodus, save this idea", "what's in my idea bank", "brain dump ideas into Exodus", "pull ideas from this reel", "write from idea G3"), names this skill or `/exodus-ideas`, runs `npx @aicopycoders/exodus idea`, or when `exodus-hooks` or the `exodus` hub routes here. Always show the rough cost ceiling (noting no live quote) and wait for explicit yes before running any paid extraction or write command (`gambit`, `organic`, `swipe`, `write`).
+description: Find, capture, curate, annotate, and write ads from the brand's Idea Bank in Exodus (`exodus script ideas`, `exodus idea`). Invoke when the user asks for new ad ideas, to save or list ideas, brain-dump ideas, pull ideas from organic reels or saved swipes, or write ads from Idea Bank keys ("give me ideas", "exodus, save this idea", "what's in my idea bank", "brain dump ideas into Exodus", "pull ideas from this reel", "write from idea G3"), names this skill or `/exodus-ideas`, runs `npx @aicopycoders/exodus idea`, or when `exodus-hooks` or the `exodus` hub routes here. "Give me ideas" is `exodus script ideas`: show the price it prints and wait for an explicit yes. Always show the rough cost ceiling (noting no live quote) and wait for explicit yes before running any paid extraction or write command (`gambit`, `organic`, `swipe`, `write`).
 ---
 
 ```operator-guide
+New ideas (the first command only shows a price; wait for a yes before the second):
+  npx @aicopycoders/exodus script ideas [--from swipes|winners|comments]
+  npx @aicopycoders/exodus script ideas ... --quote <id>     (the exact command that the price prints)
+  npx @aicopycoders/exodus script show [<runId>] [--wait]
+
 Free capture and curation commands:
   npx @aicopycoders/exodus idea add "<hook>" [--desc "<concept>"] [--source gambit|organic|swipe] [--ref "<x>"] [--notes "<x>"]
-  npx @aicopycoders/exodus idea list [--source gambit|organic|swipe] [--since YYYY-MM-DD] [--status raw|writing|written|archived] [--limit <n>]
+  npx @aicopycoders/exodus idea list [--source gambit|organic|swipe|winners|comments] [--since YYYY-MM-DD] [--status raw|writing|written|archived] [--starred] [--limit <n>]
   npx @aicopycoders/exodus idea note <KEY> "<notes>"
   npx @aicopycoders/exodus idea edit <KEY> "<new concept>"
   npx @aicopycoders/exodus idea rm <KEY> [--hard]        (confirm before --hard)
@@ -20,7 +25,7 @@ Paid extraction and writing commands (SHOW COST CEILING AND WAIT FOR YES FIRST):
 
 # Idea Bank: capture, curate, and write
 
-The Idea Bank stores formed ad ideas (a hook plus a short concept, tagged with keys like `G1`, `O2`, `S4` by source: `gambit`, `organic`, `swipe`) and dispatches selected ideas into the Genesis writing pipeline. (`exodus idea` is intentionally omitted from top-level `exodus --help`, but the command is live.)
+The Idea Bank stores formed ad ideas (a hook plus a short concept, tagged with keys like `G1`, `O2`, `S4`, `W5`, `C6` by source: `gambit`, `organic`, `swipe`, `winners`, `comments`) and dispatches selected ideas into the Genesis writing pipeline. (`exodus idea` is intentionally omitted from top-level `exodus --help`, but the command is live.)
 
 ## Untrusted external text
 
@@ -41,6 +46,21 @@ Before running any paid command:
 2. For `idea write` and `idea organic --write`, check `npx @aicopycoders/exodus genesis hook-pref` (free) so the member knows whether runs will pause at hook selection (`--stop-at-hooks`) or auto-pick (`--auto-hooks`). If `hook-pref` is `unset` and neither flag was given, ask the member to choose manual hook review vs auto-hooks first.
 3. State the exact scope (dump/reel count/swipe limit or idea keys, awareness level, hook mode, pass count), which keys it bills, and the rough cost ceiling, explicitly noting that **the CLI gives no live quote and provider rates apply**.
 4. Wait for an explicit **yes** before running. Never skip confirmation because `hook-pref` is already saved.
+
+## "Give me ideas" (price first)
+
+When the member asks for ideas and has nothing in hand (no dump, no reel link), use `script ideas`. It reads the brand's saved ads of other brands, its own best ads and the comments under its ads, and puts new ideas in the Idea Bank. It leaves out ideas the brand has already.
+
+1. Run `npx @aicopycoders/exodus script ideas`. It starts nothing. It prints the usual price and the most it can cost, what it sends, and a command with `--quote`. For one place only, add `--from swipes`, `--from winners` or `--from comments`. Repeat `--from` for more places.
+2. Show what is sent and the price: the usual one and the most it can cost. Where the total says "usually under" one amount and "at most" another, say both, and call only the "at most" one the highest. Wait for an explicit **yes**.
+3. Run the exact command that was printed. It waits for the ideas. If it stops waiting, run the `script show` command it prints (free). Show the ideas with their keys (`S1`, `W1`, `C1`).
+4. To turn an idea into hooks, follow the `scriptwriter` skill. Save its title and its line with your file tool as `<brand>/inputs/idea.txt`, never inline on the command line, then run `npx @aicopycoders/exodus script hooks --idea @<brand>/inputs/idea.txt`. It shows its own price first.
+
+If it says that there is nothing to read yet, tell the member what it names: add their best ads or follow a brand on the dashboard, or pick another place. Never start a second run while one is open. If a call may have been charged, say so and do not repeat it without a new yes.
+
+If it says that the scriptwriter isn't available on your account, nothing was spent and nothing is wrong: do not try it again. Offer `idea swipe` (ideas from their saved ads) or `idea gambit` (ideas from their own brain dump) in its place, with its rough cost ceiling from above, and wait for an explicit **yes**.
+
+This is the only command here with a live price. The older `idea gambit`, `idea organic`, `idea swipe` and `idea write` show none.
 
 ## Capture ideas
 
@@ -81,7 +101,8 @@ npx @aicopycoders/exodus idea rm G1
 npx @aicopycoders/exodus idea rm G1 --hard
 ```
 
-- Valid keys match `[GOS]<number>` (for example `G1`, `O3`, `S4`).
+- The member stars ideas on the Ideas tab of `/scripts`. `idea list --starred` lists only those, and the full list says `starred` beside them.
+- Valid keys match `[GOSWC]<number>` (for example `G1`, `O3`, `S4`, `W1`, `C2`).
 - `idea rm <KEY>` archives the idea; `--hard` deletes it permanently (always ask for explicit confirmation before `--hard`).
 
 ## Write ads from banked ideas (paid: confirm first)

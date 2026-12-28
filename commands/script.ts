@@ -4,69 +4,21 @@
  *
  * - `hooks`, `write` and `ideas` answer a price and start nothing. The same command with `--quote` starts one run.
  * - A paid command is sent once. When its answer is lost, the same command finds the run it started.
- * - Exit codes: 0 done, 1 refused or stopped, 2 still working.
+ * - Exit codes: 0 done or started with --no-wait, 1 refused or stopped, 2 still working.
  */
 import { apiGet, apiPost, getDashboardUrl, type ApiResponse } from "../lib/client.js";
 import { MemberFileError, readMemberText } from "../lib/member-file.js";
 import { outsideLine } from "../lib/outside-text.js";
 import { pollCheckFirst } from "../lib/poll.js";
+import { type ScriptRunKind as Press } from "../lib/script-kinds.js";
 import { runInCliPollScope } from "../lib/telemetry.js";
-import { COMMAND, isOpen, quoteLines, runLines, showCommand, type AdChoices, type OpenAnswer, type QuoteAnswer, type RunView, type StartAnswer } from "./script-lines.js";
-import { IDEAS_FLAGS, IDEAS_HELP, IDEA_PLACES, placesOf } from "./script-ideas.js";
+import { COMMAND, isAction, isPress, type Action, checkLines, isOpen, quoteLines, runLines, showCommand, type AdChoices, type CheckAnswer, type OpenAnswer, type QuoteAnswer, type RunView, type StartAnswer } from "./script-lines.js";
+import { BANK_KEYS } from "./idea-action.js";
+import { IDEAS_FLAGS, IDEA_PLACES, placesOf } from "./script-ideas.js";
 import { shellWord } from "./video-job-ad.js";
 import { expandInputValue } from "./workflow/runFlags.js";
 
-const HELP = {
-  hooks: `exodus script hooks [options]
-  Writes about ten hooks. Every option can be left out.
-    --idea <text>            What the ad is about
-    --hook-words <text>      Words the hooks should use
-    --structure <name>       For example 'Timeline', or 'Timeline > Positive (1st Person)'
-    --awareness <level>      unaware, problem-aware, solution-aware, product-aware, most-aware
-    --funnel <step>          tof, mof or bof
-    --follow-ad <text>       One whole ad to follow in place of a structure
-    --own-rules <text>       Your rules for this run only
-    --bot <name>             Ad Hook Bot (default), Mario or Marcio
-    --model <id>             Default: the bot's own model`,
-  write: `exodus script write [options]
-  Writes whole scripts, at most 12 in one run. One ad from flags, or a list of ads from a file.
-    --idea <text>            What the ad is about. An ad needs an idea, a hook, or both
-    --hook <text>            The first line, word for word
-    --structure <name>       For example 'Timeline > Positive (1st Person)'
-    --awareness <level>      unaware, problem-aware, solution-aware, product-aware, most-aware
-    --buyer <name>           One of the brand's buyers
-    --mechanism <name>       One of the brand's mechanisms
-    --offer <name>           One of the brand's offers. Without it the one used first goes
-    --bot <name>             Mario, Marcio, Infinite Ad, Ad Script or Maria. Repeat it for more bots
-    --model <id>             Default: each bot's own model. Repeat it for more models
-    --count <n>              Scripts by each bot on each model. Default: 1
-    --ads-file <file>        A JSON list in place of the flags above. Each ad has its own choices:
-                             [{"idea": "...", "hook": "...", "structure": "...", "awareness": "...", "buyer": "...",
-                               "mechanism": "...", "offer": "...", "bots": ["Mario"], "models": [], "count": 1}]`,
-  ideas: IDEAS_HELP,
-  show: `exodus script show [runId] [--wait] [--open <script number>]
-  Shows every hook, script or idea of a run, and what it cost. Without an id: your newest run on this brand.
-    --wait                   Wait until the run is done
-    --open <script number>   Open a script that has a text in the Copy Editor`,
-} as const;
-const SHARED = `For hooks, write and ideas:
-    --product <name>         Needed only when the brand has more than one product
-    --facts-file <file>      Short facts about the product as text, or the product.json of Luke's kit
-    --quote <id>             Starts the run at the price you saw. The first answer prints the whole command
-
-They show the usual price and the most it can cost first, and start nothing. The same --quote never starts two runs.
-A <text> can be @file: the text of that file, word for word. --json prints one JSON line.
-Exit codes: 0 done, 1 refused or stopped, 2 still working (go on with the command it prints).`;
-
-export const helpText = `exodus script — Write ad hooks and scripts with Luke's bots, price first\n\n${HELP.hooks}\n\n${HELP.write}\n\n${HELP.ideas}\n\n${HELP.show}\n\n${SHARED}`;
-type Action = keyof typeof HELP;
-type Press = Exclude<Action, "show">;
-const isAction = (word: string | undefined): word is Action => word !== undefined && Object.hasOwn(HELP, word);
-export function subcommandHelp(): string | null {
-  const action = process.argv[3];
-  if (!isAction(action)) return null;
-  return action === "show" ? HELP.show : `${HELP[action]}\n\n${SHARED}`;
-}
+export { helpText, subcommandHelp } from "./script-lines.js";
 
 const BASE = "/api/v2/member/script";
 /** Two minutes less than Claude Code's ten, as `exodus video mega-swipe` waits. */
@@ -75,13 +27,17 @@ const POLL_MS = 3_000;
 const MOST_SCRIPTS = 12;
 const AWARENESS = ["unaware", "problem aware", "solution aware", "product aware", "most aware"];
 const FUNNEL = ["tof", "mof", "bof"];
-const AD_TEXTS = ["idea", "hook", "structure", "awareness", "buyer", "mechanism", "offer"] as const;
+const AD_TEXTS = ["idea", "hook", "outline", "structure", "awareness", "buyer", "mechanism", "offer"] as const;
 const AD_FLAGS = [...AD_TEXTS, "bot", "model", "count"];
 const FLAGS: Record<Action, string[]> = {
-  hooks: ["idea", "hook-words", "structure", "awareness", "funnel", "follow-ad", "own-rules", "bot", "model", "product", "facts-file", "quote"],
+  check: ["product", "product-id"],
+  save: ["file", "product-id", "brand", "replace"],
+  hooks: ["for-ad", "more", "pick", "notes", "idea", "hook-words", "structure", "awareness", "funnel", "follow-ad", "own-rules", "bot", "model", "product", "facts-file", "quote"],
   write: [...AD_FLAGS, "ads-file", "product", "facts-file", "quote"],
+  versions: ["of", "ad", "change", "bot", "model", "count", "product", "quote"],
+  outline: ["hook", "idea", "notes", "model", "product", "facts-file", "quote"],
   ideas: IDEAS_FLAGS,
-  show: ["open"],
+  show: ["open", "brand"],
 };
 
 /** What the member is told in place of a result. `command` is the way on when the run may still be going. */
@@ -92,7 +48,7 @@ interface Result { code: number; lines: string[]; facts: object }
 interface Given { values: Map<string, string[]>; wait: boolean; positional: string[] }
 
 function parse(action: Action, args: string[]): Given {
-  const given: Given = { values: new Map(), wait: false, positional: [] };
+  const given: Given = { values: new Map(), wait: isPress(action), positional: [] };
   for (let i = 0; i < args.length; i++) {
     if (!args[i].startsWith("--")) {
       given.positional.push(args[i]);
@@ -100,23 +56,30 @@ function parse(action: Action, args: string[]): Given {
     }
     const [name, inline] = args[i].slice(2).split(/=(.*)/s, 2);
     if (name === "json" && inline === undefined) continue;
+    if (action === "check" && args[i] === "--texts") continue;
     if (name === "wait" && inline === undefined && action === "show") {
       given.wait = true;
       continue;
     }
+    if (name === "no-wait" && inline === undefined && isPress(action)) {
+      given.wait = false;
+      continue;
+    }
     if (!FLAGS[action].includes(name)) throw new ScriptError(`${COMMAND} ${action} does not take --${name}. See ${COMMAND} ${action} --help.`);
     const value = inline ?? args[++i];
+    if (name === "outline" && value !== undefined && !value.trim()) continue;
     if (!value?.trim() || (inline === undefined && value.startsWith("--"))) throw new ScriptError(`--${name} needs a value.`);
-    given.values.set(name, [...(given.values.get(name) ?? []), value]);
+    const flag = action === "ideas" && name === "source" ? "from" : name;
+    given.values.set(flag, [...(given.values.get(flag) ?? []), value]);
   }
-  const extra = given.positional[action === "show" ? 1 : 0];
+  const extra = given.positional[action === "show" || action === "save" ? 1 : 0];
   if (extra !== undefined) throw new ScriptError(`${COMMAND} ${action} does not take "${extra}". Put a text with spaces in quotes.`);
+  if (isPress(action) && !given.wait && !given.values.has("quote")) throw new ScriptError("--no-wait requires --quote.");
   return given;
 }
 
 /** The value of a flag, or the text of the file that `@<file>` names. */
-function textOf(given: Given, name: string): string | undefined {
-  const value = given.values.get(name)?.at(-1);
+function textOf(given: Given, name: string, value = given.values.get(name)?.at(-1)): string | undefined {
   if (value === undefined) return undefined;
   try {
     return expandInputValue(name, value, (file) => readMemberText(file));
@@ -158,6 +121,7 @@ function adOf(value: unknown, name: string): AdChoices {
   }
   if (ad.count !== undefined && !(Number.isInteger(ad.count) && (ad.count as number) >= 1)) throw new ScriptError(`${name}: count must be a whole number of 1 or more.`);
   const checked = ad as unknown as AdChoices;
+  if (!checked.outline?.trim()) delete checked.outline;
   if (!checked.idea?.trim() && !checked.hook?.trim()) throw new ScriptError(`${name} needs an idea or a hook.`);
   if (!checked.bots?.length) throw new ScriptError(`${name} names no bot.`);
   return { ...checked, ...(checked.awareness === undefined ? {} : { awareness: awarenessOf(checked.awareness) }) };
@@ -182,17 +146,62 @@ function adsOf(given: Given): AdChoices[] {
   return ads;
 }
 
-function requestOf(action: Press, given: Given): object {
+function requestOf(action: Press, given: Given) {
+  const more = given.values.get("more")?.at(-1);
+  if (more) {
+    if ([...given.values.keys()].some(k => !["more", "pick", "notes", "quote"].includes(k))) {
+      throw new ScriptError("With --more, use only --pick and --notes to guide the bot.");
+    }
+    const numbers = given.values.get("pick")?.join(",").split(",").map(n => n.trim());
+    if (numbers?.some(n => !/^[1-9]\d*$/.test(n))) throw new ScriptError("Give hook numbers like --pick 2,5.");
+    return { more, pick: numbers?.map(Number), notes: textOf(given, "notes"), quoteId: given.values.get("quote")?.at(-1) };
+  }
+  if (action !== "outline" && (given.values.has("pick") || given.values.has("notes"))) throw new ScriptError("Use --pick or --notes with --more and a run id.");
   const shared = { product: textOf(given, "product"), facts: fileOf(given, "facts-file"), quoteId: given.values.get("quote")?.at(-1) };
+  if (action === "outline") {
+    const hook = textOf(given, "hook");
+    if (!hook?.trim()) throw new ScriptError("Give the first line with --hook.");
+    return { hook, idea: textOf(given, "idea"), notes: textOf(given, "notes"), model: textOf(given, "model"), ...shared };
+  }
   if (action === "write") return { ads: adsOf(given), ...shared };
+  if (action === "versions") {
+    const { values } = given;
+    const of = values.get("of")?.at(-1), file = values.get("ad")?.at(-1);
+    if (!!of === !!file || (file && !file.startsWith("@"))) throw new ScriptError("Give --of runId#2 or --ad @file.");
+    const changes = values.get("change")?.map(change => {
+      const [id, value] = change.split(/=(.*)/s, 2);
+      return value === undefined ? change : id + "=" + textOf(given, "change", value);
+    });
+    if (!changes) throw new ScriptError("Pick at least one --change.");
+    const count = Number(values.get("count")?.at(-1) ?? 1);
+    if (!Number.isInteger(count) || count < 1) throw new ScriptError("Give a whole count of 1 or more.");
+    return { of, ad: textOf(given, "ad"), changes, bots: values.get("bot"), models: values.get("model"), count, ...shared };
+  }
   if (action === "ideas") {
     const sources = placesOf(given.values.get("from"));
+    if (sources === null && given.values.get("from")?.some((value) => {
+      const id = value.trim().toLowerCase();
+      return id !== "swipe" && !IDEA_PLACES.includes(id) && Object.hasOwn(BANK_KEYS, id);
+    })) {
+      throw new ScriptError("That source is not ready yet.");
+    }
     if (sources === null) throw new ScriptError(`--from is one of: ${IDEA_PLACES.join(", ")}.`);
-    return { sources, model: textOf(given, "model"), ...shared };
+    const raw = given.values.get("count")?.at(-1);
+    const count = raw === undefined ? undefined : Number(raw);
+    if (count !== undefined && (!Number.isInteger(count) || count < 1 || count > 25)) throw new ScriptError("Choose 1 to 25 ideas.");
+    const file = fileOf(given, "evidence");
+    let evidence: unknown;
+    if (file !== undefined) {
+      try { evidence = JSON.parse(file); } catch { throw new ScriptError("--evidence needs a JSON list."); }
+      if (!Array.isArray(evidence)) throw new ScriptError("--evidence needs a JSON list.");
+    }
+    return { sources, count, evidence, model: textOf(given, "model"), ...shared };
   }
+  const source = given.values.get("for-ad")?.at(-1);
   const funnel = textOf(given, "funnel")?.trim().toLowerCase();
   if (funnel !== undefined && !FUNNEL.includes(funnel)) throw new ScriptError(`Funnel is one of: ${FUNNEL.join(", ")}.`);
   return {
+    ...(source?.startsWith("@") ? { ad: textOf(given, "for-ad") } : { of: source }),
     idea: textOf(given, "idea"), hookWords: textOf(given, "hook-words"), structure: textOf(given, "structure"), awareness: awarenessOf(textOf(given, "awareness")), funnel,
     followAd: textOf(given, "follow-ad"), ownRules: textOf(given, "own-rules"), bot: textOf(given, "bot"), model: textOf(given, "model"), ...shared,
   };
@@ -219,8 +228,47 @@ const options = (brand?: string) => ({ redirect: "error" as const, signal: Abort
 const read = (id?: string, brand?: string) => send(() => apiGet<RunView>(`${BASE}/show${id ? `?id=${encodeURIComponent(id)}` : ""}`, options(brand)));
 
 /** The page of a run on the dashboard: its hooks and scripts to star and to edit. */
-const pageOf = (id: string): string => `${getDashboardUrl()}/scripts/${encodeURIComponent(id)}`;
-const pageLine = (id: string): string => `Its page: ${pageOf(id)}`;
+const pageOf = (id?: string): string => `${getDashboardUrl()}/scripts${id ? "/" + encodeURIComponent(id) : ""}`;
+const pageLine = (id?: string): string => `Its page: ${pageOf(id)}`;
+
+async function check(args: string[]): Promise<Result> {
+  const { values } = parse("check", args);
+  const product = values.get("product")?.at(-1);
+  const id = values.get("product-id")?.at(-1);
+  if (product && id) throw new ScriptError("Choose a product by name or by id.");
+  let query = id ? "?productId=" + encodeURIComponent(id) : product ? "?product=" + encodeURIComponent(product) : "";
+  if (args.includes("--json") && args.includes("--texts")) query += (query ? "&" : "?") + "texts=1";
+  const answer = await send(() => apiGet<CheckAnswer>(BASE + "/check" + query, options()));
+  if (!answer) throw new ScriptError("The brand could not be checked. Try again in a minute.");
+  return { code: 0, lines: [...checkLines(answer), pageLine()], facts: { ...answer, page: pageOf() } };
+}
+
+async function save(args: string[]): Promise<Result> {
+  const given = parse("save", args);
+  const [kind] = given.positional;
+  const value = (name: string) => given.values.get(name)?.at(-1);
+  const brand = value("brand")?.trim(), replace = value("replace");
+  if (!["facts", "offers", "ad"].includes(kind)) throw new ScriptError("Choose facts, offers or ad.");
+  if (!brand) throw new ScriptError("Use --brand <slug> with the brand you approved.");
+  if (kind === "ad" && replace) throw new ScriptError("Only facts and offers take --replace.");
+  const file = fileOf(given, "file");
+  if (file === undefined) throw new ScriptError("Give the file with --file.");
+  let content: unknown = kind === "facts" ? file.split("\n") : file;
+  if (kind === "offers") {
+    try { content = JSON.parse(file); } catch { throw new ScriptError("The offers file is not valid JSON."); }
+    if (!Array.isArray(content)) throw new ScriptError("Give the offers as a JSON list.");
+  }
+  const body = { [kind]: content, productId: value("product-id"), replace };
+  type Answer = { brand: string; product: string; productId: string; id?: string } | { productId: string; current: unknown[]; proposed: unknown[]; mark: string };
+  const answer = await send(() => apiPost<Answer>(BASE + "/save", body, options(brand)));
+  if (!answer) throw new ScriptError("No answer came back. Run script check before saving again.");
+  if (!("mark" in answer)) return { code: 0, lines: [`Saved ${kind} for ${outsideLine(answer.brand)} (${outsideLine(answer.product)}).`], facts: answer };
+  const command = [COMMAND, "save", kind, "--file", shellWord(value("file")!), "--brand", shellWord(brand), "--product-id", shellWord(answer.productId),
+    "--replace", shellWord(answer.mark), ...(args.includes("--json") ? ["--json"] : [])].join(" ");
+  const lines = ["Nothing saved. Review the change first.", "Saved now", JSON.stringify(answer.current, null, 2),
+    "Proposed", JSON.stringify(answer.proposed, null, 2), "To replace it, run", command];
+  return { code: 1, lines, facts: { ...answer, command } };
+}
 
 /** A run as it stands. Exit code 1 when it stopped, or ended with nothing to read. */
 function ended(view: RunView): Result {
@@ -229,10 +277,16 @@ function ended(view: RunView): Result {
   return { code: run.state === "finished" && made ? 0 : 1, lines: [...runLines(view), pageLine(run.id)], facts: { ...view, page: pageOf(run.id) } };
 }
 
+function workingFacts(runId: string, brand?: string) {
+  const command = showCommand(runId, " --wait") + (brand ? ` --brand ${shellWord(brand)}` : "");
+  return { runId, brand, working: true, command, page: pageOf(runId) };
+}
+
 async function waitFor(id: string, brand?: string): Promise<Result> {
-  const command = showCommand(id, " --wait");
+  const facts = workingFacts(id, brand);
+  const { command, page } = facts;
   console.error(`If this command times out, go on with: ${command}`);
-  console.error(`See it on its page while it works: ${pageOf(id)}`);
+  console.error(`See it on its page while it works: ${page}`);
   const wait = await pollCheckFirst<RunView>({
     timeoutMs: WAIT_MS, stepMs: POLL_MS,
     check: async () => {
@@ -241,7 +295,7 @@ async function waitFor(id: string, brand?: string): Promise<Result> {
     },
   });
   if (!wait.timedOut) return ended(wait.value);
-  return { code: 2, lines: [`Still working. It goes on without you. Go on with: ${command}`, pageLine(id)], facts: { runId: id, working: true, command, page: pageOf(id) } };
+  return { code: 2, lines: [`Still working. It goes on without you. Go on with: ${command}`, pageLine(id)], facts };
 }
 
 async function press(action: Press, args: string[]): Promise<Result> {
@@ -252,22 +306,26 @@ async function press(action: Press, args: string[]): Promise<Result> {
   if (!given.values.has("quote")) {
     if (!answer || !("quote" in answer)) throw new ScriptError("No price came back. Nothing was started. Run the same command again.");
     const start = `${command} --quote ${shellWord(answer.quote.quoteId)}`;
-    return { code: 0, lines: quoteLines(action, answer, start), facts: { ...answer, command: start } };
+    const lines = quoteLines(action, answer, start, "ads" in body ? body.ads : undefined);
+    return { code: 0, lines, facts: { ...answer, command: start } };
   }
   if (!answer || !("runId" in answer)) {
     throw new ScriptError("No answer came back, so the run may have started. Run exactly the same command again: one --quote starts one run, so nothing is paid twice.", undefined, command);
   }
   if (answer.repeated) console.error("This price was accepted before. This is the run it started; nothing new was started.");
-  return waitFor(answer.runId, answer.brand);
+  if (given.wait) return waitFor(answer.runId, answer.brand);
+  const facts = workingFacts(answer.runId, answer.brand);
+  return { code: 0, lines: [pageLine(answer.runId), `To wait for the result: ${facts.command}`], facts };
 }
 
 async function show(args: string[]): Promise<Result> {
   const given = parse("show", args);
   const [id] = given.positional;
+  const brand = given.values.get("brand")?.at(-1)?.trim();
   const open = given.values.get("open")?.at(-1);
   if (open !== undefined && (given.wait || !/^[1-9]\d?$/.test(open))) throw new ScriptError("--open takes the number of one script, and goes without --wait.");
-  if (given.wait && id) return waitFor(id);
-  const view = await read(id);
+  if (given.wait && id) return waitFor(id, brand);
+  const view = await read(id, brand);
   if (!view?.run) throw new ScriptError("The run could not be read. Try again in a minute.");
   if (open !== undefined) {
     const answer = await send(() => apiPost<OpenAnswer>(`${BASE}/open`, { id: view.run.id, script: Number(open) }, options(view.brand)));
@@ -277,7 +335,7 @@ async function show(args: string[]): Promise<Result> {
   }
   if (!isOpen(view)) return { ...ended(view), code: 0 };
   if (given.wait) return waitFor(view.run.id, view.brand);
-  const command = showCommand(view.run.id, " --wait");
+  const { command } = workingFacts(view.run.id, view.brand);
   return { code: 0, lines: [...runLines(view), pageLine(view.run.id), `To wait for the rest: ${command}`], facts: { ...view, working: true, command, page: pageOf(view.run.id) } };
 }
 
@@ -285,8 +343,8 @@ export async function run(): Promise<void> {
   const [action, ...args] = process.argv.slice(3);
   const json = args.includes("--json") || action === "--json";
   try {
-    if (!isAction(action)) throw new ScriptError(`${COMMAND} takes hooks, write, ideas or show. See ${COMMAND} --help.`);
-    const { code, lines, facts } = action === "show" ? await show(args) : await press(action, args);
+    if (!isAction(action)) throw new ScriptError(`${COMMAND} takes check, save, hooks, outline, write, versions, ideas or show. See ${COMMAND} --help.`);
+    const { code, lines, facts } = isPress(action) ? await press(action, args) : await ({ check, save, show })[action](args);
     if (json) console.log(JSON.stringify({ ok: code === 0, ...facts }));
     else for (const line of lines) console.log(line);
     if (code !== 0) process.exitCode = code;

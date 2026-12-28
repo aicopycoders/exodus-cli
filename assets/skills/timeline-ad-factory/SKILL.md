@@ -1,6 +1,6 @@
 ---
 name: timeline-ad-factory
-description: Make a new timeline or skeleton ad (Day 1, Week 2, Month 3) from a brief or sales page with no ad to swipe. Continue edits to kit films and honor explicit requests for the timeline kit by name. Otherwise send video ad swipes to `exodus-video`. A timeline script to read is `scriptwriter`. Show the price and wait for an explicit yes before each paid script.
+description: Make a new timeline or skeleton ad (Day 1, Week 2, Month 3) from a brief or sales page with no ad to swipe. Continue edits to kit films and honor explicit requests for the timeline kit by name. Otherwise send video ad swipes to `exodus-video`. A timeline script to read is `scriptwriter`. From an idea, it starts with hooks by default. Show the price and wait for an explicit yes before each paid run.
 ---
 
 # Timeline Ad Factory

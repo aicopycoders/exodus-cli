@@ -1,8 +1,93 @@
+import { changeName, versionChoices, outputOf } from "../lib/script-kinds.js";
 import { outsideBlock, outsideLine } from "../lib/outside-text.js";
-import { ideaLines } from "./script-ideas.js";
+import { IDEAS_HELP, ideaLines } from "./script-ideas.js";
 import { shellWord } from "./video-job-ad.js";
 import { money } from "./video-job-quote.js";
 export const COMMAND = "exodus script";
+export const HOOKS_HELP = `exodus script hooks [options]
+  Writes about ten hooks. Every option can be left out.
+    --for-ad <@file|runId#number>  Get new openings. Leave a blank line after the first paragraph. Your ad stays unchanged.
+                                  Leave out --idea, --structure and --follow-ad.
+    --more <runId>           Ten more like the starred hooks in that chat, with the same bot and product
+    --pick 2,5               With --more, use these numbers in place of stars
+    --notes <text|@file>     With --more, tell the bot what to change
+    --idea <text>            What the ad is about
+    --hook-words <text>      Words to follow, such as a saved idea’s hook in @hook.txt
+    --structure <name>       For example 'Timeline', or 'Timeline > Positive (1st Person)'
+    --awareness <level>      unaware, problem-aware, solution-aware, product-aware, most-aware
+    --funnel <step>          tof, mof or bof
+    --follow-ad <text>       One whole ad to follow in place of a structure
+    --own-rules <text>       Your rules for this run only
+    --bot <name>             Ad Hook Bot (default), Mario or Marcio
+    --model <id>             Default: the bot's own model`;
+const HELP = {
+    check: `exodus script check [--product <name>] [--product-id <id>] [--json [--texts]]
+  See what this brand has and what it needs for ideas, hooks, outlines and scripts. Free.
+  Choose a product by name or id. Leave both out to see the choices.
+  Add --texts to --json for saved facts, offers, buyer names and reasons with their stars.`,
+    save: `exodus script save facts|offers|ad --file <file> --brand <slug> [--product-id <id>] [--json]
+  Free. Facts are one per line. Offers are a JSON list like [{"name":"Pair","text":"Two for one","default":true}].
+  Use the brand from script check. Save only your own ads, one per file.
+  To replace facts or offers, review both versions first, then use the printed command with --replace <mark>.`,
+    hooks: HOOKS_HELP,
+    outline: `exodus script outline --hook <text> [--idea <text>] [--notes <text>] [--model <id>]
+  Get editable beats for one ad. Only your OpenRouter or Anthropic key is needed.
+  Edit the beats and pass them to script write with --outline @beats.txt.`,
+    write: `exodus script write [options]
+  Writes whole scripts, at most 12 in one run. One ad from flags, or a list of ads from a file.
+  From an idea, start with exodus script hooks and pick a first line before paying for scripts.
+  Go straight to write if you have a first line or want to skip hooks. Each run has its own price.
+    --idea <text>            What the ad is about. An ad needs an idea, a hook, or both
+    --hook <text>            The first line, word for word
+    --outline <text|@file>   Optional beats, one per line. You can write your own
+    --structure <name>       For example 'Timeline > Positive (1st Person)'
+    --awareness <level>      unaware, problem-aware, solution-aware, product-aware, most-aware
+    --buyer <name>           One of the brand's buyers
+    --mechanism <name>       One of the brand's mechanisms
+    --offer <name>           One of the brand's offers. Without it the one used first goes
+    --bot <name>             Mario, Marcio, Infinite Ad, Ad Script or Maria. Repeat it for more bots
+    --model <id>             Default: each bot's own model. Repeat it for more models
+    --count <n>              Scripts by each bot on each model. Default: 1
+    --ads-file <file>        A JSON list in place of the flags above. Each ad has its own choices:
+                             [{"idea": "...", "hook": "...", "outline": "...", "structure": "...", "awareness": "...", "buyer": "...",
+                               "mechanism": "...", "offer": "...", "bots": ["Mario"], "models": [], "count": 1}]`,
+    versions: `exodus script versions (--of <runId>#<number> | --ad @file) --change <id>[=<value>]
+  Use a finished script or an ad file. Each --change makes a separate version.
+  Repeat --bot <name> or --model <id> for more writers. Default is Mario on his usual model.
+  --count <n> makes that many per change, bot and model. Default is 1. At most 12 scripts.
+  Give length a value and offer a saved offer name. For other choices leave the value
+  out for the bot to decide, or use your own words. Fixed changes take no value.
+${versionChoices.map(c => "    " + c.id + " · " + c.name + (c.fixed ? " (fixed)" : "  " + c.options.map(o => o.id).join(", "))).join("\n")}
+  Example: --change length=half --change actor --change angle=@file --change simplify`,
+    ideas: IDEAS_HELP,
+    show: `exodus script show [runId] [--wait] [--brand <slug>] [--open <script number>]
+  Shows every hook, outline, script or idea of a run, and what it cost. Without an id: your newest run on this brand.
+    --wait                   Wait until the run is done
+    --brand <slug>           Use this brand for this call only
+    --open <script number>   Open a script that has a text in the Copy Editor`,
+};
+const SHARED = `For hooks, outline, write, versions and ideas:
+    --product <name>         Needed only when the brand has more than one product
+    --facts-file <file>      Short facts as text or product.json (versions use saved facts)
+    --quote <id>             Starts the run at the price you saw. The first answer prints the whole command
+    --no-wait                With --quote only, print the run's page and wait command at once and exit 0
+
+They show the usual price and the most it can cost first, and start nothing. The same --quote never starts two runs.
+A <text> can be @file: the text of that file, word for word. --json prints one JSON line.
+Exit codes: 0 done or started with --no-wait, 1 refused or stopped, 2 still working (go on with the command it prints).`;
+export const helpText = `exodus script — Write ad hooks and scripts with Luke's bots, price first\n\n${Object.values(HELP).join("\n\n")}\n\n${SHARED}`;
+export const isPress = (action) => Object.hasOwn(outputOf, action);
+export const isAction = (word) => word !== undefined && Object.hasOwn(HELP, word);
+export function subcommandHelp() {
+    const action = process.argv[3];
+    if (!isAction(action))
+        return null;
+    if (action === "versions")
+        return HELP.versions +
+            "\n  For new openings, use script hooks --for-ad <@file|runId#number>." +
+            "\n  Not available yet: structure, mechanism, beats, blocks, positioning and awareness.\n\n" + SHARED;
+    return isPress(action) ? `${HELP[action]}\n\n${SHARED}` : HELP[action];
+}
 const STATE_WORDS = {
     waiting: "waiting",
     sending: "being written",
@@ -15,6 +100,7 @@ const STATE_WORDS = {
     failed: "stopped before it was done",
 };
 const OTHER_WORDS = {
+    outline: { asked: "the bot asked a question instead of writing an outline", uncertain: "check the outline, it may be incomplete" },
     hooks: {
         asked: "the bot wrote no hooks", refused: "the bot refused to write them",
         uncertain: "check these: the bot stopped early, so they may not be its last or not all of them",
@@ -24,30 +110,65 @@ const OTHER_WORDS = {
         uncertain: "check these: they are paid for, and they are not in the idea list",
     },
 };
-const stateWords = (kind, state) => (kind === "write" ? undefined : OTHER_WORDS[kind]?.[state]) ?? STATE_WORDS[state] ?? outsideLine(state);
+const stateWords = (kind, state) => (kind === "scripts" ? undefined : OTHER_WORDS[kind]?.[state]) ?? STATE_WORDS[state] ?? outsideLine(state);
 const opens = ({ state, text }) => !!text && !["waiting", "sending", "answered"].includes(state);
 const RUN_WORDS = {
     queued: "waiting to start", running: "running", finished: "finished", failed: "stopped", dead: "stopped: it went silent",
 };
 const usualAndHighest = ({ usualCents, highestCents }, runOnCents) => `usual ${money(usualCents)}, ${runOnCents > 0 ? "usually under" : "highest"} ${money(highestCents)}`;
 const list = (names) => names.map((name) => outsideLine(name)).join(", ");
+export function checkLines(answer) {
+    const { brand, product, bestAds, missing, next } = answer;
+    const named = ({ name, id }) => `${outsideLine(name)} (${outsideLine(id)})`;
+    const needs = (items) => items.length ? "need " + list(items) : "ready";
+    const step = { product: product ? "pick a product" : "add a product", facts: "add facts", key: "add a key in Settings" };
+    return [
+        `Brand: ${outsideLine(brand.name)} (${outsideLine(brand.slug)})`,
+        ...(!product ? ["Product: none"] : "pick" in product ? ["Pick a product:", ...product.pick.map(named)] : ["Product: " + named(product)]),
+        `Facts: ${answer.facts ?? "pick a product first"}`, `Offers: ${answer.offers ?? "pick a product first"}`,
+        `Mechanisms: ${answer.mechanisms}`, `Buyers: ${answer.buyers}`, `Rules: ${answer.rules}`,
+        `Best ads: ${bestAds.own} own, ${bestAds.borrowed} borrowed, ${bestAds.unknown} unknown`,
+        ...answer.sources.map(({ id, on, has }) => id === "matrix" ? `Gaps (matrix): ${has ? "ready" : "add best ads"}, ${has} best ${has === 1 ? "ad" : "ads"}` :
+            id === "stories" ? `Stories: ${answer.facts ? "ready" : "add facts"}, ${has} shows` :
+                id === "niches" ? `Niches: ${!has ? "add a buyer" : answer.facts ? "ready" : "add facts"}, ${has} ${has === 1 ? "buyer" : "buyers"}` :
+                    `${outsideLine(id)}: ${on ? "on" : "off"}, ${has}`),
+        "Ideas: " + needs(missing.ideas),
+        "Outline: " + needs(missing.outline),
+        "Hooks and scripts: " + needs(missing.hooksAndScripts),
+        "Optional: " + (list(answer.optional) || "nothing missing"),
+        "Next: " + (next ? step[next] : "nothing"),
+    ];
+}
 const botOn = ({ bot, model }) => [bot, ...(model ? [model] : [])].map((name) => outsideLine(name)).join(" on ");
 export const isOpen = ({ run }) => run.state === "queued" || run.state === "running";
 export const showCommand = (runId, rest = "") => `${COMMAND} show ${shellWord(runId)}${rest}`;
-const KIND_WORDS = { hooks: "Hook", write: "Script", ideas: "Idea" };
-const CHAT_WORDS = { hooks: "Hooks", ideas: "Ideas" };
-export function quoteLines(kind, { brand, quote, missing }, command) {
+const KIND_WORDS = { hooks: "Hook", scripts: "Script", ideas: "Idea", outline: "Outline" };
+const CHAT_WORDS = { hooks: "Hooks", ideas: "Ideas", outline: "Outline" };
+export function quoteLines(runKind, { brand, quote, missing }, command, ads) {
+    const kind = outputOf[runKind];
     const lines = [`Brand: ${outsideLine(brand)}`];
     let number = 0;
     const { highestCents, runOnCents } = quote;
     quote.ads.forEach((ad, i) => {
-        if (kind === "write")
+        if (kind === "ideas" && quote.ads.length > 1)
+            lines.push(`Part ${i + 1}`);
+        if (kind === "scripts")
             lines.push(`Ad ${i + 1}: ${ad.scripts.length} ${ad.scripts.length === 1 ? "script" : "scripts"} · ${usualAndHighest(ad, runOnCents)}`);
         for (const script of ad.scripts)
-            lines.push(`  ${kind === "write" ? `Script ${++number}` : CHAT_WORDS[kind]} · ${botOn(script)} · ${usualAndHighest(script, runOnCents)}`);
+            lines.push(`  ${kind === "scripts" ? `Script ${++number}` : CHAT_WORDS[kind]} · ${botOn(script)} · ${usualAndHighest(script, runOnCents)}`);
         lines.push(`  The bot gets: ${list(ad.sends)}`);
+        const choices = ads?.[i];
+        if (choices) {
+            const unused = [];
+            if (!missing.includes("buyers") && !choices.buyer?.trim())
+                unused.push('buyer (--buyer or "buyer" in the ads file)');
+            if (!missing.includes("mechanisms") && !choices.mechanism?.trim())
+                unused.push('reason why it works (--mechanism or "mechanism" in the ads file)');
+            if (unused.length)
+                lines.push(`  Saved but unused in this ad: ${unused.join(", ")}.`);
+        }
         if (ad.notSent.length > 0) {
-            lines.push(kind === "ideas" ? `  Nothing to read yet, so the ideas come from the rest: ${list(ad.notSent)}.` : `  Not found, so not sent: ${list(ad.notSent)}. Check the name before you pay.`);
+            lines.push(kind === "ideas" ? `  Not sent: ${list(ad.notSent)}.` : `  Not found, so not sent: ${list(ad.notSent)}. Check the name before you pay.`);
         }
     });
     if (missing.length > 0)
@@ -62,6 +183,8 @@ function costLine({ costs, quote }) {
     return `${paid} ${price}${costs.paidCents + costs.maybePaidCents > most + 0.5 ? " This is more than the highest price: tell the member, and report it with exodus feedback." : ""}`;
 }
 function adLine(ad, number) {
+    if (ad.change)
+        return outsideLine(`Version ${number} · ${changeName(ad.change)}${ad.of ? " · from " + ad.of : ""}`);
     const choices = ["idea", "hook", "structure", "awareness", "buyer", "mechanism", "offer"].flatMap((name) => (ad[name] ? [`${name} "${outsideLine(ad[name], 80)}"`] : []));
     return `Ad ${number}: ${choices.join(", ")}`;
 }
@@ -77,9 +200,10 @@ function markLines(hooks) {
 }
 export function runLines(view) {
     const { run } = view;
+    const kind = outputOf[run.kind];
     const lines = [
         `Brand: ${outsideLine(view.brand)}`,
-        `${KIND_WORDS[run.kind]} run ${outsideLine(run.id)}: ${RUN_WORDS[run.state] ?? outsideLine(run.state)}${run.state === "finished" && run.error ? ", but not as planned" : ""}`,
+        `${KIND_WORDS[kind]} run ${outsideLine(run.id)}: ${RUN_WORDS[run.state] ?? outsideLine(run.state)}${run.state === "finished" && run.error ? ", but not as planned" : ""}`,
     ];
     if (run.error)
         lines.push(outsideLine(run.error));
@@ -90,26 +214,31 @@ export function runLines(view) {
         lines.push(`${run.ideas.length} new ideas, all in the idea list:`, ...ideaLines(run.ideas));
     let ad = 0;
     for (const script of run.scripts) {
-        if (run.kind !== "write" && script.state === "finished" && !script.error && !script.text)
+        if (kind === "ideas" && run.scripts.length > 1) {
+            const keys = (run.ideas ?? []).filter((idea) => (idea.part ?? 1) === script.number).map((idea) => outsideLine(idea.key));
+            lines.push(`Part ${script.number}${keys.length ? " · " + keys.join(", ") : ""}`);
+        }
+        if (kind !== "scripts" && script.state === "finished" && !script.error && !script.text)
             continue;
-        if (run.kind === "write" && script.ad !== ad) {
+        if (kind === "scripts" && script.ad !== ad) {
             ad = script.ad;
             if (run.ads[ad - 1])
                 lines.push(adLine(run.ads[ad - 1], ad));
         }
-        lines.push(`${run.kind === "write" ? `Script ${script.number}` : CHAT_WORDS[run.kind]} · ${botOn(script)} · ${stateWords(run.kind, script.state)}`);
+        lines.push(`${kind === "scripts" ? `Script ${script.number}` : CHAT_WORDS[kind]} · ${botOn(script)} · ${stateWords(kind, script.state)}`);
         if (script.error)
             lines.push(outsideLine(script.error));
-        if (run.kind === "write" && opens(script) && script.state !== "finished" && script.state !== "uncertain")
+        if (kind === "scripts" && opens(script) && script.state !== "finished" && script.state !== "uncertain")
             lines.push("The text it left may not be the whole script. Read it before you use it.");
         lines.push(...outsideBlock(script.text));
         if (script.said)
-            lines.push(`What the bot said, which is no ${run.kind === "write" ? "script" : "list of hooks"}:`, ...outsideBlock(script.said));
+            lines.push(kind === "outline" ? "What the bot said instead of an outline:"
+                : `What the bot said, which is no ${kind === "scripts" ? "script" : "list of hooks"}:`, ...outsideBlock(script.said));
         if (script.copyId)
             lines.push(`It is in the Copy Editor: exodus copy open ${shellWord(script.copyId)}`);
     }
     lines.push(costLine(run));
-    if (run.kind === "write" && run.scripts.some((script) => opens(script) && !script.copyId)) {
+    if (kind === "scripts" && run.scripts.some((script) => opens(script) && !script.copyId)) {
         lines.push(`To edit a script in the Copy Editor: ${showCommand(run.id, " --open <script number>")}`);
     }
     return lines;

@@ -1,8 +1,16 @@
+import type { FlagOccurrence } from "../lib/args.js";
 import { apiGet, apiPost } from "../lib/client.js";
-import { formatError } from "../lib/format.js";
+import { readMemberText } from "../lib/member-file.js";
+import { outsideLine } from "../lib/outside-text.js";
+import { expandInputValue } from "./workflow/runFlags.js";
+import { formatApiError, formatError } from "../lib/format.js";
 import { formatCcCommand } from "../lib/cc-command.js";
 import { captureReelAndWrite } from "../lib/reel-write.js";
 import { listLines, type IdeaRow } from "./idea-list.js";
+
+import { BANK_KEYS, resolveIdeaAction, runsWillPauseAtHooks } from "./idea-action.js";
+import { IDEA_PLACES } from "./script-ideas.js";
+export { parseKeys, resolveIdeaAction, runsWillPauseAtHooks, type IdeaAction } from "./idea-action.js";
 
 export const helpText = `
 exodus idea — capture, curate, and write from your brand-agnostic Idea Bank
@@ -12,16 +20,23 @@ escalate to the Genesis writer. Capture ideas three ways, add one directly, or
 write from the ones you like.
 
 Usage:
-  exodus script ideas                     Find new ideas in your saved swipes, winning ads and comments (price first)
+  exodus script ideas [--count 1..25]     Find ideas for this brand (price first). News and research need --evidence <file>.
+  exodus idea feedback "<words>" [--source all|${IDEA_PLACES.join("|")}]
+      Save a free note for future ideas for this brand. Default is all sources.
+      Use @file for the words. Up to 30 notes, 500 characters each.
+  exodus idea feedback list [--json]
+  exodus idea feedback remove <id>
   exodus idea gambit "<brain-dump>"       Split a freeform dump into discrete ideas
   exodus idea organic "<url> ..." [--write]   Pull one idea from each reel (--write: bank AND write now)
   exodus idea swipe [--limit n]           Extract concepts from your saved swipe library
   exodus idea add "<hook>" [--desc "<concept>"] [--source gambit|organic|swipe] [--ref "<x>"] [--notes "<x>"]
-  exodus idea list [--source gambit|organic|swipe|winners|comments] [--since YYYY-MM-DD] [--status raw|writing|written|archived] [--starred] [--limit n]
+  exodus idea list [--source ${Object.keys(BANK_KEYS).join("|")}] [--since YYYY-MM-DD] [--status raw|writing|written|archived] [--starred] [--limit n]
   exodus idea note <KEY> "<notes>"        Attach persistent steering to an idea
   exodus idea edit <KEY> "<new concept>"  Edit an idea's description
   exodus idea write <KEYS> [--awareness <level>] [--passes n] [--stop-at-hooks|--auto-hooks]   Fire-and-forget; one run per key (default 1 pass = 2 variants)
   exodus idea rm <KEY> [--hard]           Archive (or hard-delete with --hard)
+
+Use the key as listed, one or two letters and a number. Add --json to list for all fields.
 
 Hook gate (write paths): --stop-at-hooks pauses each run for in-Claude-Code hook
 review; --auto-hooks auto-picks and writes straight through. Omit both to use your
@@ -35,88 +50,6 @@ Examples:
   exodus idea list --source gambit --status raw
   exodus idea write G1,S4 --awareness solution-aware
 `.trim();
-
-const SOURCES = ["gambit", "organic", "swipe"] as const;
-type Source = (typeof SOURCES)[number];
-/** What `list` can filter on: also the places that only `exodus script ideas` finds ideas in. */
-const LIST_SOURCES = [...SOURCES, "winners", "comments"] as const;
-type ListSource = (typeof LIST_SOURCES)[number];
-
-const KEY_RE = /^[GOSWC]\d+$/i;
-
-/** Split "G1,S4, O2" into validated keys, or null if any is malformed/empty. */
-export function parseKeys(raw: string): string[] | null {
-  const parts = raw.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
-  if (parts.length === 0) return null;
-  for (const p of parts) if (!KEY_RE.test(p)) return null;
-  return parts.map((p) => p.toUpperCase());
-}
-
-export type IdeaAction =
-  | { kind: "add"; hook: string; description: string; source: Source; sourceRef?: string; notes?: string }
-  | { kind: "list"; source?: ListSource; since?: string; status?: string; starred: boolean; limit?: number }
-  | { kind: "note"; key: string; notes: string }
-  | { kind: "edit"; key: string; description: string }
-  | { kind: "write"; keys: string[]; awarenessLevel: string; variantCount?: number; stopAtHooks?: boolean }
-  | { kind: "rm"; key: string; hard: boolean }
-  | { kind: "gambit"; dump: string }
-  | { kind: "organic"; urls: string[]; write: boolean; awarenessLevel: string; variantCount?: number; stopAtHooks?: boolean }
-  | { kind: "swipe"; limit?: number }
-  | { kind: "error"; message: string };
-
-function str(flag: unknown): string | undefined {
-  return typeof flag === "string" && flag.trim() ? flag.trim() : undefined;
-}
-
-/**
- * Resolve a variant count from flags. The friendly knob is --passes (writing
- * passes per bot, 1 pass = 1 Mario + 1 Infeed = 2 variants). --variants is an
- * advanced raw total override that wins when both are given. parseInt("0") is a
- * valid 0, so NaN is guarded explicitly or `--passes 0`/`--variants 0` would
- * fall through to the default instead of clamping to the minimum.
- */
-function resolveVariantCount(flags: Record<string, string | boolean>): number {
-  const variantsRaw = str(flags["variants"]);
-  if (variantsRaw) {
-    const n = parseInt(variantsRaw, 10);
-    return Number.isNaN(n) ? 2 : Math.max(1, Math.min(10, n));
-  }
-  const passesRaw = str(flags["passes"]);
-  let passes = 1;
-  if (passesRaw) {
-    const p = parseInt(passesRaw, 10);
-    passes = Number.isNaN(p) ? 1 : Math.max(1, Math.min(5, p));
-  }
-  return passes * 2;
-}
-
-/**
- * Resolve the hook gate from flags, mirroring `exodus genesis`: --stop-at-hooks
- * → true (pause for in-CC hook review), --auto-hooks → false (auto-pick, write
- * straight through). Returns undefined when neither is given so genesis.startRun
- * falls back to the user's saved hook-pref (force-choice).
- */
-function resolveStopAtHooks(flags: Record<string, string | boolean>): boolean | undefined {
-  if (flags["stop-at-hooks"] === true) return true;
-  if (flags["auto-hooks"] === true) return false;
-  return undefined;
-}
-
-/**
- * Will dispatched runs pause at the hook gate? Pure mirror of the server gate
- * (genesis.startRun): an explicit --stop-at-hooks/--auto-hooks wins; otherwise
- * the user's saved hook-pref decides (manual → pause). Drives whether the CLI
- * prints the pause hint — so a bare `idea write` with a saved manual default
- * still tells the user to review hooks instead of the misleading "fire-and-
- * forget" line (#322).
- */
-export function runsWillPauseAtHooks(
-  stopAtHooks: boolean | undefined,
-  savedPref: "manual" | "auto" | null,
-): boolean {
-  if (typeof stopAtHooks === "boolean") return stopAtHooks;
-  return savedPref === "manual";
-}
 
 /** Fetch the user's saved hook-pref; null on error or unset. Only consulted on a
  *  flagless write, where the server falls back to it. */
@@ -142,117 +75,6 @@ function printHookPauseHint(dispatched: Array<{ key: string; runId: string }>): 
   }
 }
 
-/** Map (positionals, flags) to a single action. Pure → unit-testable. */
-export function resolveIdeaAction(
-  positionals: string[],
-  flags: Record<string, string | boolean>,
-): IdeaAction {
-  const sub = positionals[0];
-
-  if (sub === "add") {
-    const hook = positionals[1];
-    if (!hook) return { kind: "error", message: 'add needs a hook: exodus idea add "<hook>"' };
-    const sourceRaw = str(flags["source"]) ?? "gambit";
-    if (!SOURCES.includes(sourceRaw as Source)) {
-      return { kind: "error", message: `--source must be one of: ${SOURCES.join(", ")}` };
-    }
-    return {
-      kind: "add",
-      hook,
-      description: str(flags["desc"]) ?? hook,
-      source: sourceRaw as Source,
-      sourceRef: str(flags["ref"]),
-      notes: str(flags["notes"]),
-    };
-  }
-
-  if (sub === "list") {
-    const sourceRaw = str(flags["source"]);
-    if (sourceRaw && !LIST_SOURCES.includes(sourceRaw as ListSource)) {
-      return { kind: "error", message: `--source must be one of: ${LIST_SOURCES.join(", ")}` };
-    }
-    const limitRaw = str(flags["limit"]);
-    return {
-      kind: "list",
-      source: sourceRaw as ListSource | undefined,
-      since: str(flags["since"]),
-      status: str(flags["status"]),
-      starred: flags["starred"] === true,
-      limit: limitRaw ? Math.max(1, parseInt(limitRaw, 10) || 50) : undefined,
-    };
-  }
-
-  if (sub === "note") {
-    const key = positionals[1];
-    const notes = positionals[2];
-    if (!key || !notes) return { kind: "error", message: 'note needs a key + text: exodus idea note G1 "..."' };
-    if (!KEY_RE.test(key)) return { kind: "error", message: `Bad key "${key}"` };
-    return { kind: "note", key: key.toUpperCase(), notes };
-  }
-
-  if (sub === "edit") {
-    const key = positionals[1];
-    const description = positionals[2];
-    if (!key || !description) return { kind: "error", message: 'edit needs a key + concept: exodus idea edit G1 "..."' };
-    if (!KEY_RE.test(key)) return { kind: "error", message: `Bad key "${key}"` };
-    return { kind: "edit", key: key.toUpperCase(), description };
-  }
-
-  if (sub === "write") {
-    const keys = positionals[1] ? parseKeys(positionals[1]) : null;
-    if (!keys) return { kind: "error", message: 'write needs keys: exodus idea write G1,S4' };
-    return {
-      kind: "write",
-      keys,
-      awarenessLevel: str(flags["awareness"]) ?? "problem-aware",
-      variantCount: resolveVariantCount(flags),
-      stopAtHooks: resolveStopAtHooks(flags),
-    };
-  }
-
-  if (sub === "rm") {
-    const key = positionals[1];
-    if (!key || !KEY_RE.test(key)) return { kind: "error", message: 'rm needs a key: exodus idea rm G1' };
-    return { kind: "rm", key: key.toUpperCase(), hard: flags["hard"] === true };
-  }
-
-  if (sub === "gambit") {
-    const dump = positionals.slice(1).join(" ").trim();
-    if (!dump) return { kind: "error", message: 'gambit needs a brain-dump: exodus idea gambit "<text>"' };
-    return { kind: "gambit", dump };
-  }
-
-  if (sub === "organic") {
-    const urls = positionals.slice(1).join(" ").split(/\s+/).map((u) => u.trim()).filter(Boolean);
-    if (urls.length === 0) return { kind: "error", message: 'organic needs at least one URL: exodus idea organic "<url> <url>"' };
-    return {
-      kind: "organic",
-      urls,
-      write: flags["write"] === true,
-      awarenessLevel: str(flags["awareness"]) ?? "problem-aware",
-      variantCount: resolveVariantCount(flags),
-      stopAtHooks: resolveStopAtHooks(flags),
-    };
-  }
-
-  if (sub === "swipe") {
-    const limitRaw = str(flags["limit"]);
-    if (limitRaw !== undefined) {
-      const n = parseInt(limitRaw, 10);
-      if (!Number.isInteger(n) || n < 1) {
-        return { kind: "error", message: "--limit must be a positive integer" };
-      }
-      return { kind: "swipe", limit: n };
-    }
-    return { kind: "swipe", limit: undefined };
-  }
-
-  return {
-    kind: "error",
-    message: 'Unknown subcommand. Use: gambit | organic | swipe | add | list | note | edit | write | rm.',
-  };
-}
-
 /** parseArgs drops positionals; recover them (mirror genesis.ts). */
 function parsePositional(): string[] {
   const args = process.argv.slice(3); // drop node, script, "idea"
@@ -271,15 +93,37 @@ function parsePositional(): string[] {
   return out;
 }
 
-export async function run(flags: Record<string, string | boolean>): Promise<void> {
+export async function run(flags: Record<string, string | boolean>, occurrences?: FlagOccurrence[]): Promise<void> {
   const cc = formatCcCommand(process.argv.slice(2));
-  const action = resolveIdeaAction(parsePositional(), flags);
+  const action = resolveIdeaAction(parsePositional(), flags, occurrences);
 
   switch (action.kind) {
     case "error":
       console.error(`Error: ${action.message}`);
       process.exit(1);
       return;
+
+    case "feedback": {
+      const { input } = action;
+      if ("text" in input) {
+        try {
+          input.text = expandInputValue("note", input.text, file => readMemberText(file));
+        } catch {
+          console.error("Could not read the note. Check the file or put the words in quotes.");
+          process.exit(1);
+        }
+      }
+      type Note = { id: string; date: number; source: string; text: string };
+      const res = await apiPost<{ feedback?: Note[] }>("/api/v2/member/script/feedback", input);
+      if (!res.ok) { console.error(formatApiError(res)); process.exit(1); }
+      if (flags.json) console.log(JSON.stringify(res.data));
+      else if ("list" in input) {
+        const notes = res.data.feedback ?? [];
+        if (!notes.length) console.log("No notes for future ideas yet.");
+        for (const note of notes) console.log(`${note.id}  ${new Date(note.date).toISOString().slice(0, 10)}  ${note.source}  ${outsideLine(note.text)}`);
+      } else console.log("remove" in input ? "Note removed." : "Note saved for future ideas.");
+      return;
+    }
 
     case "gambit": {
       const res = await apiPost<{ batchId?: string; jobId?: string; error?: string }>(
@@ -371,6 +215,10 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
         `/api/v2/idea-bank${qs ? `?${qs}` : ""}`,
       );
       if (!res.ok) { console.log(formatError(res)); process.exit(1); }
+      if (flags.json && !(action.starred && res.data.ideas?.some((idea) => idea.starred === undefined))) {
+        console.log(JSON.stringify(res.data));
+        return;
+      }
       for (const line of listLines(Array.isArray(res.data.ideas) ? res.data.ideas : [], action.starred)) console.log(line);
       return;
     }

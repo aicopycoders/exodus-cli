@@ -1,7 +1,24 @@
 /** What `exodus idea list` prints. */
 import { outsideLine } from "../lib/outside-text.js";
+import { shellWord } from "./video-job-ad.js";
 
-export interface IdeaRow {
+export interface Evidence {
+  sourceHook?: string;
+  hookStructure?: string;
+  format?: string;
+  quote?: string;
+  link?: string;
+  date?: string;
+}
+
+export function evidenceLines(idea: Evidence): string[] {
+  const lines = (["sourceHook", "format", "quote", "link", "date"] as const).flatMap((key) =>
+    idea[key] ? [`      ${key === "sourceHook" ? "Hook to follow" : key}: ${outsideLine(idea[key])}`] : []);
+  if (idea.hookStructure) lines.push(`      For hooks, add --structure ${shellWord(outsideLine(idea.hookStructure))}`);
+  return lines;
+}
+
+export interface IdeaRow extends Evidence {
   key?: string;
   source?: string;
   hook?: string;
@@ -31,6 +48,7 @@ export function listLines(ideas: IdeaRow[], starred: boolean): string[] {
     lines.push(`  ${outsideLine(i.key) || "?"}  [${outsideLine(i.source) || "?"}] ${outsideLine(i.hook)}`);
     if (i.description) lines.push(`      ${outsideLine(i.description)}`);
     lines.push(`      (${[i.starred && "starred", outsideLine(i.status) || "raw", outsideLine(i.createdAt).slice(0, 10)].filter(Boolean).join(" · ")})`);
+    lines.push(...evidenceLines(i));
     if (i.notes) lines.push(`      notes: ${outsideLine(i.notes)}`);
     if (i.outputDocUrl) lines.push(`      doc: ${outsideLine(i.outputDocUrl)}`);
   }

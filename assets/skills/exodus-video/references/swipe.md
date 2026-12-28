@@ -22,7 +22,7 @@ Work in the member's Exodus folder and the right brand. Start is free: it upload
 | An ad that Exodus read before | Ask for the link or the video file of that ad |
 | No ad yet | Ask which one, or find one with the `exodus-top-ads` skill |
 
-- `start` prints the link of the swipe's page. Send it to the member as its own chat message, before any question about the price: “Here is your swipe. Each step shows there as it is made: <link>”. Share it once.
+- `start` prints the link of the swipe's page. Send it to the member as its own chat message, before any question about the price: “Here is your swipe. Each step shows there as it is made: <link>”. Share it once. Also open only that page for the member in Claude Desktop's browser pane when available (Browser pane in `AGENTS.md`). If unavailable, declined or unsuccessful, quietly use the link alone without retrying.
 - An ad must be an MP4 of at most 16 MB, shorter than 100 seconds, and somebody must speak in it. Check a file on the Mac before `start`. If it does not fit, ask for a smaller one.
 - **Product.** If unknown, run `exodus video products`. Use the only one with a pack photo and say so. If several have one, ask. If none, add a photo with `exodus-brand`.
 - Skip missing optional details without asking. `exodus segment personas` and `exodus brand mechanisms list` show the saved buyers and mechanisms. When the member wants them: `exodus video mega-swipe start --ad-link "<url>" --product <productId> --buyer '@buyer.txt' --mechanism '@mechanism.txt' --cast '@cast.txt' --exclude '@leave-out.txt'`.

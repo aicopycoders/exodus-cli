@@ -9,7 +9,7 @@ In Claude Code you don't click buttons. You say **"exodus"** plus what you want 
 | Skill | What it does |
 |-------|--------------|
 | exodus-write | The front door for copy — routes brand → primer → brief → Genesis → Doc. Start here. |
-| scriptwriter | Ad hooks and ad scripts as text, price first ("write me 3 timeline ad scripts", "write hooks for this idea") — `exodus script hooks / write / show` |
+| scriptwriter | "Help me write ads", "give me ideas", product setup, ad hooks and scripts to read. |
 | exodus-genesis | Brief → Ad Copy (two voices; 1 pass = 2 variants, scalable via `--passes`; hook gate + swipe support) |
 | exodus-image | All static image ads — native, copy-derived, ref-match, and 102 structured ad-type formats (`creative` + `template` engines). Start here for "make me images / statics". |
 | exodus-meme | Meme Ad Generator — recommend formats, one batched server-side run (`exodus workflow status --id <runId>` to poll) |
@@ -23,7 +23,7 @@ In Claude Code you don't click buttons. You say **"exodus"** plus what you want 
 | exodus-brand | List, create, switch, or delete brands, set business type (`brand show|set`), and manage brand images, B-roll kit clips, and pronunciation dictionary |
 | exodus-setup | Check identity (`whoami`), check/sync keys (`keys status|pull`), run health checks (`doctor`), refresh skills (`update`/`init`), and migrate legacy single-brand folders (`migrate`) — all free |
 | exodus-mining | Manage the competitor watchlist in Find → Competitors (`swipe brands list|add|bulk-import|edit|toggle|remove`), page through saved ads (`swipe gallery`), scrape competitors (`swipe mine`), and trigger/poll the weekly Swipe pipeline (`swipe run|status|latest|history`) |
-| exodus-ideas | Find new ad ideas, price first ("give me ideas", `exodus script ideas`), and capture, curate, annotate, and write ads from the Idea Bank (`exodus idea add|list|note|edit|rm|gambit|organic|swipe|write`) |
+| exodus-ideas | Capture, curate, annotate, and write ads from the Idea Bank (`exodus idea add|list|note|edit|rm|gambit|organic|swipe|write`) |
 | exodus-ads | Read your own synced Meta ads, spend/CTR/CPR metrics, redacted ad comments, and winner definitions (read-only; no Meta MCP needed) |
 | exodus-top-ads | Browse Top ads, Top brands and Ad templates, save bookmarks, review follows and choose a niche |
 | exodus-winners | Mine your own Meta ad account for winners and import them into Exodus (reads synced Meta data straight from Exodus when Meta integration is connected; Meta Ads MCP only needed for unconnected brands) |
@@ -276,9 +276,8 @@ Mining (confirm cost before add, bulk-import, mine, and run):
   exodus swipe run [--json] | status <runId> | latest | history [--limit <n>]
 
 Idea Bank (confirm cost before gambit, organic, swipe, and write):
-  exodus script ideas [--from swipes|winners|comments]      (finds new ideas; shows a price, then --quote <id> after a yes)
   exodus idea add "<hook>" [--desc "..."] [--source gambit|organic|swipe] [--ref "..."] [--notes "..."]
-  exodus idea list [--source gambit|organic|swipe|winners|comments] [--since YYYY-MM-DD] [--status raw|writing|written|archived] [--starred] [--limit <n>]
+  exodus idea list [--source gambit|organic|swipe|ad-library|winners|comments|templates] [--since YYYY-MM-DD] [--status raw|writing|written|archived] [--starred] [--limit <n>]
   exodus idea note <KEY> "<notes>" | edit <KEY> "<new concept>" | rm <KEY> [--hard]
   exodus idea gambit "<dump>" | organic "<url> ..." [--write] | swipe [--limit <n>]
   exodus idea write <KEYS> [--awareness <level>] [--passes <n>] [--stop-at-hooks|--auto-hooks]

@@ -1,3 +1,2 @@
-export declare const helpText: string;
-export declare function subcommandHelp(): string | null;
+export { helpText, subcommandHelp } from "./script-lines.js";
 export declare function run(): Promise<void>;

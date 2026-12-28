@@ -14,8 +14,8 @@ export const SITE_HELP = `
     Review the colors and buyer suggestions with status before choosing a buyer.`;
 const FACTS = {
     ready: "yes",
-    "to-place": "found on the page, not on a product yet. Pick the product on /scripts, in Setup, and save them there",
-    "none-found": "the page was read and gave none. Write them on /scripts, in Setup",
+    "to-place": "found on the page, not on a product yet. Open the first tab on /scripts and follow Facts and offers to save them for the right product",
+    "none-found": "the page was read and gave none. Open the first tab on /scripts and follow Facts and offers to write them",
     missing: "none yet",
 };
 const usage = () => Error(SITE_HELP.trim());

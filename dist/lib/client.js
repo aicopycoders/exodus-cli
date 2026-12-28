@@ -107,7 +107,7 @@ export function resetConfigCacheForTest() {
 function buildHeaders(apiKey, ccCommand, opts) {
     const headers = {
         "Content-Type": "application/json",
-        "X-Exodus-Cli-Features": "price-first",
+        "X-Exodus-Cli-Features": "price-first, wide-edits",
         ...getCliTelemetryHeaders(opts?.poll),
     };
     if (apiKey) {

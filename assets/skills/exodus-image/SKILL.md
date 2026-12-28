@@ -1,245 +1,250 @@
 ---
 name: exodus-image
-description: Make static image ads in Exodus across every image engine: native, copy-derived, ref-match (matching reference images already in the brand library), and Template (102 structured ad-type formats). Guides the member through open choices, shows the exact render count and cost ceiling, and waits for an explicit yes before running anything paid. Invoke when the user says "exodus" with an image request ("exodus, turn this copy into images", "exodus, make me statics", "exodus template ads", "exodus native creative", "exodus, ref-match this library image"), names this skill or `/exodus-image`, runs `npx @aicopycoders/exodus image|creative|template`, or when the `exodus` hub routes here. Never claim generic image asks without Exodus context. For meme ads use `exodus-meme`. For swiping a competitor's image ad (remaking their picture for this brand), use `swipe` (`exodus swipe image`).
+description: Make static image ads in Exodus: pictures for a script or ad copy (native and copy-derived), pictures in the look of one the member likes, and templates (finished ads in 102 proven layouts, for a saved buyer, in any style, with any person). Also finds real photos on Reddit and Pinterest, changes a finished picture ("lose the lemon", a circled spot, another buyer or look), makes more like one, and looks after saved styles. Says about what a run costs and goes, and asks only above $5. Invoke when the user says "exodus" with an image request ("exodus, make me 10 native images for this script", "exodus, 8 native, 4 templates and 2 memes for this", "exodus, make me statics", "exodus, make me 6 templates for this for my nurse persona, in clay", "exodus, take 7 and lose the lemon", "exodus, make 4 more like 1", "exodus, make one like this", "exodus, find me real photos of a messy kitchen"), names this skill or `/exodus-image`, runs `npx @aicopycoders/exodus image|creative|template`, or when the `exodus` hub routes here. Never claim generic image asks without Exodus context. For memes and visual formats (a text chat, a receipt, a table) use `exodus-meme`. For swiping a competitor's image ad (remaking their picture for this brand), use `swipe` (`exodus swipe image`).
 ---
 
+# Image: static image ads in Exodus
+
+Write `npx @aicopycoders/exodus` where this page says `exodus`. Runs bill the member's own Kie.ai and OpenRouter or Anthropic keys.
+
+## Price rule for pictures
+
+**Image orders: say about what it costs and go; ask only above $5.** This holds for every picture run on this page. The price is an estimate that counts the writing too: retries can push it higher, and the cost said at the end is the drawing alone. Above $5, or when a command answers that it needs a yes, ask once with the question tool, alone, with the count and the price. Deleting anything always needs a clear yes first.
+
+## "Make me 10 native images for this script"
+
+Ask nothing when the request is clear. No count means 10, no shape means 1:1, no type means native. Never ask for a visual direction: natives made from a script don't take one.
+
+1. **Get the script into a file** in the folder you work in. It may already be one. Pasted, or written earlier in this chat: save the words exactly as they are with your file tool, for example `inputs/rock-ad.txt`. No script at all: ask for it in one short question, or offer `exodus-write`.
+2. **Get the price** (free, makes nothing): `exodus image --script inputs/rock-ad.txt --count 10 --price`
+3. **Say it in one line and go:** "Making 10 native images for <brand>, about $0.71." Run the same command without `--price`. Once the member has said yes to a price above $5, or to more pictures than the brand makes at once, add `--yes`.
+4. **Let it finish.** It waits and saves each picture as it lands. Give the command its longest time limit (`timeout` 600000 in Claude Code) or run it in the background.
+5. **Show the pictures.** Read each file it names (over 12: the first 12, and say so). Then one short message: how many are ready, what drawing them cost, the folder, the dashboard page it printed, the two or three strongest by file name (some apps don't show the member what you read), and one line on what's next, for example "Want more like 03, or one of them changed?" Don't guess whether an ad platform would allow a picture.
+
+If the command was cut, run the same command again: it picks up the same order and never pays twice. `exodus image result` gets the last order made in this folder, `exodus image result <order id>` any other.
+
+### What the member may add
+
+| They say | Add |
+|---|---|
+| "in 9:16 too" | `--aspect 1:1,9:16` (also `4:5`). `--count` is for each shape, 1 to 50 |
+| a look ("claymation") | `--style "<name>"`. Find names with `exodus image styles find "clay"` |
+| who is in them ("a skeleton", "a grandma") | `--person "<name>"`, a built-in one (`exodus image people find "skeleton"`), or a description: `--person "a grandma in her 70s in a cardigan"`. Each picture is drawn on its own: for the same person in all of them, describe age, hair, face and clothes |
+| a saved buyer ("for Night-Shift Nina") | `--persona "<name>"`, on templates and copy-derived. Natives don't take a buyer: with no type named, use `--type copy-derived` |
+| the idea it argues ("push the copper angle") | `--mechanism "<a saved mechanism's name, or the idea in words>"`, on templates |
+| "show what the copy says", "variations of this ad" | `--type copy-derived` |
+| light, season or one thing in the picture ("pink neon light", "a yellow umbrella") | `--steer "<it>"`, on every type but native: with no type named, use `--type copy-derived`. A picture can miss it, so look |
+| another picture model | `--model <id>`. See ids and prices with `exodus image models` |
+| only a picture idea, no script | `--steer "a woman in red, dramatic"` in place of `--script` (native only) |
+| a second set of the same | a new `--name "<label>"` |
+
+- **Native** draws one strong idea from the script in each picture: odd on purpose, and rarely with the product in it. Say that the first time. **Copy-derived** draws what the copy says. Not sure which they mean: native.
+- When a name isn't known the command says which are closest. Pick the one they clearly meant, or ask once.
+- `--json` gives one answer with each picture's file and id. The ids are also in `order.json` in the folder.
+
+## "8 native, 4 templates and 2 memes for this script, and swipe these two ads"
+
+One command and one order: one price, one folder, one numbering. The five steps above are the same.
+
+```bash
+exodus image --script inputs/rock-ad.txt --make "8 native, 4 template, 2 meme" --swipe their-ads/one.png --swipe "<a Top ad's id or link>"
+```
+
+- **`--make`** takes native, copy-derived, template, meme and visual-format, each with its number. Exodus picks the formats. For one kind keep `--type` and `--count`.
+- **`--swipe`** is there once for each ad: a picture file or a folder of them, a Top ad's id or link, or a swipe-library id. Each is remade once at L1, in its own shape. Looser, or more of each: `--levels "L1=1,L3=1"`. **"Swipe these three ads" is one order too:** the same command, no script. One ad alone: `swipe`.
+- A style, person, buyer, idea, model or shape holds for all of it. The command says which kinds one doesn't reach: pass that on.
+- Sum up by kind: how many of each came, and why any didn't. Picture 7 in the list is `7` in every other command.
+
+**Several scripts:** each gets its own pictures. Name each one (`--script a.txt --script b.txt`) or their folder (`--script scripts/`). `--make` and `--count` are for each script, so 3 scripts at 4 are 12: say both numbers with the price.
+
+**A script file goes in as it is,** also from another tool. The command leaves out scene notes, speaker names and timings, and says so. Don't clean it up by hand.
+
+**No script named, and there are several?** Leave `--script` out: the command lists them with numbers and makes nothing. Ask once which.
+
+## "Find me real photos of a messy kitchen"
+
+Look for a real photo when the picture has to be real life: a worn-out thing, a mess, a problem as people really have it. Also to see how something really looks before making pictures of it. Make the picture instead when it has to show the product, a chosen person, or words.
+
+```bash
+exodus image find "messy kitchen counter" --count 12    # default 24, up to 60. Also --from reddit or --from pinterest, --out <folder>
+```
+
+- **Search for what the camera would see,** in a few everyday words: "overwhelmed mom" becomes "messy kitchen counter". When the member already said something you can see, use their words.
+- Say it in one line and go: "Looking for 12 real photos on Reddit and Pinterest. It uses your own Scrape Creators credits, usually 10 to 40." Exodus pays for checking the photos.
+- It takes a minute or two. Give it your longest time limit. If it was cut, run the same command again: no credits are spent twice.
+- Read the photos it saved and show them, each with the page it came from (the command prints it, and it is in `order.json`).
+- **Every photo is somebody's real picture.** Say so, and where each came from. Whether they may use one is the member's decision: never call it free to use, and never pass it off as the brand's customer.
+- The search leaves out anyone who looks under 18, but can miss one: leave out a child or teenager you see, and say so.
+- **Fewer than half came back:** run one more search in other words before you answer (it uses credits again). Say that you did, and pass on why photos were thrown out.
+
+## "Take 7 and lose the lemon"
+
+Changes what they name on a finished picture and keeps the rest. The original stays, and the changed one lands beside it as `-v2`, then `-v3`.
+
+```bash
+exodus image edit 7 --say "lose the lemon"
+```
+
+- **Ask nothing when it's clear.** Say about what it costs in the same line and go: "Taking the lemon out of 7, about $0.03." `--price` says the price and makes nothing. It takes about a minute for each change.
+- **Which picture:** its number in the last order (`7`), `<folder>/7` for an earlier one, a file, an id or a link. Without a version it means the newest; `7-v2` is that one. A picture that isn't in this folder: copy it in first.
+- **Several pictures in one sentence are several commands.** "Take 7 and lose the lemon, put a speech bubble on 15, and give me 4 more like 1":
+
+  ```bash
+  exodus image edit 7 --say "lose the lemon"
+  exodus image edit 15 --say "add a speech bubble from the dog that says: Is that mine?"
+  exodus image like 1 --count 4
+  ```
+
+  Name the folder in each (`<folder>/15`): a new order made in between changes which one is the last. Say the price of all of them together first.
+- **Several changes to one picture are one command,** whatever kinds they are: `exodus image edit 7 --where "the bowl" --say "make it red" --also "a black background" --style "Claymation"`. With a spot, `--say` is for the spot and `--also` for the rest of the picture. Small changes to the whole picture go in one `--say`. One command takes one spot: taking one thing out **and** changing another, or a changed spot and a sketch, are two commands, the second on the version the first one gave.
+- **How several are made:** one after the other on the same picture, and every drawing adds its own price. First what is taken out, the spot or the sketch, then a new shape, then the buyer and the mechanism in one drawing, then the person, and a style last. With a style, the new shape is made in the style's drawing. Words for the whole picture share a drawing: the buyer's or mechanism's, or else the first there is of the new shape's, the person's and the style's. An added picture goes in with the spot, or else with the buyer or mechanism, or else with those words in a drawing of their own.
+- **It isn't clear which spot they mean:** "Circle it on a screenshot and paste it here, or just say where." Then `--mark <the screenshot>` or `--where "<words>"`. No file of the screenshot: put what they circled in `--where`. Everything outside that spot stays as it was.
+
+| They say | Add |
+|---|---|
+| "only the sign on the left" | `--where "the sign on the left" --say "it says Open"` |
+| take something out | `--erase --where "the lemon"` |
+| they drew on it | `--sketch <file>`. Words in a drawn speech bubble go in `--say` too, or it gets made-up ones |
+| "put our pack there" | `--add <pack picture> --as product` (also `person`, `background`) |
+| another look, buyer, idea or person | `--style`, `--persona`, `--mechanism`, `--person`, written as in the table above |
+| another shape | `--aspect 1:1`, `4:5`, `9:16` or `16:9` |
+| "show me 3 versions" | `--count 3` |
+
+- **Look at the changed picture before you show it,** next to the original, and read its words. On a very large picture (over 2K) check the small print.
+- `exodus image pieces <picture>` lists what is on a picture, by name. It's free and can take ten minutes, and a change never needs it: use it only when they ask what's there.
+
+`exodus image rig <id> --file "inputs.json" --json` previews a saved rig from a JSON object with `adCopy` and optional `steering` or `name`. It shows the count, has no price yet, exits 1 and starts nothing.
+
+## Use a finished picture again
+
+- **"Save this so I can change it later"** keeps the whole picture as a template: `exodus image save <picture> --as template --name "<name>"`. The picture is its number in the last order (7), a file, an id or a link.
+- **Change something on it, keep the rest:** `exodus image from "<name>" --swap dog "a black pug" --swap text "50% off => 40% off"`. What can change is `dog`, `text`, `product` and `person`, in words or as a photo. `old words => new words` changes only those words. New words alone are the new headline. Put every change in one command: each one starts from the template again.
+- **New ads in its layout, for another script:** `exodus image --type template --format "<name>" --script <file>`.
+- **"I like how this looks"** keeps only the look: `exodus image save <picture> --as style --name "<name>"`, then `--style "<name>"` on new pictures.
+- Not clear which one they mean: ask "Keep the whole picture and change things on it, or only how it looks?"
+- `exodus image saved` lists both. They belong to this brand. Say what it costs and go: saving is about $0.08, a change about $0.09 a version.
+- After a new dog, person or product, the command names the words that stayed and may not fit any more. Pass that on and offer a text swap.
+
+## "Make me one like this" and "4 more like 1"
+
+New pictures in the look and layout of one they like, with the brand's own subject and words. The five steps above are the same.
+
+```bash
+exodus image like 1 --count 4                                     # four more like picture 1
+exodus image like inputs/ref.jpg --say "a black dog by the stove"   # their reference, our subject
+```
+
+- **The reference** is a number, a file, an id, a link or a Top ad's id. Several at once are each matched on their own.
+- **One of their own natives:** new pictures of the same idea, each with somebody else (a person they picked stays), another place and another pose. Their brand stays out of it, as in every native. `--brand-info` puts it in, and `--no-brand-info` keeps it out with any other reference.
+- **A photo from `image find` is somebody's own:** only its feel is used. Who is in it, the room and the pose are new. The command says so before it runs; pass that on.
+- `--say` is what it has to show. `--script <file>` is the ad it runs with, so the picture argues the same thing. Neither is needed.
+- `--add <pack picture> --as product` puts the real pack in. Without it the pack is drawn from the brand's description, so add it when the pack shows.
+- `--persona`, `--mechanism`, `--style`, `--person`, `--aspect` and `--model` work as above, all in one command. No shape named keeps the reference's.
+- **This or a swipe?** "In this style", "something like this": this one. "Remake this ad for us", line by line or at a closeness level: `swipe`. "The same picture, but…": `exodus image edit`.
+- If they ask whether a quote is real: it is when those words are in the brand's saved reviews. Otherwise the AI wrote it.
+
+## "This one works, give me new ideas from it" and "mix these two"
+
+```bash
+exodus image more 7                    # 4 new ideas that work the way picture 7 does
+exodus image more 3 7 12 --count 8     # a few winners of one product, read together
+exodus image blend 1 4                 # one new picture out of 2 to 8 others
+```
+
+- **This or `image like`?** `like` keeps the picture's look and layout: "4 more like 1". `more` keeps the product and what makes the picture work, and draws other scenes: "new ideas from my winner", "what else could work like this one".
+- Say it in one line and go: "Making 4 new ideas from picture 7, about $0.23." That takes two to three minutes. A blend is about $0.03 and takes one or two.
+- Name winners of one product only: they are read as ads for the same thing.
+- Neither takes a direction, a style or a person: the ideas come from the pictures. They come out as casual phone photos. Another look comes after: `exodus image edit <picture> --style "<name>"`.
+- They land beside the first picture named, with new numbers.
+- The ideas keep to the prices and claims on the winners. Read the words on each picture all the same.
+- Ideas that weren't drawn are on the dashboard, under **Scale → Learn from winners**.
+
+## "Make me 6 templates for this for my nurse persona, in clay"
+
+Templates are finished ads in proven layouts, with the words on them: testimonial, comparison, receipt, founder note. The five steps above are the same, with another type:
+
+```bash
+exodus image --type template --script inputs/rock-ad.txt --count 6 --persona "Night-Shift Nina" --style "Classic thumbprint clay"
+```
+
+- **Ask nothing you can work out.** No formats named: Exodus picks a different one for each picture. No count: one for each ad in the script, 4 at least. No shape: 1:1. The other one is 9:16.
+- **Half a name is enough.** "My nurse persona" is the saved buyer who is a nurse: put the word they used in `--persona` with `--price`, and the answer names the saved buyers when it isn't exact. Two buyers fit: take the plainer name. For "in clay" run `exodus image styles find "clay"` and take the plainest built-in match, or one of their own saved styles when they name it. Say what you took in the price line: "Making 6 templates for Night-Shift Nina in Classic thumbprint clay, about $1.19."
+- Several ads in one script: number them (`1. … 2. …`), or start each with `Ad:`.
+- They name formats: `--format "testimonial,before-after"`. The count is shared between them.
+- `--mechanism` only when they name an idea to push.
+- `--realistic` is the realistic finish, in place of a style. `--steer` holds for all of them.
+- **50 pictures is the most in one order.** Over 50, say so and split it.
+- **A template's offer and facts come from the brand's saved info as well as the script.** Don't warn about lines that aren't in the script.
+
+`exodus template ad-types` lists all 102 formats, free. Offer a few groups, never all 102:
+
+| Group | Formats to start with |
+|---|---|
+| Best first pick | `testimonial`, `founder-note`, `before-after`, `comparison`, `scientific`, `statistics`, `cost-of-inaction`, `problem-solution` |
+| Social proof | `multi-testimonial`, `ugc`, `comment`, `happy-avatar` |
+| Story | `handwritten`, `holding-sign`, `writing-on-body` |
+| News | `native-news`, `breaking-news`, `screenshot` |
+| Data and steps | `infographic`, `step-by-step`, `carousel`, `quiz-interactive`, `post-it-notes` |
+| Product | `product-breakdown`, `hero`, `receipt` |
+| Bold | `bold`, `headline`, `meme`, `collage`, `lofi`, `animation`, `sale-promotional-offer` |
+
+**An exact number of each format, or only the prompts:** `exodus template run --input '<ad copy>' --mode manual --quantities "testimonial:2,founder-note:2"` (or `--render-mode prompts`, which draws nothing). It says the price, asks for `--yes` above $5, and doesn't wait.
+
+## Follow a `template run`
+
+It starts, prints a run id and a dashboard page, and draws on its own. Don't say the pictures are done: give the page, and look when asked (free).
+
+```bash
+exodus creative status --id <runId>    # exodus creative runs: /creative-suite/runs/<runId>
+exodus template status --id <runId>    # /creative-suite/template/sessions/<runId>
+exodus template resume --id <runId>    # a stalled Template run. Paid when pictures are left to draw
+```
+
+`exodus creative native|copy-derived --ad '<copy>' --ad-group <id>` starts a native or copy-derived run inside an ad group. It has no exact price and doesn't wait.
+
 ```operator-guide
-Check a saved scrape without starting another one. Use the dashboard run ID and a personal key as owner or admin.
-  npx @aicopycoders/exodus image scrape status <id> [--json]
-Saved images and Loopback history (free)
-  npx @aicopycoders/exodus image collected <run-id> --json
-  npx @aicopycoders/exodus image loopback list --json
-  npx @aicopycoders/exodus image loopback delete <id> --json
-Images saved in Exodus open from the dashboard link in the reply. Loopback lists up to 15 recent analyses, newest first.
-Show the preview and ask before deleting. Only after confirmation, repeat the delete with --yes --revision <hash> from that preview. Deletion is immediate. If anything changes, preview again and ask again.
-
-Custom styles and ad types:
-  npx @aicopycoders/exodus image styles list --json
-  npx @aicopycoders/exodus image types list --json
-  If limited is true, the list shows only the newest ad types.
-  Use show <id> in place of list to check the name and any recipe status and picture IDs.
-  Use the dashboard to create a style or ad type. Creation can cost money.
-  To remove one, use remove <id> --json first. Show the brand, item and warning to the member.
-  Only after approval repeat remove <id> with --yes --revision <revision> from that preview.
-  If the item changed, preview again and get fresh approval. Never substitute a newer revision.
-
-For Library images, get IDs from `results.images` in `exodus runs show <image-run-id> --json`.
-Preview `exodus files send <id> --to drive|canva` or `exodus files remove <id,id,...>`.
-Show the member the brand, IDs, count and destination or permanent deletion. Wait for explicit approval.
-Repeat the command within ten minutes with `--yes --revision <hash>` from that preview.
-After a failure, check the Library or destination before previewing again.
-Only the owner or an admin with a personal key can do this. Connect your own account in Settings → Connections.
-
-Front door (native / copy-derived):
-  npx @aicopycoders/exodus image --type native|copy-derived --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--steer "<direction>"] [--name "<label>"]
-  npx @aicopycoders/exodus image --type native --steer "<direction>" [--variations N] [--aspect 1:1|4:5|9:16]   No-copy visual direction
-
 Library images (personal key, brand owner or admin)
   exodus files library list --page 1 --json    or    exodus files library search "words" --json
   Use next for --page with the same filters. Generated shows up to 400 recent images or 60 search hits.
   exodus files library get <id,id,...> --out "folder" --json    One image or a ZIP. Use Library ids here.
   exodus files library upload "image.png" --json    Save a local picture. Workflow file inputs use exodus files add.
 
-Creative-suite engines direct (native / copy-derived / ref-match):
-  npx @aicopycoders/exodus creative native --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--name "<label>"] [--ad-group <id>]
-  npx @aicopycoders/exodus creative copy-derived --ad "<copy>" [--variations N] [--aspect 1:1|4:5|9:16] [--name "<label>"] [--ad-group <id>]
-  npx @aicopycoders/exodus creative ref-match --refs <id,id,...> [--subject "<text>"] [--objects <id,id,...>] [--variations N] [--aspect 1:1|4:5|9:16] [--name "<label>"] [--ad-group <id>]
-  npx @aicopycoders/exodus creative status --id <runId>
+Send or remove Library images: get IDs from `results.images` in `exodus runs show <image-run-id> --json`.
+  Preview `exodus files send <id> --to drive|canva` or `exodus files remove <id,id,...>`.
+  Show the member the brand, IDs, count and destination or permanent deletion. Wait for explicit approval.
+  Repeat the command within ten minutes with `--yes --revision <hash>` from that preview.
+  After a failure, check the Library or destination before previewing again.
+  Connect your own account in Settings → Connections.
 
-Template (102 structured ad-type formats):
-  npx @aicopycoders/exodus template run --input "<copy or numbered list>" [--mode auto|manual] [--quantities "slug:N,slug:N"] [--requested-count N] [--aspect 1:1|9:16] [--model gpt-image-2.5|gpt-image-2.5-sunburst|gpt-image-2|nano-banana-pro|nano-banana-2-1] [--realism off|realistic] [--render-mode images|prompts]
-  npx @aicopycoders/exodus template status --id <runId>
-  npx @aicopycoders/exodus template resume --id <runId>
-  npx @aicopycoders/exodus template ad-types
-  npx @aicopycoders/exodus template reptile-triggers
+Custom styles and ad types:
+  exodus image styles list --json
+  exodus image types list --json
+  If limited is true, the list shows only the newest ad types.
+  Use show <id> in place of list to check the name and any recipe status and picture IDs.
+  Create one from a finished picture with exodus image save, or on the dashboard. Creation costs money.
+  To remove one, use remove <id> --json first. Show the brand, item and warning to the member.
+  Only after approval repeat remove <id> with --yes --revision <revision> from that preview.
+  If the item changed, preview again and get fresh approval. Never substitute a newer revision.
 
-Billing:
-  Every image render bills the member's Kie.ai key plus LLM prompt credits (OpenRouter or Anthropic).
-  `template status`, `template ad-types`, `template reptile-triggers`, and `creative status` are free.
-  Dashboard library: /creative-suite/library (and /creative-suite/runs/<runId>, /creative-suite/template/sessions/<runId>).
+Saved scrapes and Loopback history (free; use the dashboard run ID and a personal key as owner or admin)
+  exodus image scrape status <id> [--json]    Check a saved scrape without starting another one
+  exodus image collected <run-id> --json
+  exodus image loopback list --json           Up to 15 recent analyses, newest first
+  exodus image loopback delete <id> --json
+  Show the preview and ask before deleting. Only after confirmation, repeat the delete with --yes --revision <hash> from that preview. Deletion is immediate. If anything changes, preview again and ask again.
 ```
 
-# Image: Static Image Ads in Exodus
+## When something is refused
 
-This skill is the single entry point for every static image engine in Exodus:
+- The command says what to do next. Do that, and tell the member in one line.
+- **A key is missing or not accepted:** run `exodus doctor` and send the member to **Settings → Developers → Your model keys** (`/settings/developers#keys`).
+- **Unknown format:** run `exodus template ad-types` and use a name from it.
+- **A picture isn't found:** use the file on this computer in place of its id.
 
-- **Native (`exodus image --type native` or `exodus creative native`)**: renders straight from finished ad copy, or from a pure visual direction (`--steer` with no `--ad`).
-- **Copy-Derived (`exodus image --type copy-derived` or `exodus creative copy-derived`)**: generates variations worked off finished ad copy.
-- **Ref-Match (`exodus creative ref-match --refs <ids>`)**: matches the visual style of reference images already uploaded to the brand library (`/creative-suite/library`).
-- **Template (`exodus template run`)**: spreads one brief or a numbered list of finished ads across 102 structured ad-type formats (testimonial, hero, UGC, infographic, and more), with manual format picking, model choice, realism enforcement, and a prompts-only smoke test.
-
-**Swiping a competitor's image ad is not this skill.** If the member wants a competitor's picture remade for this brand (L1 near-clone to L5 idea only), hand off to the `swipe` skill (`exodus swipe image`).
-
-## Edit a picture or preview a saved rig
-
-- Run `exodus image edit <id> --prompt "<change>" --json` for the free price of one new picture. Show the brand, change and maximum in dollars (`maxCents` divided by 100). Only after an explicit yes, repeat with `--quote <quoteId>` within 30 minutes. Keep the same quote on retry. The original stays in the Library.
-- `exodus image rig <id> --file "inputs.json" --json` previews a saved rig. Use a local JSON object with `adCopy` and optional `steering` or `name`. It shows the count and exits 1 because the full price is unavailable. Even with a quote it starts nothing.
-
-## Hard rule: show the cost and wait for yes on every paid run
-
-Every kickoff (`exodus image`, `exodus creative native|copy-derived|ref-match`, `exodus template run`, `exodus template resume`) spends money on the member's provider keys (Kie.ai for images, OpenRouter or Anthropic for prompt generation, and Genesis for `native`/`copy-derived`).
-
-Before running any paid command, including one-off visual directions, single-engine requests, and prompts-only template runs:
-
-1. Show the exact spec: engine, ad count, aspect ratio(s), model (if chosen), total image count, and which keys it bills.
-2. State the upper-bound price: `at most $X` (use ~$0.15 per rendered image as a conservative ceiling across Kie image models plus ~$0.10 per ad for LLM prompt generation, or ~$0.10 per ad for `--render-mode prompts` with zero image renders). For a picture edit use the server quote above. The other image engines do not return a live quote.
-3. Ask for an explicit **yes** and stop. Run nothing paid until the member confirms. There is no "just do it" shortcut that skips confirmation.
-
-## Choose the right path
-
-Read the request first. Pre-fill anything the member already specified and ask only for what is still open. Use `AskUserQuestion` for choices (max 4 options per question, max 4 questions per call; rely on "Other" for custom values).
-
-- **Open request ("make me statics from these ads")**: walk the guided waves below.
-- **One engine named ("10 copy-derived statics, 1:1")**: skip the engine question. For Native or Copy-Derived, still ask the steering question if not given, then show the cost summary and wait for yes.
-- **Pure visual direction ("make a dramatic woman-in-red image")**: skip the multi-engine waves, propose `exodus image --type native --steer "<direction>"` with aspect and variation count, show the cost (`at most $X` on their Kie.ai and LLM keys), and wait for yes before running.
-- **Reference match ("match this library image")**: use `exodus creative ref-match --refs <ids>`. If the member hands over a local file, save it with `exodus files library upload "image.png" --json` and use the returned id. Show the render count and `at most $X` cost, then wait for yes.
-
-## Steering is always on the table for Native engines
-
-Whenever Native or Copy-Derived is in the run, ask the steering question before confirming. Steering (`--steer "<direction>"`) is the visual direction every image leans into ("moody, clinical", "aggressive, unfiltered"). Never invent steering silently and never skip asking.
-
-## Guided waves (when choices are still open)
-
-### Wave 0: Read the ads
-
-If the member gave ad copy, number each ad with a 2 to 4 word label (for example, "Ad #1: sleep angle", "Ad #2: science mechanism"). State a one-line read and tell them nothing runs until they confirm the final count and price. `--ad` takes no file, so each ad's copy goes in single quotes, never double quotes (the member guide's "Every command" line says how a `'` inside it is written and what stays off a Windows command line).
-
-### Wave 1: Basics
-
-Ask only the open questions:
-
-- **Which ads?** "All N ads" or a subset.
-- **Which engines?** Multi-select: Native, Copy-Derived, Template (or Ref-Match if they have library image ids).
-- **Aspect ratio(s)?** `1:1`, `4:5`, or `9:16`. Note that Template supports `1:1` and `9:16` only (`4:5` applies to Native, Copy-Derived, and Ref-Match only).
-- **How many variations per Native / Copy-Derived / Ref-Match run?** (for example, 4 for a test batch or 10).
-
-### Wave 2: Engine configuration
-
-- **Native / Copy-Derived**: ask steering (one direction for all, per-ad steering, or none). If per-ad, propose 2 to 3 concrete directions derived from each ad's angle in a follow-up question.
-- **Template**: ask mode (`auto` = pipeline picks formats up to `--requested-count`; `manual` = member picks formats and counts via `--quantities`), realism (`off` or `realistic`), optional Kie model (`gpt-image-2.5` default, `gpt-image-2.5-sunburst`, `gpt-image-2`, `nano-banana-pro`, `nano-banana-2-1`), and whether to run a cheaper prompts-only check first (`--render-mode prompts`).
-
-### Wave 3: Template formats (only when Template + Manual)
-
-Exodus ships **102** ad-type formats. Present choices as buckets rather than dumping all 102 slugs in chat:
-
-- **Smart pick (recommended)**: high-converting DR set fitting the ads (such as `testimonial`, `founder-note`, `before-after`, `comparison`, `scientific`, `statistics`, `cost-of-inaction`, `problem-solution`).
-- **Pick categories**: multi-select from the top-pick buckets below.
-- **Specific formats**: member names slugs, or run `npx @aicopycoders/exodus template ad-types` (free) to browse all 102 slugs.
-
-Top-pick starter buckets (valid `--quantities` slugs; run `exodus template ad-types` for all 102):
-
-| Bucket | Starter slugs |
-|---|---|
-| Social proof | `testimonial`, `multi-testimonial`, `ugc`, `comment`, `happy-avatar` |
-| Authority / story | `founder-note`, `handwritten`, `holding-sign`, `writing-on-body` |
-| News | `native-news`, `breaking-news`, `screenshot` |
-| Data / science | `scientific`, `statistics`, `infographic`, `comparison`, `before-after` |
-| Listicle / steps | `step-by-step`, `carousel`, `quiz-interactive`, `post-it-notes` |
-| Problem framing | `problem-solution`, `cost-of-inaction` |
-| Product | `product-breakdown`, `hero`, `receipt` |
-| Bold / graphic | `bold`, `headline`, `meme`, `collage`, `lofi`, `animation`, `sale-promotional-offer` |
-
-### Wave 4: Confirm counts and max cost, then wait for yes
-
-Show a compact summary before firing anything:
-
-```text
-Engine              Per ad   x N ads   Images   Keys billed
-Native (steered)       4        2         8     Kie.ai, Genesis, OpenRouter/Anthropic
-Template (manual)      8        2        16     Kie.ai, OpenRouter/Anthropic
-                                       ──────
-Total                                    24 images (at most ~$3.80)
-```
-
-**Template 50-image cap:** a single `exodus template run` tops out at 50 images in both `auto` and `manual` modes. If the requested count exceeds 50, tell the member plainly and trim or split across runs before confirming.
-
-Wait for an explicit **yes** before running any command.
-
-## Running the commands (only after yes)
-
-Use `npx @aicopycoders/exodus` for every call.
-
-### Native and Copy-Derived
-
-One invocation per ad and aspect ratio:
-
-```bash
-npx @aicopycoders/exodus image --type native --ad "<ad copy>" --variations 4 --aspect 1:1 --steer "<direction>"
-npx @aicopycoders/exodus image --type copy-derived --ad "<ad copy>" --variations 4 --aspect 1:1 --steer "<direction>"
-# Pure visual direction (no copy):
-npx @aicopycoders/exodus image --type native --steer "<direction>" --variations 4 --aspect 1:1
-```
-
-Direct `creative` equivalents (supports `--ad-group <id>` when attaching to an ad group):
-
-```bash
-npx @aicopycoders/exodus creative native --ad "<ad copy>" --variations 4 --aspect 1:1 [--name "<label>"] [--ad-group <id>]
-npx @aicopycoders/exodus creative copy-derived --ad "<ad copy>" --variations 4 --aspect 9:16 [--name "<label>"] [--ad-group <id>]
-```
-
-### Ref-Match
-
-Requires `creativeSuiteImages` ids already uploaded to `/creative-suite/library`:
-
-```bash
-npx @aicopycoders/exodus creative ref-match --refs <id1,id2> --subject "<subject hint>" [--objects <id3>] --variations 4 --aspect 1:1
-```
-
-### Template
-
-Use `exodus template run` so mode, quantities, model, realism, and render-mode are explicit. Supported modes are `--mode auto` and `--mode manual`:
-
-```bash
-# Manual: explicit format slugs and per-format counts
-npx @aicopycoders/exodus template run --input "<ad copy>" --mode manual \
-  --quantities "testimonial:2,founder-note:2,before-after:2,comparison:2" \
-  --aspect 1:1 --model gpt-image-2.5 --realism realistic
-
-# Auto: pipeline picks formats up to --requested-count
-npx @aicopycoders/exodus template run --input "<ad copy or numbered list>" --mode auto \
-  --requested-count 16 --aspect 1:1 --realism off
-
-# Prompts-only smoke test (LLM cost only, no Kie image renders)
-npx @aicopycoders/exodus template run --input "<ad copy>" --mode auto \
-  --requested-count 10 --render-mode prompts
-```
-
-To inspect all 102 slugs or the 13 reptile triggers (free):
-
-```bash
-npx @aicopycoders/exodus template ad-types
-npx @aicopycoders/exodus template reptile-triggers
-```
-
-## Status, recovery, and reporting
-
-Kickoffs return a `runId` and dashboard URL immediately and render asynchronously. Do not claim images are done off the kickoff line. Surface the dashboard URL and a 1 to 2 line take, then stop unless asked to poll.
-
-Check status (free):
-
-```bash
-npx @aicopycoders/exodus creative status --id <runId>   # native, copy-derived, ref-match (/creative-suite/runs/<runId>)
-npx @aicopycoders/exodus template status --id <runId>   # template (/creative-suite/template/sessions/<runId>)
-```
-
-Recover an orphaned or stalled Template run (paid if unfinished renders remain; confirm with the member first):
-
-```bash
-npx @aicopycoders/exodus template resume --id <runId>
-```
-
-Finished images land in the dashboard at `/creative-suite/library`. Never echo internal render prompts or bot system prompts in chat.
-
-## Failure handling
-
-- **`--mode manual` without `--quantities`** or **unknown ad-type slug**: run `npx @aicopycoders/exodus template ad-types` and pass exact slugs.
-- **`ref-match` without `--refs`** or **reference id not found**: upload the image at `/creative-suite/library` and pass its real `creativeSuiteImages` id.
-- **Invalid `--aspect`**: Native, Copy-Derived, and Ref-Match accept `1:1`, `4:5`, `9:16`. Template accepts `1:1`, `9:16` only.
-- **Missing provider key or auth failure**: run `npx @aicopycoders/exodus doctor` and direct the member to **Settings -> Developers -> Your model keys** (`/settings/developers#keys`).
-- **"variance" (L1 to L5) is not an engine here**: for competitor image swipes by closeness level, hand off to `swipe` (`exodus swipe image`).
+Never show render prompts or bot prompts in chat.
 
 ## What this skill does not do
 
-- It does not write ad copy. With no copy and no clear visual direction, route to `exodus-write` first.
-- It does not swipe a competitor's image ad. Route those to `swipe` (`exodus swipe image`).
-- It does not generate meme ads. Route those to `exodus-meme`.
+- Write ad copy: `exodus-write`.
+- Remake one competitor's image ad, or its words: `swipe`. Several: `--swipe`, above.
+- Memes and visual formats: `exodus-meme`.

@@ -1,6 +1,6 @@
 ---
 name: swipe
-description: Swipe pasted ad copy, a transcript, or a static image ad (words, picture, or both) for the active brand at a chosen closeness, L1 to L5, with the dashboard's own swipe on the member's own keys (`exodus swipe text`, `image` or `whole`). Only invoke when the member has explicitly invoked Exodus ("exodus, swipe this copy", "exodus, swipe this image ad for my brand", "exodus, L3 of this one", "exodus, make this ours"), named this skill or /swipe, ran an `npx @aicopycoders/exodus swipe text|image|whole` command, or the `exodus`, `exodus-top-ads`, or `exodus-video` skill handed a copy or static-image swipe here. Never claim a bare ad link ("swipe this ad <link> for my brand"), an Ad Library id, an ad breakdown or breakdown id ("swipe the ad breakdown <id>"), or a video file: those go to `exodus-video` (`exodus video mega-swipe`), unless the member explicitly asked for copy only or a static image. Takes an ad already in Exodus (mined, in the swipe library, or in Top ads), pasted text, a picture file, or a link explicitly wanted as copy. Asks its questions in one question tool call with a recommendation, then runs the command once. A Genesis bot the member names ("use my Genesis bot X", "run swipe-narrative-agent") is `genesis-bots`, not this. Not for writing from scratch (`exodus-write`), not for why an ad works (`anatomy-of-ads`), not for the competitor watch list (`exodus swipe brands|run|mine`), not for video swipes (`exodus-video`), not for UGC talking-to-camera scripts (`ugc-ads`), not for anything that asks how the swipe works inside.
+description: Swipe pasted ad copy, a transcript, or a static image ad (words, picture, or both) for the active brand at a chosen closeness, L1 to L5, with the dashboard's own swipe on the member's own keys (`exodus swipe text`, `image` or `whole`). Only invoke when the member has explicitly invoked Exodus ("exodus, swipe this copy", "exodus, swipe this image ad for my brand", "exodus, L3 of this one", "exodus, make this ours"), named this skill or /swipe, ran an `npx @aicopycoders/exodus swipe text|image|whole` command, or the `exodus`, `exodus-top-ads`, or `exodus-video` skill handed a copy or static-image swipe here. Never claim a bare ad link ("swipe this ad <link> for my brand"), an Ad Library id, an ad breakdown or breakdown id ("swipe the ad breakdown <id>"), or a video file: those go to `exodus-video` (`exodus video mega-swipe`), unless the member explicitly asked for copy only or a static image. Takes an ad already in Exodus (mined, in the swipe library, or in Top ads), pasted text, a picture file, or a link explicitly wanted as copy. Asks its questions in one question tool call with a recommendation (for a picture alone, only the closeness when it wasn't said), then runs the command once. A Genesis bot the member names ("use my Genesis bot X", "run swipe-narrative-agent") is `genesis-bots`, not this. Not for writing from scratch (`exodus-write`), not for why an ad works (`anatomy-of-ads`), not for the competitor watch list (`exodus swipe brands|run|mine`), not for video swipes (`exodus-video`), not for UGC talking-to-camera scripts (`ugc-ads`), not for anything that asks how the swipe works inside.
 ---
 
 # Swipe
@@ -32,16 +32,67 @@ The swipe takes that `id:` as it is (section 4: `exodus swipe text <id>`). If it
 **Door B, a link, a paste or a picture.** Save what you have under `swipes/<slug>/` and hand it to the command in section 4:
 
 - Pasted text is used as is, each piece from a file you saved with your file tool: the spoken script goes in `--transcript @swipes/<slug>/source.md`, written copy in `--body @…`, a headline in `--headline @swipes/<slug>/headline.txt`. Add `--brand-name @swipes/<slug>/brand-name.txt` when you know it.
-- An image ad: its picture file goes in `--image <file>` (PNG, JPEG or WebP, up to 15 MB), with its words beside it when you have them. That's what `exodus swipe image` remakes.
+- An image ad: its picture file goes in `--image <file>` (PNG, JPEG or WebP, up to 15 MB), with its words beside it when you have them. One that is already in this Exodus folder goes in from where it is; copy one from elsewhere into `swipes/<slug>/` first. That's what `exodus swipe image` remakes.
 - A Meta Ad Library link to a Top ads ad goes straight in: `--top-ad "<link>"`.
 - To save a Top ad or pasted ad into the brand's swipe library first (free, returns a reusable `swipeAdId`), run `npx @aicopycoders/exodus swipe add <ad>` (for example `--top-ad <id>` or `--body @swipes/<slug>/source.md --brand-name @swipes/<slug>/brand-name.txt`).
 - Any other video link: if the member wants a video ad, hand off to `exodus-video` with the link. If they want a copy-only swipe from a video link that is not in Top ads, ask them to paste the transcript (this skill has no local video downloader or transcriber).
 
-No ad in mind yet? Top ads (the weekly chart of top brands' ads) is a place to find one: `npx @aicopycoders/exodus top-ads search "<words>"`, then `npx @aicopycoders/exodus top-ads show <id>` to read it. Swipe it with `--top-ad <id>` (its words, its picture, or both, section 4); to make a video of it instead, load `exodus-video` with the ad's Meta Ad Library link. See the `exodus-top-ads` skill.
+No ad in mind yet? Top ads (the weekly chart of top brands' ads) is a place to find one: `npx @aicopycoders/exodus top-ads search "<words>"`, then `npx @aicopycoders/exodus top-ads show <id>` to read it. For an image ad: `npx @aicopycoders/exodus top-ads list --images`. Swipe it with `--top-ad <id>` (its words, its picture, or both, section 4); to make a video of it instead, load `exodus-video` with the ad's Meta Ad Library link. See the `exodus-top-ads` skill.
 
 Either way, say in one line what you've got: brand, words or picture or both, length, sung or spoken.
 
+## Only their picture (`exodus swipe image`)
+
+When the member wants just the picture remade ("swipe this image ad", "remake their picture for us"), do this in place of sections 2 to 6. Ask nothing that the request already answers. `exodus` below stands for `npx @aicopycoders/exodus`.
+
+1. **How close?** Use the closeness they named ("near-clone" is L1, "only the idea" is L5). When they didn't say, it is the only question, with the question tool:
+
+```text
+Q (header "Closeness", multiSelect) | How close to their picture? Each pick makes one picture.
+- L1 near-clone (Recommended) | Their picture and lines, with your brand and product swapped in.
+- L2 close | The same scene in new light, colors and props.
+- L3 reinterpreted | Their layout in a new setting, with lines of your own.
+- Looser (L4 / L5) | L4: a new camera and your own argument. L5: only the idea.
+```
+
+2. **Get the price** (free, makes nothing): the command of step 3 with `--price` at the end.
+3. **Say it in one line and go.** Image orders: say about what it costs and go; ask only above $5. For example "Making 2 pictures from this ad for <brand>, about $0.26." Then run it without `--price`:
+
+```bash
+# A Top ad, one picture at L1 and one at L3
+npx @aicopycoders/exodus swipe image --top-ad <top ad id or link> --levels "L1=1,L3=1"
+# A picture file, for a saved buyer and with a mechanism to argue
+npx @aicopycoders/exodus swipe image --image swipes/<slug>/ad.png --levels "L3=2" --persona 'Night-Shift Nina' --mechanism @swipes/<slug>/mechanism.txt
+# Three ads, one order
+npx @aicopycoders/exodus swipe image their-ads/one.png their-ads/two.png their-ads/three.png --levels "L1=1"
+```
+
+4. **Let it finish.** It waits and saves each picture as it lands. Give the command its longest time limit (`timeout` 600000 in Claude Code) or run it in the background. If it was cut, run the same command again: it picks up the same order and never pays twice. `exodus swipe result <runId>` gets the pictures of an earlier one (free).
+5. **Show the pictures.** Read each file it names and show it with its closeness. Under each file the command prints what every line of their ad became. Then one short message: what making them cost, the folder, the dashboard page, and one line on what's next.
+
+**What else it takes, said in one line and never as questions:** "I can also aim it at one of your buyers, argue one of your mechanisms, put a certain person in it, or draw it in another style." Say it above the closeness question, or with the pictures when you had nothing to ask. Never hold an order for it.
+
+| They say | Add |
+|---|---|
+| "for Night-Shift Nina" | `--persona 'Night-Shift Nina'`, a saved buyer. Names: `exodus segment personas` |
+| "argue the cortisol angle" | `--mechanism @swipes/<slug>/mechanism.txt`: a saved one's name, or their own words, in that file. Names: `exodus brand mechanisms list` |
+| "with a skeleton in it", "with a grandma" | `--person "<name>"`, a built-in one (`exodus image people find "skeleton"`), or a description: `--person "a grandma in her 70s in a cardigan"`. Each picture is drawn on its own: for the same person in all of them, describe age, hair, face and clothes |
+| "in claymation" | `--style "<name>"`. Find names with `exodus image styles find "clay"` |
+| "for Stories", "4:5" | `--aspect 9:16` (or `1:1`, `4:5`). Left out: the shape nearest to their ad's |
+| "three at L3" | `--levels "L3=3"`, up to 10 a level and 20 in all |
+| "darker, in a kitchen" | `--direction @swipes/<slug>/direction.txt`, their words |
+| "use these pictures of ours" | `--refs <id,id>`, picture ids from the Library |
+| "just swap the name" | `--levels "L1=1"`: the closest to their ad, with your name and your true facts, and checked |
+| "without our brand" | `--no-brand-info` makes the picture without any brand: no name, no offer. Nothing on it is checked, so look whether their name is still on it. It takes no mechanism |
+
+- When a name isn't known, the command says so and makes nothing. Pick the one they clearly meant, or ask once. When a search finds several that fit ("clay" finds many), take the plainest one and name it in the line with the price.
+- **Several ads are one command and one order:** name every file, or their folder, or `--top-ad` once for each. One price, one folder, one numbering, all made at the same time. `--levels` is for each ad: 3 ads at `L1=2` are 6 pictures, so say both numbers. `exodus image result` gets the order again.
+- A picture that didn't come out leaves its number out of the files, and the command says why. A new try is a new order: say its price and go.
+- Above $5 ask once with the question tool, alone, with the count and the price, then add `--yes`. The price is an estimate: retries can push it higher. It bills the member's own Kie.ai and OpenRouter keys.
+
 ## 2. Ask the questions with the question tool, with a recommendation
+
+For the words, or the words and the picture as one whole ad. A picture alone goes by "Only their picture" above, also when it is picked here under Piece.
 
 Ask the remaining setup choices in ONE question tool call (`AskUserQuestion` in Claude Code), then stop and wait. Never write the questions as a numbered list in chat. Keep any text above the call to at most 2 short lines: what you've got (section 1). Skip a question the member already answered.
 
@@ -82,7 +133,7 @@ When all 4 questions are open, ask the wish after their answers, as one short qu
 
 Where the lists come from (read, don't invent): personas from `npx @aicopycoders/exodus segment personas`, only the ones without "[archived]" (the swipe takes a saved persona by its name, and an archived one is refused); mechanisms from the brand primer (`npx @aicopycoders/exodus primer show`, the MECHANISM section) and from the brand folder. The swipe writes from the brand primer on the server; if the brand has no primer, say so once: the swipe either waits for one or runs with brand info off, which only swaps in the brand's name.
 
-If they say "just do it", do **not** run without confirmation: put the default spec (L1, 1 copy, the words, the piece the dashboard opens on, primer defaults) and the cost ceiling inside the price question of section 4, and wait for an explicit **yes** before running.
+If they say "just do it", do **not** run without confirmation: put the default spec (L1, 1 copy, the words, the piece the dashboard opens on, primer defaults) and the estimated cost inside the price question of section 4, and wait for an explicit **yes** before running.
 
 ## 3. What the swipe is given
 
@@ -91,17 +142,17 @@ Nothing to build by hand: the server reads the brand primer, the same as the das
 - Closeness and piece: `--levels "L1=1,L3=2"`; for the words, `--piece transcript|body|headline|hook|all` (or two of them, `--piece body,hook`). Leave `--piece` out for the piece the dashboard opens on.
 - Audience: `--persona '<the saved persona, by name>'`. This flag takes no file, so the name goes in single quotes (Security, below, says how a `'` inside the name is written, and what holds on Windows).
 - Mechanism: `--mechanism @swipes/<slug>/mechanism.txt`, the mechanism saved to that file.
-- An extra wish: `--direction @swipes/<slug>/direction.txt`, their words, verbatim, saved to that file, steers the words; on a whole ad, `--image-direction @swipes/<slug>/image-direction.txt` steers the picture (on `swipe image` alone, `--direction` steers the picture). How aware the buyer is: `--awareness unaware|problem-aware|solution-aware|product-aware|most-aware` (left out: the same as their ad). "Don't use my brand info, just swap the name": `--no-brand-info`. The picture's shape: `--aspect 1:1|9:16`.
+- An extra wish: `--direction @swipes/<slug>/direction.txt`, their words, verbatim, saved to that file, steers the words; on a whole ad, `--image-direction @swipes/<slug>/image-direction.txt` steers the picture. How aware the buyer is: `--awareness unaware|problem-aware|solution-aware|product-aware|most-aware` (left out: the same as their ad). "Don't use my brand info, just swap the name": `--no-brand-info`, which swaps your brand's name into the words and leaves the rest as theirs. On a whole ad leave it off, since it also makes the picture without any brand: `--levels "L1=1"` is the closest there. The picture of a whole ad also takes `--aspect 1:1|4:5|9:16`, `--person` and `--style`, as in the table of "Only their picture"; the persona and the mechanism count for both halves.
 
 ## 4. Confirm cost, then run the swipe
 
-**Always show the price ceiling and wait for an explicit yes before running** `swipe text`, `swipe image`, or `swipe whole` (`swipe add` and `swipe result` are free). Ask it with the question tool, alone in its own call, and never mark the yes as `(Recommended)`. Put all of this inside the question text:
+**Always say about what it costs and wait for an explicit yes before running** `swipe text` or `swipe whole` (`swipe add` and `swipe result` are free, and a picture alone goes by "Only their picture"). Ask it with the question tool, alone in its own call, and never mark the yes as `(Recommended)`. Put all of this inside the question text:
 
-- Exact scope: `text`, `image`, or `whole`, levels and copy/image count, persona/mechanism/direction.
-- Which keys it bills: OpenRouter and Genesis keys for `text`; Kie.ai and OpenRouter keys for `image`; all three for `whole`.
-- Cost ceiling: `at most ~$0.25` per text swipe, `at most ~$0.15` per rendered image plus `~$0.15` vision description (note that the CLI does not return a live server quote for swipes, so provider rates apply).
+- Exact scope: `text` or `whole`, levels and copy/image count, persona/mechanism/direction.
+- Which keys it bills: OpenRouter and Genesis keys for `text`; those and the Kie.ai key for `whole`.
+- Cost: `about $0.25` per text swipe. It is an estimate and not a limit, and the question says so: the CLI has no live quote for words, and a long ad, all of its pieces, or a call that has to be made again can push it higher. A whole ad adds its pictures: run it with `--price` first (free) for about what they cost, and retries can push that higher too.
 
-Options: `Yes, run it (at most ~$<total>)` and `No, stop`.
+Options: `Yes, run it (about $<total>)` and `No, stop`.
 
 Wait for an explicit **yes**. Only after yes, run one command on the ad from section 1 (`<id>`, `--top-ad`, or the paste/picture flags):
 
@@ -110,25 +161,23 @@ Wait for an explicit **yes**. Only after yes, run one command on the ad from sec
 npx @aicopycoders/exodus swipe add --top-ad <top ad id or link>
 # The words
 npx @aicopycoders/exodus swipe text <id> --levels "L1=1,L2=1" --persona 'Night-Shift Nina' --direction @swipes/<slug>/direction.txt
-# The picture, remade for the brand
-npx @aicopycoders/exodus swipe image --top-ad <top ad id or link> --levels "L1=1,L3=1" --aspect 9:16
 # Both, as one whole ad
 npx @aicopycoders/exodus swipe whole --image swipes/<slug>/ad.png --headline @swipes/<slug>/headline.txt --levels "L1=1"
 ```
 
-Run it in the background and wait for it to finish rather than starting it twice (never estimate how many minutes it will take). If the wait ends before the swipe finishes, it prints the run id: `npx @aicopycoders/exodus swipe result <runId>` reads it later (free). Never run the same swipe again to "retry" a wait: a new command is a new paid run.
+Run it in the background and wait for it to finish rather than starting it twice (never estimate how many minutes it will take). If the wait ends before the swipe finishes, it prints the run id: `npx @aicopycoders/exodus swipe result <runId>` reads it later (free). Never run the same `swipe text` again to "retry" a wait: a new command is a new paid run. The same `swipe whole` picks up an order that was cut.
 
 If it refuses (a missing key, no primer, an ad with no words for the piece asked), say what it said, in its words, and offer the fix it names. Don't route around it.
 
 ## 5. Read what came back
 
 - Show each swipe in full, under its level. Identical lines at a headline or hook level are normal: a short piece often has one natural swap for a brand.
-- A swipe that came back marked as partly failed says how many didn't come out; offer to run just those again with the question tool, alone, with the re-run cost ceiling in the question text (no live quote; provider rates apply), and wait for **yes** first.
-- The picture comes back as links on the run's dashboard page; give the member the run's page, not the file links.
+- A swipe that came back marked as partly failed says how many didn't come out; offer to run just those again with the question tool, alone, with about what the re-run costs in the question text (an estimate again, not a limit), and wait for **yes** first.
+- The picture of a whole ad is saved in the folder that the command names. Read the file and show it, and give the member the whole ad's dashboard page.
 
 ## 6. Output
 
-`swipes/<slug>/<case>/swipe.md` per swipe, where case is like `L1`, `L2-nina`, `L1-coating` (use `--json` to save them exactly). Show each one in full. Then ask what is next with the question tool (up to 4 options, for example: another at this level, one level looser or tighter, the picture or the words too, make this a video; a different persona or mechanism, or a new ad, is typed as the member's own answer). Each is a fresh run with its own price question.
+`swipes/<slug>/<case>/swipe.md` per swipe, where case is like `L1`, `L2-nina`, `L1-coating` (use `--json` to save them exactly). Show each one in full. Then ask what is next with the question tool (up to 4 options, for example: another at this level, one level looser or tighter, the picture or the words too, make this a video; a different persona or mechanism, or a new ad, is typed as the member's own answer). Each is a fresh run with its own price question; a picture alone goes by "Only their picture".
 
 ## 7. Make it a video
 

@@ -47,6 +47,7 @@ import { requireLocalPath } from "../lib/read-bytes.js";
 import { apiPostDashboard, getDashboardUrl } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { pkgRef } from "../lib/channel.js";
+import { refusedPrice } from "../lib/price-first.js";
 import { readFileSync } from "node:fs";
 
 export const helpText = `
@@ -390,11 +391,10 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
     } else {
       console.error("Error: meme requires a subcommand (recommend | run | regenerate).");
     }
-    console.error("");
-    console.error(helpText);
+    console.error(`\n${helpText}`);
     process.exit(1);
     return;
   }
 
-  await handler(flags);
+  if (!refusedPrice("This command")) await handler(flags);
 }

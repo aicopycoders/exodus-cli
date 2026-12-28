@@ -1,8 +1,7 @@
 import { runDiscovery } from "./discovery.js";
-import { apiGet, apiPost } from "../lib/client.js";
-import { memberError, memberFailure, memberJson, noAnswer, validId } from "./video-member.js";
 import type { FlagOccurrence } from "../lib/args.js";
 import { outsideField, outsideLine } from "../lib/outside-text.js";
+import { IMAGES_USAGE, imageShowLines, imagesRefusal, isImageAnswer, listImagesFlow, savedFlow } from "./top-ads-images.js";
 import {
   clock,
   defaultTopLibraryDeps,
@@ -30,10 +29,11 @@ The same chart, filters and search as the Top ads page on the dashboard
 Usage:
   exodus top-ads ready <id> [--json]    Check chart media without reading the ad again
   exodus top-ads list [--list x] [--sort x] [--brand "<name>"] [--filter "<value>"]... [--limit n] [--json]
+  exodus top-ads list --images [--list x] [--sort x] [--brand "<name>"] [--limit n] [--json]
   exodus top-ads search "<words>" [--list x] [--limit n] [--json]
   exodus top-ads show <id> [--json]
   exodus top-ads filters [--json]
-  exodus top-ads saved [--json]
+  exodus top-ads saved [--json]         Your saved videos, then your saved image ads
   exodus top-ads save <id> [--json]
   exodus top-ads unsave <id> [--json]
 
@@ -49,6 +49,8 @@ List flags:
                    row: --filter "Style: UGC". See every value with
                    exodus top-ads filters
   --limit <n>      How many ads to show, 1–500 (default 40)
+  --images         Image ads instead of videos, from the same brands. They have
+                   no tags or search yet
   --json           Machine-readable JSON instead of the table
 
 Search:
@@ -58,8 +60,8 @@ Search:
   --limit only; to narrow by brand, sort or filter, use list.
 
 Show:
-  Prints one ad: its words, its transcript, its tags and its Meta Ad Library
-  link. The id is the one in the list's "id" column.
+  Prints one ad, a video or an image: its words, its transcript, its tags and
+  its Meta Ad Library link. The id is the one in the list's "id" column.
 
 To make a video from a Top ad, in Claude Code:
   exodus top-ads show <id>
@@ -248,6 +250,7 @@ function section(lines: string[], label: string, text: unknown): void {
 }
 
 export function formatShow(data: { weekLabel?: string; ad?: TopAdDetail }): string[] {
+  if (isImageAnswer(data)) return imageShowLines(data);
   const ad = data.ad ?? {};
   const brand = outsideLine(ad.brand) || "—";
   const page = outsideLine(ad.page);
@@ -344,32 +347,14 @@ export async function run(flags: Record<string, string | boolean>, occurrences: 
     return;
   }
   if (sub === "ready") return runDiscovery();
-  if (sub === "saved" || sub === "save" || sub === "unsave") {
-    const args = process.argv.slice(3);
-    const words = args.filter(a => a !== "--json");
-    const id = words[1];
-    if (words[0] !== sub || (sub === "saved" ? words.length !== 1 : words.length !== 2 || !validId(id))) {
-      return printResult(memberFailure(args, "Use top-ads saved, save <id> or unsave <id>."));
-    }
-    const path = "/api/v2/member/top-ads/"+sub;
-    const res = await (sub === "saved" ? apiGet(path) : apiPost(path, { id })).catch(noAnswer);
-    if (!res.ok) return printResult(memberFailure(args, memberError(res, "top-ads "+sub)));
-    const fields = ["ok", "brand", "count", "id", "saved", "ads", "metaAdId", "page", "oneLine", "format", "lengthSec"];
-    const answer = memberJson(res.data ?? null, fields);
-    const data = JSON.parse(answer) as { brand: string; count: number; ads: TopAd[]; saved: boolean };
-    if (!data?.brand || (sub === "saved" ? !Array.isArray(data.ads) : data.saved !== (sub === "save"))) {
-      return printResult(memberFailure(args, "Could not confirm your saved ads. Check Find in the dashboard."));
-    }
-    if (args.includes("--json")) return console.log(answer);
-    if (sub === "saved") {
-      console.log(`${outsideLine(data.brand)} · showing ${data.ads.length} of ${data.count} saved ads`);
-      if (data.ads.length) console.log(adsTable(data.ads));
-    } else console.log(`${data.saved ? "Saved" : "Removed"} ${id} · ${outsideLine(data.brand)} · ${data.count} saved`);
-    return;
-  }
+  if (sub === "saved" || sub === "save" || sub === "unsave") return printResult(await savedFlow(sub, process.argv.slice(3), adsTable, defaultTopLibraryDeps));
+  const images = flags["images"] !== undefined;
+  const refusal = images && imagesRefusal(sub, occurrences.some((o) => o.flag === "filter"));
+  if (refusal) usageError(refusal, IMAGES_USAGE);
   if (sub === "list") {
     const parsed = parseListFlags(flags, occurrences);
     if (!parsed.ok) usageError(parsed.message, LIST_USAGE);
+    if (images) return printResult(await listImagesFlow(listQuery(parsed.options), json, defaultTopLibraryDeps));
     return printResult(await listFlow(parsed.options, json, defaultTopLibraryDeps));
   }
   if (sub === "search") {
@@ -380,7 +365,7 @@ export async function run(flags: Record<string, string | boolean>, occurrences: 
     return printResult(await searchFlow(words, parsed.options, json, defaultTopLibraryDeps));
   }
   if (sub === "show") {
-    const id = rest[0];
+    const id = /[?&]id=(\d+)/.exec(rest[0] ?? "")?.[1] ?? rest[0]; // a Meta Ad Library link names its ad too
     if (!id) usageError("top-ads show needs an ad's id (from exodus top-ads list).", "exodus top-ads show <id> [--json]");
     return printResult(await showFlow(id, json, defaultTopLibraryDeps));
   }

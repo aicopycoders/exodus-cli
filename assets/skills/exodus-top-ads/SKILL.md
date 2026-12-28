@@ -1,6 +1,6 @@
 ---
 name: exodus-top-ads
-description: Save a Top ad, show or remove bookmarks, or read Exodus's Top ads, Top brands and Ad templates — the weekly chart of the best-performing ads from top brands, the brands behind them, and Luke's proven ad templates with real example ads and their scripts — through the `npx @aicopycoders/exodus top-ads`, `top-brands` and `ad-templates` commands. Use it whenever an Exodus member wants ideas or proof from what's working for other brands right now, "exodus, show me top ads", "exodus, what's working in top ads this week", "exodus, find me a top ad about joint pain", "exodus, which brands are running the most ads", "exodus, find a template for a before-and-after ad", "exodus, show me template 3's scripts", or wants a Top ad swiped for their brand (its words or its picture, which the `swipe` skill runs) or into a video. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-top-ads, ran an `npx @aicopycoders/exodus top-ads`, `top-brands` or `ad-templates` command, or the `exodus` hub skill routed here. Never claim generic "top ads" or "ad library" asks without Exodus context; in shared folders those belong to the user's other tools. The member's OWN live Meta ads are `exodus-ads`; their tracked competitors' ads are in Find → Competitors, not this.
+description: Save a Top ad, show or remove bookmarks, or read Exodus's Top ads, Top brands and Ad templates — the weekly chart of the best-performing ads from top brands, the brands behind them, and Luke's proven ad templates with real example ads and their scripts — through the `npx @aicopycoders/exodus top-ads`, `top-brands` and `ad-templates` commands. Use it whenever an Exodus member wants ideas or proof from what's working for other brands right now, "exodus, show me top ads", "exodus, what's working in top ads this week", "exodus, find me a top ad about joint pain", "exodus, show me top image ads", "exodus, which brands are running the most ads", "exodus, find a template for a before-and-after ad", "exodus, show me template 3's scripts", or wants a Top ad swiped for their brand (its words or its picture, which the `swipe` skill runs) or into a video. Only invoke when the user has explicitly invoked Exodus: they said "exodus" in the request, named this skill or /exodus-top-ads, ran an `npx @aicopycoders/exodus top-ads`, `top-brands` or `ad-templates` command, or the `exodus` hub skill routed here. Never claim generic "top ads" or "ad library" asks without Exodus context; in shared folders those belong to the user's other tools. The member's OWN live Meta ads are `exodus-ads`; their tracked competitors' ads are in Find → Competitors, not this.
 ---
 
 ```operator-guide
@@ -36,6 +36,8 @@ Open the board's dashboard path to view it. Public sharing is currently off. Sav
 
   npx @aicopycoders/exodus top-ads list [--list top500|new|trending] [--sort top|newest|longest]
                                         [--brand "<name>"] [--filter "<value>"]... [--limit n] [--json]
+  npx @aicopycoders/exodus top-ads list --images [--list top500|new|trending] [--sort top|newest|longest]
+                                        [--brand "<name>"] [--limit n] [--json]   → image ads instead of videos
   npx @aicopycoders/exodus top-ads search "<words>" [--list top500|new|trending] [--limit n] [--json]
   npx @aicopycoders/exodus top-ads show <id> [--json]
   npx @aicopycoders/exodus top-ads filters [--json]
@@ -48,7 +50,7 @@ Open the board's dashboard path to view it. Public sharing is currently off. Sav
   npx @aicopycoders/exodus ad-templates show <number, name or id> [--json]
   npx @aicopycoders/exodus ad-templates search "<words>" [--json]
 
-Before swiping words or pictures, use the swipe skill to show the price and wait for an explicit yes.
+Swipe a Top ad with the swipe skill. Words, alone or as a whole ad: it shows the price and waits for an explicit yes. The picture alone: it says about what it costs and goes.
   npx @aicopycoders/exodus swipe text  --top-ad <id> --levels "L1=1"   → the words; see the swipe skill
   npx @aicopycoders/exodus swipe image --top-ad <id> --levels "L1=1"   → the picture, remade for the brand
   npx @aicopycoders/exodus swipe whole --top-ad <id> --levels "L1=1"   → both, as one whole ad
@@ -58,6 +60,7 @@ Swipe a Top ad into a video (Claude Code only):
   Load exodus-video and start with the Meta Ad Library link. No link? Open the ad in Find → Top ads and press Make this ad yours.
 
 Facts baked into the CLI:
+  • `top-ads list` shows videos. `--images` shows image ads from the same brands; each list prints its own date.
   • Everyone reads the same weekly chart. Bookmarks belong to one member and the active brand.
   • Same lists, sorts, filters and search as the Top ads page on the dashboard (`list` and `search` print the clickable `Open Top ads on the web:` link).
   • --limit: 1–500, default 40. Ids to type back are in the list's "id" column.
@@ -75,7 +78,7 @@ Facts baked into the CLI:
 
 **Ad templates** are Luke's proven ad shapes. Each one says what stays fixed in it (its structure, how it's dressed up, its style; the CLI prints these under "Locked in"), its beats (the steps of the ad, in order), and real example ads that follow it, each with its script written as fill-in-the-blanks. A template is how you turn "that ad works" into "here's how to make one like it for this product".
 
-For “save this ad” after a Top ad, use `exodus top-ads save <id>` with its table number or JSON id for the active brand. `exodus top-ads saved` lists visible bookmarks and `exodus top-ads unsave <id>` removes one. Saving twice keeps one bookmark. A bookmark is separate from making a swipe.
+For “save this ad” after a Top ad, use `exodus top-ads save <id>` for the active brand. The id is the one in the table's `id` column, or `id` in the JSON. The `#` column is only the ad's place in the list, never its id. `exodus top-ads saved` lists visible bookmarks and `exodus top-ads unsave <id>` removes one. Both take a video or an image ad. `saved` lists the videos, then the image ads. In its JSON, `count` and `ads` are the videos alone, and `images.count` and `images.ads` are the image ads: add the two counts for how many are saved in all. Saving twice keeps one bookmark. A bookmark is separate from making a swipe.
 
 Use the dashboard to follow a brand or page or make your own copy of a template.
 
@@ -91,6 +94,7 @@ Use the dashboard to follow a brand or page or make your own copy of a template.
 - "What's new this week?" → `top-ads list --list new`
 - "Show me the Top 500" → `top-ads list --list top500`
 - "Show me ads about X" / "find a top ad that…" → `top-ads search "X" [--list trending|new|top500]`. When the member did not name a list, ask which list first (recommending **Trending**), or honor the list they named. When search by meaning answers, it goes by meaning, not just matching words: "dog owners tired of vet bills" finds ads about that even when they never say "vet bills", and the table's "match" column says **close** or **less close**. When it doesn't answer (busy, or the member's searches for the minute are used up), the CLI says so and shows the ads with the words in them instead. Results come closest first either way.
+- "Show me image ads" / "statics" / "a picture I can swipe" → `top-ads list --images`, with the same three lists, sorts and `--brand`. Ask which list first, as above. Image ads have no tags or search yet: say so, and offer `--list`, `--sort` or `--brand`. `top-ads show <id>` prints an image ad's words and its `Picture:` link; open the picture before you describe it.
 - "Only Pixar-style ads" / "only UGC" → `top-ads filters` to see the exact values, then `top-ads list --filter "<value>"`. Values in the same row match either one; values in different rows must all match. If two rows share a value name (UGC can be a style and a format), the CLI says so; re-run with `--filter "Style: UGC"`.
 - "What is this brand running?" → `top-ads list --brand "<name>"`
 - "Show me that ad" → `top-ads show <id>`: its headline, text, button, landing page, what happens in it, its concept, angle, hook and beats, its transcript, its tags, its video file link, and its Meta Ad Library link.
@@ -103,7 +107,7 @@ When you're going to analyze rather than skim (comparing hooks across 20 ads, gr
 
 ## Swiping a Top ad's words or picture
 
-"Swipe this one for my brand", its copy or its image: hand over to the `swipe` skill with the ad's id. It collects choices, shows the price and waits for an explicit yes before running `npx @aicopycoders/exodus swipe text --top-ad <id>` (the words), `swipe image --top-ad <id> --levels "L1=1"` (the picture, remade for the brand) or `swipe whole --top-ad <id> --levels "L1=1"` (both), the same swipe as the dashboard's Swipe button on a Top ad, on the member's own keys. The id from the list's "id" column, the Meta ad id, or the Meta Ad Library link all work. A template's example ad goes by its link the same way.
+"Swipe this one for my brand", its copy or its image: hand over to the `swipe` skill with the ad's id. For the words (`npx @aicopycoders/exodus swipe text --top-ad <id>`) or both (`swipe whole --top-ad <id> --levels "L1=1"`) it collects choices, shows the price and waits for an explicit yes. For the picture alone (`swipe image --top-ad <id> --levels "L1=1"`, remade for the brand) it asks how close if they didn't say, says about what it costs and goes. It is the same swipe as the dashboard's Swipe button on a Top ad, on the member's own keys. The id from the list's "id" column, the Meta ad id, or the Meta Ad Library link all work. An image ad from `top-ads list --images` is swiped by its id like any other. A template's example ad goes by its link the same way.
 
 ## Swiping a Top ad into a video
 
@@ -139,6 +143,7 @@ Tell the member that plainly, in your own words: Top ads, Top brands and Ad temp
 ## Failure handling
 
 - **"this server does not support top-ads list yet"**: the backend is older than these commands. Run `npx @aicopycoders/exodus@latest update`, then try again.
+- **"this server does not support top-ads list --images yet"**: the same, for image ads. Videos still work.
 - **403 with "Top ads isn't available on your account"**: not turned on for this member (above).
 - **401**: the CLI prints which backend rejected the key and how to fix it. Follow it, then `npx @aicopycoders/exodus doctor`.
 - **400 on `--filter`**: the value's name didn't match one row exactly. The message says what to type; `top-ads filters` lists every value.

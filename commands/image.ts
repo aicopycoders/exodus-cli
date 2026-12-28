@@ -1,73 +1,154 @@
 import { runResearch } from "./ads-research.js";
-// exodus image — the single front door for making static image ads.
+// exodus image — the single front door for static image ads.
 //
-// Recommend-and-run: infer the engine from what the user gives you, print a
-// one-line read, then route to the EXISTING backends. No server changes — this
-// command composes the same Convex HTTP routes that `creative` and `template`
-// already call:
-//   --type native|copy-derived  → POST /api/creative-suite/run
-//   --type template              → POST /api/creative-suite-template/run
-//
-// Engine inference when --type is omitted:
-//   numbered-list --input     → template (the only engine that takes many ads)
-//   otherwise                 → native
-//
-// For full engine knobs (template mode/model/realism/pairings, creative status
-// polling) drop into `exodus creative` / `exodus template` directly — they own
-// the detail. This front door stays minimal on purpose.
+// Everything made from a script is one order (commands/image-order.ts). `--type ref-match` starts a run on the route
+// `exodus creative` uses, which owns the finer options.
 import { apiGet, apiPost, getDashboardUrl } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
+import { ORDER_TYPES, orderType } from "../lib/image-order-lines.js";
+import { isMixed } from "../lib/mixed-ask.js";
+import { PICTURE_SHAPES } from "../lib/picture-change.js";
+import { closest } from "../lib/strict-options.js";
 import { pictureCommand, pictureHelp } from "./picture-edits.js";
 import { collectedCommand, collectedHelp, loopbackHelp } from "./image-collected.js";
+import { imageEdit, imageEditHelp, isQuotedEdit, printPictures } from "./image-edit.js";
+import { findHelp, printImageFind } from "./image-find.js";
+import { imageFromHelp, printImageFrom } from "./image-from.js";
+import { imageLike, imageLikeHelp } from "./image-like.js";
+import { imageMix } from "./image-mix.js";
+import { imageBlend, imageBlendHelp, imageMore, imageMoreHelp } from "./image-more.js";
+import { imageOptions, imageOptionsHelp, type OptionKind } from "./image-options.js";
+import { imageOrder, printImageOrder } from "./image-order.js";
+import { imagePieces, imagePiecesHelp } from "./image-pieces.js";
+import { pictureResult } from "./image-result.js";
+import { imageSaveHelp, printImageSave } from "./image-save.js";
 import { imageStyles, imageStylesHelp } from "./image-styles.js";
 
+/** The lists `imageOptions` prints. `styles` is one only with find. */
+const isOption = (action: string | undefined): action is Exclude<OptionKind, "styles"> => ["people", "models", "memes", "visual-formats"].includes(action ?? "");
+
 const imageAction = () => process.argv.slice(3).find(arg => arg !== "--json");
-export function subcommandHelp() {
-  if (imageAction() === "collected") return collectedHelp;
-  if (imageAction() === "loopback") return loopbackHelp;
-  const kind = process.argv[3];
-  return kind === "styles" || kind === "types" ? imageStylesHelp(kind) : pictureHelp();
-}
 
 export const helpText = `
-exodus image — Front door for static image ads (routes to creative / template)
+exodus image — Make static image ads from a script, and see them land in a folder
 
-Usage:
+Make pictures:
+  exodus image --script ad.txt                           10 native pictures, saved in images/
+  exodus image --ad "<the ad's words>"                   The same, with the words typed here
+  exodus image --script ad.txt --price                   Only say about what it costs
+  exodus image --script ad.txt --make "8 native, 8 copy-derived, 4 template, 2 meme" --swipe their-ad.png
+                                                         Several kinds and their ads swiped, as one order
+
+  --script <file>           The script or ad copy (- reads what is piped in). More than once, or a folder of
+                            scripts: each one gets its own pictures
+  --ad "<words>"            The words themselves, or @file
+  --type <type>             native: one strong picture idea each (default)
+                            copy-derived: pictures of what the copy says
+                            template: finished ads in proven layouts, with the words on them
+                            meme: jokes people know, with new words
+                            visual-format: everyday things to read, like a text chat, a receipt or a table
+  --count N                 Pictures in each shape, 1 to 50. Default 10; 4 memes or visual formats; a template
+                            for each pasted ad, 4 at least
+  --make "<how many of which>"  Several kinds at once, in place of --type and --count. Each script gets all of it
+  --swipe <their ad>        A picture file, a folder of them, a Top ad's id or link, or a swipe-library id. Once for
+                            each ad, with a script or without one: several ads are one order
+  --levels "L1=1,L3=1"      How close the swipes of each ad stay: L1 closest, L5 loosest (default L1=1)
+  --refs <id,id>            Swipes only: Library pictures of yours to look at
+  --no-brand-info           Swipes only: made without any brand, and nothing on them is checked
+  --aspect 1:1|4:5|9:16     One shape, or a few: 1:1,9:16 (default 1:1). Templates: 1:1 and 9:16
+  --format "<name>,<name>"  Which template, meme or visual format. Left out, Exodus picks a different one each time
+                            (exodus template ad-types, exodus image memes, exodus image visual-formats)
+  --style "<name>"          One look for all of them (exodus image styles find "<words>")
+  --person "<name>"         Who is in them: a name from exodus image people, or your own words (age, looks, clothes)
+  --persona "<name>"        The saved buyer they speak to. Not for native
+  --mechanism "<name>"      The idea they argue: a saved mechanism, your own words or @file. Not for native, copy-derived
+  --realistic               template: the realistic finish, instead of a style
+  --model <id>              Another picture model (exodus image models)
+  --steer "<direction>"     Light, season or one thing in the picture, like "strong pink neon light". A picture can
+                            miss it. native doesn't take one with a script: there it is the picture you want in words
+  --name "<label>"          Name of the order and its folder
+  --out <folder>            Save the pictures there instead
+  --no-wait                 Send the order and stop. Get it later with image result
+  --timeout <minutes>       How long to wait, 1 to 120 (default 30)
+  --yes                     Go ahead above $5 or the brand's own picture limit (the member said yes)
+  --request <id>            Your own id for the order: the same id never pays twice, and starts only what never started
+  --json                    One JSON answer with each picture's file and id
+
+  exodus image result [<order id>]                       Get an order made earlier (no id: the last one here)
+  exodus image styles find "<words>"                     Find a style
+  exodus image people [find "<words>"]                   Find a person
+  exodus image models                                    Picture models and their price
+  exodus image memes [find "<words>"]                    Memes, for --format
+  exodus image visual-formats [find "<words>"]           Visual formats, for --format
+  exodus image find "<words>"                            Real photos from Reddit and Pinterest, with where each came from
+
+Keep a finished picture to use again:
+  exodus image save <picture> --as template --name "<name>"   The whole picture, to change things on
+  exodus image from "<name>" --swap dog|text|product|person "<new>"   Change that on a template, keep the rest
+  exodus image save <picture> --as style --name "<name>"      Only its look, for --style
+  exodus image saved                                     This brand's templates and styles
+
+Change a finished picture (it keeps its number and gets -v2 beside the original):
+  exodus image edit 7 --say "lose the lemon"             Picture 7 of the last order. A file, an id or a link works too
+  exodus image edit 7 --where "the bowl" --say "make it blue"   Only that spot
+  exodus image edit 7 --mark shot.png --say "make it blue"      The spot someone circled on a screenshot
+  exodus image edit 7 --erase --where "the lemon"        Take something out
+  exodus image edit 7 --persona|--mechanism|--style|--person "<name>", --aspect 16:9
+                            Another buyer, argument, look, person or shape. Several go in one command too (exodus image edit --help)
+  exodus image pieces 7                                  What is on a picture, by name
+
+More like a picture (a reference, or one of yours):
+  exodus image like ref.jpg --say "a black dog by the stove"    Its look and layout, your subject and words
+  exodus image like 1 --count 4                          Four more like picture 1
+                            With --script, --add, --persona, --mechanism, --style, --person (exodus image like --help)
+  exodus image more 1                                    New ideas that work the way picture 1 does (exodus image more --help)
+  exodus image blend 1 4                                 One new picture out of several (exodus image blend --help)
+
+Change or remove:
+  exodus image rig <id> --file inputs.json [--quote <id>] [--json] Preview only
   exodus image styles list|show|remove [id] [--json]    Inspect or remove custom styles
   exodus image types list|show|remove [id] [--json]     Inspect or remove custom ad types
   exodus image scrape status <id> [--json]            Read a saved scrape result
   exodus image collected <run-id> [--json]            List the images one scrape collected
   exodus image loopback list|delete [id] [--json]     List recent Loopback analyses or preview a deletion
-  exodus image edit <id> --prompt <text> [--quote <id>] [--json]   Quote one edit, then confirm
-  exodus image rig <id> --file inputs.json [--quote <id>] [--json] Preview only
-  exodus image --ad "<finished copy>"                    Infer + run (default: native)
-  exodus image --type native --ad "<copy>"               Literal render from copy
-  exodus image --type copy-derived --ad "<copy>"         Variations derived off copy
-  exodus image --type template --input "<copy or 1. … 2. …>"   Spread across ad-type formats
 
-Options:
-  --type <engine>           native | copy-derived | template
-                            (omit to infer: numbered --input → template; else native)
-  --ad "<text>"             Finished ad copy (alias: --input)
-  --input "<text>"          Finished ad copy, or a numbered list of ads ("1. … 2. …")
-  --variations N            Renders to generate (creative engines; maps to render target for template)
-  --aspect 1:1|4:5|9:16     Image aspect ratio (default: 1:1; template supports 1:1|9:16)
-  --name "<label>"          Custom run name (creative engines)
-  --from copy|idea          Source signal (default: copy). --from idea has no copy yet → write first.
-  --steer "<direction>"     Steer every image in the batch (alias: --direction).
-                            Native: a --steer with no --ad runs a no-copy native render.
-  --realistic               Template only: add the realistic-enhancer guardrail
+Other kinds of pictures:
+  exodus image --type ref-match --refs <id,id,...>       Pictures like the ones you name
+      --subject "<text>", --variations N, --aspect 1:1|4:5|9:16|16:9, --name "<label>"
+  \`exodus meme recommend\` picks memes that fit an ad.
 
 Examples:
-  exodus image --ad "grounding sheets reduce inflammation"
-  exodus image --type copy-derived --ad "..." --variations 10 --aspect 9:16
-  exodus image --type template --input "1. first ad ... 2. second ad ..."
-  exodus image --type template --input "1. first ad ... 2. second ad ..." --steer "dramatic, moody" --realistic
+  exodus image --script winning-ad.txt --count 10 --style "Classic thumbprint clay"
+  exodus image --type copy-derived --script ad.txt --persona "Night-Shift Nina" --aspect 1:1,9:16
+  exodus image --type template --script ad.txt --count 6 --persona "Night-Shift Nina" --style "Classic thumbprint clay"
+  exodus image --type meme --script ad.txt --count 4 --mechanism "Grounded sleep"
+  exodus image --script ad-1.txt --script ad-2.txt --make "2 native, 1 template"
+  exodus image --swipe one.jpg --swipe two.jpg --swipe three.jpg --levels "L1=1"
+`.trim();
 
-Engines underneath:
-  This command picks one engine and runs it. To drive a specific engine yourself,
-  use \`exodus creative <native|copy-derived>\` or \`exodus template run\`.
-  For meme formats use \`exodus meme\`.
+export function subcommandHelp() {
+  const action = imageAction();
+  if (action === "collected") return collectedHelp;
+  if (action === "loopback") return loopbackHelp;
+  if (action === "result") return resultHelp;
+  if (action === "edit") return imageEditHelp;
+  if (action === "like") return imageLikeHelp;
+  if (action === "more") return imageMoreHelp;
+  if (action === "blend") return imageBlendHelp;
+  if (action === "pieces") return imagePiecesHelp;
+  if (action === "find") return findHelp;
+  if (action === "save" || action === "saved") return imageSaveHelp;
+  if (action === "from") return imageFromHelp;
+  if (isOption(action)) return imageOptionsHelp;
+  if (action === "styles") return `${imageOptionsHelp}\n\n${imageStylesHelp(action)}`;
+  return action === "types" ? imageStylesHelp(action) : pictureHelp();
+}
+
+const resultHelp = `
+exodus image result [<order id>] [--out <folder>] [--no-wait] [--timeout <minutes>] [--json]
+
+Waits for an order, a changed picture included, and saves its pictures in its folder. Without an id it takes the last order made here.
+--no-wait takes one look and saves what is ready.
 `.trim();
 
 interface WhoamiResponse {
@@ -82,7 +163,8 @@ interface RunResponse {
   error?: string;
 }
 
-type Engine = "native" | "copy-derived" | "template" | "ref-match";
+const TYPES = [...ORDER_TYPES, "ref-match"] as const;
+type Engine = (typeof TYPES)[number];
 
 function flagString(flags: Record<string, string | boolean>, name: string): string | undefined {
   const v = flags[name];
@@ -115,82 +197,17 @@ async function resolveWhoami(): Promise<WhoamiResponse> {
   return who.data;
 }
 
-function resolveEngine(
-  flags: Record<string, string | boolean>,
-  refs: string | undefined,
-  text: string | undefined,
-): Engine {
-  const typeRaw = flagString(flags, "type");
-  if (typeRaw) {
-    if (
-      typeRaw === "native" ||
-      typeRaw === "copy-derived" ||
-      typeRaw === "template" ||
-      typeRaw === "ref-match"
-    ) {
-      return typeRaw;
-    }
-    console.error(`Error: --type must be native | copy-derived | template | ref-match (got "${typeRaw}").`);
-    process.exit(1);
-    throw new Error("unreachable");
+/** The kind of picture asked for, or the sentence that says why there is none. */
+function resolveEngine(flags: Record<string, string | boolean>): Engine | { error: string } {
+  const typed = flagString(flags, "type") ?? process.argv.find((arg) => arg.startsWith("--type="))?.slice(7);
+  if (typed !== undefined) {
+    const known = typed === "ref-match" ? typed : orderType(typed);
+    const meant = closest(typed, TYPES);
+    return known ?? { error: `--type is native, copy-derived, template, meme, visual-format or ref-match. "${typed}" isn't one.${meant ? ` Did you mean ${meant}?` : ""}` };
   }
-  // Inference (no --type): refs → ref-match; numbered list → template; else native.
-  if (refs) return "ref-match";
-  if (text && looksLikeNumberedList(text)) return "template";
-  return "native";
-}
-
-function validateAspect(value: string | undefined, allowed: readonly string[]): string {
-  const aspect = value ?? "1:1";
-  if (!allowed.includes(aspect)) {
-    console.error(`Error: --aspect must be ${allowed.join(" | ")} (got "${aspect}").`);
-    process.exit(1);
-    throw new Error("unreachable");
-  }
-  return aspect;
-}
-
-// ── Route: creative-suite (native / copy-derived) ─────────────────
-
-async function runCreativeText(
-  engine: "native" | "copy-derived",
-  text: string,
-  flags: Record<string, string | boolean>,
-  who: WhoamiResponse,
-): Promise<void> {
-  const aspect = validateAspect(flagString(flags, "aspect"), ["1:1", "4:5", "9:16"]);
-  const variations = flagInt(flags, "variations");
-  const name = flagString(flags, "name");
-  const steering = flagString(flags, "steer") ?? flagString(flags, "direction");
-  const slug = who.workspaceSlug ?? who.workspaceId;
-
-  const hasCopy = !!text && text.trim().length >= 3;
-  const body = {
-    workspaceId: who.workspaceId,
-    engine,
-    ...(hasCopy ? { adText: text } : {}),
-    ...(steering ? { steering } : {}),
-    aspectRatio: aspect,
-    ...(variations !== undefined ? { variations } : {}),
-    ...(name ? { name } : {}),
-  };
-
-  console.log(`Read: ${hasCopy ? "finished copy" : "steering-only"} → creative ${engine} (aspect ${aspect}) for ${slug}.`);
-  const res = await apiPost<RunResponse>("/api/creative-suite/run", body, {
-    ccCommand: `exodus image --type ${engine}`,
-  });
-  if (!res.ok) {
-    console.error(formatError(res));
-    process.exit(1);
-    return;
-  }
-  console.log("");
-  console.log(`✓ image run started (creative ${engine})`);
-  console.log(`  runId:        ${res.data.runId}`);
-  if (res.data.triggerRunId) console.log(`  triggerRunId: ${res.data.triggerRunId}`);
-  console.log(`  dashboard:    ${getDashboardUrl()}/creative-suite/runs/${res.data.runId}`);
-  console.log("");
-  console.log(`Poll: exodus creative status --id ${res.data.runId}`);
+  // Beside --swipe they are pictures of the brand's own that the swipe looks at.
+  if (flagString(flags, "refs") && !process.argv.some((arg) => /^--swipe(?:=|$)/.test(arg))) return "ref-match";
+  return looksLikeNumberedList(flagString(flags, "input") ?? "") ? "template" : "native";
 }
 
 // ── Route: creative-suite (ref-match) ─────────────────────────────
@@ -211,7 +228,13 @@ async function runRefMatch(
     process.exit(1);
     return;
   }
-  const aspect = validateAspect(flagString(flags, "aspect"), ["1:1", "4:5", "9:16"]);
+  // Left out, every picture gets the shape of its own reference.
+  const aspect = flagString(flags, "aspect");
+  if (aspect && !(PICTURE_SHAPES as readonly string[]).includes(aspect)) {
+    console.error(`Error: --aspect must be ${PICTURE_SHAPES.join(" | ")} (got "${aspect}").`);
+    process.exit(1);
+    return;
+  }
   const variations = flagInt(flags, "variations");
   const subject = flagString(flags, "subject");
   const name = flagString(flags, "name");
@@ -221,13 +244,13 @@ async function runRefMatch(
     workspaceId: who.workspaceId,
     engine: "ref-match",
     referenceImageIds,
-    aspectRatio: aspect,
+    ...(aspect ? { aspectRatio: aspect } : {}),
     ...(variations !== undefined ? { variations } : {}),
     ...(subject ? { subject } : {}),
     ...(name ? { name } : {}),
   };
 
-  console.log(`Read: reference match → creative ref-match (${referenceImageIds.length} refs, aspect ${aspect}) for ${slug}.`);
+  console.log(`Read: reference match → creative ref-match (${referenceImageIds.length} refs${aspect ? `, aspect ${aspect}` : ""}) for ${slug}.`);
   const res = await apiPost<RunResponse>("/api/creative-suite/run", body, {
     ccCommand: "exodus image --type ref-match",
   });
@@ -245,72 +268,31 @@ async function runRefMatch(
   console.log(`Poll: exodus creative status --id ${res.data.runId}`);
 }
 
-// ── Route: creative-suite-template ────────────────────────────────
-
-async function runTemplate(
-  text: string,
-  flags: Record<string, string | boolean>,
-  who: WhoamiResponse,
-): Promise<void> {
-  if (!who.userId) {
-    console.error("Error: whoami did not return a userId (required for template runs).");
-    process.exit(1);
-    return;
-  }
-  const aspect = validateAspect(flagString(flags, "aspect"), ["1:1", "9:16"]);
-  const requestedImageCount = flagInt(flags, "variations");
-  const slug = who.workspaceSlug ?? who.workspaceId;
-
-  // Front-door defaults; power users wanting mode/model/realism/pairings use
-  // `exodus template run` directly.
-  const steering = flagString(flags, "steer") ?? flagString(flags, "direction");
-  const realisticFlag = flags["realistic"] === true
-    || flagString(flags, "realism") === "realistic";
-
-  const body = {
-    workspaceId: who.workspaceId,
-    submittedBy: who.userId,
-    mode: "auto",
-    renderMode: "images",
-    inputAds: text,
-    aspectRatio: aspect,
-    model: "gpt-image-2.5",
-    realismMode: realisticFlag ? "realistic" : "off",
-    ...(steering ? { steering } : {}),
-    ...(requestedImageCount !== undefined ? { requestedImageCount } : {}),
-  };
-
-  console.log(`Read: finished copy → template (auto mode, aspect ${aspect}) for ${slug}.`);
-  const res = await apiPost<RunResponse>("/api/creative-suite-template/run", body, {
-    ccCommand: "exodus image --type template",
-  });
-  if (!res.ok) {
-    console.error(formatError(res));
-    process.exit(1);
-    return;
-  }
-  console.log("");
-  console.log(`✓ image run started (template)`);
-  console.log(`  runId:        ${res.data.runId}`);
-  if (res.data.triggerRunId) console.log(`  triggerRunId: ${res.data.triggerRunId}`);
-  console.log(`  dashboard:    ${getDashboardUrl()}/creative-suite/template/sessions/${res.data.runId}`);
-  console.log("");
-  console.log("Status updates render live in the dashboard (no CLI status endpoint for template yet).");
-}
-
 // ── Entry point ───────────────────────────────────────────────────
 
 export async function run(flags: Record<string, string | boolean>): Promise<void> {
-  if (["collected", "loopback"].includes(imageAction() ?? "")) return collectedCommand();
+  const args = process.argv.slice(3);
+  const action = imageAction() ?? "";
+  const rest = args.filter((_, i) => i !== args.indexOf(action));
+  if (["collected", "loopback"].includes(action)) return collectedCommand();
+  if (action === "result") return printPictures(pictureResult, rest);
+  if (action === "pieces") return printPictures(imagePieces, rest);
+  if (action === "find") return printImageFind(rest);
+  if (action === "save" || action === "saved") return printImageSave(action, rest);
+  if (action === "from") return printImageFrom(rest);
+  if (isOption(action)) return imageOptions(action, rest);
+  if (action === "styles" && rest.find((arg) => arg !== "--json") === "find") return imageOptions(action, rest);
   const kind = process.argv[3];
   if (kind === "styles" || kind === "types") return imageStyles(kind);
-  if (process.argv.slice(3).find(arg => arg !== "--json") === "scrape") return runResearch();
-  if (process.argv[3] === "edit") return pictureCommand("image/edit", flags);
-  if (process.argv[3] === "rig") return pictureCommand("image/rig", flags);
-  // --from idea: no finished copy yet. Image creation needs copy — there is no
-  // concept-mining path (image-ads is retired). Route to writing first.
-  const from = flagString(flags, "from");
-  if (from === "idea") {
+  if (action === "scrape") return runResearch();
+  if (kind === "edit" && isQuotedEdit(rest)) return pictureCommand("image/edit", flags);
+  if (action === "edit") return printPictures(imageEdit, rest);
+  if (action === "like") return printPictures(imageLike, rest);
+  if (action === "more") return printPictures(imageMore, rest);
+  if (action === "blend") return printPictures(imageBlend, rest);
+  if (kind === "rig") return pictureCommand("image/rig", flags);
+  // --from idea: no finished copy yet. Pictures need copy, and there is no concept-mining path here.
+  if (flagString(flags, "from") === "idea") {
     console.error("image needs finished copy to render. You only have an idea — write copy first:");
     console.error('  exodus genesis run --brief "<your idea>"');
     console.error("Then come back and run image on the resulting copy.");
@@ -318,41 +300,28 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
     return;
   }
 
-  // Accept --ad or --input as the copy/text. (template can take a numbered list.)
-  const text = flagString(flags, "ad") ?? flagString(flags, "input");
-  const steering = flagString(flags, "steer") ?? flagString(flags, "direction");
-  const refs = flagString(flags, "refs");
-  const engine = resolveEngine(flags, refs, text);
+  const engine = resolveEngine(flags);
+  if (typeof engine !== "string") {
+    process.exitCode = 1;
+    if (args.includes("--json")) console.log(JSON.stringify({ ok: false, error: engine.error }));
+    else console.error(engine.error);
+    return;
+  }
+  if (engine !== "ref-match" && isMixed(args, process.cwd())) return printPictures(imageMix, args);
+  if (engine !== "ref-match") return printImageOrder(imageOrder, args.some((arg) => /^--type(=|$)/.test(arg)) ? args : [...args, "--type", engine]);
 
   // Validate inputs BEFORE the network call so bad invocations fail fast with a
   // helpful message instead of a whoami error.
-  if (engine === "ref-match") {
-    if (!refs || refs.split(",").map((s) => s.trim()).filter(Boolean).length === 0) {
-      console.error("Error: ref-match requires --refs <id,id,...> (creativeSuiteImages ids from the library).");
-      process.exit(1);
-      return;
-    }
-  } else if (!text || text.trim().length < 3) {
-    // No-copy is allowed for native when --steer is given: steering IS the brief.
-    const hasSteering = !!steering && steering.trim().length > 0;
-    if (!(engine === "native" && hasSteering)) {
-      console.error(`Error: ${engine} needs ad copy — pass --ad "<text>" (or --input "<text>", min 3 chars).`);
-      console.error('  (For a no-copy native render, pass --steer "<direction>". For a reference-image match, use --type ref-match --refs <id,id,...>.)');
-      process.exit(1);
-      return;
-    }
-  }
-
-  const who = await resolveWhoami();
-
-  if (engine === "ref-match") {
-    await runRefMatch(flags, who);
+  const refs = (flagString(flags, "refs") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (refs.length === 0) {
+    console.error("Error: ref-match requires --refs <id,id,...> (creativeSuiteImages ids from the library).");
+    process.exit(1);
     return;
   }
-  if (engine === "template") {
-    await runTemplate(text as string, flags, who);
+  if (args.includes("--price")) {
+    console.error(`This way of matching has no price beforehand, so nothing was made. For a price first: exodus image like ${refs.join(" ")} --say "<what yours shows>" --price`);
+    process.exitCode = 1;
     return;
   }
-  // native | copy-derived
-  await runCreativeText(engine, (text ?? "") as string, flags, who);
+  return runRefMatch(flags, await resolveWhoami());
 }

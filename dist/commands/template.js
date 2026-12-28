@@ -1,6 +1,10 @@
-import { apiGet, apiPost, apiPostDashboard, getDashboardUrl } from "../lib/client.js";
-import { displayRunStatus, formatError } from "../lib/format.js";
+import { apiGet, apiPost, apiPostDashboard } from "../lib/client.js";
+import { formatError } from "../lib/format.js";
+import { liveDeps } from "../lib/image-order-live.js";
 import { AD_TYPES, AD_TYPE_NAMES, REPTILE_TRIGGERS, } from "../lib/template-constants.js";
+import { asksPrice, refusedPrice } from "../lib/price-first.js";
+import { MOST, templatePrice, templateStop } from "../lib/template-price.js";
+import { dashboardUrlForRun, runStatus } from "../lib/template-status.js";
 export const helpText = `
 exodus template — Fernando's Template pipeline (${AD_TYPES.length} AD_TYPES, resume)
 
@@ -17,11 +21,13 @@ Run options:
   --mode auto|manual              Generation mode (default: auto)
   --render-mode images|prompts    Skip render and return prompts only (default: images)
   --aspect 1:1|9:16               Image aspect ratio (default: 1:1)
-  --model gpt-image-2.5|gpt-image-2.5-sunburst|gpt-image-2|nano-banana-pro|nano-banana-2-1
-                                  Kie.ai model (default: gpt-image-2.5)
+  --model gpt-image-2.6-sunburst|gpt-image-2.5|gpt-image-2.5-sunburst|gpt-image-2|nano-banana-pro|nano-banana-2-1
+                                  Kie.ai model (default: gpt-image-2.6-sunburst)
   --realism off|realistic         Realism enforcement (default: off)
   --quantities <slug:N,slug:N>    Manual-mode per-type counts (e.g. "testimonial:3,hero:2")
   --requested-count N             Auto-mode total render target (optional)
+  --price                         Only say about what it costs
+  --yes                           Go ahead above $5 (the member said yes)
   --no-wait                       (default — kickoff is fire-and-forget; poll with status)
 
 Status options:
@@ -43,9 +49,6 @@ Examples:
   exodus template resume --id <runId>
   exodus template ad-types
 `.trim();
-function dashboardUrlForRun(runId) {
-    return `${getDashboardUrl()}/creative-suite/template/sessions/${runId}`;
-}
 function runAdTypes() {
     console.log(`AD_TYPES (${AD_TYPES.length} total):`);
     console.log("");
@@ -105,14 +108,15 @@ async function runTemplate(flags) {
         return;
     }
     const TEMPLATE_MODELS = [
+        "gpt-image-2.6-sunburst",
         "gpt-image-2.5",
         "gpt-image-2.5-sunburst",
         "gpt-image-2",
         "nano-banana-pro",
         "nano-banana-2-1",
     ];
-    const model = typeof flags["model"] === "string" ? flags["model"] : "gpt-image-2.5";
-    if (!TEMPLATE_MODELS.includes(model)) {
+    const model = typeof flags["model"] === "string" ? flags["model"] : undefined;
+    if (model !== undefined && !TEMPLATE_MODELS.includes(model)) {
         console.error(`Error: --model must be one of ${TEMPLATE_MODELS.join(" | ")} (got "${model}").`);
         process.exit(1);
         return;
@@ -146,10 +150,35 @@ async function runTemplate(flags) {
         process.exit(1);
         return;
     }
+    const asksFor = mode === "manual" ? Object.values(manualQuantities ?? {}).reduce((sum, count) => sum + count, 0) : requestedImageCount ?? 0;
+    if (asksFor > MOST) {
+        console.error(`One template run makes at most ${MOST} pictures, and this asks for ${asksFor}. Nothing was made.`);
+        process.exit(1);
+        return;
+    }
+    if (renderMode === "prompts" && refusedPrice("Writing prompts alone"))
+        return;
     const who = await apiGet("/api/v2/whoami");
     if (!who.ok || !who.data.userId || !who.data.workspaceId) {
         console.error("Error: whoami failed. Check EXODUS_API_KEY and EXODUS_API_URL/CONVEX_SITE_URL.");
         console.error(formatError(who));
+        process.exit(1);
+        return;
+    }
+    const asked = {
+        copy: input, aspect, model, requested: requestedImageCount, quantities: mode === "manual" ? manualQuantities : undefined,
+        brand: { workspaceId: who.data.workspaceId, slug: who.data.workspaceSlug }, yes: process.argv.includes("--yes"),
+    };
+    if (asksPrice()) {
+        const { code, lines } = await templatePrice(asked, liveDeps());
+        for (const line of lines)
+            (code ? console.error : console.log)(line);
+        process.exitCode = code;
+        return;
+    }
+    const stop = renderMode === "prompts" ? null : await templateStop(asked, liveDeps());
+    if (stop) {
+        console.error(stop);
         process.exit(1);
         return;
     }
@@ -160,13 +189,13 @@ async function runTemplate(flags) {
         renderMode,
         inputAds: input,
         aspectRatio: aspect,
-        model,
+        ...(model ? { model } : {}),
         realismMode: realism,
         ...(requestedImageCount !== undefined ? { requestedImageCount } : {}),
         ...(manualQuantities ? { manualQuantities } : {}),
     };
     console.log(`Template run: brand=${who.data.workspaceSlug ?? who.data.workspaceId}, mode=${mode}, ` +
-        `aspect=${aspect}, model=${model}, realism=${realism}, render=${renderMode}`);
+        `aspect=${aspect}, model=${model ?? "the usual one"}, realism=${realism}, render=${renderMode}`);
     const res = await apiPost("/api/creative-suite-template/run", body);
     if (!res.ok) {
         console.error(formatError(res));
@@ -190,6 +219,8 @@ async function runResume(flags) {
         process.exit(1);
         return;
     }
+    if (refusedPrice("Picking up a stopped run"))
+        return;
     const res = await apiPostDashboard(`/api/creative-suite-template/runs/${encodeURIComponent(runId)}/resume`, {});
     if (!res.ok) {
         console.error(formatError(res));
@@ -206,42 +237,6 @@ async function runResume(flags) {
     if (triggerRunId)
         console.log(`  triggerRunId:         ${triggerRunId}`);
     console.log(`  dashboard:            ${dashboardUrlForRun(runId)}`);
-}
-export function formatRenderLines(renders) {
-    if (!renders || renders.length === 0)
-        return [];
-    const lines = [`renders:      ${renders.length} (URLs below)`];
-    renders.forEach((r, i) => {
-        lines.push(`  ${String(i + 1).padStart(2)}. ${r.url}${r.adType ? `   (${r.adType})` : ""}`);
-    });
-    return lines;
-}
-async function runStatus(flags) {
-    const runId = typeof flags["id"] === "string" ? flags["id"] : undefined;
-    if (!runId) {
-        console.error("Error: template status requires --id <runId>.");
-        process.exit(1);
-        return;
-    }
-    const res = await apiGet(`/api/v2/template?runId=${encodeURIComponent(runId)}`);
-    if (!res.ok) {
-        console.error(formatError(res));
-        process.exit(1);
-        return;
-    }
-    const d = res.data;
-    console.log(`runId:        ${d._id ?? runId}`);
-    if (d.name)
-        console.log(`name:         ${d.name}`);
-    console.log(`status:       ${displayRunStatus(d.status, "—")}`);
-    if (d.completedImageCount !== undefined || d.requestedImageCount !== undefined) {
-        console.log(`progress:     ${d.completedImageCount ?? 0} / ${d.requestedImageCount ?? "?"} completed${d.failedImageCount ? `, ${d.failedImageCount} failed` : ""}`);
-    }
-    if (d.errorMessage)
-        console.log(`error:        ${d.errorMessage}`);
-    for (const line of formatRenderLines(d.renders))
-        console.log(line);
-    console.log(`dashboard:    ${dashboardUrlForRun(runId)}`);
 }
 export async function run(flags) {
     const sub = process.argv[3] ?? "";

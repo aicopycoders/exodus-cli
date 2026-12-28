@@ -190,7 +190,8 @@ function buildHeaders(
     "Content-Type": "application/json",
     // #4736: what this CLI knows how to do. "price-first": a beta tester's `video start` without --yes gets the price
     // and nothing starts; --yes sends their yes. The server asks for the yes only from a CLI that says this.
-    "X-Exodus-Cli-Features": "price-first",
+    // "wide-edits": `image edit` reads a 16:9 answer. The server quotes a square picture to a CLI that doesn't say it.
+    "X-Exodus-Cli-Features": "price-first, wide-edits",
     ...getCliTelemetryHeaders(opts?.poll),
   };
   if (apiKey) {

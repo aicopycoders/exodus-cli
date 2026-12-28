@@ -1,0 +1,166 @@
+import path from "node:path";
+import { orderType } from "./image-order-lines.js";
+import { isLocalPath } from "./read-bytes.js";
+import { spokenWords } from "./script-words.js";
+import { readOptions } from "./strict-options.js";
+import { isError, textOf, whyNot } from "./text-flag.js";
+const ASPECTS = ["1:1", "4:5", "9:16"];
+const MAX_COUNT = 50;
+const HELP = "exodus image --help";
+const WAITING = { takes: ["out", "timeout"], switches: ["wait", "no-wait", "json"] };
+const ORDER = {
+    takes: ["script", "ad", "input", "type", "format", "count", "variations", "aspect", "style", "person", "persona", "mechanism", "model", "name",
+        "steer", "direction", "realism", "request", "from", "make", "swipe", "levels", "refs", ...WAITING.takes],
+    repeats: ["script", "swipe"],
+    switches: ["realistic", "price", "yes", "no-brand-info", ...WAITING.switches],
+    alsoCalled: {
+        size: "aspect", ratio: "aspect", shape: "aspect", number: "count", n: "count", images: "count", pictures: "count",
+        look: "style", actor: "person", character: "person", buyer: "persona", avatar: "persona", audience: "persona",
+        idea: "mechanism", angle: "mechanism", formats: "format", template: "format", templates: "format", layout: "format", "ad-type": "format", "ad-types": "format",
+        file: "script", copy: "script", text: "script", brief: "ad", quote: "price", cost: "price", "dry-run": "price",
+        folder: "out", output: "out", label: "name", engine: "type", mix: "make", kinds: "make", types: "make", scripts: "script", swipes: "swipe", level: "levels", closeness: "levels",
+    },
+    help: HELP,
+};
+const RESULT = { ...WAITING, alsoCalled: { folder: "out", output: "out" }, help: HELP };
+export const swipeOnly = ({ values, on }) => values.refs ? "--refs" : on.has("no-brand-info") ? "--no-brand-info" : null;
+export const NO_COPY = {
+    native: `Which script are the pictures for? Use --script <file>, or --ad "<the ad's words>".`,
+    "copy-derived": `copy-derived pictures need the ad copy: --script <file> or --ad "<the ad's words>".`,
+    template: `Templates need the ad copy: --script <file> or --ad "<the ad's words>".`,
+    meme: `What are the memes for? Give the ad copy or a brief with --script <file>, or --ad "<the words>".`,
+    "visual-format": `What are the visual formats for? Give the ad copy or a brief with --script <file>, or --ad "<the words>".`,
+};
+const usualCount = (type, named) => type === "template" ? undefined : type === "native" || type === "copy-derived" ? 10 : named || 4;
+export function waiting(values, on) {
+    const minutes = Number(values.timeout ?? 30);
+    if (!(minutes >= 1 && minutes <= 120))
+        return { error: "--timeout takes minutes, 1 to 120." };
+    if (values.out && !isLocalPath(values.out))
+        return { error: "--out takes a folder on this computer." };
+    return { wait: !on.has("no-wait"), timeoutMs: minutes * 60_000, out: values.out };
+}
+export const listOf = (typed = "") => [...new Set(typed.split(",").map((one) => one.trim()).filter(Boolean))];
+const nameOf = (file) => {
+    const name = path.basename(file.replace(/\s+/g, " "));
+    return name.length > 80 ? `${name.slice(0, 80)}…` : name;
+};
+function fromFile(text, file) {
+    const { words, left, ads } = spokenWords(text), name = file ? nameOf(file) : "the script";
+    const without = left.length > 1 ? `${left.slice(0, -1).join(", ")} and ${left.at(-1)}` : left[0];
+    const said = ads ? `${name} holds ${ads} ads. To give each its own pictures, put each in a file of its own.`
+        : without && `From ${name} only the words that are spoken go in, without ${without}.`;
+    return { copy: words, ...(file ? { file } : {}), ...(said ? { left: said } : {}) };
+}
+export function wordsOf(flag, value, read) {
+    if (value === "-")
+        return fromFile(read.readStdin());
+    if (flag !== "script" && value.startsWith("@@"))
+        return { copy: value.slice(1) };
+    if (flag !== "script" && !value.startsWith("@"))
+        return { copy: value };
+    const file = value.replace(/^@/, "");
+    try {
+        if (!isLocalPath(file))
+            return { error: `--${flag} takes a file on this computer. Save the script to a file first.` };
+        return fromFile(read.readText(file), file);
+    }
+    catch (error) {
+        return { error: `--${flag}: can't read "${nameOf(file)}"` + (whyNot(error) || `. Check the file's name, or give the words themselves with --ad "<the ad's words>".`) };
+    }
+}
+export function readOrder(args) {
+    if (args.some((arg) => /^--subject(?:=|$)/.test(arg)))
+        return { error: "--subject only works with --type ref-match." };
+    const options = readOptions(args, ORDER);
+    if (isError(options))
+        return options;
+    const only = options.many.swipe ? null : swipeOnly(options);
+    if (only)
+        return { error: only === "--refs" ? "--refs only works with --type ref-match, or with --swipe." : `${only} is for swipes of their ads. Add --swipe "<their ad>", or leave it out.` };
+    if (!options.words.length)
+        return options;
+    return { error: `"${options.words[0]}" doesn't belong to an option. Put words with spaces between quotes, or save them to a file and use --script <file>.` };
+}
+export function scriptOf({ values }, read) {
+    const sources = ["script", "ad", "input"].filter((flag) => values[flag] !== undefined);
+    if (sources.length > 1)
+        return { error: `Use one of --${sources.join(" and --")}, not both.` };
+    const [flag] = sources, said = flag ? wordsOf(flag, values[flag], read) : undefined;
+    if (!said || isError(said))
+        return said;
+    const copy = said.copy.trim();
+    return copy.length < 3 ? { error: `--${flag}: the script is empty or too short to make pictures from.` } : { ...said, copy };
+}
+export function kindOf(type, { values, on }) {
+    if (type !== "template" && (on.has("realistic") || values.realism)) {
+        return { error: `--${values.realism ? "realism" : "realistic"} only works with --type template.` };
+    }
+    if (values.realism && !["realistic", "off"].includes(values.realism))
+        return { error: "--realism takes realistic or off." };
+    const formats = listOf(values.format);
+    if (formats.length && isWritten(type))
+        return { error: "--format names a template, a meme or a visual format. Add --type template, meme or visual-format." };
+    if (values.count && values.variations)
+        return { error: "--count and --variations are the same option. Keep one." };
+    const typed = values.count ?? values.variations;
+    const count = typed === undefined ? usualCount(type, formats.length) : Number(typed);
+    if (count !== undefined && (!Number.isInteger(count) || count < 1 || count > MAX_COUNT)) {
+        return { error: `--count is how many pictures to make in each shape, 1 to ${MAX_COUNT}.` };
+    }
+    if (count !== undefined && count < formats.length) {
+        return { error: `--format names ${formats.length} and --count is ${count}. Ask for ${formats.length} or more, or name fewer.` };
+    }
+    return { type, count, formats, realistic: on.has("realistic") || values.realism === "realistic" };
+}
+export function choicesOf({ values, on }, read) {
+    if (values.steer && values.direction)
+        return { error: "--steer and --direction are the same option. Keep one." };
+    const aspects = listOf(values.aspect ?? "1:1");
+    const wrong = aspects.find((shape) => !ASPECTS.includes(shape));
+    if (wrong || !aspects.length)
+        return { error: `--aspect takes 1:1, 4:5 or 9:16, or a few with commas between them. "${wrong ?? values.aspect}" isn't one.` };
+    if (values.request && !/^[\w-]{8,100}$/.test(values.request))
+        return { error: "--request takes 8 to 100 letters, numbers, - or _." };
+    const how = waiting(values, on), direction = textOf(values.steer ?? values.direction, values.steer ? "steer" : "direction", read), mechanism = textOf(values.mechanism, "mechanism", read);
+    if (isError(how))
+        return how;
+    if (isError(direction))
+        return direction;
+    return isError(mechanism) ? mechanism : {
+        ...how, aspects, direction: direction?.trim(), style: values.style, person: values.person, persona: values.persona,
+        mechanism: mechanism?.trim(), model: values.model, name: values.name, request: values.request, price: on.has("price"), yes: on.has("yes"),
+    };
+}
+export const isWritten = (type) => type === "native" || type === "copy-derived";
+export const takesDirection = (type) => type !== "native";
+export const NO_DIRECTION = "Native pictures made from a script don't take a direction, so nothing was sent. Use --style for the look, --person for who is in them, --type copy-derived " +
+    'to have it in the pictures, or change a finished one with: exodus image edit <picture> --say "<what to change>"';
+export function readAsk(args, read) {
+    const options = readOrder(args);
+    if (isError(options))
+        return options;
+    const said = scriptOf(options, read);
+    if (isError(said))
+        return said;
+    const type = orderType(options.values.type ?? "native") ?? "native", choices = choicesOf(options, read);
+    if (isError(choices))
+        return choices;
+    const kind = kindOf(type, options);
+    if (isError(kind))
+        return kind;
+    if (said && choices.direction && !takesDirection(type))
+        return { error: NO_DIRECTION };
+    if (!said && !(type === "native" && choices.direction))
+        return { error: NO_COPY[type] };
+    return { ...said, ...kind, ...choices };
+}
+export function readResultAsk(args) {
+    const options = readOptions(args, RESULT);
+    if (isError(options))
+        return options;
+    if (options.words.length > 1)
+        return { error: "Give one order id: exodus image result <id>" };
+    const how = waiting(options.values, options.on);
+    return "error" in how ? how : { orderId: options.words[0], ...how };
+}

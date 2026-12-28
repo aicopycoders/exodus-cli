@@ -99,7 +99,7 @@ export async function pictureCommand(action: Action, flags: Record<string, strin
     } else if (!quote && started === false && typeof maxCents === "number" && maxCents > 0 &&
         typeof quoteId === "string" && /^5101[a-f0-9]{60}$/.test(quoteId)) {
       const { aspectRatio, resolution } = data;
-      if (typeof aspectRatio !== "string" || !/^(1:1|4:5|9:16)$/.test(aspectRatio) ||
+      if (typeof aspectRatio !== "string" || !/^(1:1|4:5|9:16|16:9)$/.test(aspectRatio) ||
           typeof resolution !== "string" || !/^[124]K$/.test(resolution)) return fail(unknown);
       const price = (maxCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
       const words = "'" + String(prompt).replaceAll("'", "'\\''") + "'";

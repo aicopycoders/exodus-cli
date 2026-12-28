@@ -23,6 +23,7 @@ import {
   getDashboardUrl,
 } from "../lib/client.js";
 import { displayRunStatus, formatError } from "../lib/format.js";
+import { PICTURE_SHAPES } from "../lib/picture-change.js";
 
 export const helpText = `
 exodus creative — Creative-suite engines (native, copy-derived, ref-match)
@@ -35,7 +36,7 @@ Usage:
 
 Shared options (kickoffs):
   --variations N            Renders to generate (default: engine-specific)
-  --aspect 1:1|4:5|9:16     Image aspect ratio (default: 1:1)
+  --aspect 1:1|4:5|9:16     Image aspect ratio (default: 1:1; ref-match: the reference's own, and 16:9 too)
   --name "<label>"          Custom run name (otherwise auto-generated)
   --ad-group <id>           Attach to an existing ad-group
 
@@ -114,10 +115,9 @@ async function resolveWorkspace(): Promise<{ workspaceId: string; slug: string }
   return { workspaceId: who.data.workspaceId, slug: who.data.workspaceSlug ?? who.data.workspaceId };
 }
 
-function validateAspect(value: string | undefined): "1:1" | "4:5" | "9:16" {
-  const aspect = value ?? "1:1";
-  if (aspect !== "1:1" && aspect !== "4:5" && aspect !== "9:16") {
-    console.error(`Error: --aspect must be 1:1 | 4:5 | 9:16 (got "${aspect}").`);
+function validateAspect(aspect: string, allowed: readonly string[] = ["1:1", "4:5", "9:16"]): string {
+  if (!allowed.includes(aspect)) {
+    console.error(`Error: --aspect must be ${allowed.join(" | ")} (got "${aspect}").`);
     process.exit(1);
     throw new Error("unreachable");
   }
@@ -136,7 +136,7 @@ async function runTextEngine(
     process.exit(1);
     return;
   }
-  const aspect = validateAspect(flagString(flags, "aspect"));
+  const aspect = validateAspect(flagString(flags, "aspect") ?? "1:1");
   const variations = flagInt(flags, "variations");
   const name = flagString(flags, "name");
   const adGroupId = flagString(flags, "ad-group");
@@ -183,7 +183,8 @@ async function runRefMatch(flags: Record<string, string | boolean>): Promise<voi
     process.exit(1);
     return;
   }
-  const aspect = validateAspect(flagString(flags, "aspect"));
+  // Left out, every picture gets the shape of its own reference.
+  const typed = flagString(flags, "aspect"), aspect = typed && validateAspect(typed, PICTURE_SHAPES);
   const variations = flagInt(flags, "variations");
   const subject = flagString(flags, "subject");
   const objectsRaw = flagString(flags, "objects");
@@ -198,7 +199,7 @@ async function runRefMatch(flags: Record<string, string | boolean>): Promise<voi
     workspaceId: ws.workspaceId,
     engine: "ref-match",
     referenceImageIds,
-    aspectRatio: aspect,
+    ...(aspect ? { aspectRatio: aspect } : {}),
     ...(variations !== undefined ? { variations } : {}),
     ...(subject ? { subject } : {}),
     ...(objectImageIds && objectImageIds.length > 0 ? { objectImageIds } : {}),
@@ -207,7 +208,7 @@ async function runRefMatch(flags: Record<string, string | boolean>): Promise<voi
   };
 
   console.log(
-    `Creative run: brand=${ws.slug}, engine=ref-match, aspect=${aspect}, refs=${referenceImageIds.length}`,
+    `Creative run: brand=${ws.slug}, engine=ref-match,${aspect ? ` aspect=${aspect},` : ""} refs=${referenceImageIds.length}`,
   );
   const res = await apiPost<CreativeRunResponse>("/api/creative-suite/run", body);
   if (!res.ok) {

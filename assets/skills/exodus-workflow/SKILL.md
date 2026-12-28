@@ -717,6 +717,6 @@ The inbox/checkpoint/session/bank verbs have v2 routes too, but the CLI is the m
 ## Not the right skill for
 
 - **Running a single Genesis writing pass** (brief → copy in two voices) — that's `exodus-genesis`. Reach here when the member has a *saved multi-node workflow* to run or build.
-- **One-off image renders** — `exodus-image` (covers native, copy-derived, ref-match, and template formats).
+- **One-off image renders** — `exodus-image` (covers native, copy-derived, pictures like a reference, and template formats).
 - **Building the primer a workflow depends on** — `exodus-primer` (winning ads or no-ads fallback).
 - **Finding a past run's output doc** — `exodus-browse`.

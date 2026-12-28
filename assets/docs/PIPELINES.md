@@ -2,7 +2,7 @@
 
 In Claude Code you don't click buttons. You say **"exodus"** plus what you want — "exodus, write me some ads" — and the `exodus` hub skill routes you to the right pipeline. You can also invoke a specific skill directly with a slash command: `/exodus-write`, `/exodus-image`, etc.
 
-> This doc is the CLI/skill invocation reference for the active brand workspace. For runs on the dashboard, open Your ads. Before each paid step, show the maximum or an estimate with provider rates if there is no quote. Wait for an explicit yes through the question tool.
+> This doc is the CLI/skill invocation reference for the active brand workspace. For runs on the dashboard, open Your ads. Before each paid step, show the maximum or an estimate with provider rates if there is no quote. Wait for an explicit yes through the question tool. Image orders: say about what it costs and go; ask only above $5.
 
 ## All skills at a glance
 
@@ -11,11 +11,11 @@ In Claude Code you don't click buttons. You say **"exodus"** plus what you want 
 | exodus-write | The front door for copy — routes brand → primer → brief → Genesis → Doc. Start here. |
 | scriptwriter | "Help me write ads", "give me ideas", product setup, ad hooks and scripts to read. |
 | exodus-genesis | Brief → Ad Copy (two voices; 1 pass = 2 variants, scalable via `--passes`; hook gate + swipe support) |
-| exodus-image | All static image ads — native, copy-derived, ref-match, and 102 structured ad-type formats (`creative` + `template` engines). Start here for "make me images / statics". |
-| exodus-meme | Meme Ad Generator — recommend formats, one batched server-side run (`exodus workflow status --id <runId>` to poll) |
+| exodus-image | All static image ads. Start here for "make me images / statics": one command turns a script into pictures in a folder. Also templates (finished ads in 102 layouts), changing one finished picture ("take 7 and lose the lemon") and more pictures like one. |
+| exodus-meme | Memes, and visual formats (a text chat, a receipt, a table): `exodus image --type meme` or `visual-format`, saved in a folder |
 | exodus-workflow | Run/build saved multi-node workflows, resolve inbox checkpoint/repair parks, continue sessions, fire triggers, read banks + promote winners |
 | exodus-hooks | Read the Scout library of hook cards — composable filters, one-card detail, pattern matches, CSV export (read-only) |
-| swipe | Swipe one ad's words, its picture, or both for the brand at L1 (near-clone) to L5 (idea only): `exodus swipe text / image / whole / add / result`, the same swipe as the dashboard's Swipe pop-up, on your own keys |
+| swipe | Swipe one ad's words, its picture, or both for the brand at L1 (near-clone) to L5 (idea only): `exodus swipe text / image / whole / add / result`, the same swipe as the dashboard's Swipe pop-up, on your own keys. `image` says about what it costs and goes, and saves the pictures in a folder. Several ads there are one order |
 | exodus-video | For a link, Ad Library id, saved read or video file (including timeline, skeleton, cartoon and narrated ads), use the installed `exodus-video` skill. |
 | ugc-ads | UGC talking-to-camera ad scripts, no video ("write me a UGC script", "swipe this UGC ad's script", "use a UGC template") — swipe, 19 templates, or write from scratch in one skill; calls the UGC bots on Genesis with your own `GENESIS_API_KEY` plus a provider key. Turning a script or ad link into a video is `exodus-video` |
 | timeline-ad-factory | New timelines from a brief or sales page, kit follow-ups and explicit kit requests. See Timeline routing in your workspace guide (`AGENTS.md` on multi-agent releases). The film runs on your own Kie key outside Exodus, with no pre-production sheet. Approve the price before each paid step. |
@@ -108,17 +108,38 @@ Examples:
 
 ## exodus-image (start here for statics)
 
-**What it does:** All static image ad generation in one skill — covering the creative-suite engines (`native`, `copy-derived`, `ref-match`) and the 102 structured ad-type formats (`template run`). Say "exodus" plus what you want and `exodus-image` selects the right engine, shows the cost ceiling (noting no live quote; provider rates apply), and waits for yes before firing.
+**What it does:** All static image ads in one skill. Say "exodus, make me 10 native images for this script" and `exodus-image` says about what it costs, makes them, saves them in `images/` and shows them. It asks first only above $5. It also finds real photos on Reddit and Pinterest (`image find`), makes templates (finished ads in 102 layouts), changes one finished picture ("take 7 and lose the lemon") and makes more like one you like.
 
 ```operator-guide
-Guided / creative-suite engines:
-  exodus image --type native|copy-derived --ad "<text>" [--variations N] [--aspect 1:1|4:5|9:16] [--steer "<text>"]
-  exodus creative native --ad "<text>" [options]
-  exodus creative copy-derived --ad "<text>" [options]
-  exodus creative ref-match --refs <id,id,...> [--subject "<text>"] [--objects <id,id,...>] [options]
-  exodus creative status --id <runId>
+Pictures for a script:
+  exodus image --script <file> [--count N] [--aspect 1:1|4:5|9:16[,...]] [--price]
+               [--type native|copy-derived|template|meme|visual-format] [--format "<name>,<name>"] [--style "<name>"]
+               [--person "<name>"] [--persona "<saved buyer>"] [--mechanism "<idea>"] [--model <id>]
+  exodus image --script <file> --make "8 native, 4 template, 2 meme" [--swipe <their ad>]... [--levels "L1=1"]
+                                                  Several kinds, and their ads swiped, as one order
+  exodus image --script <file> --script <file>    Each script gets its own pictures. A folder of scripts works too
+  exodus image --swipe <ad> --swipe <ad>          Several ads swiped as one order, with no script. Or a folder of them
+  exodus image result [<order id>]                Get an order made earlier
+  exodus image styles find "<words>"              Also: image people, image models
 
-102 ad-type template formats:
+Change a finished picture and keep the rest (<picture> is its number in the last order, a file, an id or a link):
+  exodus image edit <picture> --say "<change>" [--where "<the spot>" | --mark <file>] [--add <picture> --as product|person|background]
+  exodus image edit <picture> --erase --where "<what>" | --sketch <file> | --style | --person | --persona | --mechanism | --aspect
+                    Several of these go in one command. With a spot, --say is for the spot and --also "<words>" for the rest
+  exodus image pieces <picture>                   What is on it, by name (free, up to ten minutes)
+
+Real photos people posted, with the page each came from (your own Scrape Creators credits):
+  exodus image find "<words>" [--from reddit|pinterest] [--count N] [--out <folder>]
+
+Pictures like one you like:
+  exodus image like <picture> [--say "<what ours shows>"] [--script <file>] [--add <picture> --as product] [--count N]
+                    [--persona "<saved buyer>"] [--mechanism "<idea>"] [--style "<name>"] [--person "<name>"] [--aspect <shape>]
+
+New pictures from ones that work:
+  exodus image more <picture> [<picture>...] [--count N] [--aspect <shape>]     New ideas for the same product (default 4)
+  exodus image blend <picture> <picture> [...] [--count N] [--aspect <shape>]   One new picture out of 2 to 8
+
+Templates, exact numbers per format or prompts only (starts and doesn't wait):
   exodus template run --input "<text>" [options]
   exodus template status --id <runId>
   exodus template resume --id <runId>
@@ -129,13 +150,14 @@ Template run options:
   --mode auto|manual                              Generation mode (default: auto)
   --render-mode images|prompts                    prompts = skip render, return LLM prompts only (default: images)
   --aspect 1:1|9:16                               Image aspect ratio (default: 1:1)
-  --model gpt-image-2.5|gpt-image-2.5-sunburst|gpt-image-2|nano-banana-pro|nano-banana-2-1
-                                                  Kie.ai model (default: gpt-image-2.5)
+  --model <id>                                    Another picture model (default: GPT Image 2.6 Sunburst)
   --realism off|realistic                         Realism enforcement (default: off)
   --quantities "slug:N,slug:N"                    manual-mode per-type counts (e.g. "testimonial:3,hero:2")
   --requested-count N                             auto-mode total render target (optional)
+  --yes                                           Go ahead above $5, once the member said yes
 
-Returns: runId + dashboard URL (/creative-suite/runs/<runId> or /creative-suite/template/sessions/<runId>).
+Returns: the pictures in a folder (`exodus image`), or a run id + dashboard page
+(/creative-suite/runs/<runId> or /creative-suite/template/sessions/<runId>).
 Library: /creative-suite/library.
 ```
 
@@ -143,28 +165,22 @@ Library: /creative-suite/library.
 
 ## exodus-meme
 
-**What it does:** Generate meme-style ad creative for the active brand — recommends meme formats for a brief, then renders the whole batch server-side in one run (AI image memes via Kie.ai, classic Imgflip-template memes on the member's Imgflip login).
+**What it does:** Memes (jokes people know, with new words) and visual formats (everyday things to read: a text chat, a receipt, a table, a starter pack). Say "exodus, make me 4 memes for this": it says about what it costs, makes them and saves them in `images/`. It asks first only above $5.
 
 ```operator-guide
-Subcommands:
-  exodus meme recommend --brief "<text>" [--avatar "<text>"]
-  exodus meme run --brief "<text>" --formats '<json>' [--avatar "<text>"] [--name "<label>"]
-  exodus meme regenerate --brief "<text>" --layer 1|2|3 <format fields> [--hint "<text>"] [--id <runId>]
+  exodus image --type meme|visual-format --script <file> [--count N] [--format "<name>,<name>"]
+               [--persona "<saved buyer>"] [--mechanism "<idea>"] [--style "<name>"] [--person "<name>"] [--price]
+  exodus image memes [find "<words>"]             The memes, AI-drawn and classic
+  exodus image visual-formats [find "<words>"]    The visual formats
+  exodus image result [<order id>]                Get an order made earlier
 
-Typical flow:
-  1. recommend  → { recommendations: [...] } — 15 picks (5 per layer) with
-                  name, layer, reasoning, ad_angle. Layer 1 = classic Imgflip
-                  templates; layers 2/3 = AI-image formats.
-  2. run        → confirm picks and cost ceiling first, then pass the picked
-                  recommendation objects into --formats (JSON array, 1–50).
-  3. poll       → exodus workflow status --id <runId>
-                  (terminal: succeeded | succeeded-with-warnings | failed | cancelled)
-  4. regenerate → confirm cost first, then re-render a single miss (layer 1:
-                  --template-id --template-name --boxes; layer 2/3: --format [--hint]).
+Older commands (a run you poll with exodus workflow status --id <runId>):
+  exodus meme recommend --brief "<text>"          15 picks with a reason each
+  exodus meme run --brief "<text>" --formats '<json>'
+  exodus meme regenerate --brief "<text>" --layer 1|2|3 <format fields> [--hint "<text>"] --id <runId>
 
-Keys (Settings → Developers → Your model keys, strict BYOK): classic memes need your Imgflip login;
-AI memes need your Kie.ai key; captions always need an LLM key.
-Returns: runId + dashboard URL /runs/<runId> (results land in the library).
+Classic memes need your Imgflip login and take no style, person or shape. Everything else needs your Kie.ai
+key, and the words always need an LLM key (Settings → Developers → Your model keys).
 ```
 
 ---

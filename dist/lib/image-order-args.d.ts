@@ -1,0 +1,76 @@
+import { type OrderType } from "./image-order-lines.js";
+import { type ReadOptions } from "./strict-options.js";
+export interface KindAsk {
+    type: OrderType;
+    count?: number;
+    formats: string[];
+    realistic: boolean;
+}
+export interface OrderChoices {
+    direction?: string;
+    aspects: string[];
+    style?: string;
+    person?: string;
+    persona?: string;
+    mechanism?: string;
+    model?: string;
+    name?: string;
+    out?: string;
+    request?: string;
+    wait: boolean;
+    timeoutMs: number;
+    price: boolean;
+    yes: boolean;
+}
+export interface ScriptWords {
+    copy: string;
+    file?: string;
+    left?: string;
+}
+export interface ImageAsk extends KindAsk, OrderChoices, Partial<ScriptWords> {
+}
+export interface ReadWords {
+    readText: (file: string) => string;
+    readStdin: () => string;
+}
+export declare const swipeOnly: ({ values, on }: Pick<ReadOptions, "values" | "on">) => string | null;
+export declare const NO_COPY: Record<OrderType, string>;
+export declare function waiting(values: Record<string, string>, on: Set<string>): {
+    wait: boolean;
+    timeoutMs: number;
+    out?: string;
+} | {
+    error: string;
+};
+export declare const listOf: (typed?: string) => string[];
+export declare function wordsOf(flag: "script" | "ad" | "input", value: string, read: ReadWords): ScriptWords | {
+    error: string;
+};
+type Typed = Pick<ReadOptions, "values" | "on">;
+export declare function readOrder(args: readonly string[]): ReadOptions | {
+    error: string;
+};
+export declare function scriptOf({ values }: Pick<Typed, "values">, read: ReadWords): ScriptWords | undefined | {
+    error: string;
+};
+export declare function kindOf(type: OrderType, { values, on }: Typed): KindAsk | {
+    error: string;
+};
+export declare function choicesOf({ values, on }: Typed, read: ReadWords): OrderChoices | {
+    error: string;
+};
+export declare const isWritten: (type: OrderType) => type is "native" | "copy-derived";
+export declare const takesDirection: (type: OrderType) => type is "template" | "copy-derived" | "meme" | "visual-format";
+export declare const NO_DIRECTION: string;
+export declare function readAsk(args: readonly string[], read: ReadWords): ImageAsk | {
+    error: string;
+};
+export declare function readResultAsk(args: readonly string[]): {
+    orderId?: string;
+    wait: boolean;
+    timeoutMs: number;
+    out?: string;
+} | {
+    error: string;
+};
+export {};

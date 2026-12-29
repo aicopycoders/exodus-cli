@@ -15,7 +15,7 @@ export declare function computePicturePlanHash(slots: readonly LanderPictureSlot
 export declare function buildSlotIdempotencyKey(requestKey: string, slotId: string): string;
 export declare function resolveSafeOutFile(outRoot: string, rawOutFile: string): string;
 export declare function parsePictureSlotsSpec(raw: unknown): LanderPictureSlotSpec[];
-export declare function directPictureAspect(aspect: LanderPictureAspect): LanderPictureAspect;
+export declare function directPictureAspect(aspect: LanderPictureAspect, model: SavedCliImageModel): LanderPictureAspect;
 export declare function buildSlotRequestBody(slot: LanderPictureSlotSpec, meta: {
     workspaceId: string;
     imageModel: SavedCliImageModel;

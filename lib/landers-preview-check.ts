@@ -1,6 +1,6 @@
 import { lstat, mkdir, opendir, readdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { defaultTreeAdapter as tree, parse, type DefaultTreeAdapterTypes } from 'parse5';
+import { defaultTreeAdapter as tree, parse, serializeOuter, type DefaultTreeAdapterTypes } from 'parse5';
 import { auditLocalHtml, type CliCroAuditReport } from './landers-audit.js';
 import { localFileName, readLocalBytes, readLocalJson, readLocalText } from './landers-local-file.js';
 import {
@@ -37,7 +37,7 @@ export {
 export const previewCheckSwitches = { 'preview-check': ['entry', 'ref', 'out', 'writer-mode', 'browser', 'json'] };
 export const previewCheckHelp = `  exodus landers preview-check FOLDER-OR-HTML [--entry PAGE.html] [--ref REF-FOLDER] [--out DIR] [--writer-mode TEXT] [--no-browser] [--json]
       Run Exodus preview sanitizer parity checks, local Chromium desktop (1280x1500 tiles) + tablet (768x1400 tiles) + phone (390x1400 tiles),
-      overflow & broken-image checks, height-paired reference comparison, offline CRO audit, and run-record.json
+      overlap, overflow & broken-image checks, height-paired reference comparison, offline Page Check, and run-record.json
       without touching index.html.`;
 
 export type PreviewCheckVerdict = 'PASS' | 'not looked at' | 'needs fixes';
@@ -58,6 +58,7 @@ export type PreviewCheckResult = {
   originalUntouched: true;
   runRecordPath: string;
   warnings: PreviewSanitizerWarnings;
+  stylesIncomplete: boolean;
   browser: PreviewCheckBrowserResult;
   preflight: LocalPreflightScorecard;
   audit: Pick<CliCroAuditReport, 'score' | 'grade' | 'summary' | 'metrics'> & { failedChecks: string[]; warnChecks: string[] };
@@ -114,12 +115,12 @@ export function computePreviewVerdict(
     w.blockedExternalFonts.length > 0 || w.blockedExternalStylesheets.length > 0 ||
     w.blockedExternalImages.length > 0 || w.missingLocalAssets.length > 0 ||
     projected.stylesIncomplete ||
-    browser.brokenImages.length > 0 ||
+    browser.brokenImages.length > 0 || !!browser.overlap?.issues.length ||
     (browser.tabletOverflowPx !== undefined && browser.tabletOverflowPx !== null && browser.tabletOverflowPx > 2) ||
     (browser.mobileOverflowPx !== null && browser.mobileOverflowPx > 2) ||
     failedChecks.length > 0;
   if (hasDefects) return { passed: false, verdict: 'needs fixes' };
-  if (!browser.rendered) return { passed: false, verdict: 'not looked at' };
+  if (!browser.rendered || browser.overlap?.checked === false) return { passed: false, verdict: 'not looked at' };
   return { passed: true, verdict: 'PASS' };
 }
 
@@ -266,6 +267,46 @@ async function copyFolderAssetsToStage(srcRoot: string, dstRoot: string, skipPat
   await walk('');
 }
 
+async function folderEntry(folder: string): Promise<string> {
+  // Keep links in the selection so readLocalText refuses a linked entry instead of opening a different page.
+  const pages = (await readdir(folder, { withFileTypes: true })).filter(file =>
+    (file.isFile() || file.isSymbolicLink()) && /[.]html?$/i.test(file.name) && !STALE_PREVIEW_FILE_RE.test(file.name));
+  const index = pages.find(file => file.name === 'index.html');
+  if (index) return index.name;
+  if (!pages.length) throw new Error('No HTML page in this folder. Choose the downloaded HTML file or unzip the download first.');
+  if (pages.length > 1) throw new Error('There are several HTML pages here. Choose one with --entry PAGE.html.');
+  return pages[0]!.name;
+}
+
+// Kit runs keep PLAN.json beside the numbered page folders. A plain data-cta
+// alone is not a future link unless this folder has a button in that plan.
+async function hasPlannedButton(folder: string) {
+  const plan = await readLocalJson(path.join(path.dirname(folder), 'PLAN.json'), 64 * 1024).catch(() => null);
+  return !!plan && typeof plan === 'object' && 'steps' in plan && Array.isArray(plan.steps) &&
+    plan.steps.some(step => step?.folder === path.basename(folder) && typeof step.button === 'string' &&
+      (step.button === 'next' || /^https?:\/\//i.test(step.button)));
+}
+
+// Dashboard sanitization drops CSP. Let Chromium enforce the source image restrictions
+// as well as its own sandbox, without reinstating scripts, reporting or other directives.
+function imagePolicies(html: string): string {
+  if (!/content-security-policy/i.test(html)) return '';
+  const root = parse(html).childNodes.find(tree.isElementNode);
+  const head = root?.childNodes.find(node => tree.isElementNode(node) && node.tagName === 'head');
+  if (!head || !tree.isElementNode(head)) return '';
+  let tags = '';
+  for (const node of head.childNodes) {
+    if (!tree.isElementNode(node) || node.tagName !== 'meta') continue;
+    if (node.attrs.find(a => a.name === 'http-equiv')?.value.toLowerCase() !== 'content-security-policy') continue;
+    const rules = (node.attrs.find(a => a.name === 'content')?.value ?? '').split(';').map(s => s.trim());
+    const rule = rules.find(s => /^img-src(?:\s|$)/i.test(s)) ?? rules.find(s => /^default-src(?:\s|$)/i.test(s));
+    if (!rule) continue;
+    node.attrs = [{ name: 'http-equiv', value: 'Content-Security-Policy' }, { name: 'content', value: rule.replace(/^default-src/i, 'img-src') }];
+    tags += serializeOuter(node);
+  }
+  return tags;
+}
+
 export async function runPreviewCheck(
   target: string,
   options: {
@@ -275,7 +316,7 @@ export async function runPreviewCheck(
 ): Promise<PreviewCheckResult> {
   const absTarget = path.resolve(localFileName(target)), stat = await lstat(absTarget);
   const folder = stat.isDirectory() ? absTarget : path.dirname(absTarget);
-  const entryPath = stat.isDirectory() ? (options.entry?.trim() || 'index.html') : path.basename(absTarget);
+  const entryPath = stat.isDirectory() ? (options.entry?.trim() || await folderEntry(folder)) : path.basename(absTarget);
   const entryFull = path.resolve(folder, localFileName(entryPath));
   if (!entryFull.startsWith(folder + path.sep) && entryFull !== folder) throw new Error('Entry path must stay inside the page folder.');
   try { checkFolders(path.dirname(entryFull)); }
@@ -301,16 +342,22 @@ export async function runPreviewCheck(
       cssByPath: styles,
     });
     const preflight = evaluateLocalPreflightScorecard(effectiveHtml, { totalBytes: effectiveBytes });
-    const auditReport = auditLocalHtml(effectiveHtml);
+    const auditReport = auditLocalHtml(effectiveHtml, {
+      plannedButton: effectiveHtml.includes('data-cta') && await hasPlannedButton(folder),
+    });
     const outDir = path.resolve(options.outDir ? requireLocalPath(options.outDir) : path.join(path.dirname(folder), `${path.basename(folder)}-preview`));
     await mkdir(outDir, { recursive: true });
     await cleanStalePreviewFiles(outDir);
     const sanitizedOutPath = path.join(outDir, 'preview-sanitized.html');
     if (!sanitizedOutPath.startsWith(folder + path.sep)) await writeFile(sanitizedOutPath, projected.html, 'utf8');
 
+    const policies = options.skipBrowser ? '' : imagePolicies(originalHtml);
+    // An inline-only download must still be checked as data: images, not as staged files.
+    let view = policies && staged ? projectPreviewLocal(originalHtml, entryPath, assets, styles).html : projected.html;
+    if (policies) view = view.replace(/<head(?:[^">]|"[^"]*")*>/, head => head + policies);
     const browser: PreviewCheckBrowserResult = options.skipBrowser
       ? { rendered: false, desktopTiles: [], mobileTiles: [], brokenImages: [], mobileOverflowPx: null }
-      : await (options.renderBrowser ?? renderPreviewWithPlaywright)(effectiveFolder, entryPath, projected.html, outDir);
+      : await (options.renderBrowser ?? renderPreviewWithPlaywright)(effectiveFolder, entryPath, view, outDir);
 
     let refComparison: PreviewCheckRefComparison | undefined, refMeta: Record<string, unknown> | undefined;
     if (options.refDir) {
@@ -344,9 +391,9 @@ export async function runPreviewCheck(
       schemaVersion: 1, checkedAt: new Date().toISOString(), folder, entryPath, originalUntouched: true,
       writerMode: options.writerMode ?? 'session-included',
       ...(refMeta ? { sourceUrl: refMeta.sourceUrl ?? null, sourceCaptureJobId: refMeta.captureJobId ?? null } : {}),
-      passed, verdict, warnings: projected.warnings, browser, preflight, audit, ...(refComparison ? { refComparison } : {}),
+      passed, verdict, stylesIncomplete: projected.stylesIncomplete, warnings: projected.warnings, browser, preflight, audit, ...(refComparison ? { refComparison } : {}),
     }, null, 2) + '\n', 'utf8');
-    return { passed, verdict, folder, entryPath, outDir, originalUntouched: true, runRecordPath, warnings: projected.warnings, browser, preflight, audit, ...(refComparison ? { refComparison } : {}) };
+    return { passed, verdict, folder, entryPath, outDir, originalUntouched: true, runRecordPath, stylesIncomplete: projected.stylesIncomplete, warnings: projected.warnings, browser, preflight, audit, ...(refComparison ? { refComparison } : {}) };
   } finally {
     await staged?.cleanup();
   }

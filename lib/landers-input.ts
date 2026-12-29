@@ -1,8 +1,25 @@
+import { createHash } from 'node:crypto';
 import { readLocalBytes } from './landers-local-file.js';
 import { basename, extname } from 'node:path';
 import { promptChoice, promptText } from './prompts.js';
 import type { FlagOccurrence } from './args.js';
 import type { Ask } from './landers-api.js';
+
+/** `designs` are the whole-page directions Multiply also takes. Make and Build have no such choice. */
+export function pageLook(flags: Record<string, string | boolean>, designs: readonly string[] = []) {
+  const looks = [...designs, 'template', 'brand', 'fresh'];
+  const templateLook = flags['page-look'] ?? 'brand';
+  const redesign = typeof flags.redesign === 'string' ? flags.redesign.trim() : undefined;
+  // Only Multiply accepts catalog IDs. The server checks membership against its current catalog.
+  const style = designs.length > 0 && typeof templateLook === 'string' && /^[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+$/.test(templateLook);
+  if (typeof templateLook !== 'string' || !style && !looks.includes(templateLook)) {
+    throw Error(`--page-look takes ${looks.join(', ')}${designs.length ? ' or a catalog style ID' : ''}.`);
+  }
+  if (templateLook === 'fresh' ? !redesign || redesign.length > 400 : flags.redesign !== undefined) {
+    throw Error('Use --page-look fresh with --redesign and a short description (up to 400 characters).');
+  }
+  return { templateLook: style ? 'style' : templateLook, ...(style && { lookId: templateLook }), ...(redesign && { redesign }) };
+}
 
 export async function pick<T>(label: string, items: T[], display: (item: T) => string) {
   if (!items.length) throw new Error(`No choices available: ${label}`);
@@ -36,10 +53,36 @@ export async function promptAnswer(ask: Ask | null): Promise<string | undefined>
   }
 }
 const imageTypes: Record<string, string> = { '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif' };
-export async function readPictureFile(value: string) {
+async function localImage(value: string) {
   const contentType = imageTypes[extname(value).toLowerCase()];
-  if (!contentType) throw new Error('Choose a JPEG, PNG, WebP, AVIF or GIF picture.');
-  return { filename: basename(value), contentType, base64: (await readLocalBytes(value, 10 * 1024 * 1024)).toString('base64') };
+  const filename = basename(value);
+  if (!contentType) throw new Error(`${filename} wasn't added. Use a JPEG, PNG, WebP, AVIF or GIF.`);
+  const tooBig = `${filename} wasn't added. Images can be up to 10 MB.`;
+  const bytes = await readLocalBytes(value, 10 * 1024 * 1024, { tooBig });
+  return { filename, contentType, bytes };
+}
+export async function readPictureFile(value: string) {
+  const { filename, contentType, bytes } = await localImage(value);
+  return { filename, contentType, base64: bytes.toString('base64') };
+}
+
+export async function memberImages(flag: string | boolean | undefined, occurrences: FlagOccurrence[], room?: number) {
+  if (flag === undefined) return undefined;
+  const all = occurrences.filter(o => o.flag === 'member-picture').map(o => o.value);
+  const paths = (all.length ? all : [flag]).flatMap(value => {
+    if (typeof value !== 'string') throw Error('Choose a local image for --member-picture.');
+    return value.split(',').map(path => path.trim());
+  });
+  if (paths.some(path => !path)) throw Error('Choose a local image for --member-picture.');
+  if (paths.length > 12) throw Error('You can add up to 12 images.');
+  if (room !== undefined && paths.length > room) {
+    console.error(`This page has room for ${room} images. The rest won't be used.`);
+    paths.length = room;
+  }
+  return Promise.all(paths.map(async path => {
+    const { bytes, contentType } = await localImage(path);
+    return { bytes, contentType, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  }));
 }
 export async function answerFor(ask: Ask | null, value: string | undefined) {
   if (!ask) {
@@ -59,7 +102,7 @@ export async function answerFor(ask: Ask | null, value: string | undefined) {
 
 const ALWAYS_BOOL_FLAGS = new Set([
   'json', 'yes', 'wait', 'fill-gaps', 'brand-photos', 'run', 'all-sections', 'variations',
-  'first-draw', 'review-image-plan', 'as-variation', 'confirm-pictures',
+  'first-draw', 'review-image-plan', 'with-image-count', 'as-variation', 'confirm-pictures',
   'generate', 'private', 'winners', 'all', 'help', 'fail-on-error',
 ]);
 

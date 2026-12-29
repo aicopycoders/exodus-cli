@@ -1,20 +1,23 @@
+import { brandFlags, brandHelp, selectionFromFlags } from './landers-brand-choices.js';
 import { apiGetDashboard, apiPostDashboard } from './client.js';
 import { resolveBrandWorkspaceId } from './landers-brand-pin.js';
-import { AD_IN_FRONT_FLAGS, appendCliAdInFrontNote, formatCliAdInFrontNote, formatCliAdInFrontSummary, parseCliAdInFrontFlags, } from './landers-ad-in-front.js';
+import { AD_IN_FRONT_FLAGS, appendCliAdInFrontNote, formatCliAdInFrontNote, formatCliAdInFrontSummary, parseCliAdInFrontFlags, resolveCliAd, } from './landers-ad-in-front.js';
 export const funnelSwitches = {
     'funnel-list': ['json'], 'funnel-open': ['json'],
     'funnel-accept': ['hop', 'revision', 'version', 'json'],
-    'funnel-start': ['brand', 'request-key', 'preset', 'roles', 'name', 'brand-selection', ...AD_IN_FRONT_FLAGS, 'json'],
+    'funnel-start': [...brandFlags, 'brand', 'request-key', 'preset', 'roles', 'name', 'brand-selection', 'ad', 'ad-id', ...AD_IN_FRONT_FLAGS, 'json'],
 };
 export const funnelHelp = `  exodus landers funnel-list [--json]                  Saved funnels, available presets and custom pages
   exodus landers funnel-start --brand ID --request-key KEY (--preset ID | --roles ROLE,ROLE[,ROLE])
+${brandHelp}
       [--name TEXT] [--brand-selection JSON] [--ad-hook TEXT] [--ad-angle TEXT] [--ad-format static|video|ugc] [--json]
-  exodus landers funnel-open ROUTE [--json]             Current hop status, accepted versions, candidates and onward links
-  exodus landers funnel-accept ROUTE --hop HOP --revision REV --version VERSION [--json]
+      [--ad-id ID | --ad "LINK OR COPY"]
+  exodus landers funnel-open ROUTE [--json]             Current step status, accepted versions, candidates and onward links
+  exodus landers funnel-accept ROUTE --hop STEP --revision REV --version VERSION [--json]
       Accept this existing Build version. Does not start a build or spend money.
 Start saves a draft on the active brand; it does not buy or build a page. Retry the same choices with the same key.
 Use 8–100 letters, digits, underscores or hyphens for KEY. Use the ordered role names from funnel-list.
-Brand selection accepts productIds, knowledgeBaseIds, personaId, primer and imageStorageIds; omit for no explicit picks.`;
+Brand selection accepts productIds, knowledgeBaseIds, personaId, mechanismId, primer and imageStorageIds; omit for no explicit picks.`;
 const root = '/api/v2/landers/funnels';
 function value(flags, key) {
     const text = flags[key];
@@ -47,13 +50,13 @@ export async function funnelCommand(command, routeId, flags) {
         return [`${route.name} (${route.routeId}, r${route.revision})`,
             ...route.hops.flatMap(({ position, role, templateId, hopId, current }) => {
                 const { status, waitingForPrior, accepted, candidate, links } = current;
-                const lines = [`${position + 1}. ${role}: ${templateId ?? 'no template selected'} (${hopId}) — ${status}${waitingForPrior ? '; waiting for the previous page' : ''}`];
+                const lines = [`${position + 1}. ${role}: ${templateId ?? (role === 'page' ? 'uploaded' : 'no template selected')} (${hopId}) — ${status}${waitingForPrior ? '; waiting for the previous page' : ''}`];
                 if (accepted)
                     lines.push(`   Accepted: page ${accepted.pageId}, version ${accepted.versionId}`);
                 if (candidate && candidate.versionId !== accepted?.versionId)
                     lines.push(`   Candidate: page ${candidate.pageId}, version ${candidate.versionId}`);
                 for (const [edge, target] of Object.entries(links)) {
-                    lines.push(`   ${edge} → hop ${target.hopId}, page ${target.pageId}, version ${target.versionId}: ${target.href}`);
+                    lines.push(`   ${edge} → step ${target.hopId}, page ${target.pageId}, version ${target.versionId}: ${target.href}`);
                 }
                 return lines;
             })].join('\n');
@@ -62,11 +65,11 @@ export async function funnelCommand(command, routeId, flags) {
         const hopId = value(flags, 'hop'), rev = value(flags, 'revision'), versionId = value(flags, 'version');
         const revision = Number(rev);
         if (!routeId || routeId.startsWith('-') || !hopId || !versionId || !rev || !/^[1-9]\d*$/.test(rev) || !Number.isSafeInteger(revision))
-            throw new Error('Usage: exodus landers funnel-accept ROUTE --hop HOP --revision REV --version VERSION [--json]');
+            throw new Error('Usage: exodus landers funnel-accept ROUTE --hop STEP --revision REV --version VERSION [--json]');
         const accepted = result(await apiPostDashboard(`${root}/${encodeURIComponent(routeId)}/accept`, { hopId, revision, versionId }));
         if (accepted?.routeId !== routeId || accepted.hopId !== hopId || accepted.revision !== revision || accepted.versionId !== versionId)
-            throw new Error('Acceptance was not confirmed. Retry only the same funnel, hop, revision and version.');
-        return flags.json ? JSON.stringify({ routeId, hopId, revision, versionId }) : `Accepted version ${versionId} for hop ${hopId} of funnel ${routeId} (r${revision}).`;
+            throw new Error('Acceptance was not confirmed. Retry only the same funnel, step, revision and version.');
+        return flags.json ? JSON.stringify({ routeId, hopId, revision, versionId }) : `Accepted version ${versionId} for step ${hopId} of funnel ${routeId} (r${revision}).`;
     }
     const rawBrand = value(flags, 'brand'), requestKey = value(flags, 'request-key');
     const presetId = value(flags, 'preset'), roles = value(flags, 'roles')?.split(',').map(role => role.trim());
@@ -75,7 +78,7 @@ export async function funnelCommand(command, routeId, flags) {
     }
     const workspaceId = await resolveBrandWorkspaceId(rawBrand);
     const selection = value(flags, 'brand-selection');
-    let brandSelection;
+    let brandSelection = await selectionFromFlags(flags, selection);
     if (selection !== undefined) {
         try {
             brandSelection = JSON.parse(selection);
@@ -85,6 +88,12 @@ export async function funnelCommand(command, routeId, flags) {
         }
     }
     const adInFront = parseCliAdInFrontFlags(flags);
+    const ad = await resolveCliAd(flags, workspaceId);
+    if (ad) {
+        if (selection && (!brandSelection || typeof brandSelection !== 'object' || Array.isArray(brandSelection)))
+            throw Error('--brand-selection must be a JSON object.');
+        brandSelection = { ...(brandSelection ?? {}), adInFront: ad };
+    }
     const draft = result(await apiPostDashboard(root + '/start', {
         workspaceId, requestKey, name: value(flags, 'name'), presetId, roles, brandSelection,
     }));
@@ -117,7 +126,7 @@ export async function funnelCommand(command, routeId, flags) {
     }
     catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
-        throw new Error(`Funnel ${draft.routeId} was created, but attaching Ad in front failed: ${reason}`);
+        throw new Error(`Funnel ${draft.routeId} was created, but attaching Ad in Front failed: ${reason}`);
     }
     if (flags.json) {
         return JSON.stringify({
@@ -129,6 +138,6 @@ export async function funnelCommand(command, routeId, flags) {
     }
     return [
         `Saved funnel ${draft.routeId}. No pages were built.`,
-        `Ad in front attached to funnel copy direction: ${formatCliAdInFrontSummary(adInFront)}`,
+        `Ad in Front attached to funnel copy direction: ${formatCliAdInFrontSummary(adInFront)}`,
     ].join('\n');
 }

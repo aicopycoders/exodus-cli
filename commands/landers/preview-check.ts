@@ -20,7 +20,7 @@ export async function runPreviewCheckCommand(target: string | undefined, flags: 
     ...(result.preflight
       ? [`Pre-Flight Score: ${result.preflight.score}/100 (first-screen ${(result.preflight.totalBytes / 1024).toFixed(1)} KB, est. mobile LCP ~${(result.preflight.estimatedMobileLcpMs / 1000).toFixed(1)}s)`]
       : []),
-    `CRO Audit: ${result.audit.score}/100 (Grade ${result.audit.grade}) — ${result.audit.summary}`,
+    `Page Check: ${result.audit.score}/100 (Grade ${result.audit.grade}) — ${result.audit.summary}`,
     `Buy/CTA links in original HTML: ${result.warnings.buyLinkCount}`,
   ];
   if (result.warnings.messages.length) {
@@ -29,6 +29,10 @@ export async function runPreviewCheckCommand(target: string | undefined, flags: 
   } else {
     lines.push('Preview Sanitizer: clean (0 stripped elements, 0 blocked external assets)');
   }
+  const overlap = result.browser.overlap;
+  lines.push(`Overlap: ${overlap?.issues.length ? 'needs fixes' : overlap?.checked ? 'passed' : 'not checked'}`);
+  for (const issue of overlap?.issues ?? []) lines.push(`  ! ${issue}`);
+  if (overlap && !overlap.checked) lines.push('Tablet check could not finish. Run preview-check again.');
   if (result.browser.rendered) {
     lines.push(
       '',
@@ -55,11 +59,11 @@ export async function runPreviewCheckCommand(target: string | undefined, flags: 
     lines.push('', 'Page was not looked at (--no-browser passed).');
   }
   if (result.audit.failedChecks.length) {
-    lines.push('', 'Audit Failures:');
+    lines.push('', 'Page Check Issues:');
     for (const f of result.audit.failedChecks) lines.push(`  ✗ ${f}`);
   }
   if (result.audit.warnChecks.length) {
-    lines.push('', 'Audit Warnings:');
+    lines.push('', 'Page Check Warnings:');
     for (const w of result.audit.warnChecks) lines.push(`  ! ${w}`);
   }
   if (result.refComparison) {

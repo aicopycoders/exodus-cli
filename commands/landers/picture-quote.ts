@@ -19,6 +19,7 @@ export async function runPictureQuoteCommand(flags: Flags): Promise<string> {
     imageModel: option(flags, 'image-model'),
     yes: flags.yes === true,
     maxSpendMicros,
+    replacementToken: option(flags, 'replacement-token'),
     requestKey: option(flags, 'request-key'),
     ...(timeoutMs !== undefined && Number.isFinite(timeoutMs) ? { timeoutMs } : {}),
   });
@@ -28,7 +29,7 @@ export async function runPictureQuoteCommand(flags: Flags): Promise<string> {
   const exactMaxSpend = quote.maxCostUsd.replace(/^\$/, '');
   if (!result.started) {
     return [
-      `Lander Picture Quote — ${quote.slotCount} slot(s) on ${quote.imageModel}`,
+      `Image Quote — ${quote.slotCount} image(s) on ${quote.imageModel}`,
       `Upper spending ceiling: at most ${roundedCeiling} USD (you pay only actual provider cost; keep --max-spend at ${exactMaxSpend}).`,
       ...quote.slots.map((s, i) => `  ${i + 1}. ${s.id} (${s.kind}, ${s.aspect})${s.outFile ? ` -> ${s.outFile}` : ''}`),
       '',
@@ -38,7 +39,7 @@ export async function runPictureQuoteCommand(flags: Flags): Promise<string> {
     ].join('\n');
   }
   return [
-    `Completed ${result.runs.length} lander picture slot(s) on ${quote.imageModel} (ceiling ${roundedCeiling} USD).`,
+    `Completed ${result.runs.length} image(s) on ${quote.imageModel} (ceiling ${roundedCeiling} USD).`,
     `Request key: ${result.requestKey}`,
     `Progress ledger: ${result.progressPath}`,
     ...result.runs.map(r => `  • ${r.slotId} (${r.aspect}, ${r.model}${r.reused ? ', resumed' : ''}): ${r.savedPath ? `${r.savedPath} (${r.bytes ?? 0} B)` : r.runId} — ${r.dashboardUrl}`),

@@ -1,6 +1,8 @@
+import type { Brand } from './landers-api.js';
 export interface ResolvedCommandBrand {
     workspaceId: string;
     slug?: string;
+    brand?: Brand;
 }
 export declare function getCommandActiveBrand(): string | undefined;
 export declare function setCommandActiveBrand(brand: string | undefined): void;

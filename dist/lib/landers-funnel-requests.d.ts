@@ -60,6 +60,7 @@ type ProgressHop = {
 };
 export type ProgressResponse = {
     revision: number;
+    spendMicros: number | null;
     draft: FunnelDraft;
     issues?: Array<{
         position?: number;

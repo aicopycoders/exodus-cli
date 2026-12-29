@@ -11,10 +11,10 @@ export const ordinaryVariationSwitches = {
 };
 export const ordinaryVariationHelp = `  exodus landers variation-propose PAGE --version CURRENT --direction TEXT --picture-section SLICE --picture IMAGE_ID [--section SLICE] --image PATH [--sha256 HASH] [--json]
       Private $0 imported ZIP only. Get --picture-section and --picture from edit-targets PAGE --version CURRENT --variations. Listing does not approve a replacement. Supply one JPEG, PNG, WebP or still GIF up to 2 MB, or --upload FILE_ID --sha256 HASH instead. No page is changed by proposing.
-  exodus landers variation-inspect PAGE --version CURRENT --proposal JOB --attempt PROPOSAL_ATTEMPT [--json]
-  exodus landers variation-confirm PAGE --version CURRENT --proposal JOB --attempt PROPOSAL_ATTEMPT --digest PROPOSAL_SHA256 --yes [--json]
+  exodus landers variation-inspect PAGE --version CURRENT --proposal REQUEST --attempt PROPOSAL_ATTEMPT [--json]
+  exodus landers variation-confirm PAGE --version CURRENT --proposal REQUEST --attempt PROPOSAL_ATTEMPT --digest PROPOSAL_SHA256 --yes [--json]
       Read the saved proposal before confirming one separate page. Inspect the same proposal and attempt for the result.
-  exodus landers variation-retry PAGE --version CURRENT --proposal JOB --attempt PROPOSAL_ATTEMPT --job FAILED_JOB --failed-attempt N --digest SHA256 --yes [--json]
+  exodus landers variation-retry PAGE --version CURRENT --proposal REQUEST --attempt PROPOSAL_ATTEMPT --job FAILED_ID --failed-attempt N --digest SHA256 --yes [--json]
       Only for an inspected retryable failure. Use its input digest for a proposal, its saved proposal digest for a fork. If delivery is unconfirmed, repeat the unchanged command instead.`;
 const id = (s) => typeof s === 'string' && /^[A-Za-z0-9][A-Za-z0-9_;-]{0,127}$/.test(s);
 const address = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(s);
@@ -43,11 +43,11 @@ export async function ordinaryVariationCommand(command, pageId, flags, guard) {
                 throw Error('Choose one unchanged regular image file up to 2 MB, not a link.');
             }
             if (!bytes.length)
-                throw Error('The selected picture is empty.');
+                throw Error('The selected image is empty.');
             expectedImageHash = createHash('sha256').update(bytes).digest('hex');
             if (flags.sha256 !== undefined && flags.sha256 !== expectedImageHash)
                 throw Error('The local image no longer matches the original SHA-256. Nothing was requested.');
-            console.error(`Picture SHA-256: ${expectedImageHash}. Keep these bytes and use --sha256 ${expectedImageHash} if retrying.`);
+            console.error(`Image SHA-256: ${expectedImageHash}. Keep these bytes and use --sha256 ${expectedImageHash} if retrying.`);
             body = { ...body, image: bytes.toString('base64') };
         }
         else {
@@ -70,8 +70,8 @@ export async function ordinaryVariationCommand(command, pageId, flags, guard) {
     }
     const { ok, status, data: r } = await apiPostDashboard('/api/v2/landers/ordinary-variation', body);
     if (!ok || !r || r.error)
-        throw Error(r?.error || `Variation could not be confirmed (HTTP ${status}).`);
-    const invalid = () => Error('The reply does not confirm the exact saved variation. Inspect the original proposal and attempt.');
+        throw Error(r?.error || `Version could not be confirmed (HTTP ${status}).`);
+    const invalid = () => Error('The reply does not confirm the exact saved version. Inspect the original proposal and attempt.');
     const retry = command === 'variation-retry', fork = r.jobId !== r.proposalJobId, review = r.review;
     if (r.pageId !== pageId || r.versionId !== versionId || !id(r.jobId) || !id(r.proposalJobId) || !positive(r.attempt) || !positive(r.jobAttempt) ||
         !fork && r.attempt !== r.jobAttempt || attempt !== undefined && r.attempt !== Number(attempt) + (retry && !fork ? 1 : 0) ||
@@ -84,7 +84,7 @@ export async function ordinaryVariationCommand(command, pageId, flags, guard) {
         createHash('sha256').update(JSON.stringify({ instruction: direction, ...(section && { sliceId: section }) })).digest('hex') !== r.inputSha256)))
         throw invalid();
     if (r.status === 'cancelled' || r.decision === 'rejected')
-        throw Error(`Variation ${r.jobId}: ${r.decision ?? r.status}. No saved child confirmed.`);
+        throw Error(`Version ${r.jobId}: ${r.decision ?? r.status}. No saved child confirmed.`);
     if (!!review !== (r.status === 'done' || fork) || review !== null && (!review || !hash(review.digest) || !prose(review.instruction) ||
         !prose(review.summary) || !prose(review.before) || !prose(review.after) || review.before === review.after ||
         review.section !== null && review.section !== r.target.sliceId || command === 'variation-propose' && (review.instruction !== direction || review.section !== (section ?? null))) ||
@@ -94,7 +94,7 @@ export async function ordinaryVariationCommand(command, pageId, flags, guard) {
         throw invalid();
     const locator = `'${pageId}' --version '${versionId}' --proposal '${r.proposalJobId}' --attempt ${r.attempt}`;
     if (r.status === 'failed') {
-        const failure = `Variation ${r.jobId}, attempt ${r.jobAttempt}, failed. No separate page was saved.`;
+        const failure = `Version ${r.jobId}, attempt ${r.jobAttempt}, failed. No separate page was saved.`;
         const advice = r.retryable
             ? `To retry: exodus landers variation-retry ${locator} --job '${r.jobId}' --failed-attempt ${r.jobAttempt} --digest ${review?.digest ?? r.inputSha256} --yes`
             : 'This attempt cannot be retried.';
@@ -105,7 +105,7 @@ export async function ordinaryVariationCommand(command, pageId, flags, guard) {
     if (flags.json)
         return JSON.stringify(r);
     const lines = [`${fork ? 'Fork' : 'Proposal'} ${r.jobId}, attempt ${r.jobAttempt}: ${r.status}. Source: ${pageId}, version ${versionId}.`,
-        `Original picture: ${r.target.sliceId}/${r.target.imageId}. Replacement: ${r.upload.fileId}, SHA-256 ${r.upload.sha256}.`];
+        `Original image: ${r.target.sliceId}/${r.target.imageId}. Replacement: ${r.upload.fileId}, SHA-256 ${r.upload.sha256}.`];
     if (review)
         lines.push(`${review.section ? `Section ${review.section}` : 'Whole page'}: ${review.instruction}`, review.summary, `Before: ${review.before}`, `After: ${review.after}`);
     if (r.saved)

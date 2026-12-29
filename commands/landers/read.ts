@@ -33,7 +33,7 @@ function lines(data: Result) {
   if (data.versions) {
     out.push(`${data.pageId}  ${data.name}  ${data.status}  ${data.approved ? 'approved' : 'not approved'}  Download check: ${data.check}`);
     if (data.moreChecks) out.push('Only the latest 50 checks were searched. Older checks exist.');
-    for (const v of data.versions) out.push(`v${v.sequence}  ${v.id}  ${v.operation}${v.id === data.versionId ? '  current' : ''}${v.pendingImagePlan ? '  picture review' : ''}`);
+    for (const v of data.versions) out.push(`v${v.sequence}  ${v.id}  ${v.operation}${v.id === data.versionId ? '  current' : ''}${v.pendingImagePlan ? '  Plan First' : ''}`);
     out.push('Current assets');
     for (const a of data.assets ?? []) out.push(`${a.type}  ${a.bytes} bytes`);
   }

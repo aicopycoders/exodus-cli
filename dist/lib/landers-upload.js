@@ -1,17 +1,16 @@
+import { brandPicks } from './landers-brand-choices.js';
 import { createHash } from 'node:crypto';
 import { lstat, opendir } from 'node:fs/promises';
 import path from 'node:path';
-import { inflateRawSync } from 'node:zlib';
-import { parseFragment } from 'parse5';
 import { apiPostDashboard, getDashboardUrl } from './client.js';
 import { transferLanderFile } from './landers-upload-transfer.js';
 import { formatBrandFlagHint, normalizeBrandSlug } from './command-brand.js';
 import { context, follow, followOptionsFromFlags, LandersCliError, versions } from './landers-api.js';
 import { localFileName, readLocalBytes } from './landers-local-file.js';
-import { savedVersion } from './landers-download.js';
+import { savedVersionInfo } from './landers-download.js';
 import { LanderUploadError, selectUploadPage, UPLOAD_LIMITS, UPLOAD_WORDS, uploadFailureWords, uploadFileType, uploadPageChoices, uploadPath } from './landers-upload-archive.js';
-import { prepareUploadFolder, prepareUploadSource, uploadPacket } from './landers-upload-source.js';
-import { isIgnoredUploadPath, resolvePackageAssets } from './landers-upload-assets.js';
+import { prepareUploadFolder, prepareUploadSource, checkPackage, checkUpload } from './landers-upload-source.js';
+import { isIgnoredUploadPath } from './landers-upload-assets.js';
 import { unpackInlineHtml, writeStagedUnpack } from './landers-unpack-inline.js';
 export { isIgnoredUploadPath, isAllowedPageAssetPath, parseSrcsetUrls } from './landers-upload-assets.js';
 const LOCAL_HOST_SUFFIX = /(?:^|\.)(?:localhost|local|internal|lan|home)$/i;
@@ -33,16 +32,16 @@ function isPrivateOrLocalUploadHost(hostname) {
 function normalizeCliSourceUrl(raw) {
     const trimmed = raw.trim();
     if (!trimmed || trimmed.length > 2048)
-        throw new Error('--source-url must be a valid public http(s) URL up to 2,048 characters.');
+        throw new Error('--source-url must be a valid public http(s) link up to 2,048 characters.');
     let parsed;
     try {
         parsed = new URL(trimmed);
     }
     catch {
-        throw new Error('--source-url must be a valid public http(s) URL.');
+        throw new Error('--source-url must be a valid public http(s) link.');
     }
     if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password || isPrivateOrLocalUploadHost(parsed.hostname)) {
-        throw new Error('--source-url must be a public http(s) URL without credentials or private/localhost addresses.');
+        throw new Error('--source-url must be a public http(s) link without credentials or private/localhost addresses.');
     }
     return parsed.href;
 }
@@ -168,7 +167,6 @@ async function localSource(selected, requested) {
         const finalEntryBytes = staged
             ? new Uint8Array(await readLocalBytes(path.join(staged.dir, entryPath), UPLOAD_LIMITS.htmlBytes, { allowEmpty: true, tooBig: 'The selected HTML page exceeds the Landers upload limit.' }))
             : entryBytes;
-        const finalEntryHtml = staged ? unpacked.html : entryHtml;
         if (staged) {
             inventory.set(entryPath, { absPath: path.join(staged.dir, entryPath), size: finalEntryBytes.byteLength, isFile: true });
             for (const [relPath, bytes] of unpacked.assets) {
@@ -177,95 +175,28 @@ async function localSource(selected, requested) {
                 inventory.set(norm, { absPath: path.join(staged.dir, relPath), size: bytes.byteLength, isFile: true });
             }
         }
-        const cachedBytes = new Map([[entryPath, finalEntryBytes]]);
-        let cssBytesTotal = 0;
-        const plan = await resolvePackageAssets(entryPath, finalEntryHtml, availableFiles, async (sourcePath) => {
-            const meta = inventory.get(sourcePath);
-            if (cssBytesTotal + meta.size > UPLOAD_LIMITS.previewCssBytes)
-                throw new Error(UPLOAD_WORDS.cssSize);
-            const bytes = new Uint8Array(await readLocalBytes(meta.absPath, UPLOAD_LIMITS.previewCssBytes, { allowEmpty: true, tooBig: UPLOAD_WORDS.cssSize }));
-            cssBytesTotal += bytes.byteLength;
-            cachedBytes.set(sourcePath, bytes);
-            return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-        });
-        if (plan.disallowed.length) {
-            throw new Error(`Disallowed asset file type referenced in upload folder: ${plan.disallowed.slice(0, 10).join(', ')}`);
+        const readers = new Map();
+        for (const name of availableFiles) {
+            const meta = inventory.get(name);
+            readers.set(name, name === entryPath ? async () => finalEntryBytes.buffer : async () => {
+                const limit = /\.css$/i.test(name) ? UPLOAD_LIMITS.previewCssBytes : UPLOAD_LIMITS.archiveBytes;
+                return new Uint8Array(await readLocalBytes(meta.absPath, limit, { allowEmpty: true, tooBig: UPLOAD_WORDS.unpackedSize })).buffer;
+            });
         }
-        if (plan.missing.length) {
-            throw new Error(`Missing referenced asset(s) in upload folder: ${plan.missing.slice(0, 10).join(', ')}`);
-        }
-        if (plan.assets.size > UPLOAD_LIMITS.assets + 1)
-            throw new Error(UPLOAD_WORDS.assetCount);
-        const files = [];
-        let remaining = UPLOAD_LIMITS.archiveBytes;
-        for (const [targetPath, sourcePath] of [...plan.assets.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-            uploadPath(targetPath);
-            const meta = inventory.get(sourcePath);
-            const existing = cachedBytes.get(sourcePath);
-            const file = existing
-                ? new File([new Uint8Array(existing)], path.basename(targetPath))
-                : await readLocalFile(meta.absPath, remaining);
-            if (file.size > remaining)
-                throw new Error('The selected file or folder exceeds the Landers upload limit.');
-            remaining -= file.size;
-            files.push({ path: path.basename(root) + '/' + targetPath, file });
-        }
-        return prepareUploadFolder(files);
+        const packet = await checkPackage(entryPath, 'folder', readers);
+        return { packet, name: path.basename(root), format: 'folder', entryPath };
     }
     finally {
         await staged?.cleanup();
     }
 }
-function pageName(bytes, fallback) {
-    let markup;
-    try {
-        markup = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    }
-    catch {
-        throw new Error(UPLOAD_WORDS.htmlEncoding);
-    }
-    if (!markup.trim())
-        throw new Error(UPLOAD_WORDS.emptyHtml);
-    const nodes = parseFragment(markup).childNodes.reverse();
-    let title;
-    while (nodes.length) {
-        const node = nodes.pop();
-        if (!('childNodes' in node))
-            continue;
-        if (node.tagName === 'title' && node.namespaceURI === 'http://www.w3.org/1999/xhtml') {
-            title = node.childNodes.map(child => 'value' in child ? child.value : '').join('').replace(/[\s\p{Cc}]+/gu, ' ').trim();
-            break;
-        }
-        for (let i = node.childNodes.length - 1; i >= 0; i--)
-            nodes.push(node.childNodes[i]);
-    }
-    return (title || fallback).slice(0, 120) || 'Uploaded page';
-}
 export async function packetFor(selected, requested) {
     const source = await localSource(selected, requested);
-    const main = requested || source.pages.length === 1 ? [] : source.pages.filter(page => /^index\.html?$/i.test(page.path) && page.size > 0 && page.size <= UPLOAD_LIMITS.htmlBytes);
-    if (!requested && source.pages.length > 1 && main.length !== 1)
+    const main = 'packet' in source || requested || source.pages.length === 1 ? [] : source.pages.filter(page => /^index\.html?$/i.test(page.path) && page.size > 0 && page.size <= UPLOAD_LIMITS.htmlBytes);
+    if (!('packet' in source) && !requested && source.pages.length > 1 && main.length !== 1)
         throw new Error('Choose which HTML page to open with --entry EXACT/PAGE.html.');
-    const entryPath = selectUploadPage(source.pages, requested ?? main[0]?.path);
-    const bytes = await uploadPacket(source);
-    let page;
-    if (source.format === 'html')
-        page = new Uint8Array(bytes);
-    else if (source.format === 'folder')
-        page = new Uint8Array(await source.entries.find(e => e.path === entryPath).file.arrayBuffer());
-    else {
-        const entry = source.entries.find(e => e.path === entryPath);
-        const compressed = new Uint8Array(bytes, entry.start, entry.compressed);
-        try {
-            page = entry.method === 0 ? compressed : inflateRawSync(compressed, { maxOutputLength: entry.size });
-        }
-        catch {
-            throw new Error(UPLOAD_WORDS.malformed);
-        }
-        if (page.length !== entry.size)
-            throw new Error(UPLOAD_WORDS.malformed);
-    }
-    return { bytes, intent: { name: pageName(page, source.name), format: source.format, entryPath, size: bytes.byteLength,
+    const { bytes, report, title } = 'packet' in source ? source.packet : await checkUpload(source, requested ?? main[0]?.path);
+    return { bytes, report, intent: { name: (title || source.name).slice(0, 120) || 'Uploaded page', format: source.format, entryPath: report.page, size: bytes.byteLength,
             sha256: createHash('sha256').update(new Uint8Array(bytes)).digest('hex') } };
 }
 export async function uploadPage(selected, entry, brand, opts) {
@@ -291,15 +222,30 @@ export async function uploadPage(selected, entry, brand, opts) {
             throw new Error(`Page ${pageId} has no saved version to update.`);
         expectedHeadVersionId = history.currentVersionId;
     }
-    const { bytes, intent } = await packetFor(selected, entry).catch(error => {
+    const { bytes, intent, report } = await packetFor(selected, entry).catch(error => {
         if (error instanceof LanderUploadError)
-            throw new Error(uploadFailureWords(error.message) ?? 'Choose a supported file or folder.');
+            throw new Error(uploadFailureWords(error.message) ?? error.message);
         throw error;
     });
+    if ((report.missing.length || report.missingLinks.length) && !opts?.allowMissing) {
+        const issues = [...report.missing, ...report.missingLinks].join(', ');
+        throw Error(`Missing files or links: ${issues}. Add the files, choose another page, or use --allow-missing to go on without them.`);
+    }
+    if (pageId && (opts?.variationOf || opts?.templateId))
+        throw Error('Use --variation-of or --template on a new page, not with --page.');
+    const clearProduct = opts?.productId?.trim().toLowerCase() === 'none';
+    const picks = await brandPicks({
+        ...(opts?.productId && !clearProduct && { product: opts.productId }),
+        ...(opts?.personaId && { persona: opts.personaId }),
+        ...(opts?.mechanismId && { mechanism: opts.mechanismId }),
+    }, ctxBrand);
     const sharedMeta = {
         ...(opts?.requestKey ? { requestKey: opts.requestKey } : {}),
         ...(explicitName !== undefined ? { name: explicitName } : {}),
-        ...(opts?.productId ? { productId: opts.productId } : {}),
+        ...picks,
+        ...(clearProduct && { productId: null }),
+        ...(opts?.templateId && { templateId: opts.templateId }),
+        ...(opts?.variationOf && { variationOf: opts.variationOf }),
         ...(normalizedSourceUrl ? { sourceUrl: normalizedSourceUrl } : {}),
         ...(opts?.sourceCaptureJobId ? { sourceCaptureJobId: opts.sourceCaptureJobId } : {}),
     };
@@ -338,15 +284,17 @@ export async function uploadPage(selected, entry, brand, opts) {
     if (!('jobId' in next))
         throw new Error('File transfer was not confirmed. Retry the same import.');
     const requestKey = opts?.requestKey ?? intent.sha256;
+    const details = { ...(report.placeholderImages.length && { draft: true }),
+        ...(report.removedMetadata && { removedMetadata: report.removedMetadata }) };
     if (opts?.wait === false) {
-        return { jobId: next.jobId, status: 'queued', requestKey, sha256: intent.sha256, waited: false, ...(pageId ? { pageId } : {}) };
+        return { ...details, leftOut: report.leftOut.length, jobId: next.jobId, status: 'queued', requestKey, sha256: intent.sha256, waited: false, ...(pageId ? { pageId } : {}) };
     }
     const job = await follow(next.jobId, opts?.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : undefined);
     if (!job.pageId || !job.versionId)
         throw new Error('The upload did not return a saved page and version.');
-    await savedVersion(job.pageId, job.versionId);
+    const { parentPageId } = await savedVersionInfo(job.pageId, job.versionId);
     const dashboardUrl = landerVersionDashboardUrl(job.pageId, job.versionId);
-    return { jobId: job.jobId, status: job.status, pageId: job.pageId, versionId: job.versionId, dashboardUrl };
+    return { ...details, ...(parentPageId && { parentPageId }), leftOut: report.leftOut.length, jobId: job.jobId, status: job.status, pageId: job.pageId, versionId: job.versionId, dashboardUrl };
 }
 function stringFlag(flags, key) {
     const val = flags[key];
@@ -358,12 +306,29 @@ function stringFlag(flags, key) {
 }
 export async function runUploadCommand(arg0, flags, orderKey) {
     if (!arg0 || arg0.startsWith('-')) {
-        throw new Error('Usage: exodus landers upload <HTML, ZIP or folder> [--entry PAGE] [--page ID [--expected-version ID]] [--name TEXT] [--product ID] [--source-url URL] [--capture JOB] [--no-wait] [--timeout SECONDS] [--request-key UUID] [--json]');
+        throw new Error('Usage: exodus landers upload <HTML, ZIP or folder> [--entry PAGE] [--page ID [--expected-version ID]] [--name TEXT] [--product P] [--persona P] [--mechanism M] [--template ID] [--variation-of PAGE] [--check] [--allow-missing] [--source-url LINK] [--capture REQUEST] [--no-wait] [--timeout SECONDS] [--request-key UUID] [--json]');
+    }
+    for (const key of ['check', 'allow-missing']) {
+        if (flags[key] !== undefined && flags[key] !== true)
+            throw Error(`--${key} does not take a value.`);
+    }
+    if (flags.check) {
+        const { report } = await packetFor(arg0, stringFlag(flags, 'entry'));
+        if (flags.json)
+            return JSON.stringify(report);
+        const issues = [report.missing.length && `Missing files: ${report.missing.join(', ')}`,
+            report.missingLinks.length && `Missing links: ${report.missingLinks.join(', ')}`,
+            report.placeholderImages.length && `Placeholder images: ${report.placeholderImages.join(', ')}`].filter(Boolean);
+        return [issues.length ? issues.join('\n') : 'Your page is ready', `Page: ${report.page}`,
+            `Files used: ${report.files.join(', ')}`, `Left out: ${report.leftOut.length}`,
+            ...(report.removedMetadata ? [`Removed on download: ${report.removedMetadata.join(', ')}`] : []),
+            ...(issues.length ? ['Add missing files, choose another page or upload with --allow-missing.'] : [])].join('\n');
     }
     const followOpts = followOptionsFromFlags(flags);
     const reqKey = flags['request-key'] !== undefined ? orderKey(flags) : undefined;
     const pageId = stringFlag(flags, 'page');
     const job = await uploadPage(arg0, stringFlag(flags, 'entry'), stringFlag(flags, 'brand'), {
+        allowMissing: flags['allow-missing'] === true,
         wait: flags.wait !== false,
         timeoutMs: followOpts.timeoutMs,
         requestKey: reqKey,
@@ -371,16 +336,24 @@ export async function runUploadCommand(arg0, flags, orderKey) {
         expectedVersionId: stringFlag(flags, 'expected-version'),
         name: stringFlag(flags, 'name'),
         productId: stringFlag(flags, 'product'),
+        personaId: stringFlag(flags, 'persona'),
+        mechanismId: stringFlag(flags, 'mechanism'),
+        templateId: stringFlag(flags, 'template'),
+        variationOf: stringFlag(flags, 'variation-of'),
         sourceUrl: stringFlag(flags, 'source-url'),
         sourceCaptureJobId: stringFlag(flags, 'capture'),
     });
     if (flags.json === true)
         return JSON.stringify(job);
-    if ('waited' in job && job.waited === false) {
-        return `Submitted upload job ${job.jobId} (${job.status}).\nRequest key: ${job.requestKey}\nFollow with: exodus landers status ${job.jobId}${formatBrandFlagHint()}`;
+    const excluded = [job.draft && 'Draft · Images Missing',
+        'parentPageId' in job && job.parentPageId && `Variation of page ${job.parentPageId}.`,
+        job.removedMetadata && `Removed on download: ${job.removedMetadata.join(', ')}`,
+        `Left out: ${job.leftOut} unused files.`].filter(Boolean).join('\n');
+    if (!('versionId' in job)) {
+        return `Submitted upload request ${job.jobId} (${job.status}).\n${excluded}\nRequest key: ${job.requestKey}\nFollow with: exodus landers status ${job.jobId}${formatBrandFlagHint()}`;
     }
     const headline = pageId
-        ? `Saved version ${job.versionId} on page ${job.pageId} (job ${job.jobId}).`
-        : `Imported page ${job.pageId}, version ${job.versionId} (job ${job.jobId}).`;
-    return `${headline}\nOpen in Exodus: ${job.dashboardUrl}`;
+        ? `Saved version ${job.versionId} on page ${job.pageId} (request ${job.jobId}).`
+        : `Imported page ${job.pageId}, version ${job.versionId} (request ${job.jobId}).`;
+    return `${headline}\n${excluded}\nOpen in Exodus: ${job.dashboardUrl}`;
 }

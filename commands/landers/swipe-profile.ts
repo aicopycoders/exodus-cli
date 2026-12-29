@@ -91,7 +91,7 @@ export const CLI_SWIPE_PAGE_TYPE_LABELS: Readonly<Record<CliSwipePageKind, strin
 };
 
 export const CLI_SWIPE_LOCALHOST_ERROR =
-  "Localhost or private network links can't be swiped directly. Pass a live public URL — or use 'exodus landers iterate <pageId>' to remix a page already in Exodus.";
+  "Localhost or private network links can't be swiped directly. Pass a live public link — or use 'exodus landers iterate <pageId>' to remix a page already in Exodus.";
 
 export const CLI_SWIPE_DIRECT_VIDEO_ERROR =
   'Paste a web page link, not a direct video or media file (like YouTube, TikTok, Vimeo, or .mp4).';

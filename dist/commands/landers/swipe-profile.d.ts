@@ -58,7 +58,7 @@ export type CliSwipeDynamicInputFlags = {
     angle?: string;
 };
 export declare const CLI_SWIPE_PAGE_TYPE_LABELS: Readonly<Record<CliSwipePageKind, string>>;
-export declare const CLI_SWIPE_LOCALHOST_ERROR = "Localhost or private network links can't be swiped directly. Pass a live public URL \u2014 or use 'exodus landers iterate <pageId>' to remix a page already in Exodus.";
+export declare const CLI_SWIPE_LOCALHOST_ERROR = "Localhost or private network links can't be swiped directly. Pass a live public link \u2014 or use 'exodus landers iterate <pageId>' to remix a page already in Exodus.";
 export declare const CLI_SWIPE_DIRECT_VIDEO_ERROR = "Paste a web page link, not a direct video or media file (like YouTube, TikTok, Vimeo, or .mp4).";
 export declare function isCliDirectVideoOrMediaUrl(url: URL): boolean;
 export declare function isCliPrivateOrLocalHost(hostname: string): boolean;

@@ -33,7 +33,7 @@ export declare class QuotedLimit extends api.LandersCliError {
         changePreset?: string;
     });
 }
-export declare function approve(order: ApproveRetryOrder, flags: Flags, guided: boolean): Promise<api.Job | undefined>;
+export declare function approve(order: ApproveRetryOrder, flags: Flags, guided: boolean, imageCount?: number): Promise<api.Job | undefined>;
 export declare function report(job: api.Job, flags: Flags): void;
 export declare function build(flags: Flags, guided: boolean, occurrences?: FlagOccurrence[], positionals?: string[]): Promise<{
     job: {
@@ -59,10 +59,19 @@ export declare function build(flags: Flags, guided: boolean, occurrences?: FlagO
         pageId?: string;
         pageIds?: string[];
         versionId?: string;
+        pendingImagePlan?: boolean;
         routeId?: string;
         maxCostMicros?: number;
         actualCostMicros?: number;
         telemetryComparison?: unknown;
+    } | {
+        requestKey: string;
+        requiredMicros: number;
+        jobId: string;
+        status: "queued" | "running" | "done" | "failed" | "cancelled";
+        pageId?: string;
+        versionId?: string;
+        error?: string;
     };
     workspaceId: string;
 } | {

@@ -14,19 +14,22 @@ function exportAddress(raw) {
         url = raw.startsWith('/') ? new URL(raw, getDashboardUrl()) : new URL(raw);
     }
     catch {
-        throw new Error('Invalid export URL.');
+        throw new Error('Invalid export link.');
     }
     const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
     if (url.username || url.password || !(url.protocol === 'https:' || url.protocol === 'http:' && local))
-        throw new Error('Invalid export URL.');
+        throw new Error('Invalid export link.');
     return url;
 }
 export async function savedVersion(pageId, requested) {
+    return (await savedVersionInfo(pageId, requested)).id;
+}
+export async function savedVersionInfo(pageId, requested) {
     const list = await api.versions(pageId);
     const id = requested ?? list.currentVersionId;
     if (!id || !list.versions.some(v => v.id === id))
         throw new Error(`No matching saved version on page ${pageId}.`);
-    return id;
+    return { id, parentPageId: list.parentPageId };
 }
 export async function downloadPage(workspaceId, pageId, versionId, folder) {
     requireLocalPath(folder);
@@ -42,7 +45,7 @@ export async function downloadPage(workspaceId, pageId, versionId, folder) {
         }
         if ('jobId' in result) {
             if (finished.has(result.jobId))
-                throw new Error(`Export did not advance after job ${result.jobId}.`);
+                throw new Error(`The download is stuck on request ${result.jobId}. Check it with: exodus landers status ${result.jobId}, then try again.`);
             await api.follow(result.jobId);
             finished.add(result.jobId);
             continue;

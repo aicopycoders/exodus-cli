@@ -1,19 +1,19 @@
 import { requireLocalPath } from './read-bytes.js';
-import { parseCliModelOverrides } from './landers-model-flags.js';
+import { CLI_IMAGE_MODEL_HELP, parseCliModelOverrides } from './landers-model-flags.js';
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { apiPostDashboard, getDashboardUrl } from './client.js';
 import { readPrivateReceipt } from './landers-private-receipt.js';
 const common = ['image-model', 'version', 'out', 'quote', 'freeze', 'yes', 'max-spend', 'json'];
 export const pictureWorkSwitches = { 'pictures-make': common, 'picture-redraw': [...common, 'slot', 'note'] };
-export const pictureWorkHelp = `  exodus landers pictures-make PAGE --version ID --out NEW_QUOTE [--image-model auto|flare|nano-banana-pro|seedream] [--json]
-  exodus landers picture-redraw PAGE --version ID --slot NUMBER [--note TEXT] --out NEW_QUOTE [--image-model auto|flare|nano-banana-pro|seedream] [--json]
+export const pictureWorkHelp = `  exodus landers pictures-make PAGE --version ID --out NEW_QUOTE [--image-model ${CLI_IMAGE_MODEL_HELP}] [--json]
+  exodus landers picture-redraw PAGE --version ID --slot NUMBER [--note TEXT] --out NEW_QUOTE [--image-model ${CLI_IMAGE_MODEL_HELP}] [--json]
       List numbers with pictures PAGE --version ID. A quote saves the selection and price; it draws nothing.
       To start, repeat the same command and selection, replacing --out with:
         --quote NEW_QUOTE --freeze SHA256 --yes --max-spend EXACT_USD
       After a lost reply retry that exact confirmation, not a new quote. Only a saved result has a version link.`;
-const refusal = 'Use the original private picture quote, freeze hash, version and selection. Nothing new was sent.';
-const unreadable = 'The picture job reply was not confirmed. Retry only the original quote and options.';
+const refusal = 'Use the original private image quote, freeze hash, version and selection. Nothing new was sent.';
+const unreadable = 'The image request reply was not confirmed. Retry only the original quote and options.';
 function value(flags, name) {
     const v = flags[name];
     if (typeof v !== 'string' || !v.trim())
@@ -39,7 +39,7 @@ export async function pictureWorkCommand(command, pageId, flags, maxSpendMicros)
     if (action === 'redraw') {
         const n = value(flags, 'slot');
         if (!/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n)))
-            throw Error('Use the number listed for this picture.');
+            throw Error('Use the number listed for this image.');
         slot = Number(n);
         if (flags.note !== undefined)
             note = value(flags, 'note').trim();
@@ -52,14 +52,14 @@ export async function pictureWorkCommand(command, pageId, flags, maxSpendMicros)
         const out = requireLocalPath(value(flags, 'out'));
         const res = await apiPostDashboard(path, { operation: 'quote', action, slot, imageModel, note: note || undefined });
         if (!res.ok)
-            throw Error(res.data?.error || `Picture quote failed (HTTP ${res.status}).`);
+            throw Error(res.data?.error || `Image quote failed (HTTP ${res.status}).`);
         if (!matchingQuote(res.data, pageId, versionId, action, slot) || (imageModel && res.data.imageModel !== imageModel))
-            throw Error('The reply did not quote this picture selection. Nothing started.');
+            throw Error('The reply did not quote this image selection. Nothing started.');
         const receipt = { quote: res.data, note }, hash = freeze(receipt);
         await writeFile(out, JSON.stringify(receipt) + '\n', { flag: 'wx', mode: 0o600 });
         const { quoteToken: _, ...summary } = res.data;
         return flags.json ? JSON.stringify({ ...summary, note, quoteFile: out, freeze: hash }) :
-            `${action === 'make' ? 'Make pictures' : `Redraw picture ${slot}${note ? ` (${note})` : ''}`} on page ${pageId}, version ${versionId}.\nUpper spending limit: $${summary.maxCostMicros / 1_000_000} USD. Nothing started.\nQuote: ${out}\nFreeze: ${hash}`;
+            `${action === 'make' ? 'Make images' : `Redraw image ${slot}${note ? ` (${note})` : ''}`} on page ${pageId}, version ${versionId}.\nUpper spending limit: $${summary.maxCostMicros / 1_000_000} USD. Nothing started.\nQuote: ${out}\nFreeze: ${hash}`;
     }
     if (flags.yes !== true || maxSpendMicros === undefined)
         throw Error('Nothing sent. To confirm the saved quote supply --yes and --max-spend EXACT_USD.');

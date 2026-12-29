@@ -16,17 +16,21 @@ function exportAddress(raw: string) {
   let url: URL;
   try {
     url = raw.startsWith('/') ? new URL(raw, getDashboardUrl()) : new URL(raw);
-  } catch { throw new Error('Invalid export URL.'); }
+  } catch { throw new Error('Invalid export link.'); }
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
-  if (url.username || url.password || !(url.protocol === 'https:' || url.protocol === 'http:' && local)) throw new Error('Invalid export URL.');
+  if (url.username || url.password || !(url.protocol === 'https:' || url.protocol === 'http:' && local)) throw new Error('Invalid export link.');
   return url;
 }
 
 export async function savedVersion(pageId: string, requested?: string) {
+  return (await savedVersionInfo(pageId, requested)).id;
+}
+
+export async function savedVersionInfo(pageId: string, requested?: string) {
   const list = await api.versions(pageId);
   const id = requested ?? list.currentVersionId;
   if (!id || !list.versions.some(v => v.id === id)) throw new Error(`No matching saved version on page ${pageId}.`);
-  return id;
+  return { id, parentPageId: list.parentPageId };
 }
 
 export async function downloadPage(workspaceId: string, pageId: string, versionId: string, folder: string) {
@@ -42,7 +46,7 @@ export async function downloadPage(workspaceId: string, pageId: string, versionI
       continue;
     }
     if ('jobId' in result) {
-      if (finished.has(result.jobId)) throw new Error(`Export did not advance after job ${result.jobId}.`);
+      if (finished.has(result.jobId)) throw new Error(`The download is stuck on request ${result.jobId}. Check it with: exodus landers status ${result.jobId}, then try again.`);
       await api.follow(result.jobId);
       finished.add(result.jobId);
       continue;

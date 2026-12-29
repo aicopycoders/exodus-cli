@@ -66,7 +66,7 @@ export declare function injectCliMotionMediaIntoHtml(html: string, options: CliM
 }): CliMotionMediaInjectResult;
 export declare function injectCliMotionMediaIntoFile(options: CliMotionMediaInjectFileOptions): Promise<CliMotionMediaInjectReceipt>;
 export declare const mediaSwitches: Record<string, string[]>;
-export declare const mediaHelp = "  exodus landers media (--video URL | --gif URL) [--file PATH.html [--slot N] [--out PATH.html]]\n      [--mode loop|vsl] [--aspect 16:9|9:16|4:5|1:1] [--poster URL] [--caption TEXT] [--json]\n      Generate mobile-safe GIF, looping MP4/WebM, or YouTube/Vimeo/Wistia/Loom VSL embed HTML.";
+export declare const mediaHelp = "  exodus landers media (--video LINK | --gif LINK) [--file PATH.html [--slot N] [--out PATH.html]]\n      [--mode loop|vsl] [--aspect 16:9|9:16|4:5|1:1] [--poster LINK] [--caption TEXT] [--json]\n      Generate mobile-safe GIF, looping MP4/WebM, or YouTube/Vimeo/Wistia/Loom VSL embed HTML.";
 export declare const mediaSubcommandHelp: string;
 type Flags = Record<string, string | boolean>;
 export declare function mediaCommand(flags: Flags): Promise<string>;

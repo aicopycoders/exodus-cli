@@ -45,7 +45,9 @@ export declare const auditSwitches: {
     audit: string[];
 };
 export declare const auditHelp = "  exodus landers audit --file PATH.html [--ad-hook TEXT] [--ad-angle TEXT] [--ad-format static|video|ugc] [--json]\n      Run a free, offline Page Health & Speed check on a local HTML file (plus an Ad-to-Page Congruence score when --ad-hook/--ad-angle is passed).";
-export declare function auditLocalHtml(html: string): CliCroAuditReport;
+export declare function auditLocalHtml(html: string, preview?: {
+    plannedButton: boolean;
+}): CliCroAuditReport;
 export declare function scoreCliAdCongruence(ad: CliAdInFrontSpec | null | undefined, html: string): CliAdCongruenceReport;
 export declare function formatCroAuditReport(pageId: string, versionId: string, report: CliCroAuditReport, adCongruence?: CliAdCongruenceReport | null, adInFront?: CliAdInFrontSpec | null): string;
 export declare function auditCommand(pageId: string | undefined, flags: Record<string, string | boolean>): Promise<string>;

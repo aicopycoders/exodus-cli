@@ -337,7 +337,7 @@ export function evaluateLocalPreflightScorecard(
   }
   checks.push(brokenImages.length > 0
     ? { id: 'mobile-images-ready', category: 'mobile', title: `${brokenImages.length} broken or placeholder image(s)`, detail: brokenImages.slice(0, 3).join(', '), severity: 'fail' }
-    : { id: 'mobile-images-ready', category: 'mobile', title: imgTags.length > 0 ? `All ${imgTags.length} image(s) populated` : 'No broken images detected', detail: 'Every image slot references a populated asset.', severity: 'pass' });
+    : { id: 'mobile-images-ready', category: 'mobile', title: imgTags.length > 0 ? `All ${imgTags.length} image(s) populated` : 'No broken images detected', detail: 'Every image references a populated asset.', severity: 'pass' });
 
   const base64Bytes = (rawHtml.match(/data:image\/[^;]+;base64,[A-Za-z0-9+/=]+/g) ?? []).reduce((s, item) => s + item.length, 0);
   const externalBlockingScripts = (rawHtml.match(/<script\b[^>]*\bsrc\s*=\s*["']https?:\/\/[^"']+["'][^>]*>/gi) ?? []).filter(t => !/\b(?:async|defer)\b/i.test(t)).length;
@@ -368,7 +368,7 @@ export function evaluateLocalPreflightScorecard(
   checks.push(invalidLinks.length > 0
     ? { id: 'links-outbound-syntax', category: 'links', title: `${invalidLinks.length} invalid or non-HTTPS outbound link(s)`, detail: invalidLinks.slice(0, 3).join(', '), severity: 'fail' }
     : validOutbound === 0 && !options.offerUrl
-      ? { id: 'links-outbound-syntax', category: 'links', title: 'No external checkout/offer URL linked', detail: 'Add a public https:// checkout or offer URL on your primary CTAs.', severity: 'warn' }
+      ? { id: 'links-outbound-syntax', category: 'links', title: 'No checkout or offer link', detail: 'Add a public https:// checkout or offer link on your primary CTAs.', severity: 'warn' }
       : { id: 'links-outbound-syntax', category: 'links', title: `All ${Math.max(validOutbound, 1)} outbound destination link(s) valid HTTPS`, detail: 'Outbound CTA destinations pass public HTTPS validation.', severity: 'pass' });
 
   let score = 100;

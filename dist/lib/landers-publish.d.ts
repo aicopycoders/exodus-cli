@@ -1,7 +1,7 @@
 export declare const LANDER_VISUAL_MOODS: readonly ["raw-ugc", "editorial", "clinical", "bold-dr"];
 export type LanderVisualMood = (typeof LANDER_VISUAL_MOODS)[number];
 export declare const publishSwitches: Record<string, string[]>;
-export declare const publishHelp = "  exodus landers preflight PAGE [--version ID] [--json]\n      Run the 0-100 Technical Pre-Flight Scorecard (conversion, mobile, attribution, and link checks) on a saved page.\n  exodus landers publish-status [--json]      Show connected Cloudflare target, pixels, and recent deployments\n  exodus landers publish-target [--json]      Alias for publish-status";
+export declare const publishHelp = "  exodus landers preflight PAGE [--version ID] [--json]\n      Run the 0-100 Technical Pre-Flight Scorecard (conversion, mobile, attribution, and link checks) on a saved page.\n  exodus landers publish-status [--json]      Show connected Cloudflare target, pixels, and recently published versions\n  exodus landers publish-target [--json]      Alias for publish-status";
 export interface PreflightCheckRow {
     id: string;
     category: string;

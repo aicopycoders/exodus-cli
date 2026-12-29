@@ -17,7 +17,10 @@ export type CliWriterModel = (typeof CLI_WRITER_MODELS)[number];
 
 export const DEFAULT_CLI_WRITER_MODEL: CliWriterModel = 'opus-5.6';
 
-export const CLI_IMAGE_MODELS = ['flare', 'nano-banana-pro', 'seedream'] as const;
+export const CLI_IMAGE_MODELS = [
+  'flare', 'gpt-image-2.5', 'gpt-image-2.5-sunburst', 'nano-banana-pro', 'nano-banana-2-1', 'nano-banana-2', 'seedream',
+] as const;
+export const CLI_IMAGE_MODEL_HELP = `auto|${CLI_IMAGE_MODELS.join('|')}`;
 export type CliImageModel = (typeof CLI_IMAGE_MODELS)[number];
 export type SavedCliImageModel = 'auto' | CliImageModel;
 
@@ -58,7 +61,7 @@ export function parseCliModelOverrides(flags: Record<string, string | boolean>):
     throw new LandersCliError(`--writer-model needs a value (${CLI_WRITER_MODELS.join(' | ')}).`, { code: 'INVALID_WRITER_MODEL' });
   }
   if (rawImage !== undefined && (typeof rawImage !== 'string' || !rawImage.trim())) {
-    throw new LandersCliError('--image-model needs a value (auto | flare | nano-banana-pro | seedream).', { code: 'INVALID_IMAGE_MODEL' });
+    throw new LandersCliError(`--image-model needs a value (${CLI_IMAGE_MODEL_HELP}).`, { code: 'INVALID_IMAGE_MODEL' });
   }
   const writerModel = parseCliWriterModel(typeof rawWriter === 'string' ? rawWriter : undefined);
   const imageModel = parseCliImageModel(typeof rawImage === 'string' ? rawImage : undefined);

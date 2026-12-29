@@ -1,5 +1,6 @@
 import { requireLocalPath } from "./read-bytes.js";
-import { parseCliModelOverrides } from './landers-model-flags.js';
+import { CLI_IMAGE_MODEL_HELP, parseCliModelOverrides } from './landers-model-flags.js';
+import { guidedFinish, guidedFinishHelp } from './landers-guided-finish.js';
 import { writeFile } from 'node:fs/promises';
 import { readLocalJson } from './landers-local-file.js';
 import { readPrivateReceipt } from './landers-private-receipt.js';
@@ -9,14 +10,16 @@ export const guidedProgressSwitches = {
     'guided-follow': ['brand', 'request-key', 'out', 'json'], 'guided-accept': ['view', 'yes', 'json'],
     'guided-step-quote': ['image-model', 'view', 'step', 'slice', 'instruction', 'request-key', 'out', 'json'],
     'guided-step-confirm': ['quote', 'yes', 'max-spend', 'json'],
+    'guided-finish': ['brand', 'scope', 'yes', 'max-spend', 'at', 'request-key', 'status', 'stop', 'json'],
 };
-export const guidedProgressHelp = `  exodus landers guided-follow SESSION --brand ID [--request-key UUID] [--out VIEW] [--json]
+export const guidedProgressHelp = `  exodus landers guided-follow PROJECT --brand ID [--request-key UUID] [--out VIEW] [--json]
   exodus landers guided-accept --view VIEW --yes [--json]
-  exodus landers guided-step-quote --view VIEW --step write|rewrite|finish --request-key NEW_UUID --out QUOTE [--image-model auto|flare|nano-banana-pro|seedream] [--json]
+  exodus landers guided-step-quote --view VIEW --step write|rewrite|finish --request-key NEW_UUID --out QUOTE [--image-model ${CLI_IMAGE_MODEL_HELP}] [--json]
       For rewrite, also supply --slice ID --instruction TEXT (up to 2,000 characters).
   exodus landers guided-step-confirm --quote QUOTE --yes --max-spend USD [--json]
+${guidedFinishHelp}
 Follow opens your current saved draft; pass a request key to read that exact receipt instead. Approve saves just this candidate, without starting work.
-After approval, follow the same request again for the accepted revision. Only finish funds the template’s optional pictures.
+After approval, follow the same request again for the accepted revision. Only finish funds the template’s optional images.
 If confirmation is interrupted, guided-follow reads the original request without sending it. To resume that exact attempt,
 repeat guided-step-confirm with its saved quote and spending limit. Never choose a new request key to retry it.`;
 const value = (flags, key) => {
@@ -49,9 +52,11 @@ function isQuote(v) {
 }
 async function save(path, receipt) { await writeFile(path, JSON.stringify(receipt) + '\n', { flag: 'wx', mode: 0o600 }); }
 export async function guidedProgressCommand(command, sessionId, flags) {
+    if (command === 'guided-finish')
+        return guidedFinish(sessionId, flags);
     if (command === 'guided-follow') {
         if (!sessionId || sessionId.startsWith('-'))
-            throw Error('Provide the saved guided session ID.');
+            throw Error('Provide the saved guided project ID.');
         const rawBrand = value(flags, 'brand'), requestKey = flags['request-key'] === undefined ? undefined : value(flags, 'request-key');
         const out = flags.out === undefined ? undefined : value(flags, 'out');
         const workspaceId = await resolveBrandWorkspaceId(rawBrand);
@@ -69,7 +74,7 @@ export async function guidedProgressCommand(command, sessionId, flags) {
             ...(page ? [`Finished page: ${page.pageId} — version ${page.versionId}`] : !draft && opened.status === 'done' ? ['This request’s checkpoint is no longer current.'] : [])].map(text).join('\n');
     }
     if (sessionId !== undefined)
-        throw Error('Use the saved view or quote, not a session argument.');
+        throw Error('Use the saved view or quote, not a project ID.');
     if (command === 'guided-step-confirm') {
         const quote = await readPrivateReceipt(value(flags, 'quote'), 64n * 1024n, 'Use the original private Guided step quote saved by this CLI.');
         if (!isQuote(quote))
@@ -94,7 +99,7 @@ export async function guidedProgressCommand(command, sessionId, flags) {
     const { workspaceId, sessionId: savedSession, requestKey: sourceKey, draft: { pin } } = view;
     if (command === 'guided-accept') {
         if (!pin.candidateHash || !pin.partId || flags.yes !== true)
-            throw Error('Choose a saved candidate and use --yes to approve only that part.');
+            throw Error('Choose a saved candidate and use --yes to approve only that slice.');
         const result = await post('accept', { workspaceId, sessionId: savedSession, requestKey: sourceKey, pin });
         if (result.partId !== pin.partId || result.revision !== pin.revision + 1)
             throw Error('Unexpected approval receipt. Follow the original request.');

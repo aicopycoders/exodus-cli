@@ -1,0 +1,4 @@
+export declare const guidedFinishHelp = "  exodus landers guided-finish PROJECT --brand ID [--scope page|all] [--yes --max-spend USD --at PLACE --request-key UUID] [--json]\n  exodus landers guided-finish PROJECT --brand ID --status | --stop [--json]\n      One total and one yes for every slice left and the final images. On a funnel, --scope all also builds every later page.\n      Confirm with the --at and --request-key printed with the total. If you kept or redid a slice since, it asks you to check the total again.\n      It keeps the slice on screen first. Kept slices never change. Repeat the same key after a lost reply; it is never charged twice.";
+type Flags = Record<string, string | boolean>;
+export declare function guidedFinish(sessionId: string | undefined, flags: Flags): Promise<string>;
+export {};

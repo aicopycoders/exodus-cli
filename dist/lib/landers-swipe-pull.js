@@ -1,3 +1,4 @@
+import { brandFlags, brandHelp, swipePicks } from './landers-brand-choices.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -8,10 +9,11 @@ import { runSwipeCapture } from './landers-swipe-capture.js';
 import { publishLocalFile } from './landers-local-file.js';
 import { checkFolders, requireLocalPath } from './read-bytes.js';
 export const swipePullSwitches = {
-    'swipe-pull': ['out', 'brand', 'product', 'brand-photos', 'request-key', 'timeout', 'json'],
+    'swipe-pull': ['out', 'brand', ...brandFlags, 'brand-photos', 'request-key', 'timeout', 'json'],
 };
-export const swipePullHelp = `  exodus landers swipe-pull URL-OR-JOB --out FOLDER [--brand ID] [--product ID] [--brand-photos|--no-brand-photos] [--request-key KEY] [--timeout SECONDS] [--json]
-      Capture a public URL (free) or pull an existing capture job into a local reference kit without replacing existing files:
+export const swipePullHelp = `  exodus landers swipe-pull LINK-OR-ID --out FOLDER [--brand ID] [--brand-photos|--no-brand-photos] [--request-key KEY] [--timeout SECONDS] [--json]
+${brandHelp}
+      Capture a public link (free) or pull an existing capture into a local reference kit without replacing existing files:
       ref-desktop-*.jpg, ref-mobile-*.jpg, telemetry.json, tokens.json, copy.md, images.json, meta.json.`;
 const MAX_TILE_BYTES = 10 * 1024 * 1024;
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}$/;
@@ -25,11 +27,11 @@ function assertSafeTileUrl(raw) {
         url = new URL(raw);
     }
     catch {
-        throw new Error('Invalid reference tile URL.');
+        throw new Error('Invalid reference tile link.');
     }
     const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
     if (url.username || url.password || !(url.protocol === 'https:' || (url.protocol === 'http:' && local))) {
-        throw new Error('Invalid reference tile URL.');
+        throw new Error('Invalid reference tile link.');
     }
     return url;
 }
@@ -76,7 +78,7 @@ async function defaultFetchPull(jobId) {
 export async function runSwipePull(target, options) {
     const trimmed = target.trim();
     if (!trimmed)
-        throw new Error('Provide a public URL or an existing capture job ID.');
+        throw new Error('Provide a public link or an existing capture request ID.');
     const outDir = path.resolve(requireLocalPath(options.outDir));
     try {
         checkFolders(outDir);
@@ -103,14 +105,18 @@ export async function runSwipePull(target, options) {
             workspaceId,
             sourceUrl: trimmed,
             requestKey: reqKey,
-            ...(options.productId ? { productId: options.productId } : {}),
+            ...await swipePicks({ 'brand-photos': !options.omitBrandImages, ...(options.productId && { product: options.productId }),
+                ...(options.persona && { persona: options.persona }), ...(options.mechanism && { mechanism: options.mechanism }) }, ctxBrand),
             ...(options.omitBrandImages ? { omitBrandImages: true } : {}),
             wait: true,
         }, options.pollOpts);
         jobId = capture.jobId;
     }
+    else if (options.productId || options.persona || options.mechanism) {
+        throw new Error('A saved capture already has its brand choices. Use a link to capture it again.');
+    }
     else if (jobId.length > 128 || /[\s./\\:?#]/.test(jobId)) {
-        throw new Error('Provide a valid public URL or capture job ID.');
+        throw new Error('Provide a valid public link or capture request ID.');
     }
     const payload = await (options.fetchPull ?? defaultFetchPull)(jobId);
     const desktopList = payload.desktopTiles ?? [];

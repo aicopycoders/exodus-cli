@@ -143,6 +143,11 @@ export function formatCliSwipeDepthHolds(
 }
 
 export const CLI_VARIATION_CHANGE_PRESETS = {
+  product: 'Sell another product with its own button link.',
+  persona: 'Speak to another Persona.',
+  mechanism: 'Explain another Mechanism.',
+  hero: 'Change the main headline and the line under it.',
+  'page-look': 'Change the colors, type and spacing without changing the words or images.',
   concept: 'Lead with another supported claim, proof or mechanism.',
   demographic: 'Adapt the wording for the chosen audience.',
   style: 'Change the visual style of the imagery.',

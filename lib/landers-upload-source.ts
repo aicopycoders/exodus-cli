@@ -1,7 +1,8 @@
+import { resolvePackageAssets } from "./landers-upload-assets.ts";
 import JSZip from "jszip";
 // Turbopack reads the .ts source; the CLI compiler rewrites its extension to .js for Node.
 import {
-  inspectUploadZip, LanderUploadError, selectUploadPage, UPLOAD_LIMITS, UPLOAD_PATH_DIAGNOSTIC, UPLOAD_WORDS, uploadPageChoices, uploadPath, type UploadPageChoice, type UploadPageLimit, type ZipEntry,
+  crc32, inspectUploadZip, LanderUploadError, selectUploadPage, UPLOAD_LIMITS, UPLOAD_PATH_DIAGNOSTIC, UPLOAD_WORDS, uploadPageChoices, uploadPath, type UploadPageChoice, type UploadPageLimit, type ZipEntry,
 } from "./landers-upload-archive.ts";
 
 const archiveMaxBytes = UPLOAD_LIMITS.archiveBytes;
@@ -48,14 +49,12 @@ export function uploadFolderLimits() {
 
 export function prepareUploadFolder(files: readonly FolderFile[], limit?: UploadPageLimit): UploadSource {
   if (!files.length) throw new LanderUploadError("Choose a folder that contains an HTML page.");
-  if (files.length > UPLOAD_LIMITS.assets + 1) throw new LanderUploadError(UPLOAD_WORDS.assetCount);
   const firstPath = files[0].path;
   const slash = firstPath.indexOf("/");
   if (slash < 1) throw new LanderUploadError("Choose a folder, not single files.");
   const root = firstPath.slice(0, slash);
   uploadPath(root);
   const names = new Set<string>();
-  const countFile = uploadFolderLimits();
   let size = 0;
   const entries = files.map(({ path: relativePath, file }) => {
     if (!relativePath.startsWith(`${root}/`)) throw new LanderUploadError("Every file must be inside the chosen folder.");
@@ -63,7 +62,6 @@ export function prepareUploadFolder(files: readonly FolderFile[], limit?: Upload
     const key = path.toLowerCase();
     if (names.has(key)) throw new LanderUploadError(`${UPLOAD_PATH_DIAGNOSTIC.duplicate}${path}`);
     names.add(key);
-    countFile(path, file.size);
     size += file.size;
     return { path, file };
   });
@@ -72,16 +70,97 @@ export function prepareUploadFolder(files: readonly FolderFile[], limit?: Upload
   return { format: "folder", entries, pages, name: root, filename: root, size, fileCount: entries.length };
 }
 
-export async function uploadPacket(source: UploadSource) {
-  if (source.format === "html") return source.file.arrayBuffer();
-  if (source.format === "zip") return source.bytes;
-  const zip = new JSZip();
-  // A retry of the same folder must have identical archive bytes, regardless of iteration order or clock.
-  const date = new Date("1980-01-01T00:00:00Z");
-  for (const { path, file } of [...source.entries].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) {
-    zip.file(path, file.arrayBuffer(), { createFolders: false, date });
+type FileReader = () => Promise<ArrayBuffer>;
+
+/** Inflate only a requested member, bounded by its checked size even if the ZIP header lies. */
+async function readEntry(bytes: ArrayBuffer, entry: ZipEntry) {
+  const input = new Uint8Array(bytes, entry.start, entry.compressed);
+  let output: Uint8Array<ArrayBuffer>;
+  if (entry.method === 0) output = input.slice();
+  else {
+    output = new Uint8Array(entry.size);
+    const stream = new Blob([input]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const reader = stream.getReader();
+    let offset = 0;
+    try {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        output.set(chunk.value, offset);
+        offset += chunk.value.length;
+      }
+    } catch {
+      await reader.cancel().catch(() => undefined);
+      throw new LanderUploadError(UPLOAD_WORDS.malformed);
+    }
+    if (offset !== entry.size) throw new LanderUploadError(UPLOAD_WORDS.malformed);
   }
-  const bytes = await zip.generateAsync({ type: "arraybuffer", compression: "STORE" });
+  if (output.length !== entry.size || crc32(output) !== entry.crc) throw new LanderUploadError(UPLOAD_WORDS.malformed);
+  return output.buffer;
+}
+
+function readFolderFile(file: File) {
+  if (file.size > UPLOAD_LIMITS.fileBytes) throw new LanderUploadError(`${UPLOAD_PATH_DIAGNOSTIC.expansion}${file.name}`);
+  return file.arrayBuffer();
+}
+
+export async function checkUpload(source: UploadSource, requested?: string, added: readonly FolderFile[] = []) {
+  const entry = selectUploadPage(source.pages, requested);
+  const readers = new Map<string, FileReader>();
+  if (source.format === 'html') readers.set(entry, () => source.file.arrayBuffer());
+  else if (source.format === 'zip') {
+    for (const item of source.entries) readers.set(item.path, () => readEntry(source.bytes, item));
+  } else {
+    for (const item of source.entries) readers.set(item.path, () => readFolderFile(item.file));
+  }
+  for (const { path, file } of added) readers.set(uploadPath(path), () => readFolderFile(file));
+  const format = added.length && source.format === 'html' ? 'folder' : source.format;
+  return { ...await checkPackage(entry, format, readers), format };
+
+}
+
+export async function checkPackage(entry: string, format: UploadSource['format'], readers: ReadonlyMap<string, FileReader>) {
+  const page = await readers.get(entry)!();
+  let html: string;
+  try { html = new TextDecoder('utf-8', { fatal: true }).decode(page); }
+  catch { throw new LanderUploadError(UPLOAD_WORDS.htmlEncoding); }
+  if (!html.trim()) throw new LanderUploadError(UPLOAD_WORDS.emptyHtml);
+  const cache = new Map<string, ArrayBuffer>([[entry, page]]);
+  let cssSize = 0;
+  const plan = await resolvePackageAssets(entry, html, new Set(readers.keys()), async path => {
+    const bytes = await readers.get(path)!();
+    if ((cssSize += bytes.byteLength) > UPLOAD_LIMITS.previewCssBytes) throw new LanderUploadError(UPLOAD_WORDS.cssSize);
+    cache.set(path, bytes);
+    return new TextDecoder().decode(bytes);
+  });
+  if (plan.disallowed.length) throw new LanderUploadError(`Unsupported files: ${plan.disallowed.slice(0, 10).join(', ')}. Remove these references from the page.`);
+  const used = new Set(plan.assets.values());
+  const leftOut = [...readers.keys()].filter(path => !used.has(path)).sort();
+  const files = [...plan.assets.keys()].sort();
+  if (files.length > UPLOAD_LIMITS.assets + 1) throw new LanderUploadError(UPLOAD_WORDS.assetCount);
+  const { title, missing, missingLinks, missingImages, placeholderImages } = plan;
+  const missingStylesheets = missing.filter(path => /\.css$/i.test(path));
+  const report = { page: entry, files, leftOut, missing, missingImages, missingStylesheets, missingLinks, placeholderImages,
+    ...(plan.removedMetadata.length && { removedMetadata: plan.removedMetadata }) };
+  const marked = plan.markedHtml === html ? page : new TextEncoder().encode(plan.markedHtml).buffer;
+  if (marked.byteLength > UPLOAD_LIMITS.htmlBytes) throw new LanderUploadError(UPLOAD_WORDS.htmlSize);
+  if (format === 'html') return { bytes: marked, report, title };
+  cache.set(entry, marked);
+  for (const [path, css] of plan.markedCss) cache.set(path, new TextEncoder().encode(css).buffer);
+  const zip = new JSZip();
+  const count = uploadFolderLimits();
+  const date = new Date('1980-01-01T00:00:00Z');
+  for (const path of files) {
+    const original = plan.assets.get(path)!;
+    const data = cache.get(original) ?? await readers.get(original)!();
+    count(uploadPath(path), data.byteLength);
+    zip.file(path, data, { createFolders: false, date });
+  }
+  const bytes = await zip.generateAsync({ type: 'arraybuffer', compression: 'STORE' });
   inspectUploadZip(new Uint8Array(bytes));
-  return bytes;
+  return { bytes, report, title };
+}
+
+export async function uploadPacket(source: UploadSource, requested?: string) {
+  return (await checkUpload(source, requested)).bytes;
 }

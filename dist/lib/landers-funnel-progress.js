@@ -10,17 +10,17 @@ export const funnelProgressSwitches = {
     'funnel-replay': [...scope, 'hop', 'version', 'from'],
 };
 export const funnelProgressHelp = `  exodus landers funnel-progress ROUTE --brand ID --revision N [--json]
-  exodus landers funnel-save ROUTE --brand ID --revision N --draft FILE [--sends-to vsl|pdp|checkout|quiz --offer-url URL] [--json]
+  exodus landers funnel-save ROUTE --brand ID --revision N --draft FILE [--sends-to vsl|pdp|checkout|quiz --offer-url LINK] [--json]
   exodus landers funnel-build ROUTE --brand ID --revision N --hop H --pins JSON --request-key UUID --yes --max-spend USD [--json]
   exodus landers funnel-adopt ROUTE --brand ID --revision N --hop H --pins JSON --page P --version V [--json]
   exodus landers funnel-replay ROUTE --brand ID --revision N --hop H --version V [--from JSON] [--json]
 Edit the draft object from funnel-progress, keeping IDs on retained steps. fields lists the current template's inputs.
 If a save response is lost, reopen the route for its revision and compare funnel-progress's saved draft before changing it again.
-Use that hop's exact pins object. A lost build response is safe to resume with the same UUID and original pins; do not rotate it.
+Use that step's exact pins object. A lost build response is safe to resume with the same UUID and original pins; do not rotate it.
 Before adopting an upsell or downsell, mark Yes with data-route-target="endpoint" and No thanks with data-route-target="next".
 Yes keeps its checkout address; only No thanks goes to the decline step or, if none, the next step.
 Adopt an uploaded result after accepting the quiz. Changing the accepted quiz clears the result.
-Replay reads actual approved controls without opening them. To follow a hop supply --from '{"hopId":"…","versionId":"…","linkRevision":1,"edge":"next"}' (next, result or decline).`;
+Replay reads actual approved controls without opening them. To follow a step supply --from '{"hopId":"…","versionId":"…","linkRevision":1,"edge":"next"}' (next, result or decline).`;
 function value(flags, key) {
     const s = flags[key];
     if (typeof s !== 'string' || !s.trim())
@@ -68,7 +68,7 @@ export async function funnelProgressCommand(command, routeId, flags, approve) {
             const job = await approve({ ...pinned, kind: 'funnel-build', requestKey, ...modelOverrides }, flags, false);
             if (!job)
                 throw Error('No funnel build started.');
-            return flags.json ? JSON.stringify(job) : `Job ${job.jobId}: ${job.status}${job.versionId ? ` (version ${job.versionId})` : ''}`;
+            return flags.json ? JSON.stringify(job) : `Request ${job.jobId}: ${job.status}${job.versionId ? ` (version ${job.versionId})` : ''}`;
         }
         body = { ...pinned, versionId: value(flags, 'version'), adoptPageId: value(flags, 'page') };
     }

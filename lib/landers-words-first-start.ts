@@ -1,3 +1,4 @@
+import { brandFlags, brandHelp, selectionFromFlags } from './landers-brand-choices.js';
 import { requireLocalPath } from './read-bytes.js';
 import { readLocalJson } from './landers-local-file.js';
 import { dirname, resolve } from 'node:path';
@@ -9,15 +10,16 @@ import { answerFor } from './landers-input.js';
 type Flags = Record<string, string | boolean>;
 export const wordsFirstSwitches = {
   'words-setup': ['brand', 'template', 'private', 'json'],
-  'words-start': ['brand', 'setup', 'request-key', 'json'],
+  'words-start': [...brandFlags, 'brand', 'setup', 'request-key', 'json'],
   'words-open': ['brand', 'revision', 'json'],
 };
 export const wordsFirstHelp = `  exodus landers words-setup --brand ID --template ID [--private] [--json]
   exodus landers words-start --brand ID --setup FILE --request-key UUID [--json]
-  exodus landers words-open SESSION --brand ID [--revision N] [--json]
+${brandHelp}
+  exodus landers words-open PROJECT --brand ID [--revision N] [--json]
 The setup JSON takes source, templateId, version (from words-setup), name, fields and optional brandSelection.
-Use the field names shown by words-setup. For a picture field, use {"file":"photo.jpg"} relative to the setup file.
-Starting only prepares the manuscript. Retry with the same key and unchanged setup if the response is lost.`;
+Use the field names shown by words-setup. For an image field, use {"file":"photo.jpg"} relative to the setup file.
+Starting only prepares the draft. Retry with the same key and unchanged setup if the response is lost.`;
 
 type Question = { label: string; fields: string[]; destination: string; required: boolean; choices?: { value: string; label: string }[]; hint?: string };
 type Setup = { templateId: string; source: string; version: string | number; questions: Question[] };
@@ -62,20 +64,22 @@ export async function runWordsFirst(sub: keyof typeof wordsFirstSwitches, flags:
       setup.fields[key] = await answerFor({ kind: 'picture', field: key, label: key, upload: { ask: key } }, resolve(dirname(path), requireLocalPath(value.file)));
     }
     const workspaceId = await resolveBrandWorkspaceId(rawBrand);
+    const picks = await selectionFromFlags(flags, setup.brandSelection);
+    if (picks) setup.brandSelection = picks;
     const result = await post<Started>('start', { ...setup, workspaceId, requestKey });
-    console.log(flags.json ? JSON.stringify(result) : `Job ${result.jobId}: ${result.status}\nCheck: exodus landers status ${result.jobId}${formatBrandFlagHint()}\nOpen after completion: exodus landers words-open ${result.sessionId} --brand ${workspaceId} --revision ${result.revision}`);
+    console.log(flags.json ? JSON.stringify(result) : `Request ${result.jobId}: ${result.status}\nCheck: exodus landers status ${result.jobId}${formatBrandFlagHint()}\nOpen after completion: exodus landers words-open ${result.sessionId} --brand ${workspaceId} --revision ${result.revision}`);
     return;
   }
   const raw = flags.revision === undefined ? undefined : required(flags, 'revision');
   if (!sessionId || sessionId.startsWith('-') || raw !== undefined && (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 1)) {
-    throw new Error('Provide the Words-first session ID and, if selected, a positive --revision.');
+    throw new Error('Provide the Copy First project ID and, if selected, a positive --revision.');
   }
   const workspaceId = await resolveBrandWorkspaceId(rawBrand);
   const result = await post<Opened>('open', { workspaceId, sessionId, ...(raw !== undefined && { revision: Number(raw) }) });
   if (flags.json) { console.log(JSON.stringify(result)); return; }
   const doc = result.document, sections = new Map(doc.sections.map(s => [s.id, s])), pictures = new Map(doc.pictures.map(p => [p.id, p]));
   const lines = [`Manuscript ${result.sessionId} · revision ${result.revision} · ${result.status}`];
-  if (result.status === 'prepared') lines.push('Setup saved. No words have been written yet.');
+  if (result.status === 'prepared') lines.push('Setup saved. No copy yet.');
   for (const opening of doc.openings) {
     lines.push(opening.label);
     for (const id of opening.sectionIds) {
@@ -84,7 +88,7 @@ export async function runWordsFirst(sub: keyof typeof wordsFirstSwitches, flags:
       lines.push(section.name);
       for (const block of section.blocks) {
         if (block.kind === 'text') lines.push(block.text);
-        else { const p = pictures.get(block.pictureId); if (p) lines.push(`Picture ${p.n} (${p.source}): ${p.brief}`); }
+        else { const p = pictures.get(block.pictureId); if (p) lines.push(`Image ${p.n} (${p.source}): ${p.brief}`); }
       }
     }
   }

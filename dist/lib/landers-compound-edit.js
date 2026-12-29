@@ -13,10 +13,10 @@ export const compoundEditSwitches = {
 };
 export const compoundEditHelp = `  exodus landers compound-edit-propose PAGE --version CURRENT --direction TEXT --file SCENE.png --request-key UUID
       Move the offer before the hero, shorten the exact opening sentence, and use your PNG for the mechanism. Repeat this exact request after interruption.
-  exodus landers compound-edit-open PAGE --version CURRENT --proposal JOB --out NEW.html
-      Open the returned local file URL yourself. This is an inert private snapshot, not a live checkout. Keep its sibling .review.json.
-  exodus landers compound-edit-apply PAGE --version CURRENT --proposal JOB --preview NEW.html --yes
-  exodus landers compound-edit-dismiss PAGE --version CURRENT --proposal JOB --preview NEW.html --yes
+  exodus landers compound-edit-open PAGE --version CURRENT --proposal REQUEST --out NEW.html
+      Open the returned local file link yourself. This is an inert private snapshot, not a live checkout. Keep its sibling .review.json.
+  exodus landers compound-edit-apply PAGE --version CURRENT --proposal REQUEST --preview NEW.html --yes
+  exodus landers compound-edit-dismiss PAGE --version CURRENT --proposal REQUEST --preview NEW.html --yes
       Decide only the displayed snapshot. Repeat the same decision to read its receipt. No provider or payment.`;
 const hex = /^[0-9a-f]{64}$/;
 const maxFrame = 50 * 1024 ** 2;
@@ -86,5 +86,5 @@ export async function compoundEditCommand(command, pageId, flags) {
         command === 'compound-edit-apply' && reply.status === 'done' && (!reply.appliedVersionId || reply.appliedVersionId === versionId))
         throw Error('Could not verify the native decision receipt. Repeat the original request.');
     const result = { ...pin, proposalJobId, attempt: reply.attempt, status: reply.status, ...(reply.jobId && { jobId: reply.jobId }), ...(reply.appliedVersionId && { appliedVersionId: reply.appliedVersionId }) };
-    return flags.json ? JSON.stringify(result) : [`Proposal ${proposalJobId} · ${reply.status}`, reply.jobId && `Job: ${reply.jobId}`, reply.appliedVersionId && `Saved version: ${reply.appliedVersionId}`].filter(Boolean).join('\n');
+    return flags.json ? JSON.stringify(result) : [`Proposal ${proposalJobId} · ${reply.status}`, reply.jobId && `Request: ${reply.jobId}`, reply.appliedVersionId && `Saved version: ${reply.appliedVersionId}`].filter(Boolean).join('\n');
 }

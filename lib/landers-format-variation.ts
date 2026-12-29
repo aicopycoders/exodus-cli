@@ -46,20 +46,20 @@ export async function formatVariationCommand(pageId: string, flags: Record<strin
   let receipt = await submit();
   const jobId = receipt.jobId;
   if (receipt.status === 'running' || receipt.status === 'queued') {
-    console.error(`Following format job ${jobId}. ${retry}`);
+    console.error(`Following format request ${jobId}. ${retry}`);
     // Poll the original job without a local brand override. Only the member action can verify the actual saved child.
     for (;;) {
       const res = await apiGetDashboard<{ jobId: string; status: string }>(root + '/jobs/' + encodeURIComponent(jobId));
-      if (!res.ok || res.data?.jobId !== jobId) throw Error(`Could not read the original job. ${retry}`);
+      if (!res.ok || res.data?.jobId !== jobId) throw Error(`Could not read the original request. ${retry}`);
       if (res.data.status === 'done') break;
-      if (res.data.status !== 'queued' && res.data.status !== 'running') throw Error(`Format job ${jobId}: ${res.data.status}. No saved variation confirmed.`);
+      if (res.data.status !== 'queued' && res.data.status !== 'running') throw Error(`Format request ${jobId}: ${res.data.status}. No saved version confirmed.`);
       await sleep(2000);
     }
     receipt = await submit();
   }
   if (receipt.jobId !== jobId || receipt.status !== 'done' || !validId(receipt.saved?.pageId) || !validId(receipt.saved?.versionId) ||
-      receipt.saved.pageId === pageId || receipt.saved.versionId === versionId) throw Error(`Format job ${jobId}: ${receipt.status}. No separate saved variation confirmed.`);
+      receipt.saved.pageId === pageId || receipt.saved.versionId === versionId) throw Error(`Format request ${jobId}: ${receipt.status}. No separate saved version confirmed.`);
   const result = { sourcePageId: pageId, sourceVersionId: versionId, destination, requestKey, jobId, status: receipt.status,
     pageId: receipt.saved.pageId, versionId: receipt.saved.versionId };
-  return json ? JSON.stringify(result) : `Saved ${destination} as page ${result.pageId}, version ${result.versionId}.\nOriginal job: ${jobId}. Source unchanged: ${pageId}, version ${versionId}.`;
+  return json ? JSON.stringify(result) : `Saved ${destination} as page ${result.pageId}, version ${result.versionId}.\nOriginal request: ${jobId}. Source unchanged: ${pageId}, version ${versionId}.`;
 }

@@ -1,4 +1,23 @@
+import { apiPostDashboard } from './client.js';
+import { outsideLine } from './outside-text.js';
 export const AD_IN_FRONT_FLAGS = ['ad-hook', 'ad-angle', 'ad-format'];
+export async function resolveCliAd(flags, workspaceId) {
+    const id = flags['ad-id'], text = flags.ad;
+    if (id === undefined && text === undefined)
+        return;
+    if (id !== undefined && text !== undefined || AD_IN_FRONT_FLAGS.some(key => flags[key] !== undefined)) {
+        throw Error('Choose just one ad with --ad-id or --ad.');
+    }
+    const value = id ?? text;
+    if (typeof value !== 'string' || !value.trim())
+        throw Error('Use --ad-id ID or --ad with a link or the ad’s copy.');
+    const { ok, data } = await apiPostDashboard('/api/v2/landers/ad-in-front', { workspaceId, ...(id !== undefined ? { id: value.trim() } : { text: value.trim() }) });
+    if (!ok || !data?.ad || !data.readback || id && (data.ad.id !== value.trim() || !data.ad.version)) {
+        throw Error(outsideLine(data?.error || 'Could not read the ad. Pick another ad or paste its copy.'));
+    }
+    console.error(outsideLine(data.readback));
+    return data.ad;
+}
 const AD_FORMAT_LABELS = {
     static: 'Static',
     video: 'Video',

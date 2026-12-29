@@ -1,9 +1,10 @@
+import { postBuild } from './landers-member-build.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { apiGetDashboard, apiPostDashboard, getDashboardUrl, type ApiResponse } from './client.js';
 import { formatBrandFlagHint } from './command-brand.js';
 
 export type Item = { id: string; name: string; slug?: string };
-export type Brand = Item & { products: Item[] };
+export type Brand = Item & { products: Item[]; personas?: Item[]; mechanisms?: Item[] };
 export type Ask = { label: string; field: string; secondary?: boolean } & (
   | { kind: 'quiz-count'; range: { min: number; max: number; default: number }; presets?: readonly number[] }
   | { kind: 'quiz-outcomes'; range: { min: number; max: number; default: number }; presets?: readonly number[] }
@@ -17,6 +18,7 @@ export type Ask = { label: string; field: string; secondary?: boolean } & (
 );
 export type Template = Item & {
   ask: Ask | null;
+  imageCapacity?: { pictureCount: number; drawsByCount?: Record<number, number> };
   asks?: Ask[];
   hasDecline?: boolean;
   options?: { min: number; max: number; slots: { id: string; label: string }[] };
@@ -26,8 +28,8 @@ export type Template = Item & {
 };
 type Catalog = { forms: (Item & { term: string; templates: Template[] })[] };
 type Context = { workspaceId: string; brands: Brand[] };
-type Quote = { quoteToken: string; maxCostMicros: number; currency: 'USD' };
-export type Job = { jobId: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; notReady?: string; completionNotice?: string; progress?: string; error?: string; errorCode?: string; pageId?: string; pageIds?: string[]; versionId?: string; routeId?: string; requestKey?: string; maxCostMicros?: number; actualCostMicros?: number; telemetryComparison?: unknown };
+type Quote = { quoteToken: string; maxCostMicros: number; currency: 'USD'; standInOnly?: true };
+export type Job = { jobId: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; notReady?: string; completionNotice?: string; progress?: string; error?: string; errorCode?: string; pageId?: string; pageIds?: string[]; versionId?: string; pendingImagePlan?: boolean; routeId?: string; requestKey?: string; maxCostMicros?: number; actualCostMicros?: number; telemetryComparison?: unknown };
 
 export const DEFAULT_FOLLOW_TIMEOUT_SECONDS = 1500; // 25 minutes
 export const DEFAULT_FOLLOW_MAX_RETRIES = 5;
@@ -109,13 +111,13 @@ async function post<T>(path: string, body: unknown, options?: KeyBrand) { return
 export const context = (options?: KeyBrand) => get<Context>('/context', options);
 export const catalog = () => get<Catalog>('/catalog');
 export const status = (id: string, options?: KeyBrand) => get<Job>('/jobs/' + encodeURIComponent(id), options);
-export const versions = (pageId: string) => get<{ pageId: string; currentVersionId: string | null; versions: { id: string; sequence: number }[] }>(`/pages/${encodeURIComponent(pageId)}/versions`);
+export const versions = (pageId: string) => get<{ pageId: string; parentPageId?: string; currentVersionId: string | null; versions: { id: string; sequence: number }[] }>(`/pages/${encodeURIComponent(pageId)}/versions`);
 type DownloadReply = { url: string; filename: string } | { jobId: string; status: Job['status'] } |
   { kind: 'replace-prep'; requestKey: string; reason: 'failed' | 'cancelled' | 'superseded' };
 export const download = (body: { workspaceId: string; pageId: string; versionId: string; requestKey: string }) => post<DownloadReply>('/download', body);
 export async function quote(order: object, options?: KeyBrand) {
-  const q = await post<Quote>('/quote', order, options);
-  if (q.currency !== 'USD' || !Number.isSafeInteger(q.maxCostMicros) || q.maxCostMicros < 0 || typeof q.quoteToken !== 'string' || !q.quoteToken) throw new LandersCliError('Invalid spending limit or token from Landers. Nothing started.', { code: 'INVALID_QUOTE' });
+  const q = data<Quote>(await postBuild<Quote & { error?: string }>(root + '/quote', order, options));
+  if (q.currency !== 'USD' || !Number.isSafeInteger(q.maxCostMicros) || q.maxCostMicros < 0 || typeof q.quoteToken !== 'string' || !q.quoteToken) throw new LandersCliError('Invalid spending limit or confirmation code from Landers. Nothing started.', { code: 'INVALID_QUOTE' });
   return q;
 }
 export const start = (workspaceId: string, requestKey: string, { quoteToken, maxCostMicros }: Quote, options?: KeyBrand) => post<Job>('/start', { workspaceId, requestKey, quoteToken, maxCostMicros }, options);
@@ -125,7 +127,7 @@ export function links(job: Job): string[] {
   return [...(job.routeId ? [base + 'funnels/' + encodeURIComponent(job.routeId)] : []), ...Array.from(pages, id => base + 'pages/' + encodeURIComponent(id))];
 }
 export async function follow(jobId: string, options?: FollowOptions) {
-  if (!jobId) throw new LandersCliError('No job ID returned. Check the dashboard before starting another job.', { code: 'MISSING_JOB_ID' });
+  if (!jobId) throw new LandersCliError('No request ID returned. Check the dashboard before starting another request.', { code: 'MISSING_JOB_ID' });
   const timeoutMs = options?.timeoutMs ?? DEFAULT_FOLLOW_TIMEOUT_SECONDS * 1000;
   const pollIntervalMs = options?.pollIntervalMs ?? 2000;
   const maxRetries = options?.maxTransientRetries ?? DEFAULT_FOLLOW_MAX_RETRIES;
@@ -137,7 +139,7 @@ export async function follow(jobId: string, options?: FollowOptions) {
     : { poll: true as const };
 
   const brandHint = formatBrandFlagHint();
-  console.error(`Following job ${jobId} (resume with: exodus landers status ${jobId}${brandHint})`);
+  console.error(`Following request ${jobId} (resume with: exodus landers status ${jobId}${brandHint})`);
   const deadline = nowFn() + timeoutMs;
   let previous = '';
   let consecutiveErrors = 0;
@@ -170,14 +172,14 @@ export async function follow(jobId: string, options?: FollowOptions) {
       consecutiveErrors += 1;
       if (consecutiveErrors > maxRetries) {
         throw new LandersCliError(
-          `Job ${jobId} polling failed after ${maxRetries} transient retries (${transientMessage}). Resume with: exodus landers status ${jobId}${brandHint}`,
+          `Request ${jobId} polling failed after ${maxRetries} transient retries (${transientMessage}). Resume with: exodus landers status ${jobId}${brandHint}`,
           { code: 'POLL_TRANSIENT_FAILURE', jobId, httpStatus: transientStatus || undefined },
         );
       }
       const remaining = deadline - nowFn();
       if (remaining <= 0) {
         throw new LandersCliError(
-          `Timed out waiting for job ${jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${jobId}${brandHint}`,
+          `Timed out waiting for request ${jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${jobId}${brandHint}`,
           { code: 'POLL_TIMEOUT', jobId },
         );
       }
@@ -195,7 +197,7 @@ export async function follow(jobId: string, options?: FollowOptions) {
       case 'done': return job;
       case 'failed': case 'cancelled': {
         const serverCode = typeof job.errorCode === 'string' && job.errorCode.trim() ? job.errorCode.trim() : undefined;
-        throw new LandersCliError(`Job ${jobId} ${job.status}: ${job.error || 'See dashboard for details.'}`, {
+        throw new LandersCliError(`Request ${jobId} ${job.status}: ${job.error || 'See dashboard for details.'}`, {
           code: serverCode ?? (job.status === 'failed' ? 'JOB_FAILED' : 'JOB_CANCELLED'),
           ...(serverCode ? { errorCode: serverCode } : {}),
           jobId,
@@ -205,7 +207,7 @@ export async function follow(jobId: string, options?: FollowOptions) {
         const remaining = deadline - nowFn();
         if (remaining <= 0) {
           throw new LandersCliError(
-            `Timed out waiting for job ${jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${jobId}${brandHint}`,
+            `Timed out waiting for request ${jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${jobId}${brandHint}`,
             { code: 'POLL_TIMEOUT', jobId },
           );
         }

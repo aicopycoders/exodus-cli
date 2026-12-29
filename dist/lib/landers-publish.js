@@ -7,7 +7,7 @@ export const publishSwitches = {
 };
 export const publishHelp = `  exodus landers preflight PAGE [--version ID] [--json]
       Run the 0-100 Technical Pre-Flight Scorecard (conversion, mobile, attribution, and link checks) on a saved page.
-  exodus landers publish-status [--json]      Show connected Cloudflare target, pixels, and recent deployments
+  exodus landers publish-status [--json]      Show connected Cloudflare target, pixels, and recently published versions
   exodus landers publish-target [--json]      Alias for publish-status`;
 function opt(flags, key) {
     const value = flags[key];
@@ -62,14 +62,14 @@ export function formatPreflightTable(scorecard) {
 }
 export function formatPublishTargetStatus(target) {
     if (!target.connected) {
-        return 'Cloudflare Pages target: NOT CONNECTED\nConnect your Cloudflare Account ID & API token in the Landers Publish drawer.';
+        return 'Cloudflare Pages target: NOT CONNECTED\nConnect Cloudflare in the dashboard: open a page and choose Publish.';
     }
     const lines = [
         'Cloudflare Pages target: CONNECTED',
         target.projectName ? `  Project: ${target.projectName}` : undefined,
         target.accountIdMasked ? `  Account: ${target.accountIdMasked}` : undefined,
         target.customDomain ? `  Custom domain: https://${target.customDomain}` : undefined,
-        target.pagesUrl ? `  Pages URL: ${target.pagesUrl}` : undefined,
+        target.pagesUrl ? `  Pages link: ${target.pagesUrl}` : undefined,
     ].filter(Boolean);
     const t = target.tracking ?? {};
     const pixels = [
@@ -84,7 +84,7 @@ export function formatPublishTargetStatus(target) {
     lines.push(`  Tracking: ${pixels.join(' · ')}`);
     const deployments = target.deployments ?? [];
     if (deployments.length) {
-        lines.push('  Recent deployments:');
+        lines.push('  Recently published versions:');
         for (const d of deployments.slice(0, 5)) {
             lines.push(`    - [${d.status}] ${d.url} (${d.deploymentId})`);
         }

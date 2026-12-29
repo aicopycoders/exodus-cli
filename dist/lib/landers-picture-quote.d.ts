@@ -4,7 +4,7 @@ export { buildSlotIdempotencyKey, buildSlotRequestBody, computePicturePlanHash, 
 export declare const pictureQuoteSwitches: {
     'picture-quote': string[];
 };
-export declare const pictureQuoteHelp = "  exodus landers picture-quote --spec SLOTS.json [--out DIR] [--brand ID] [--image-model auto|flare|nano-banana-pro|seedream] [--yes --max-spend USD --request-key KEY] [--timeout SECONDS] [--json]\n      Quote a batch of clean lander photography/editorial slots upfront with one clear dollar ceiling.\n      Generates nothing until --yes and a sufficient --max-spend are passed (zero ad-template chrome).\n      Downloads each finished picture directly to slot.outFile and saves picture-quote-progress.json after every slot.";
+export declare const pictureQuoteHelp: string;
 export type LanderPictureAspect = (typeof LANDER_PICTURE_ASPECTS)[number];
 export type LanderPictureKind = (typeof LANDER_PICTURE_KINDS)[number];
 export declare const LANDER_PICTURE_ROUTE_OVERHEAD_MICROS = 0;
@@ -25,6 +25,8 @@ export type LanderPictureQuote = {
     maxCostMicros: number;
     maxCostUsd: string;
     currency: 'USD';
+    failedCapMicros?: number;
+    replacementToken?: string;
     slots: Array<{
         id: string;
         kind: LanderPictureKind;
@@ -75,6 +77,8 @@ export type PictureQuoteProgressLedger = {
     specPath: string;
     outRoot: string;
     updatedAt: string;
+    failedCapMicros?: number;
+    replacementToken?: string;
     slots: Record<string, PictureQuoteSlotProgress>;
 };
 export type LanderPictureQuoteResult = {
@@ -124,6 +128,7 @@ export type RunPictureQuoteOptions = {
     maxSpendMicros?: number;
     requestKey?: string;
     timeoutMs?: number;
+    replacementToken?: string;
     dispatchSlot?: (payload: SlotDispatchPayload, slot: LanderPictureSlotSpec) => Promise<{
         runId: string;
         dashboardUrl?: string;

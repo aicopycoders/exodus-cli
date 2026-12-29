@@ -1,3 +1,4 @@
+import { brandFlags, brandHelp, swipePicks, type BrandPicks } from './landers-brand-choices.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { apiGetDashboard, apiPostDashboard, type ApiResponse } from './client.js';
 import { formatBrandFlagHint } from './command-brand.js';
@@ -15,13 +16,14 @@ import {
 } from './landers-api.js';
 
 export const swipeCaptureSwitches = {
-  'swipe-capture': ['brand', 'request-key', 'source', 'entry', 'product', 'brand-photos', 'wait', 'timeout', 'json'],
+  'swipe-capture': ['brand', 'request-key', 'source', 'entry', ...brandFlags, 'brand-photos', 'wait', 'timeout', 'json'],
   'swipe-choices': ['json'],
 };
-export const swipeCaptureHelp = `  exodus landers swipe-capture URL --brand ID --request-key KEY [--product ID] [--brand-photos|--no-brand-photos] [--no-wait] [--timeout SECONDS] [--json]
+export const swipeCaptureHelp = `  exodus landers swipe-capture LINK --brand ID --request-key KEY [--brand-photos|--no-brand-photos] [--no-wait] [--timeout SECONDS] [--json]
+${brandHelp}
       [--source HTML-OR-ZIP-OR-FOLDER-OR-PDF] [--entry EXACT/PAGE.html]
-For a blocked link, keep the URL and supply its saved page. HTML, ZIP or folder: 8 MB with its pictures. PDFs: 25 MB, up to 60 pages, selectable text.
-Capture a public page as a private reference. No remake is started. Omit --product to use the dashboard default. --no-brand-photos freezes the capture with no workspace product photos and no default product photo.
+For a blocked link, keep the link and supply its saved page. HTML, ZIP or folder: 8 MB with its images. PDFs: 25 MB, up to 60 pages, selectable text.
+Capture a public page as a private reference. No remake is started. --no-brand-photos excludes photos but keeps an explicit --product. Without either flag, the dashboard default applies.
 Use 8–100 letters, digits, underscores or hyphens for KEY. If interrupted, repeat the same command and key.`;
 export const swipeChoicesHelp = `  exodus landers swipe-choices CAPTURE_JOB [--json]
 List the possible choices for your saved reference in the active brand. This does not check the preview or start a remake.`;
@@ -32,7 +34,7 @@ export type SwipeCaptureReceipt = Pick<Job, 'jobId' | 'status' | 'pageId' | 'ver
 };
 
 export async function runSwipeCapture(
-  input: { workspaceId: string; sourceUrl: string; requestKey: string; productId?: string; omitBrandImages?: boolean;
+  input: BrandPicks & { workspaceId: string; sourceUrl: string; requestKey: string; omitBrandImages?: boolean;
     saved?: SavedSwipe; wait?: boolean },
   pollOpts?: FollowOptions,
 ): Promise<SwipeCaptureReceipt> {
@@ -45,7 +47,9 @@ export async function runSwipeCapture(
   const nowFn = pollOpts?.nowFn ?? (() => Date.now());
 
   const file = input.saved && await savedSwipeFile(input.saved);
-  const body = { workspaceId, sourceUrl, requestKey, ...(!omitBrandImages && productId ? { productId } : {}),
+  const body = { workspaceId, sourceUrl, requestKey, ...(productId ? { productId } : {}),
+    ...(input.personaId !== undefined && { personaId: input.personaId }),
+    ...(input.mechanismId !== undefined && { mechanismId: input.mechanismId }),
     ...(omitBrandImages && { omitBrandImages: true }), ...(file && { source: file.metadata }) };
   const submit = () => apiPostDashboard<SwipeCaptureReceipt | { uploadUrl: string; error?: string }>(root + '/capture', body);
   let initial = await submit();
@@ -194,7 +198,7 @@ export async function swipeCaptureCommand(
   const wait = flags.wait !== false;
   const omitBrandImages = flags['brand-photos'] === false;
   const capture = await runSwipeCapture(
-    { workspaceId, sourceUrl, requestKey, saved: savedSwipeFlags(flags), productId: typeof productId === 'string' ? productId : undefined, ...(omitBrandImages && { omitBrandImages: true }), wait },
+    { workspaceId, sourceUrl, requestKey, saved: savedSwipeFlags(flags), ...await swipePicks(flags), ...(omitBrandImages && { omitBrandImages: true }), wait },
     effectivePollOpts,
   );
   const brandHint = formatBrandFlagHint();
@@ -202,8 +206,8 @@ export async function swipeCaptureCommand(
     return flags.json
       ? JSON.stringify({ ...capture, requestKey, waited: false })
       : [
-          `Submitted capture job ${capture.jobId} (${capture.status}).`,
-          `Swipe session: ${capture.sessionId}. Request key: ${requestKey}.`,
+          `Submitted capture ${capture.jobId} (${capture.status}).`,
+          `Swipe: ${capture.sessionId}. Request key: ${requestKey}.`,
           `Follow status: exodus landers status ${capture.jobId}${brandHint}`,
         ].join('\n');
   }
@@ -211,12 +215,12 @@ export async function swipeCaptureCommand(
     ? JSON.stringify(capture)
     : [
         `Saved reference: page ${capture.pageId}, version ${capture.versionId}`,
-        `Swipe session: ${capture.sessionId}. Capture job: ${capture.jobId}. No remake was started.`,
+        `Swipe: ${capture.sessionId}. Capture: ${capture.jobId}. No remake was started.`,
         `Show the saved versions: exodus landers versions ${capture.pageId}${brandHint}`,
       ].join('\n');
 }
 
-const modeNames = { copy: 'Copy only', both: 'Copy and pictures' };
+const modeNames = { copy: 'Copy only', both: 'Copy and images' };
 const sourceNames = { 'same-site': 'Same site as the brand link', 'other-site': 'Different site from the brand link', 'no-brand-link': 'No brand link' };
 const actionNames = { write: 'write new copy', literal: 'use exact wording', bind: 'use brand details', keep: 'keep', replace: 'replace', omit: 'omit' };
 type Mode = keyof typeof modeNames;
@@ -232,8 +236,8 @@ export async function swipeChoicesCommand(args: string[]): Promise<string> {
   const [jobId] = nonFlag;
   if (!jobId || jobId.startsWith('-') || jobId.length > 128 || /[\s./\\:?#]/u.test(jobId) ||
       nonFlag.length !== 1 || args.filter(a => a === '--json').length > 1) throw new Error(swipeChoicesHelp);
-  const response = await apiGetDashboard<SwipeChoices>(`${root}/${encodeURIComponent(jobId)}/choices`);
-  if (!response.ok) throw new Error(`Could not read the saved choices (HTTP ${response.status}). Use a current capture from your active brand.`);
+  const response = await apiGetDashboard<SwipeChoices & { error?: string }>(`${root}/${encodeURIComponent(jobId)}/choices`);
+  if (!response.ok) throw new Error(response.data?.error || `Could not read the saved choices (HTTP ${response.status}). Use a current capture from your active brand.`);
   const view = response.data;
   if (view?.jobId !== jobId || !view.pageId || !view.versionId) throw new Error('The reply did not identify this saved capture.');
   if (jsonFlag) return JSON.stringify(view);
@@ -245,7 +249,7 @@ export async function swipeChoicesCommand(args: string[]): Promise<string> {
         const actions = part.candidates[mode];
         return `${modeNames[mode]}: ${actions?.length ? actions.map(action => actionNames[action]).join(', ') : 'inspection only'}`;
       }).join('; ') : 'inspection only';
-      return `${part.position}. ${part.label}${part.slot !== undefined ? ` (slot ${part.slot})` : ''} — ${picks}${part.lock ? `. ${part.lock}` : ''}`;
+      return `${part.position}. ${part.label}${part.slot !== undefined ? ` (image ${part.slot})` : ''} — ${picks}${part.lock ? `. ${part.lock}` : ''}`;
     }),
     ...view.limitations, view.review,
   ].join('\n');

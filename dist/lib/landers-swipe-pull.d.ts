@@ -2,7 +2,7 @@ import * as api from './landers-api.js';
 export declare const swipePullSwitches: {
     'swipe-pull': string[];
 };
-export declare const swipePullHelp = "  exodus landers swipe-pull URL-OR-JOB --out FOLDER [--brand ID] [--product ID] [--brand-photos|--no-brand-photos] [--request-key KEY] [--timeout SECONDS] [--json]\n      Capture a public URL (free) or pull an existing capture job into a local reference kit without replacing existing files:\n      ref-desktop-*.jpg, ref-mobile-*.jpg, telemetry.json, tokens.json, copy.md, images.json, meta.json.";
+export declare const swipePullHelp = "  exodus landers swipe-pull LINK-OR-ID --out FOLDER [--brand ID] [--brand-photos|--no-brand-photos] [--request-key KEY] [--timeout SECONDS] [--json]\n      [--product ID_OR_NAME] [--persona ID_OR_NAME|none] [--mechanism ID_OR_NAME|none]\n      Use an ID or an exact name (case-insensitive). List choices with exodus landers brand-options.\n      Choose with flags or JSON, not both. Omit flags for the usual defaults.\n      Capture a public link (free) or pull an existing capture into a local reference kit without replacing existing files:\n      ref-desktop-*.jpg, ref-mobile-*.jpg, telemetry.json, tokens.json, copy.md, images.json, meta.json.";
 export type SwipePullTile = {
     filename: string;
     url: string;
@@ -51,6 +51,8 @@ export type SwipePullOptions = {
     outDir: string;
     brand?: string;
     productId?: string;
+    persona?: string;
+    mechanism?: string;
     omitBrandImages?: boolean;
     requestKey?: string;
     pollOpts?: api.FollowOptions;

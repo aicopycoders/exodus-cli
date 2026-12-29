@@ -7,7 +7,7 @@ export { computeTileSlices, DESKTOP_TILE_HEIGHT, DESKTOP_TILE_WIDTH, DOWNLOAD_IM
 export declare const previewCheckSwitches: {
     'preview-check': string[];
 };
-export declare const previewCheckHelp = "  exodus landers preview-check FOLDER-OR-HTML [--entry PAGE.html] [--ref REF-FOLDER] [--out DIR] [--writer-mode TEXT] [--no-browser] [--json]\n      Run Exodus preview sanitizer parity checks, local Chromium desktop (1280x1500 tiles) + tablet (768x1400 tiles) + phone (390x1400 tiles),\n      overflow & broken-image checks, height-paired reference comparison, offline CRO audit, and run-record.json\n      without touching index.html.";
+export declare const previewCheckHelp = "  exodus landers preview-check FOLDER-OR-HTML [--entry PAGE.html] [--ref REF-FOLDER] [--out DIR] [--writer-mode TEXT] [--no-browser] [--json]\n      Run Exodus preview sanitizer parity checks, local Chromium desktop (1280x1500 tiles) + tablet (768x1400 tiles) + phone (390x1400 tiles),\n      overlap, overflow & broken-image checks, height-paired reference comparison, offline Page Check, and run-record.json\n      without touching index.html.";
 export type PreviewCheckVerdict = 'PASS' | 'not looked at' | 'needs fixes';
 export type RefHeightPair = {
     index: number;
@@ -32,6 +32,7 @@ export type PreviewCheckResult = {
     originalUntouched: true;
     runRecordPath: string;
     warnings: PreviewSanitizerWarnings;
+    stylesIncomplete: boolean;
     browser: PreviewCheckBrowserResult;
     preflight: LocalPreflightScorecard;
     audit: Pick<CliCroAuditReport, 'score' | 'grade' | 'summary' | 'metrics'> & {

@@ -1,5 +1,5 @@
 import type { Job } from './landers-api.js';
-export declare const checkHelp = "exodus landers check PAGE --version ID [--run [--request-key UUID]] [--json]\n  Read the saved check. --run checks this version, or checks it again if already checked. Retry a submission with the same request key.";
+export declare const checkHelp = "exodus landers check PAGE --version ID [--run [--request-key UUID]] [--json]\n  Read the saved Page Check. --run checks this version, or checks it again if already checked. Retry a submission with the same request key.";
 type Pin = {
     pageId: string;
     versionId: string;

@@ -36,8 +36,8 @@ export async function runSavedAction(sub, positionals, flags) {
         const version = option(flags, 'version') ?? await savedVersion(id);
         const { ok, status, data } = await apiGetDashboard(`/api/v2/landers/pages/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/pictures`);
         if (!ok)
-            throw new Error(`Pictures are unavailable for this saved version (HTTP ${status}).`);
-        console.log(flags.json ? JSON.stringify(data) : data.targets.map(t => `${Number(t.slot)}\t${one(t.label)}`).join('\n') || 'No selectable pictures.');
+            throw new Error(`Images are unavailable for this saved version (HTTP ${status}).`);
+        console.log(flags.json ? JSON.stringify(data) : data.targets.map(t => `${Number(t.slot)}\t${one(t.label)}`).join('\n') || 'No selectable images.');
         return;
     }
     if (sub === 'edit-targets') {
@@ -48,8 +48,8 @@ export async function runSavedAction(sub, positionals, flags) {
             }
             const { ok, status, data } = await apiGetDashboard(`/api/v2/landers/pages/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/variation-pictures`);
             if (!ok || data?.versionId !== version)
-                throw new Error(`Ordinary Variation pictures are unavailable for this saved version (HTTP ${status}).`);
-            console.log(flags.json ? JSON.stringify(data) : data.pictures.map(p => `--picture-section ${one(p.sliceId)} --picture ${one(p.imageId)}\t${one(p.label)}`).join('\n') || 'No supported ordinary Variation pictures.');
+                throw new Error(`Images for a new version are unavailable for this saved version (HTTP ${status}).`);
+            console.log(flags.json ? JSON.stringify(data) : data.pictures.map(p => `--picture-section ${one(p.sliceId)} --picture ${one(p.imageId)}\t${one(p.label)}`).join('\n') || 'No supported images for a new version.');
             return;
         }
         const { ok, status, data } = await apiGetDashboard(`/api/v2/landers/pages/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/edit-targets`);

@@ -57,32 +57,32 @@ const normalizeWriter = (choice?: string | null): string => choice?.trim() || 'o
 function describeOrderMismatch(existing: RequestKeyJob, expected: ExpectedRetryOrder): string | null {
   const existingKind = existing.kind || existing.command?.kind;
   if (existingKind !== expected.kind) {
-    return `existing job is "${existingKind ?? 'unknown'}", not "${expected.kind}"`;
+    return `existing request is "${existingKind ?? 'unknown'}", not "${expected.kind}"`;
   }
   const existingWriter = normalizeWriter(existing.writerModel ?? existing.modelOverrides?.writerModel);
   const expectedWriter = normalizeWriter(expected.writerModel);
   if (existingWriter !== expectedWriter) {
-    return `existing job uses writer "${existingWriter}", not "${expectedWriter}"`;
+    return `existing request uses writer "${existingWriter}", not "${expectedWriter}"`;
   }
   if (expected.imageModel && expected.imageModel !== (existing.modelOverrides?.imageModel ?? 'flare')) {
-    return `existing job uses a different image model, not "${expected.imageModel}"`;
+    return `existing request uses a different image model, not "${expected.imageModel}"`;
   }
   if (expected.kind === 'remake' || expected.kind === 'iterate') {
     const existingPage = existing.basePageId ?? existing.pageId;
     if (existingPage && existingPage !== expected.pageId) {
-      return `existing job targets page ${existingPage}, not ${expected.pageId}`;
+      return `existing request targets page ${existingPage}, not ${expected.pageId}`;
     }
     if (expected.versionId && existing.sourceVersionId && existing.sourceVersionId !== expected.versionId) {
-      return `existing job targets version ${existing.sourceVersionId}, not ${expected.versionId}`;
+      return `existing request targets version ${existing.sourceVersionId}, not ${expected.versionId}`;
     }
     if (expected.kind === 'remake' && expected.mode && existing.command?.mode && existing.command.mode !== expected.mode) {
-      return `existing job uses mode "${existing.command.mode}", not "${expected.mode}"`;
+      return `existing request uses mode "${existing.command.mode}", not "${expected.mode}"`;
     }
     if (expected.kind === 'iterate' && expected.scope && existing.command?.scope && existing.command.scope !== expected.scope) {
-      return `existing job uses scope "${existing.command.scope}", not "${expected.scope}"`;
+      return `existing request uses scope "${existing.command.scope}", not "${expected.scope}"`;
     }
   } else if (expected.kind === 'build' && expected.templateId && existing.command?.templateId && existing.command.templateId !== expected.templateId) {
-    return `existing job uses template "${existing.command.templateId}", not "${expected.templateId}"`;
+    return `existing request uses template "${existing.command.templateId}", not "${expected.templateId}"`;
   }
   return null;
 }
@@ -152,11 +152,11 @@ export async function resumeAdmittedOrder(
   if (!existing) return null;
   if (existing.status === 'queued' && !existing.dispatched) {
     throw new api.LandersCliError(
-      `Job ${existing.jobId} was accepted for --request-key ${order.requestKey} but was never dispatched (nothing was charged). Cancel that job and retry with a new --request-key.`,
+      `Request ${existing.jobId} was accepted for --request-key ${order.requestKey} but was never dispatched (nothing was charged). Cancel that request and retry with a new --request-key.`,
       { code: 'JOB_NOT_DISPATCHED', jobId: existing.jobId, requestKey: order.requestKey },
     );
   }
-  console.error(`Resuming existing job ${existing.jobId} (${existing.status}) for --request-key ${order.requestKey}.`);
+  console.error(`Resuming existing request ${existing.jobId} (${existing.status}) for --request-key ${order.requestKey}.`);
   if (!opts.wait) {
     return {
       jobId: existing.jobId,

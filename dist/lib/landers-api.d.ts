@@ -5,6 +5,8 @@ export type Item = {
 };
 export type Brand = Item & {
     products: Item[];
+    personas?: Item[];
+    mechanisms?: Item[];
 };
 export type Ask = {
     label: string;
@@ -65,6 +67,10 @@ export type Ask = {
 });
 export type Template = Item & {
     ask: Ask | null;
+    imageCapacity?: {
+        pictureCount: number;
+        drawsByCount?: Record<number, number>;
+    };
     asks?: Ask[];
     hasDecline?: boolean;
     options?: {
@@ -105,6 +111,7 @@ type Quote = {
     quoteToken: string;
     maxCostMicros: number;
     currency: 'USD';
+    standInOnly?: true;
 };
 export type Job = {
     jobId: string;
@@ -117,6 +124,7 @@ export type Job = {
     pageId?: string;
     pageIds?: string[];
     versionId?: string;
+    pendingImagePlan?: boolean;
     routeId?: string;
     requestKey?: string;
     maxCostMicros?: number;
@@ -159,6 +167,7 @@ export declare const catalog: () => Promise<Catalog>;
 export declare const status: (id: string, options?: KeyBrand) => Promise<Job>;
 export declare const versions: (pageId: string) => Promise<{
     pageId: string;
+    parentPageId?: string;
     currentVersionId: string | null;
     versions: {
         id: string;

@@ -1,5 +1,5 @@
 import { apiPostDashboard } from '../../lib/client.js';
-import { micros } from '../../lib/landers-money.js';
+import { micros, usd } from '../../lib/landers-money.js';
 import { option, orderKey, required, type Flags } from './build-actions.js';
 
 const approval = ['yes', 'quote', 'request-key', 'json'];
@@ -15,18 +15,18 @@ export const liveSwitches: Record<string, string[]> = {
 };
 export const liveHelp = [
   '  exodus landers animate-picture PAGE --version ID --slot N [--motion TEXT]',
-  '      Get a GIF price first. Repeat with --max-spend USD --quote TOKEN --request-key UUID --yes [--json].',
+  '      Get a GIF price first. Repeat with --max-spend USD --quote CODE --request-key UUID --yes [--json].',
   '  exodus landers publish PAGE [--version ID] [--slug SLUG] [--domain HOST] [--meta-pixel ID] [--tiktok-pixel ID]',
   '      [--ga4 ID] [--gtm ID] [--hyros-url HTTPS] [--triple-whale HOST] [--utm on|off]',
   '      These options apply to this publication, not the brand defaults. Cloudflare binds the domain to the project.',
   '  exodus landers publish-funnel ROUTE [--slug SLUG] [same domain and pixel options as publish]',
   '      Check every step. Repeat the confirmed command and request key to resume a stopped publish.',
-  '  exodus landers split-show PAGE [--slug SLUG] [--json]',
+  '  exodus landers split-show PAGE [--slug SLUG] [--json]  See the active Split Test.',
   '  exodus landers split-start PAGE --variant PAGE [--variant-version ID] --weights 65,35 [--slug SLUG]',
   '  exodus landers split-stop PAGE [--slug SLUG]',
-  '  exodus landers publish-undo PAGE [--slug SLUG] [--deployment ID]  Restore the previous or a selected deployment at this address.',
-  '      Preview first. Repeat with --quote TOKEN --request-key UUID --yes [--json] to change live traffic.',
-  '      Connect Cloudflare only in the dashboard: Landers → open a page → Publish. Never paste a token in chat.',
+  '  exodus landers publish-undo PAGE [--slug SLUG] [--deployment ID]  Restore the previous or a selected published version at this address.',
+  '      Preview first. Repeat with --quote CODE --request-key UUID --yes [--json] to change live traffic.',
+  '      Connect Cloudflare only in the dashboard: Landers → open a page → Publish. Never paste credentials in chat.',
 ].join('\n');
 
 type Reply = { ok: boolean; error?: string; message: string; quoteToken?: string; requestKey: string; maxCostUsd?: number };
@@ -35,7 +35,7 @@ export async function liveCommand(action: string, args: string[], flags: Flags) 
   if (!id || args.length !== 1) throw Error('Provide one saved ' + (action === 'publish-funnel' ? 'funnel' : 'page') + ' ID. See exodus landers ' + action + ' --help.');
   const quoteToken = option(flags, 'quote');
   if ((flags.yes === true) !== !!quoteToken || (quoteToken && !flags['request-key'])) {
-    throw Error('Preview first, then repeat with --quote TOKEN --request-key UUID --yes.');
+    throw Error('Preview first, then repeat with --quote CODE --request-key UUID --yes.');
   }
   const requestKey = orderKey(flags);
   const utm = option(flags, 'utm');
@@ -57,6 +57,6 @@ export async function liveCommand(action: string, args: string[], flags: Flags) 
   if (!ok) throw Error(data?.error || 'Could not confirm the change (HTTP ' + status + '). Check publish-status before retrying.');
   if (!data.ok) process.exitCode = 1;
   if (flags.json) return JSON.stringify(data);
-  const spend = data.maxCostUsd === undefined ? '' : ' --max-spend ' + data.maxCostUsd.toFixed(2);
+  const spend = data.maxCostUsd === undefined ? '' : ' --max-spend ' + usd(Math.round(data.maxCostUsd * 1e6)).slice(1);
   return [data.message, data.quoteToken && 'Repeat the same command with --quote ' + data.quoteToken + ' --request-key ' + requestKey + spend + ' --yes'].filter(Boolean).join('\n');
 }

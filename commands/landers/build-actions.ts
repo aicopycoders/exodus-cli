@@ -1,12 +1,14 @@
+import { brandPicks } from '../../lib/landers-brand-choices.js';
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readLocalText } from "../../lib/landers-local-file.js";
+import { resolveCliAd } from '../../lib/landers-ad-in-front.js';
 import { promisify } from "node:util";
 import type { FlagOccurrence } from "../../lib/args.js";
 import { formatBrandFlagHint, normalizeBrandSlug } from "../../lib/command-brand.js";
 import { captureFields } from "../../lib/landers-capture-fields.js";
 import * as api from "../../lib/landers-api.js";
-import { answerFor, pick, promptAnswer, readPictureFile, text } from "../../lib/landers-input.js";
+import { answerFor, pick, promptAnswer, memberImages, pageLook, text } from "../../lib/landers-input.js";
 import { promptText, promptYesNo } from "../../lib/prompts.js";
 import { downloadPage, savedVersion } from "../../lib/landers-download.js";
 import { checkoutBuild, checkoutBuildOptions } from "../../lib/landers-checkout-build.js";
@@ -38,7 +40,7 @@ export function required(flags: Flags, key: string): string {
 }
 export function byId<T extends api.Item>(items: T[], id: string, label: string): T {
   const item = items.find(i => i.id === id || (i.slug !== undefined && normalizeBrandSlug(i.slug) === normalizeBrandSlug(id)));
-  if (!item) throw new Error(`${label} ${id} isn't in this workspace's offered choices.`);
+  if (!item) throw new Error(`${label} ${id} isn't in this workspace's offered choices.${label === 'Template' ? ' Run exodus landers templates to list them.' : ''}`);
   return item;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +60,7 @@ export class QuotedLimit extends api.LandersCliError {
   }) { super(message, meta); }
 }
 
-export async function approve(order: ApproveRetryOrder, flags: Flags, guided: boolean) {
+export async function approve(order: ApproveRetryOrder, flags: Flags, guided: boolean, imageCount?: number) {
   const cap = option(flags, 'max-spend');
   const limit = cap === undefined ? undefined : micros(cap);
   const followOpts = api.followOptionsFromFlags(flags);
@@ -72,17 +74,17 @@ export async function approve(order: ApproveRetryOrder, flags: Flags, guided: bo
   }
   console.error(`Upper spending limit: ${usd(q.maxCostMicros)} USD. This is a ceiling, not an expected charge.`);
   const plan = { kind: order.kind === 'variation' ? 'multiply' : 'build', count: 1, templateId: order.templateId,
-    pageId: order.pageId, maxCostMicros: q.maxCostMicros };
+    pageId: order.pageId, imageCount, maxCostMicros: q.maxCostMicros, ...(q.standInOnly === true && { standInOnly: true }) };
   if (limit !== undefined && q.maxCostMicros > limit) {
     throw new QuotedLimit('Quote exceeds --max-spend. Nothing started.', { code: 'SPEND_CAP_EXCEEDED', requestKey: order.requestKey }, plan);
   }
   if (guided) {
-    if (!await promptYesNo('Start this job at the quoted limit?')) {
+    if (!await promptYesNo('Start this request at the quoted limit?')) {
       console.log('Nothing started.');
       return;
     }
   } else if (flags.yes !== true || limit === undefined) {
-    throw new QuotedLimit('Nothing started. Scripts must supply --yes and --max-spend USD.', { code: 'APPROVAL_REQUIRED', requestKey: order.requestKey }, plan);
+    throw new QuotedLimit(`Nothing started. Repeat with --yes --max-spend ${usd(q.maxCostMicros).slice(1)} --request-key ${order.requestKey}.`, { code: 'APPROVAL_REQUIRED', requestKey: order.requestKey }, plan);
   }
   const resume = `To resume without paying twice, repeat the same command with --request-key ${order.requestKey}.`;
   console.error(`Request key: ${order.requestKey}. ${resume}`);
@@ -107,17 +109,15 @@ export function report(job: api.Job, flags: Flags) {
   const extra = (job.status === 'queued' || job.status === 'running')
     ? [job.requestKey ? `Request key: ${job.requestKey}` : undefined, `Follow with: exodus landers status ${job.jobId}${formatBrandFlagHint()}`]
     : [];
+  if (job.pendingImagePlan && job.pageId && job.versionId) {
+    extra.push(`Review copy and images: exodus landers image-plan-read ${job.pageId} --version ${job.versionId}`);
+  }
   console.log([`${job.jobId}: ${job.status}`, job.progress, job.completionNotice, job.error, ...extra, ...links].filter(Boolean).join('\n'));
 }
 const nameOf = (item: api.Item) => item.name;
 export async function build(flags: Flags, guided: boolean, occurrences: FlagOccurrence[] = [], positionals: string[] = []) {
   const styleId = parseStyleId(flags.style);
-  const templateLook = option(flags, 'page-look') ?? 'brand';
-  const redesign = option(flags, 'redesign')?.trim();
-  if (!['template', 'brand', 'fresh'].includes(templateLook)) throw Error('--page-look takes template, brand or fresh.');
-  if (templateLook === 'fresh' ? !redesign || redesign.length > 400 : redesign !== undefined) {
-    throw Error('Use --page-look fresh with --redesign and a short description (up to 400 characters).');
-  }
+  const { templateLook, redesign } = pageLook(flags);
   if (flags['page-look'] !== undefined && checkoutBuildOptions.some(key => flags[key] !== undefined)) {
     throw Error('--page-look is for template builds, not private checkout.');
   }
@@ -131,10 +131,10 @@ export async function build(flags: Flags, guided: boolean, occurrences: FlagOccu
   }
   const [ctx, choices] = await Promise.all([api.context(), api.catalog()]);
   const brand = guided ? await pick('Brand', ctx.brands, nameOf) : byId(ctx.brands, required(flags, 'brand'), 'Brand');
-  const product = option(flags, 'product');
+  const { productId: product, ...focus } = await brandPicks(flags, brand);
   const productId = guided
     ? (await pick('Product', [{ name: 'No product', id: null }, ...brand.products], p => p.name)).id
-    : product ? byId(brand.products, product, 'Product').id : null;
+    : product ?? null;
   if (guided && await pick('What would you like to build?', ['Page', 'Funnel draft commands'], s => s) !== 'Page') {
     console.log('Use exodus landers funnel-list to see available presets and exodus landers funnel-start to save a draft. Nothing started.');
     return { workspaceId: brand.id, job: undefined };
@@ -147,7 +147,7 @@ export async function build(flags: Flags, guided: boolean, occurrences: FlagOccu
   const defaultName = template.name;
   const name = guided ? await promptText(`Name (Enter for ${defaultName}):`) || defaultName : option(flags, 'name') ?? defaultName;
   let copy = option(flags, 'copy');
-  if (guided && await pick('Who supplies the words?', ['Write it for me', 'I have my copy'], s => s) === 'I have my copy') copy = await text('Copy file path:');
+  if (guided && await pick('Who supplies the copy?', ['Write It for Me', 'Use My Copy'], s => s) === 'Use My Copy') copy = await text('Copy file path:');
   const brief = copy ? option(flags, 'brief') ?? '' : guided ? await text('What is this page about?') : required(flags, 'brief');
   const endings = { vsl: 'Video page', pdp: 'Product page', checkout: 'Checkout', quiz: 'Quiz' };
   const sendsTo = guided ? await pick('Sends people to', Object.keys(endings) as (keyof typeof endings)[], kind => endings[kind]) : option(flags, 'sends-to');
@@ -164,6 +164,8 @@ export async function build(flags: Flags, guided: boolean, occurrences: FlagOccu
   }
   const base = { workspaceId: brand.id, productId, name, brief, offerUrl, ...(declineUrl && { declineUrl }), ...(styleId && { styleId }) };
   if (checkoutBuildOptions.some(key => flags[key] !== undefined)) {
+    if (flags.persona !== undefined || flags.mechanism !== undefined) throw Error('Private checkout takes only a product.');
+    if (flags.ad !== undefined || flags['ad-id'] !== undefined) throw Error('Use an ordinary page or funnel for an ad.');
     if (sendsTo && sendsTo !== 'checkout') throw Error('This checkout takes --sends-to checkout only.');
     if (optionJson) throw Error('Use ordinary Build for --options, or the reviewed checkout’s own kit flags.');
     if (captureFields(flags)) throw Error('Checkout Build does not take signup fields.');
@@ -197,18 +199,6 @@ export async function build(flags: Flags, guided: boolean, occurrences: FlagOccu
     }
     videoReveal = Number(videoRevealRaw);
   }
-  const memberPicturePaths: string[] = [];
-  for (const occ of occurrences) {
-    if (occ.flag === 'member-picture' && occ.value && !occ.value.startsWith('--')) {
-      memberPicturePaths.push(...occ.value.split(',').map(s => s.trim()).filter(Boolean));
-    }
-  }
-  if (!memberPicturePaths.length && flags['member-picture'] !== undefined) {
-    memberPicturePaths.push(...option(flags, 'member-picture')!.split(',').map(s => s.trim()).filter(Boolean));
-  }
-  const memberPictures = memberPicturePaths.length
-    ? await Promise.all(memberPicturePaths.map(p => readPictureFile(p)))
-    : undefined;
   const rawAnswer = guided ? await promptAnswer(template.ask) : option(flags, 'answer');
   let askForAnswer = template.ask;
   if (!guided && rawAnswer !== undefined && askForAnswer && (askForAnswer.kind === 'quiz-count' || askForAnswer.kind === 'quiz-outcomes') && !/^\d+$/.test(rawAnswer.trim())) {
@@ -216,6 +206,10 @@ export async function build(flags: Flags, guided: boolean, occurrences: FlagOccu
     if (nonQuizAsk) askForAnswer = nonQuizAsk;
   }
   const answer = await answerFor(askForAnswer, rawAnswer);
+  const capacity = template.imageCapacity;
+  const items = count ?? (askForAnswer?.kind === 'count' && answer ? Number(answer) : undefined);
+  const room = (items && capacity?.drawsByCount?.[items]) ?? capacity?.pictureCount;
+  const memberPictures = await memberImages(flags['member-picture'], occurrences, room);
   let ownCopy: { text: string; fillGaps: boolean } | undefined;
   if (copy) {
     const contents = await readLocalText(copy, 1024 * 1024);
@@ -224,8 +218,11 @@ export async function build(flags: Flags, guided: boolean, occurrences: FlagOccu
   }
   const omitBrandImages = flags['brand-photos'] === false;
   const modelOverrides = parseCliModelOverrides(flags);
+  const adInFront = await resolveCliAd(flags, brand.id);
   const order = {
     ...base,
+    ...focus,
+    ...(adInFront && { adInFront }),
     kind: 'page',
     templateId: template.id,
     templateLook,
@@ -253,19 +250,23 @@ export async function build(flags: Flags, guided: boolean, occurrences: FlagOccu
   if (flags['review-image-plan'] === true) {
     if (flags.yes !== true) {
       const quote = await reviewedBuildQuote(order, required(flags, 'request-key'));
-      console.log(flags.json ? JSON.stringify(quote) : `Nothing started. Build ceiling: ${usd(quote.requiredMicros)}. Confirm the same setup and key with ${quote.standInOnly ? "" : `--max-spend ${usd(quote.requiredMicros).slice(1)} `}--yes. Pictures require separate confirmation.`);
+      // Released kits accept exactly these three fields. New kits can request the template limit too.
+      const { requestKey, requiredMicros, standInOnly } = quote;
+      const imageCount = flags['with-image-count'] === true ? room : undefined;
+      console.log(flags.json ? JSON.stringify({ requestKey, requiredMicros, standInOnly, imageCount }) : `Nothing started. Build ceiling: ${usd(requiredMicros)}. Confirm the same setup and key with ${standInOnly ? "" : `--max-spend ${usd(requiredMicros).slice(1)} `}--yes. This limit covers writing now and images after you approve the plan.`);
       return { workspaceId: brand.id, job: undefined };
     }
     const followOpts = api.followOptionsFromFlags(flags);
     const receipt = await requestReviewedBuild(order, flags);
     if (flags.wait === false) {
-      return { job: { jobId: receipt.jobId, status: 'queued' as const, requestKey: receipt.requestKey, requiredMicros: receipt.requiredMicros }, workspaceId: brand.id };
+      const job = receipt.status === 'done' ? await api.status(receipt.jobId) : receipt;
+      return { job: { ...job, requestKey: receipt.requestKey, requiredMicros: receipt.requiredMicros }, workspaceId: brand.id };
     }
     const job = await api.follow(receipt.jobId, followOpts);
     if (job.jobId !== receipt.jobId || !job.pageId || !job.versionId) throw new Error('Missing reviewed page or version. Retry the original Build with the same request key.');
     return { job: { ...job, requestKey: receipt.requestKey, requiredMicros: receipt.requiredMicros }, workspaceId: brand.id };
   }
-  return { job: await approve({ ...order, requestKey: orderKey(flags) }, flags, guided), workspaceId: brand.id };
+  return { job: await approve({ ...order, requestKey: orderKey(flags) }, flags, guided, room), workspaceId: brand.id };
 }
 export async function vary(
   workspaceId: string,

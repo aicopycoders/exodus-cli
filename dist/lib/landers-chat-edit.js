@@ -1,30 +1,24 @@
 import { apiPostDashboard } from './client.js';
 import { parseCliModelOverrides } from './landers-model-flags.js';
 import { context, follow } from './landers-api.js';
-import { parseStyleId } from './landers-style.js';
 export const CHAT_EDIT_CAP_MICROS = 1_500_000;
 export const chatEditSwitches = {
     edit: ['image-model', 'version', 'style', 'aim', 'section', 'slot', 'max-spend', 'yes', 'json'], 'edit-review': ['version', 'proposal', 'json'],
     'edit-apply': ['version', 'proposal', 'review', 'as-variation', 'confirm-pictures', 'max-spend', 'yes', 'json'], 'edit-dismiss': ['version', 'proposal', 'review', 'json'],
 };
 export const chatEditHelp = `  exodus landers edit PAGE --version V "instruction" [--aim page | --section ID | --slot N] [--yes --max-spend USD] [--json]
-  exodus landers edit PAGE --version V --style STYLE_ID [--yes --max-spend USD] [--json]
-  exodus landers edit-review PAGE --version V --proposal JOB [--json]
-  exodus landers edit-apply PAGE --version V --proposal JOB --review CODE [--as-variation] [--confirm-pictures --max-spend USD --yes] [--json]
-  exodus landers edit-dismiss PAGE --version V --proposal JOB --review CODE [--json]`;
+  exodus landers edit-review PAGE --version V --proposal REQUEST [--json]
+  exodus landers edit-apply PAGE --version V --proposal REQUEST --review CODE [--as-variation] [--confirm-pictures --max-spend USD --yes] [--json]
+  exodus landers edit-dismiss PAGE --version V --proposal REQUEST --review CODE [--json]`;
 const digest = /^[a-f0-9]{64}$/;
 export async function chatEditCommand(command, args, flags, micros, usd) {
     const value = (key) => { const v = flags[key]; if (typeof v !== 'string' || !v.trim())
         throw Error(`Provide --${key}.`); return v; };
-    const styleId = command === 'edit' ? parseStyleId(flags.style) : undefined;
+    if (command === 'edit' && flags.style !== undefined)
+        throw Error('You can’t switch styles on a saved page with edit. Use --style with build to make a new page.');
     const positional = args.filter((v, i) => !v.startsWith('--') && !(i && args[i - 1].startsWith('--') && args[i - 1] !== '--json' && args[i - 1] !== '--yes'));
-    if (positional.length !== (command === 'edit' && styleId === undefined ? 2 : 1) || args[0] !== positional[0])
+    if (positional.length !== (command === 'edit' ? 2 : 1) || args[0] !== positional[0])
         throw Error(chatEditHelp);
-    if (styleId !== undefined && flags['image-model'] !== undefined)
-        throw Error('--style does not draw pictures. Omit --image-model.');
-    if (styleId !== undefined && (flags.aim !== undefined || flags.section !== undefined || flags.slot !== undefined)) {
-        throw Error('--style switches the whole page; omit --aim, --section and --slot.');
-    }
     const pageId = positional[0], versionId = value('version');
     let workspaceId;
     const request = async (options) => {
@@ -44,30 +38,18 @@ export async function chatEditCommand(command, args, flags, micros, usd) {
         const section = flags.section !== undefined ? value('section') : undefined;
         const slot = flags.slot !== undefined ? value('slot') : undefined;
         if (slot && !/^[1-9]\d{0,2}$|^1000$/.test(slot))
-            throw Error('Choose a numbered picture from edit-targets.');
+            throw Error('Choose a numbered image from edit-targets.');
         if ((flags['max-spend'] !== undefined) !== (flags.yes === true))
             throw Error('For live writing, provide both --yes and --max-spend USD.');
         if (flags.yes !== true) {
             const cap = usd(CHAT_EDIT_CAP_MICROS);
-            const message = styleId
-                ? `Nothing started. Run it again with --yes --max-spend ${cap.slice(1)} to switch styles (spending ceiling ${cap} USD).`
-                : `This edit costs up to ${cap} USD on your own AI key; you pay the actual cost. Nothing started.\nRun it again with --yes --max-spend ${cap.slice(1)} to write the proposal.`;
+            const message = `This edit costs up to ${cap} USD on your own AI key; you pay the actual cost. Nothing started.\nRun it again with --yes --max-spend ${cap.slice(1)} to write the proposal.`;
             if (flags.json === true) {
                 return JSON.stringify({ ok: false, started: false, maxCostMicros: CHAT_EDIT_CAP_MICROS, currency: 'USD', message });
             }
             return message;
         }
         const maxCostMicros = micros(value('max-spend'));
-        if (styleId !== undefined) {
-            const result = await request({ operation: 'style-switch', styleId, maxCostMicros });
-            if (!result.jobId)
-                throw Error('The style switch was not confirmed. Repeat the unchanged edit command.');
-            const job = await follow(result.jobId);
-            if (job.pageId !== pageId || !job.versionId || job.versionId === versionId)
-                throw Error('The style switch did not confirm a new version of this page.');
-            return flags.json ? JSON.stringify({ pageId, versionId: job.versionId, jobId: result.jobId })
-                : `Switched page ${pageId} to style ${styleId}. Saved version ${job.versionId}.`;
-        }
         const result = await request({ operation: 'propose', ...parseCliModelOverrides(flags), instruction: positional[1], aim, section, slot: slot ? Number(slot) : undefined, maxCostMicros });
         if (!result.jobId)
             throw Error('The proposal was not confirmed. Repeat the unchanged edit command.');
@@ -84,7 +66,7 @@ export async function chatEditCommand(command, args, flags, micros, usd) {
         let maxSpendMicros;
         if (flags['confirm-pictures'] !== undefined || flags['max-spend'] !== undefined || flags.yes !== undefined) {
             if (command !== 'edit-apply' || flags['confirm-pictures'] !== true || flags.yes !== true || flags['max-spend'] === undefined)
-                throw Error('To confirm the reviewed picture order, provide --confirm-pictures --max-spend USD --yes.');
+                throw Error('To confirm the reviewed image order, provide --confirm-pictures --max-spend USD --yes.');
             operation = 'confirm-pictures';
             maxSpendMicros = micros(value('max-spend'));
         }
@@ -103,7 +85,7 @@ export async function chatEditCommand(command, args, flags, micros, usd) {
         if (!job.pageId || (asVariation ? job.pageId === pageId : job.pageId !== pageId) || !job.versionId || job.versionId === versionId)
             throw Error('The saved version could not be confirmed.');
         return flags.json ? JSON.stringify({ pageId: job.pageId, versionId: job.versionId, proposalJobId, jobId: decision.jobId }) :
-            asVariation ? `Saved variation ${job.pageId}, version ${job.versionId}. Original page unchanged.` : `Saved version ${job.versionId} on page ${pageId}.`;
+            asVariation ? `Saved version ${job.pageId}, version ${job.versionId}. Original page unchanged.` : `Saved version ${job.versionId} on page ${pageId}.`;
     }
     const shown = await request({ operation: 'review', proposalJobId });
     if (shown.proposalJobId !== proposalJobId || shown.versionId !== versionId || shown.pageId !== pageId || !shown.decision && !digest.test(shown.review ?? ''))
@@ -114,9 +96,9 @@ export async function chatEditCommand(command, args, flags, micros, usd) {
     const passages = shown.note ?? `Before:\n${safe(shown.before)}\n\nAfter:\n${safe(shown.after)}`;
     const target = `${pageId} --version ${versionId} --proposal ${proposalJobId} --review ${shown.review}`;
     const quote = shown.pictureQuote;
-    const pictures = quote ? `\n\n${safe(shown.summary ?? '')}\nPictures:\n` +
+    const pictures = quote ? `\n\n${safe(shown.summary ?? '')}\nImages:\n` +
         quote.pictures.map(p => `${safe(p.sliceId)} · ${safe(p.imageId)} (${safe(p.style)}): ${safe(p.instruction)}`).join('\n') +
-        `\nPicture spending limit: ${usd(quote.maxCostMicros)} USD.` : '';
+        `\nImage spending limit: ${usd(quote.maxCostMicros)} USD.` : '';
     const consent = quote ? ` --confirm-pictures --max-spend ${usd(quote.maxCostMicros).slice(1)} --yes` : '';
     return `Proposal ${proposalJobId}\n${passages}${pictures}\n\n` + (shown.decision ? `Already ${shown.decision}.` :
         `Nothing applied. Choose one:\nexodus landers edit-apply ${target}${consent}\nexodus landers edit-apply ${target} --as-variation${consent}\nexodus landers edit-dismiss ${target}`);

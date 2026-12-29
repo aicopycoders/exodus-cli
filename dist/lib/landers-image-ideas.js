@@ -1050,7 +1050,7 @@ export function formatCliImageIdeas(result) {
     const brandTag = result.brand ? ` · Brand: ${result.brand}` : '';
     if (result.mode === 'all-sections') {
         lines.push(`Section-Smart 5-Section Visual Plan — "${result.niche}"${brandTag}`);
-        lines.push(`Lateral diversity: ${result.diversitySummary.uniqueShapes}/${result.diversitySummary.totalIdeas} unique shapes · ${result.diversitySummary.literalSubjectCount} literal subject slot · ${result.diversitySummary.ultraRealCount} Ultra Real slot · 0 generic stock`);
+        lines.push(`Lateral diversity: ${result.diversitySummary.uniqueShapes}/${result.diversitySummary.totalIdeas} unique shapes · ${result.diversitySummary.literalSubjectCount} literal subject image · ${result.diversitySummary.ultraRealCount} Ultra Real image · 0 generic stock`);
     }
     else {
         const label = SECTION_LABELS[result.section ?? 'hero'];
@@ -1058,7 +1058,7 @@ export function formatCliImageIdeas(result) {
         lines.push(`Batch: ${result.ideas.length} distinct shapes (seed ${result.seed}${result.avoid.length ? ` · avoiding ${result.avoid.join(', ')}` : ''}) · 0 generic stock`);
     }
     if (result.adHook) {
-        lines.push(`Ad in front hook: "${result.adHook}"`);
+        lines.push(`Ad in Front hook: "${result.adHook}"`);
     }
     if (result.copy) {
         lines.push(`Section copy cue: "${result.copy}"`);

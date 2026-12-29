@@ -2,7 +2,7 @@ import { defaultTreeAdapter as tree, parse, serialize } from 'parse5';
 import { maskCssComments, scanCssImports, styleElementText, wrapCssImportRules } from "./landers-css-import.js";
 import { swipePageLimit } from "./landers-swipe-file.js";
 import { crc32, LanderUploadError, selectUploadPage, UPLOAD_LIMITS, UPLOAD_PATH_DIAGNOSTIC, UPLOAD_WORDS } from "./landers-upload-archive.js";
-export const packedPageTooBig = 'This page and its pictures are over 8 MB. Save a smaller copy and try again.';
+export const packedPageTooBig = 'This page and its images are over 8 MB. Save a smaller copy and try again.';
 const types = {
     png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',
     svg: 'image/svg+xml', ico: 'image/x-icon', bmp: 'image/bmp',

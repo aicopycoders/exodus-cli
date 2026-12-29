@@ -1,3 +1,4 @@
+import { picksFromFlags } from '../../lib/landers-brand-choices.js';
 import { writeFile } from 'node:fs/promises';
 import { requireLocalPath } from '../../lib/read-bytes.js';
 import { apiPostDashboard } from '../../lib/client.js';
@@ -29,8 +30,8 @@ export async function runGuidedQuoteWithParity(flags: Flags): Promise<string> {
     throw new Error('--no-fill-gaps requires --copy.');
   }
   const readPic = async (p: unknown) => {
-    if (typeof p !== 'string' || !p.trim()) throw new Error('Provide a local picture path.');
-    return answerFor({ kind: 'picture', label: 'Member picture', field: 'picture', upload: { ask: 'Choose your picture.' } }, p);
+    if (typeof p !== 'string' || !p.trim()) throw new Error('Provide a local image path.');
+    return answerFor({ kind: 'picture', label: 'Member image', field: 'picture', upload: { ask: 'Choose your image.' } }, p);
   };
   const paths: unknown = flags.pictures === undefined ? [] : JSON.parse(required(flags, 'pictures'));
   if (!Array.isArray(paths) || paths.length > 12) throw new Error('--pictures takes an ordered JSON list of up to 12 image paths.');
@@ -53,9 +54,11 @@ export async function runGuidedQuoteWithParity(flags: Flags): Promise<string> {
   }
   const count = countFromFlag ?? itemsFromFlag;
   const workspaceId = await resolveBrandWorkspaceId(rawBrand);
+  const picks = await picksFromFlags(flags, setupRaw.brandSelection);
   type GuidedQuote = { workspaceId: string; requestKey: string; sessionId: string; quoteToken: string; maxCostMicros: number; currency: 'USD'; error?: string };
   const res = await apiPostDashboard<GuidedQuote>('/api/v2/landers/guided/quote', {
     ...setupRaw,
+    ...picks,
     workspaceId,
     requestKey,
     ownCopy,
@@ -77,7 +80,7 @@ export async function runGuidedQuoteWithParity(flags: Flags): Promise<string> {
       quote.workspaceId !== workspaceId || quote.requestKey !== requestKey) {
     throw new Error('The quote did not match this request. Nothing started.');
   }
-  await writeFile(out, JSON.stringify(quote) + '\n', { flag: 'wx', mode: 0o600 });
+  await writeFile(out, JSON.stringify(picks ? { quote, picks } : quote) + '\n', { flag: 'wx', mode: 0o600 });
   const summary = { workspaceId, sessionId: quote.sessionId, requestKey, maxCostMicros: quote.maxCostMicros, currency: quote.currency, quoteFile: out };
   return flags.json === true ? JSON.stringify(summary) : `Upper spending limit: $${quote.maxCostMicros / 1_000_000} USD. Nothing started. Quote saved to ${out}.`;
 }

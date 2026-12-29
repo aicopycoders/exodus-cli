@@ -21,6 +21,10 @@ export type RenderedTileInfo = {
 };
 export type PreviewCheckBrowserResult = {
     rendered: boolean;
+    overlap?: {
+        checked: boolean;
+        issues: string[];
+    };
     browserSource?: string;
     installHint?: string;
     error?: string;
@@ -77,6 +81,7 @@ export declare function captureViewportMetricsAndTiles(page: PwPage, opts: {
     broken: string[];
     overflow: number | null;
     flattenedCount: number;
+    overlaps: string[];
     tiles: RenderedTileInfo[];
     fullScreenshot?: string;
 }>;

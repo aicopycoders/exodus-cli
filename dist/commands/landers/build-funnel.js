@@ -1,5 +1,7 @@
+import { brandPicks, hasBrandFlags } from '../../lib/landers-brand-choices.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { apiPostDashboard } from '../../lib/client.js';
+import { resolveCliAd } from '../../lib/landers-ad-in-front.js';
 import { DEFAULT_FOLLOW_TIMEOUT_SECONDS, followOptionsFromFlags, LandersCliError, links } from '../../lib/landers-api.js';
 import { ensurePinnedLandersBrand } from '../../lib/landers-brand-pin.js';
 import { readLocalJson } from '../../lib/landers-local-file.js';
@@ -19,7 +21,7 @@ export async function runBuildFunnel(flags) {
     const read = (requestKey) => send({ operation: 'status', workspaceId, requestKey });
     let progress;
     if (flags.resume || flags.status) {
-        if (flags.resume && flags.status || flags.file || flags.yes || flags['request-key'] || flags['max-spend']) {
+        if (hasBrandFlags(flags) || flags.resume && flags.status || flags.file || flags.yes || flags['request-key'] || flags['max-spend'] || flags.ad !== undefined || flags['ad-id'] !== undefined) {
             throw Error('Use --status KEY or --resume KEY without a new order.');
         }
         const requestKey = required(flags, flags.resume ? 'resume' : 'status');
@@ -30,12 +32,36 @@ export async function runBuildFunnel(flags) {
     }
     else {
         const requestKey = orderKey(flags);
+        if (hasBrandFlags(flags)) {
+            if (!draft || typeof draft !== 'object' || Array.isArray(draft))
+                throw Error('Choose a funnel order file.');
+            if ('productId' in draft || 'personaId' in draft || 'mechanismId' in draft) {
+                throw Error('Choose Product, Persona and Mechanism in the file or with flags, not both.');
+            }
+            const picks = await brandPicks(flags);
+            if (picks.personaId === null)
+                delete picks.personaId;
+            Object.assign(draft, picks);
+        }
+        const ad = await resolveCliAd(flags, workspaceId);
+        if (ad) {
+            if (!draft || typeof draft !== 'object' || Array.isArray(draft))
+                throw Error('Choose a funnel order file.');
+            if ('adInFront' in draft)
+                throw Error('Choose an ad in the file or with a flag, not both.');
+            Object.assign(draft, { adInFront: ad });
+        }
         const quote = await send({ operation: 'quote', workspaceId, draft });
         const { quoteId, maxCostMicros, pages } = quote;
-        if (!quoteId || !Number.isSafeInteger(maxCostMicros) || maxCostMicros < 0 || pages.reduce((sum, p) => sum + p.maxCostMicros, 0) !== maxCostMicros) {
+        if (!quoteId || !Number.isSafeInteger(maxCostMicros) || maxCostMicros < 0 || !Array.isArray(pages))
+            throw Error('Invalid funnel price. Nothing started.');
+        const first = quote.covers === 'first-slice' ? pages.find(p => p.slices) : undefined;
+        const due = quote.covers === 'first-slice' ? first?.maxCostMicros : pages.reduce((sum, p) => sum + p.maxCostMicros, 0);
+        if (due !== maxCostMicros) {
             throw Error('Invalid funnel price. Nothing started.');
         }
-        const price = [`At most ${usd(maxCostMicros)} USD`, ...pages.map(p => `Page ${p.ordinal}: ${usd(p.maxCostMicros)}`)].join('\n');
+        const price = (first ? [`At most ${usd(maxCostMicros)} USD for the first slice of page ${first.ordinal}. Each next slice, redo, the final images and every later page have their own price.`, quote.lookNote]
+            : [`At most ${usd(maxCostMicros)} USD for writing and images`, ...pages.map(p => `Page ${p.ordinal}: ${usd(p.maxCostMicros)}`)]).filter(Boolean).join('\n');
         if (flags.yes !== true) {
             console.log(flags.json ? JSON.stringify({ ...quote, requestKey }) :
                 `${price}\nNothing started. Repeat with --yes --max-spend ${usd(maxCostMicros).slice(1)} --request-key ${requestKey}`);
@@ -59,7 +85,9 @@ export async function runBuildFunnel(flags) {
     else
         console.log([`${progress.routeId}: ${progress.status}`,
             ...progress.pages.map(p => `Page ${p.ordinal}: ${p.status} ${p.error ? outsideLine(p.error) : [p.pageId, p.versionId].filter(Boolean).join(' ')}`),
-            progress.pictures === 'plan' && 'Review each new page with exodus landers image-plan-read PAGE --version VERSION before confirming pictures.',
+            ...progress.pages.flatMap(p => p.pendingImagePlan && p.pageId && p.versionId
+                ? [`Review page ${p.ordinal}: exodus landers image-plan-read ${p.pageId} --version ${p.versionId}`] : []),
+            progress.guided && progress.status !== 'done' && `Page ${progress.guided.page} of ${progress.guided.pages}, slice by slice. Finish the rest: exodus landers guided-finish ${progress.sessionId} --brand ${workspaceId}`,
             progress.blockedReason && outsideLine(progress.blockedReason),
             `exodus landers build-funnel --${progress.canResume ? 'resume' : 'status'} ${progress.requestKey}`,
             ...jobLinks,

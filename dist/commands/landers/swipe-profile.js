@@ -14,7 +14,7 @@ export const CLI_SWIPE_PAGE_TYPE_LABELS = {
     'sales-page': 'Sales Page',
     unknown: 'Landing Page',
 };
-export const CLI_SWIPE_LOCALHOST_ERROR = "Localhost or private network links can't be swiped directly. Pass a live public URL — or use 'exodus landers iterate <pageId>' to remix a page already in Exodus.";
+export const CLI_SWIPE_LOCALHOST_ERROR = "Localhost or private network links can't be swiped directly. Pass a live public link — or use 'exodus landers iterate <pageId>' to remix a page already in Exodus.";
 export const CLI_SWIPE_DIRECT_VIDEO_ERROR = 'Paste a web page link, not a direct video or media file (like YouTube, TikTok, Vimeo, or .mp4).';
 const CLI_DIRECT_MEDIA_EXT_RE = /\.(?:mp4|mov|webm|m4v|avi|mkv|mp3|wav|pdf)$/i;
 export function isCliDirectVideoOrMediaUrl(url) {

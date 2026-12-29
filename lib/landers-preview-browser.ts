@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { readLocalBytes } from './landers-local-file.js';
+import { MEASURE_OVERLAP } from './landers-preview-overlap.js';
 import { UPLOAD_LIMITS } from './landers-upload-archive.js';
 import { checkFolders } from './read-bytes.js';
 
@@ -26,6 +27,7 @@ export type RenderedTileInfo = { path: string; index: number; yStart: number; yE
 
 export type PreviewCheckBrowserResult = {
   rendered: boolean;
+  overlap?: { checked: boolean; issues: string[] };
   browserSource?: string;
   installHint?: string;
   error?: string;
@@ -153,7 +155,7 @@ const measureOverflowPreFlatten = (width: number) =>
 const MEASURE_HEIGHT_SCRIPT = (minHeight: number) =>
   `Math.max(${minHeight}, Math.ceil(Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)))`;
 
-/** Measures overflow & broken images BEFORE flattening fixed/sticky bars, then flattens ONLY for tile capture. */
+/** Check the real layout before flattening fixed/sticky bars for screenshots. */
 export async function captureViewportMetricsAndTiles(
   page: PwPage,
   opts: {
@@ -172,6 +174,7 @@ export async function captureViewportMetricsAndTiles(
   broken: string[];
   overflow: number | null;
   flattenedCount: number;
+  overlaps: string[];
   tiles: RenderedTileInfo[];
   fullScreenshot?: string;
 }> {
@@ -191,6 +194,7 @@ export async function captureViewportMetricsAndTiles(
   }
 
   // Flatten fixed/sticky bars ONLY after measurements, strictly for clean tile screenshots.
+  const overlaps = await page.evaluate<string[]>(MEASURE_OVERLAP);
   const flattenedCount = await page.evaluate<number>(FLATTEN_STICKY_SCRIPT).catch(() => 0);
   const height = await page.evaluate<number>(MEASURE_HEIGHT_SCRIPT(opts.minHeight));
 
@@ -209,7 +213,7 @@ export async function captureViewportMetricsAndTiles(
       ...(opts.clipFullScreenshot ? { clip: { x: 0, y: 0, width: opts.width, height } } : {}),
     }).catch(() => { fullScreenshot = undefined; });
   }
-  return { height, broken, overflow, flattenedCount, tiles, fullScreenshot };
+  return { height, broken, overflow, flattenedCount, overlaps, tiles, fullScreenshot };
 }
 
 export async function renderPreviewWithPlaywright(
@@ -293,6 +297,14 @@ export async function renderPreviewWithPlaywright(
     const flattenedStickyCount = Math.max(d.flattenedCount, t?.flattenedCount ?? 0, m.flattenedCount);
     return {
       rendered: true, browserSource, desktopHeightPx: d.height,
+      overlap: {
+        checked: !!t,
+        issues: [
+          ...d.overlaps.map(issue => `Desktop (${DESKTOP_TILE_WIDTH}px): ${issue}`),
+          ...(t ? t.overlaps.map(issue => `Tablet (${TABLET_TILE_WIDTH}px): ${issue}`) : []),
+          ...m.overlaps.map(issue => `Phone (${PHONE_TILE_WIDTH}px): ${issue}`),
+        ],
+      },
       ...(t ? { tabletHeightPx: t.height } : {}),
       mobileHeightPx: m.height,
       ...(d.fullScreenshot ? { desktopScreenshot: d.fullScreenshot } : {}),

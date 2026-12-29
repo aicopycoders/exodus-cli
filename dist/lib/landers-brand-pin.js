@@ -27,6 +27,7 @@ export async function ensurePinnedLandersBrand(requestedBrand) {
     }
     const resolved = {
         workspaceId: ctx.workspaceId,
+        brand: matched,
         ...(slug ? { slug } : {}),
     };
     setCommandResolvedBrand(resolved);

@@ -22,7 +22,7 @@ function lines(data) {
         if (data.moreChecks)
             out.push('Only the latest 50 checks were searched. Older checks exist.');
         for (const v of data.versions)
-            out.push(`v${v.sequence}  ${v.id}  ${v.operation}${v.id === data.versionId ? '  current' : ''}${v.pendingImagePlan ? '  picture review' : ''}`);
+            out.push(`v${v.sequence}  ${v.id}  ${v.operation}${v.id === data.versionId ? '  current' : ''}${v.pendingImagePlan ? '  Plan First' : ''}`);
         out.push('Current assets');
         for (const a of data.assets ?? [])
             out.push(`${a.type}  ${a.bytes} bytes`);

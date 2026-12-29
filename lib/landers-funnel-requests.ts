@@ -42,6 +42,7 @@ type ProgressHop = {
 };
 export type ProgressResponse = {
   revision: number;
+  spendMicros: number | null;
   draft: FunnelDraft;
   issues?: Array<{ position?: number; message: string; missing?: boolean }>;
   endpointKinds?: string[];

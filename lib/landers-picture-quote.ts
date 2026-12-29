@@ -12,7 +12,7 @@ import {
 import { ensurePinnedLandersBrand } from './landers-brand-pin.js';
 import * as api from './landers-api.js';
 import { createLocalFile, readLocalBytes, readLocalJson } from './landers-local-file.js';
-import { parseCliImageModel, type SavedCliImageModel } from './landers-model-flags.js';
+import { CLI_IMAGE_MODEL_HELP, parseCliImageModel, type SavedCliImageModel } from './landers-model-flags.js';
 import { expectedImageFormatForPath, probeImageBytes } from './landers-image-probe.js';
 import { usd } from './landers-money.js';
 import {
@@ -31,13 +31,14 @@ export {
 };
 
 export const pictureQuoteSwitches = {
-  'picture-quote': ['spec', 'out', 'brand', 'image-model', 'yes', 'max-spend', 'request-key', 'timeout', 'json'],
+  'picture-quote': ['spec', 'out', 'brand', 'image-model', 'yes', 'max-spend', 'request-key', 'replacement-token', 'timeout', 'json'],
 };
 
-export const pictureQuoteHelp = `  exodus landers picture-quote --spec SLOTS.json [--out DIR] [--brand ID] [--image-model auto|flare|nano-banana-pro|seedream] [--yes --max-spend USD --request-key KEY] [--timeout SECONDS] [--json]
-      Quote a batch of clean lander photography/editorial slots upfront with one clear dollar ceiling.
+export const pictureQuoteHelp = `  exodus landers picture-quote --spec IMAGES.json [--out DIR] [--brand ID] [--image-model ${CLI_IMAGE_MODEL_HELP}] [--yes --max-spend USD --request-key KEY] [--timeout SECONDS] [--json]
+      See the maximum price for all the images before you order.
       Generates nothing until --yes and a sufficient --max-spend are passed (zero ad-template chrome).
-      Downloads each finished picture directly to slot.outFile and saves picture-quote-progress.json after every slot.`;
+      After a failed render, quote again with the same key. Confirm the new total with --replacement-token CODE.
+      Downloads each finished image to its outFile and saves picture-quote-progress.json after every image.`;
 
 export type LanderPictureAspect = (typeof LANDER_PICTURE_ASPECTS)[number];
 export type LanderPictureKind = (typeof LANDER_PICTURE_KINDS)[number];
@@ -55,6 +56,7 @@ export type LanderPictureQuote = {
   imageModel: SavedCliImageModel; slotCount: number; perSlotMaxCostMicros: number;
   renderCapMicros: number; routeOverheadMicros: number;
   maxCostMicros: number; maxCostUsd: string; currency: 'USD';
+  failedCapMicros?: number; replacementToken?: string;
   slots: Array<{ id: string; kind: LanderPictureKind; aspect: LanderPictureAspect; maxCostMicros: number; outFile?: string }>;
 };
 
@@ -74,6 +76,9 @@ export type PictureQuoteSlotProgress = {
 export type PictureQuoteProgressLedger = {
   schemaVersion: 1; workspaceId?: string; requestKey: string; planHash: string; imageModel: SavedCliImageModel;
   maxSpendMicros: number; specPath: string; outRoot: string; updatedAt: string;
+  // Failed renders may still have cost money. Keep their full allowances.
+  failedCapMicros?: number;
+  replacementToken?: string;
   slots: Record<string, PictureQuoteSlotProgress>;
 };
 
@@ -95,7 +100,7 @@ export type SlotPollStatus = {
 };
 
 export function quoteLanderPictureSlots(slots: readonly LanderPictureSlotSpec[], imageModel: SavedCliImageModel = 'flare'): LanderPictureQuote {
-  const priced = slots.map(s => ({ id: s.id, kind: s.kind, aspect: directPictureAspect(s.aspect),
+  const priced = slots.map(s => ({ id: s.id, kind: s.kind, aspect: directPictureAspect(s.aspect, imageModel),
     maxCostMicros: cliPicturePriceMicros(imageModel, s.refs?.length ?? 0),
     ...(s.outFile ? { outFile: s.outFile } : {}) }));
   const perSlot = Math.max(0, ...priced.map(s => s.maxCostMicros));
@@ -111,6 +116,7 @@ export function quoteLanderPictureSlots(slots: readonly LanderPictureSlotSpec[],
 export type RunPictureQuoteOptions = {
   specPath: string; outDir?: string; brand?: string; imageModel?: string; yes?: boolean;
   maxSpendMicros?: number; requestKey?: string; timeoutMs?: number;
+  replacementToken?: string;
   dispatchSlot?: (payload: SlotDispatchPayload, slot: LanderPictureSlotSpec) => Promise<{ runId: string; dashboardUrl?: string; imageUrl?: string }>;
   pollRun?: (runId: string, timeoutMs: number) => Promise<SlotPollStatus>;
   downloadImage?: (url: string) => Promise<Uint8Array>;
@@ -135,19 +141,7 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
 
   const imageModel = parseCliImageModel(options.imageModel) ?? 'flare';
   const quote = quoteLanderPictureSlots(slots, imageModel);
-  const maxUsdPlain = quote.maxCostUsd.replace(/^\$/, '');
-  const brandHint = formatBrandFlagHint(options.brand);
-  const confirmHint = `exodus landers picture-quote --spec ${options.specPath}${options.outDir ? ` --out ${options.outDir}` : ''}${brandHint} --image-model ${imageModel} --yes --max-spend ${maxUsdPlain} --request-key <KEY>`;
-  if (options.yes !== true || options.maxSpendMicros === undefined) {
-    return { started: false, quotedOnly: true, quote, confirmHint };
-  }
-  if (options.maxSpendMicros < quote.maxCostMicros) {
-    throw new api.LandersCliError(
-      `--max-spend ${usd(options.maxSpendMicros)} is below the quoted ceiling ${quote.maxCostUsd} USD for ${quote.slotCount} ${imageModel} picture(s). Nothing started.`,
-      { code: 'MAX_SPEND_TOO_LOW' },
-    );
-  }
-  const requestKey = options.requestKey?.trim() || randomUUID();
+  const requestKey = options.requestKey?.trim() ?? randomUUID();
   if (!/^[\w-]{8,100}$/.test(requestKey)) {
     throw new api.LandersCliError('--request-key must be 8–100 letters, digits, underscores or hyphens.', { code: 'INVALID_REQUEST_KEY' });
   }
@@ -155,12 +149,40 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
   try {
     checkFolders(outRoot);
     for (const dest of outputs.keys()) checkFolders(path.dirname(dest));
-  } catch { throw new Error('Choose a local picture folder without symbolic links.'); }
+  } catch { throw new Error('Choose a local image folder without symbolic links.'); }
   const existing = await loadExistingLedger(progressPath, requestKey);
   if (existing && (existing.planHash !== planHash || existing.imageModel !== imageModel)) {
     throw new api.LandersCliError(
-      `--request-key "${requestKey}" was already used with a different picture plan (changed slots, prompts, aspects, or model). Quote again and pass a fresh --request-key.`,
+      `--request-key "${requestKey}" was already used with a different image plan (changed images, prompts, aspects, or model). Quote again and pass a fresh --request-key.`,
       { code: 'REQUEST_KEY_PLAN_MISMATCH', requestKey },
+    );
+  }
+  const failedCap = existing?.failedCapMicros ?? 0;
+  const failed = existing && Object.values(existing.slots).filter(s => s.status === 'failed' && s.runId);
+  if (failedCap) quote.failedCapMicros = failedCap;
+  if (failed?.length) quote.replacementToken = existing?.replacementToken ?? createHash('sha256').update(JSON.stringify([
+    requestKey, planHash, existing?.workspaceId, failedCap, failed.map(s => [s.slotId, s.runId]),
+  ])).digest('hex');
+  quote.maxCostMicros += failedCap;
+  quote.maxCostUsd = usd(quote.maxCostMicros);
+  const maxUsdPlain = quote.maxCostUsd.slice(1);
+  const brandHint = formatBrandFlagHint(options.brand);
+  const confirmHint = `exodus landers picture-quote --spec ${options.specPath}${options.outDir ? ` --out ${options.outDir}` : ''}${brandHint} --image-model ${imageModel} --yes --max-spend ${maxUsdPlain} --request-key ${options.requestKey ? requestKey : '<KEY>'}`
+    + (quote.replacementToken ? ` --replacement-token ${quote.replacementToken}` : '');
+  if (options.yes !== true || options.maxSpendMicros === undefined) {
+    return { started: false, quotedOnly: true, quote, confirmHint };
+  }
+  if (options.replacementToken && !failedCap) throw Error('Open the original failed order with its request key and output folder. Nothing started.');
+  if (quote.replacementToken && (options.replacementToken !== quote.replacementToken || options.maxSpendMicros !== quote.maxCostMicros)) {
+    throw new api.LandersCliError(
+      `Replacing failed images is a new purchase. To approve the new total including earlier attempts, use ${confirmHint}. Nothing started.`,
+      { code: 'PICTURE_RETRY_APPROVAL_REQUIRED', requestKey },
+    );
+  }
+  if (options.maxSpendMicros < quote.maxCostMicros) {
+    throw new api.LandersCliError(
+      `--max-spend ${usd(options.maxSpendMicros)} is below the quoted ceiling ${quote.maxCostUsd} USD for ${quote.slotCount} ${imageModel} image(s). Nothing started.`,
+      { code: 'MAX_SPEND_TOO_LOW' },
     );
   }
 
@@ -177,24 +199,25 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
 
     if (existing?.workspaceId && existing.workspaceId !== activeWorkspaceId) {
       throw new api.LandersCliError(
-        `--request-key "${requestKey}" in ${progressPath} belongs to brand "${existing.workspaceId}", not active brand "${activeWorkspaceId}". Refusing to reuse another brand's picture progress — use a separate output folder and a fresh --request-key.`,
+        `--request-key "${requestKey}" in ${progressPath} belongs to brand "${existing.workspaceId}", not active brand "${activeWorkspaceId}". Refusing to reuse another brand's image progress — use a separate output folder and a fresh --request-key.`,
         { code: 'REQUEST_KEY_BRAND_MISMATCH', requestKey },
       );
     }
 
     const ledger: PictureQuoteProgressLedger = existing
-      ? { ...existing, workspaceId: existing.workspaceId ?? activeWorkspaceId }
+      ? { ...existing, workspaceId: existing.workspaceId ?? activeWorkspaceId, maxSpendMicros: options.maxSpendMicros }
       : {
           schemaVersion: 1, workspaceId: activeWorkspaceId, requestKey, planHash, imageModel, maxSpendMicros: options.maxSpendMicros,
           specPath: safePath, outRoot, updatedAt: new Date().toISOString(), slots: {},
         };
+    // A partly delivered batch can retry the same approval until another render actually fails.
+    if (quote.replacementToken) ledger.replacementToken = quote.replacementToken;
 
-    const getWorkspaceId = async () => activeWorkspaceId;
     const pollTimeoutMs = options.timeoutMs ?? DEFAULT_POLL_TIMEOUT_MS;
     const dispatch = options.dispatchSlot ?? (async (payload: SlotDispatchPayload, slot: LanderPictureSlotSpec) => {
       const res = await apiPost<{ runId?: string; error?: unknown }>('/api/creative-suite/run', payload, { ccCommand: 'exodus landers picture-quote' });
       if (!res.ok || !res.data?.runId) {
-        throw new api.LandersCliError(extractApiErrorMessage(res.data, `Picture generation failed for slot "${slot.id}" (HTTP ${res.status}).`), { code: 'PICTURE_DISPATCH_FAILED', requestKey });
+        throw new api.LandersCliError(extractApiErrorMessage(res.data, `Could not make image "${slot.id}" (HTTP ${res.status}).`), { code: 'PICTURE_DISPATCH_FAILED', requestKey });
       }
       return { runId: res.data.runId, dashboardUrl: `${getDashboardUrl()}/creative-suite/runs/${encodeURIComponent(res.data.runId)}` };
     });
@@ -216,16 +239,21 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
 
     let committedCapMicros = Object.values(ledger.slots)
       .filter(s => s.status === 'completed' || s.status === 'dispatched')
-      .reduce((sum, s) => sum + s.capMicros, 0);
+      .reduce((sum, s) => sum + s.capMicros, failedCap);
     const runs: LanderPictureRunItem[] = [];
     const failedSlots: Array<{ slotId: string; idempotencyKey: string; error: string }> = [];
 
     for (const [index, slot] of slots.entries()) {
       const { maxCostMicros: slotCap, aspect } = quote.slots[index]!;
-      const idempotencyKey = buildSlotIdempotencyKey(requestKey, slot.id);
       const model = pictureOrderModel(imageModel, slot.refs?.length ?? 0);
       const destPath = slot.outFile ? resolveSafeOutFile(outRoot, slot.outFile) : undefined;
       const prev = ledger.slots[slot.id];
+      // Only a confirmed terminal failure retires a key. Derive the next
+      // attempt from that run so concurrent retries agree even after a crash.
+      const replace = prev?.status === 'failed' && prev.runId;
+      const idempotencyKey = replace
+        ? buildSlotIdempotencyKey(requestKey, `${slot.id}:${prev.runId}`)
+        : prev?.idempotencyKey ?? buildSlotIdempotencyKey(requestKey, slot.id);
 
       if (prev?.status === 'completed' && prev.runId && (!destPath || saved.has(slot.id))) {
         runs.push({
@@ -240,9 +268,10 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
         continue;
       }
 
-      let slotRunId = prev?.runId;
-      let slotDashboardUrl = prev?.dashboardUrl;
-      let slotImageUrl = prev?.imageUrl;
+      let slotRunId = replace ? undefined : prev?.runId;
+      let slotDashboardUrl = replace ? undefined : prev?.dashboardUrl;
+      let slotImageUrl = replace ? undefined : prev?.imageUrl;
+      let terminalFailure = false;
 
       try {
         let runId = slotRunId;
@@ -253,14 +282,15 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
           const remainingCapMicros = options.maxSpendMicros - committedCapMicros;
           if (remainingCapMicros < slotCap) {
             throw new api.LandersCliError(
-              `Remaining --max-spend budget (${usd(Math.max(0, remainingCapMicros))}) is below slot "${slot.id}" cap (${usd(slotCap)}). Stopping before ordering.`,
+              `Remaining --max-spend budget (${usd(Math.max(0, remainingCapMicros))}) is below image "${slot.id}" cap (${usd(slotCap)}). Stopping before ordering.`,
               { code: 'MAX_SPEND_EXCEEDED', requestKey },
             );
           }
           const payload = buildSlotRequestBody(slot, {
-            workspaceId: await getWorkspaceId(), imageModel, requestKey,
+            workspaceId: activeWorkspaceId, imageModel, requestKey,
             perSlotCapMicros: slotCap, remainingCapMicros,
           });
+          payload.idempotencyKey = idempotencyKey;
           const started = await dispatch(payload, slot);
           runId = started.runId;
           slotRunId = runId;
@@ -280,7 +310,12 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
         if (!imageUrl && (destPath || options.pollRun)) {
           const polled = await pollRun(runId, pollTimeoutMs);
           if (polled.status === 'failed' || polled.status === 'error') {
-            throw new api.LandersCliError(polled.errorMessage || `Picture generation failed for slot "${slot.id}".`, { code: 'PICTURE_RUN_FAILED', requestKey });
+            terminalFailure = polled.isTerminal !== false;
+            if (terminalFailure) {
+              ledger.failedCapMicros = (ledger.failedCapMicros ?? 0) + slotCap;
+              delete ledger.replacementToken;
+            }
+            throw new api.LandersCliError(polled.errorMessage || `Could not make image "${slot.id}".`, { code: 'PICTURE_RUN_FAILED', requestKey });
           }
           imageUrl = polled.images?.[0]?.url;
           slotImageUrl = imageUrl;
@@ -288,14 +323,14 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
 
         let savedPath: string | undefined, bytes: number | undefined, sha256: string | undefined;
         if (destPath) {
-          if (!imageUrl) throw new api.LandersCliError(`Picture run ${runId} for slot "${slot.id}" completed without an image URL to download.`, { code: 'PICTURE_MISSING_URL', requestKey });
+          if (!imageUrl) throw new api.LandersCliError(`Image run ${runId} for image "${slot.id}" completed without an image link to download.`, { code: 'PICTURE_MISSING_URL', requestKey });
           const imgBytes = await downloadImage(imageUrl);
           const expectedFmt = expectedImageFormatForPath(destPath);
           const actualInfo = probeImageBytes(imgBytes);
           if (expectedFmt && actualInfo && actualInfo.format !== expectedFmt) {
             const actualExt = actualInfo.format === 'jpeg' ? 'jpg' : actualInfo.format;
             throw new api.LandersCliError(
-              `Picture for slot "${slot.id}" arrived as ${actualInfo.format.toUpperCase()} but outFile "${slot.outFile}" expects ${expectedFmt.toUpperCase()}. Change ONLY outFile to .${actualExt} and re-run with the SAME --request-key (nothing will be ordered twice), then convert to WebP (<= 1536px) before upload.`,
+              `Image "${slot.id}" arrived as ${actualInfo.format.toUpperCase()} but outFile "${slot.outFile}" expects ${expectedFmt.toUpperCase()}. Change ONLY outFile to .${actualExt} and re-run with the SAME --request-key (nothing will be ordered twice), then convert to WebP (<= 1536px) before upload.`,
               { code: 'PICTURE_FORMAT_MISMATCH', requestKey },
             );
           }
@@ -323,17 +358,12 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        const existingEntry = ledger.slots[slot.id];
-        const keptRunId = slotRunId ?? existingEntry?.runId;
-        const keptDashboardUrl = slotDashboardUrl ?? existingEntry?.dashboardUrl;
-        const keptImageUrl = slotImageUrl ?? existingEntry?.imageUrl;
-        ledger.slots[slot.id] = {
-          slotId: slot.id, idempotencyKey, status: keptRunId ? 'dispatched' : 'failed',
-          ...(keptRunId ? { runId: keptRunId } : {}),
-          ...(keptDashboardUrl ? { dashboardUrl: keptDashboardUrl } : {}),
-          ...(keptImageUrl ? { imageUrl: keptImageUrl } : {}),
+        // Keep the failed run behind the approval until its replacement has a receipt.
+        ledger.slots[slot.id] = replace && !slotRunId ? prev : {
+          slotId: slot.id, idempotencyKey, status: terminalFailure || !slotRunId ? 'failed' : 'dispatched',
+          runId: slotRunId, dashboardUrl: slotDashboardUrl, imageUrl: slotImageUrl,
           aspect, model, ...(slot.outFile ? { outFile: slot.outFile } : {}),
-          capMicros: existingEntry?.capMicros ?? 0, updatedAt: new Date().toISOString(), error: msg,
+          capMicros: slotRunId ? slotCap : 0, updatedAt: new Date().toISOString(), error: msg,
         };
         await persistLedger(progressPath, ledger);
         failedSlots.push({ slotId: slot.id, idempotencyKey, error: msg });
@@ -345,13 +375,14 @@ export async function runPictureQuote(options: RunPictureQuoteOptions): Promise<
         .filter(s => s.status === 'completed')
         .map(s => `${s.slotId}${s.savedPath ? ` -> ${s.savedPath}` : ''}`);
       const failedSummary = failedSlots.map(f => `${f.slotId}: ${f.error}`);
-      const resolvedBrandHint = formatBrandFlagHint(options.brand);
+      const replacement = (ledger.failedCapMicros ?? 0) - failedCap;
       const parts = [
-        `${failedSlots.length} of ${slots.length} picture slot(s) failed: ${failedSummary.join('; ')}`,
+        `${failedSlots.length} of ${slots.length} image(s) failed: ${failedSummary.join('; ')}`,
         completedSummary.length > 0
           ? `Completed (${completedSummary.length}): ${completedSummary.join(', ')}`
           : 'Completed (0): none',
-        `Progress saved at: ${progressPath}. Re-run with the same --request-key "${requestKey}"${resolvedBrandHint} to retry ONLY failed/pending slots without re-buying completed pictures.`,
+        `Progress saved at: ${progressPath}. Re-run with the same --request-key "${requestKey}"${brandHint} to resume without re-buying completed images.`,
+        ...(replacement ? [`Replacing failed images costs up to ${usd(replacement)} extra. Quote again with the same key before approving --max-spend ${usd(quote.maxCostMicros + replacement).slice(1)} and its new --replacement-token.`] : []),
       ];
       throw new api.LandersCliError(parts.join('\n'), { code: 'PICTURE_PARTIAL_FAILURE', requestKey });
     }

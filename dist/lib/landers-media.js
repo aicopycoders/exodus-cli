@@ -34,15 +34,15 @@ function sanitizeTerminal(value) {
 function validatePosterUrl(raw) {
     const trimmed = raw.trim();
     if (!trimmed)
-        throw new Error('--poster needs a non-empty URL.');
+        throw new Error('--poster needs a non-empty link.');
     if (/^(?:javascript|vbscript|file|blob|about):/i.test(trimmed) || /^data:/i.test(trimmed)) {
-        throw new Error('--poster must be an https:// URL or local /path image.');
+        throw new Error('--poster must be an https:// link or local /path image.');
     }
     if (SAFE_RELATIVE_ASSET_RE.test(trimmed) && !trimmed.includes('..')) {
         return trimmed;
     }
     if (!URL.canParse(trimmed)) {
-        throw new Error('--poster must be a valid https:// URL or local /path image.');
+        throw new Error('--poster must be a valid https:// link or local /path image.');
     }
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:') {
@@ -70,13 +70,13 @@ export function normalizeCliMotionMediaAspect(raw) {
 export function parseCliMotionMediaUrl(rawUrl) {
     const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
     if (!trimmed) {
-        return { error: 'Media URL is empty. Provide a YouTube, Vimeo, Wistia, Loom, .mp4/.webm, or .gif URL.' };
+        return { error: 'Media link is empty. Provide a YouTube, Vimeo, Wistia, Loom, .mp4/.webm, or .gif link.' };
     }
     if (/[\r\n\t\0<>]/.test(trimmed)) {
-        return { error: 'Media URL contains unsupported control characters or HTML brackets.' };
+        return { error: 'Media link contains unsupported control characters or HTML brackets.' };
     }
     if (/^(?:javascript|vbscript|file|blob|about):/i.test(trimmed)) {
-        return { error: 'Unsupported URL scheme. Use https://, a local /assets/... path, or data:image/gif;base64,...' };
+        return { error: 'Unsupported link scheme. Use https://, a local /assets/... path, or data:image/gif;base64,...' };
     }
     if (/^data:/i.test(trimmed)) {
         if (SAFE_DATA_GIF_RE.test(trimmed)) {
@@ -122,7 +122,7 @@ export function parseCliMotionMediaUrl(rawUrl) {
         return { error: 'Local media paths must end with .gif, .mp4, or .webm.' };
     }
     if (!URL.canParse(trimmed)) {
-        return { error: 'Invalid media URL. Provide a valid https:// URL for YouTube, Vimeo, Wistia, Loom, .mp4/.webm, or .gif.' };
+        return { error: 'Invalid media link. Provide a valid https:// link for YouTube, Vimeo, Wistia, Loom, .mp4/.webm, or .gif.' };
     }
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:') {
@@ -148,7 +148,7 @@ export function parseCliMotionMediaUrl(rawUrl) {
             id = m?.[1] ?? null;
         }
         if (!id || !YOUTUBE_ID_RE.test(id)) {
-            return { error: 'Could not extract a valid YouTube video ID from that URL.' };
+            return { error: 'Could not extract a valid YouTube video ID from that link.' };
         }
         return {
             kind: 'youtube',
@@ -187,7 +187,7 @@ export function parseCliMotionMediaUrl(rawUrl) {
             id = segments[3];
         }
         if (!id) {
-            return { error: 'Could not extract a valid Vimeo video ID from that URL.' };
+            return { error: 'Could not extract a valid Vimeo video ID from that link.' };
         }
         const safeHash = hash && VIMEO_HASH_RE.test(hash) ? hash : null;
         return {
@@ -213,7 +213,7 @@ export function parseCliMotionMediaUrl(rawUrl) {
         else
             id = parsed.searchParams.get('wvideo');
         if (!id || !WISTIA_ID_RE.test(id)) {
-            return { error: 'Could not extract a valid Wistia media ID from that URL.' };
+            return { error: 'Could not extract a valid Wistia media ID from that link.' };
         }
         return {
             kind: 'wistia',
@@ -228,7 +228,7 @@ export function parseCliMotionMediaUrl(rawUrl) {
         const m = /^\/(?:share|embed)\/([^/?#]+)/i.exec(pathname);
         const id = m?.[1] ?? null;
         if (!id || !LOOM_ID_RE.test(id)) {
-            return { error: 'Could not extract a valid Loom video ID from that URL.' };
+            return { error: 'Could not extract a valid Loom video ID from that link.' };
         }
         return {
             kind: 'loom',
@@ -260,7 +260,7 @@ export function parseCliMotionMediaUrl(rawUrl) {
         };
     }
     return {
-        error: 'Unsupported media URL. Supported sources: YouTube, Vimeo, Wistia, Loom, direct .mp4/.webm video, or .gif image.',
+        error: 'Unsupported media link. Supported sources: YouTube, Vimeo, Wistia, Loom, direct .mp4/.webm video, or .gif image.',
     };
 }
 export function buildCliMotionMediaHtml(spec) {
@@ -447,7 +447,7 @@ export async function injectCliMotionMediaIntoFile(options) {
         title: options.title,
     });
     if (!injected.replaced) {
-        throw new Error(`Media slot ${slotIndex} not found in ${options.filePath} (found ${injected.totalSlots} replaceable media ${injected.totalSlots === 1 ? 'slot' : 'slots'}).`);
+        throw new Error(`Media item ${slotIndex} not found in ${options.filePath} (found ${injected.totalSlots} replaceable media ${injected.totalSlots === 1 ? 'item' : 'items'}).`);
     }
     const outPath = options.outPath?.trim() || options.filePath;
     await (resolve(requireLocalPath(outPath)) === resolve(options.filePath) ? replaceLocalText(outPath, injected.html) : createLocalFile(outPath, injected.html));
@@ -472,25 +472,25 @@ export async function injectCliMotionMediaIntoFile(options) {
 export const mediaSwitches = {
     media: ['file', 'slot', 'video', 'gif', 'mode', 'aspect', 'poster', 'caption', 'out', 'json'],
 };
-export const mediaHelp = `  exodus landers media (--video URL | --gif URL) [--file PATH.html [--slot N] [--out PATH.html]]
-      [--mode loop|vsl] [--aspect 16:9|9:16|4:5|1:1] [--poster URL] [--caption TEXT] [--json]
+export const mediaHelp = `  exodus landers media (--video LINK | --gif LINK) [--file PATH.html [--slot N] [--out PATH.html]]
+      [--mode loop|vsl] [--aspect 16:9|9:16|4:5|1:1] [--poster LINK] [--caption TEXT] [--json]
       Generate mobile-safe GIF, looping MP4/WebM, or YouTube/Vimeo/Wistia/Loom VSL embed HTML.`;
 export const mediaSubcommandHelp = [
     'Usage:',
-    '  exodus landers media --video URL [options]',
-    '  exodus landers media --gif URL [options]',
+    '  exodus landers media --video LINK [options]',
+    '  exodus landers media --gif LINK [options]',
     '',
     'Embed animated GIFs, looping MP4/WebM clips, or YouTube/Vimeo/Wistia/Loom VSL videos into landers',
     '(100% offline, $0 cost, mobile Safari autoplay-safe). Omit --file to print ready-to-paste HTML.',
     '',
     'Options:',
-    '  --video URL          YouTube, Vimeo, Wistia, Loom, or direct .mp4/.webm URL',
-    '  --gif URL            Animated .gif URL (https://, local /path.gif, or data:image/gif;base64,...)',
+    '  --video LINK          YouTube, Vimeo, Wistia, Loom, or direct .mp4/.webm link',
+    '  --gif LINK            Animated .gif link (https://, local /path.gif, or data:image/gif;base64,...)',
     '  --file PATH.html     Optional local HTML lander file to patch in place (or to --out)',
-    '  --slot N             1-based media slot index to replace when --file is set (default: 1)',
+    '  --slot N             1-based media item index to replace when --file is set (default: 1)',
     '  --mode loop|vsl      Playback mode (default: loop for mp4/gif, vsl for youtube/vimeo/wistia/loom)',
     '  --aspect RATIO       Aspect ratio: 16:9, 9:16, 4:5, or 1:1 (default: 16:9)',
-    '  --poster URL         Optional https:// or local /path poster image URL for <video> tags',
+    '  --poster LINK         Optional https:// or local /path poster image link for <video> tags',
     '  --caption TEXT       Optional <figcaption> text (also used as alt/title)',
     '  --out PATH.html      Optional output path when using --file (defaults to updating --file in place)',
     '  --json               Output machine-readable JSON',
@@ -515,10 +515,10 @@ export async function mediaCommand(flags) {
     const videoUrl = readFlagString(flags, 'video');
     const gifUrl = readFlagString(flags, 'gif');
     if (videoUrl && gifUrl) {
-        throw new Error('Pass either --video <url> or --gif <url>, not both.');
+        throw new Error('Pass either --video <link> or --gif <link>, not both.');
     }
     if (!videoUrl && !gifUrl) {
-        throw new Error(`Provide --video <url> or --gif <url>.\n\n${mediaSubcommandHelp}`);
+        throw new Error(`Provide --video <link> or --gif <link>.\n\n${mediaSubcommandHelp}`);
     }
     const rawUrl = (videoUrl ?? gifUrl);
     const parsed = parseCliMotionMediaUrl(rawUrl);
@@ -526,7 +526,7 @@ export async function mediaCommand(flags) {
         throw new Error(parsed.error);
     }
     if (gifUrl && parsed.kind !== 'gif') {
-        throw new Error('--gif expects an animated .gif URL (use --video for YouTube, Vimeo, Wistia, Loom, or MP4/WebM).');
+        throw new Error('--gif expects an animated .gif link (use --video for YouTube, Vimeo, Wistia, Loom, or MP4/WebM).');
     }
     if (videoUrl && parsed.kind === 'gif') {
         throw new Error('Use --gif for animated GIF URLs.');
@@ -564,7 +564,7 @@ export async function mediaCommand(flags) {
         }
         const kb = Math.round((receipt.bytesWritten / 1024) * 10) / 10;
         return [
-            `Injected ${receipt.media.providerLabel} (${receipt.mode} · ${receipt.aspect}) into slot ${receipt.slotIndex} of ${receipt.totalSlots} (replaced <${receipt.replacedTag}>).`,
+            `Injected ${receipt.media.providerLabel} (${receipt.mode} · ${receipt.aspect}) into media item ${receipt.slotIndex} of ${receipt.totalSlots} (replaced <${receipt.replacedTag}>).`,
             `Source: ${sanitizeTerminal(receipt.media.embedUrl)}`,
             `Saved: ${sanitizeTerminal(receipt.outPath)} (${kb} KB)`,
         ].join('\n');
@@ -590,7 +590,7 @@ export async function mediaCommand(flags) {
     }
     return [
         `Motion Media Embed — ${parsed.providerLabel} (${mode} · ${aspect})`,
-        `Embed URL: ${sanitizeTerminal(parsed.embedUrl)}`,
+        `Embed link: ${sanitizeTerminal(parsed.embedUrl)}`,
         '',
         embedHtml,
     ].join('\n');

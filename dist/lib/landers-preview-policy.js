@@ -14,9 +14,24 @@ const EXTERNAL_URL_RE = /^(?:https?:)?\/\//i;
 const attr = (el, name) => el.attrs.find(item => item.name === name)?.value;
 const declared = (el) => attr(el, 'data-slice-id') !== undefined || attr(el, 'data-slice-kind') !== undefined;
 const hidden = (el) => attr(el, 'hidden') !== undefined || attr(el, 'aria-hidden')?.toLowerCase() === 'true';
+function exportedArticle(el) {
+    if (attr(el, 'type') !== 'application/ld+json' || attr(el, 'src') !== undefined)
+        return false;
+    const text = el.childNodes[0];
+    if (!text || !tree.isTextNode(text))
+        return false;
+    try {
+        const data = JSON.parse(text.value);
+        return data?.['@context'] === 'https://schema.org' && Array.isArray(data['@graph']) &&
+            data['@graph'][0]?.['@type'] === 'Article' && typeof data['@graph'][0].headline === 'string';
+    }
+    catch {
+        return false;
+    }
+}
 const isExodusInjectedScript = (el) => el.attrs.some(({ name, value }) => name === 'data-lander-runtime' || name === 'data-lander-interactive' || name === 'data-lander-cal-ready' ||
     name === 'data-lander-hooks' || name === 'data-prep-facade-script' || name.startsWith('data-exodus-') ||
-    (name === 'data-generated' && value === 'landers'));
+    (name === 'data-generated' && value === 'landers')) || exportedArticle(el);
 function decodeDataCssUri(href, maxBytes) {
     const comma = href.indexOf(',');
     if (comma < 0)
@@ -421,7 +436,7 @@ export function projectPreviewLocal(html, entryPath, assets, styles = new Map())
     if (blockedExtStyles.size)
         messages.push(`Blocked ${blockedExtStyles.size} external stylesheet(s) — inline or package CSS locally.`);
     if (blockedExtImages.size)
-        messages.push(`Blocked ${blockedExtImages.size} external image URL(s) — save images locally under assets/.`);
+        messages.push(`Blocked ${blockedExtImages.size} external image link(s) — save images locally under assets/.`);
     if (missingLocal.size)
         messages.push(`Missing ${missingLocal.size} local asset(s): ${[...missingLocal].slice(0, 8).join(', ')}.`);
     return {

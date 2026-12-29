@@ -18,6 +18,8 @@ export async function runSwipePullCommand(target, flags) {
         outDir,
         brand: option(flags, 'brand'),
         productId: option(flags, 'product'),
+        persona: option(flags, 'persona'),
+        mechanism: option(flags, 'mechanism'),
         omitBrandImages: flags['brand-photos'] === false,
         requestKey: option(flags, 'request-key'),
         pollOpts: api.followOptionsFromFlags(flags),
@@ -27,7 +29,7 @@ export async function runSwipePullCommand(target, flags) {
     return [
         `Saved local reference kit to ${result.outDir}`,
         `Source: ${result.sourceUrl}`,
-        `Capture job: ${result.captureJobId} (page ${result.pageId}, version ${result.versionId})`,
+        `Capture: ${result.captureJobId} (page ${result.pageId}, version ${result.versionId})`,
         `Desktop tiles: ${result.desktopTiles.length} (${result.desktopTiles.join(', ') || 'none'})`,
         `Mobile tiles: ${result.mobileTiles.length} (${result.mobileTiles.join(', ') || 'none'})`,
         `Files: telemetry.json, tokens.json, copy.md, images.json, meta.json`,

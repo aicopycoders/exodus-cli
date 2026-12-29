@@ -41,7 +41,7 @@ export async function runFinishReviewCommand(command: keyof typeof finishReviewS
     const outcome = result.outcome === 'changed' ? `Saved a new version: ${result.savedVersionId}.` : result.outcome === 'unchanged' ? 'No changes needed. No new version was saved.' :
       result.outcome === 'not-tidied' ? 'The page did not pass the check. No tidy result was saved.' : result.outcome === 'unavailable' ? 'The tidy result is unavailable.' :
       `View the result: exodus landers tidy ${pageId} --version ${versionId} --result ${requestKey}`;
-    return `Version ${result.sequence} (${versionId}) — Tidy: ${result.status}. Job: ${result.jobId}.\n${outcome}`;
+    return `Version ${result.sequence} (${versionId}) — Tidy: ${result.status}. Request: ${result.jobId}.\n${outcome}`;
   }
   if (flags.capture !== undefined && typeof flags.capture !== 'boolean' || flags.capture && flags.screenshot !== undefined ||
       !flags.capture && [flags.yes, flags['max-spend'], supplied].some(v => v !== undefined)) throw new Error(finishReviewHelp);
@@ -55,7 +55,7 @@ export async function runFinishReviewCommand(command: keyof typeof finishReviewS
     console.error(`Visual review ceiling: $${(quote.maxCostMicros / 1e6).toFixed(2)} USD. Request key: ${requestKey}`);
     if (quote.maxCostMicros > limit) throw new Error('Quote exceeds --max-spend. Nothing started.');
     const job = await post<Pin & Pick<Job, 'jobId' | 'status'>>({ action: 'capture', requestKey, quoteToken: quote.quoteToken, maxCostMicros: quote.maxCostMicros });
-    return flags.json ? JSON.stringify({ ...job, requestKey }) : `Visual review of ${versionId}: ${job.status}. Job: ${job.jobId}.\nRead the saved report: exodus landers visual-review ${pageId} --version ${versionId}`;
+    return flags.json ? JSON.stringify({ ...job, requestKey }) : `Visual review of ${versionId}: ${job.status}. Request: ${job.jobId}.\nRead the saved report: exodus landers visual-review ${pageId} --version ${versionId}`;
   }
   if (flags.screenshot !== undefined) {
     const destination = flags.screenshot;

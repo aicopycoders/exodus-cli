@@ -11,7 +11,7 @@ export const publishSwitches: Record<string, string[]> = {
 
 export const publishHelp = `  exodus landers preflight PAGE [--version ID] [--json]
       Run the 0-100 Technical Pre-Flight Scorecard (conversion, mobile, attribution, and link checks) on a saved page.
-  exodus landers publish-status [--json]      Show connected Cloudflare target, pixels, and recent deployments
+  exodus landers publish-status [--json]      Show connected Cloudflare target, pixels, and recently published versions
   exodus landers publish-target [--json]      Alias for publish-status`;
 
 export interface PreflightCheckRow {
@@ -114,14 +114,14 @@ export function formatPreflightTable(scorecard: PreflightScorecardResponse): str
 
 export function formatPublishTargetStatus(target: PublishTargetResponse): string {
   if (!target.connected) {
-    return 'Cloudflare Pages target: NOT CONNECTED\nConnect your Cloudflare Account ID & API token in the Landers Publish drawer.';
+    return 'Cloudflare Pages target: NOT CONNECTED\nConnect Cloudflare in the dashboard: open a page and choose Publish.';
   }
   const lines = [
     'Cloudflare Pages target: CONNECTED',
     target.projectName ? `  Project: ${target.projectName}` : undefined,
     target.accountIdMasked ? `  Account: ${target.accountIdMasked}` : undefined,
     target.customDomain ? `  Custom domain: https://${target.customDomain}` : undefined,
-    target.pagesUrl ? `  Pages URL: ${target.pagesUrl}` : undefined,
+    target.pagesUrl ? `  Pages link: ${target.pagesUrl}` : undefined,
   ].filter(Boolean) as string[];
 
   const t = target.tracking ?? {};
@@ -138,7 +138,7 @@ export function formatPublishTargetStatus(target: PublishTargetResponse): string
 
   const deployments = target.deployments ?? [];
   if (deployments.length) {
-    lines.push('  Recent deployments:');
+    lines.push('  Recently published versions:');
     for (const d of deployments.slice(0, 5)) {
       lines.push(`    - [${d.status}] ${d.url} (${d.deploymentId})`);
     }

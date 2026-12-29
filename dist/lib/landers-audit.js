@@ -1,4 +1,5 @@
 import { readLocalText } from './landers-local-file.js';
+import { fragmentTargetExists, isDisclosureControl, isOfferAction, registerTarget } from './landers-fragments.js';
 import { defaultTreeAdapter as tree, parse } from 'parse5';
 import { AD_IN_FRONT_FLAGS, formatCliAdInFrontSummary, parseCliAdInFrontFlags, } from './landers-ad-in-front.js';
 export const auditSwitches = {
@@ -520,7 +521,7 @@ function computeGrade(score) {
         return 'C';
     return 'D';
 }
-export function auditLocalHtml(html) {
+export function auditLocalHtml(html, preview) {
     const source = typeof html === 'string' ? html : '';
     const byteLength = new TextEncoder().encode(source).byteLength;
     const htmlKb = byteLength === 0 ? 0 : Math.round((byteLength / 1024) * 10) / 10;
@@ -536,7 +537,9 @@ export function auditLocalHtml(html) {
     let unclippedFixedHeightMediaCount = 0;
     let blockingHeadScripts = 0;
     let inlineFontBytes = 0;
+    const targets = new Set();
     const links = [];
+    let pending = 0;
     let buttonCtaCount = 0;
     const images = [];
     const videos = [];
@@ -551,6 +554,7 @@ export function auditLocalHtml(html) {
             const nextInHead = inHead || tag === 'head';
             const nextInBody = inBody || tag === 'body';
             const inlineStyle = getAttr(node, 'style');
+            registerTarget(targets, node);
             if (tag === 'meta') {
                 const name = getAttr(node, 'name')?.trim().toLowerCase();
                 if (name === 'viewport') {
@@ -650,15 +654,23 @@ export function auditLocalHtml(html) {
                 }
                 if (tag === 'a') {
                     const href = getAttr(node, 'href');
-                    const cls = getAttr(node, 'class') ?? '';
-                    const hasDataCta = getAttr(node, 'data-lander-cta') !== undefined;
-                    const isCta = hasDataCta || CTA_CLASS_RE.test(cls);
+                    const isCta = isOfferAction(node);
                     const isNamedAnchorTarget = href === undefined &&
                         (getAttr(node, 'name') !== undefined || getAttr(node, 'id') !== undefined) &&
                         !isCta &&
                         !visibleTextOf(node);
                     if (!isNamedAnchorTarget) {
-                        links.push({ isCta, issue: classifyLinkHref(href) });
+                        const jump = href?.trim();
+                        const planned = preview && jump === '#' && getAttr(node, 'onclick') === undefined &&
+                            getAttr(node, 'disabled') === undefined && getAttr(node, 'aria-disabled') !== 'true' &&
+                            (getAttr(node, 'data-route-target') === 'next' || getAttr(node, 'data-no-thanks') !== undefined ||
+                                (preview.plannedButton && (getAttr(node, 'data-cta') ?? 'false').toLowerCase() !== 'false'));
+                        if (planned) {
+                            pending++;
+                            links.push({ isCta, issue: 'valid' });
+                        }
+                        else if (!isDisclosureControl(node))
+                            links.push({ isCta, issue: classifyLinkHref(href), jump: jump?.startsWith('#') ? jump : undefined });
                     }
                 }
                 else if (tag === 'button') {
@@ -692,10 +704,16 @@ export function auditLocalHtml(html) {
     const visibleTextLength = bodyVisibleText.length;
     const inlineFontKb = inlineFontBytes === 0 ? 0 : Math.round((inlineFontBytes / 1024) * 10) / 10;
     const linkCount = links.length;
+    let missing = 0;
+    for (const link of links)
+        if (link.jump && link.issue === 'valid' && !fragmentTargetExists(id => targets.has(id), link.jump)) {
+            link.issue = 'missing';
+            missing++;
+        }
     const emptyLinkCount = links.filter(l => l.issue === 'empty').length;
     const deadLinkCount = links.filter(l => l.issue === 'dead').length;
     const malformedLinkCount = links.filter(l => l.issue === 'malformed').length;
-    const brokenLinkCount = emptyLinkCount + deadLinkCount + malformedLinkCount;
+    const brokenLinkCount = emptyLinkCount + deadLinkCount + malformedLinkCount + missing;
     const hasBrokenCtaLink = links.some(l => l.isCta && l.issue !== 'valid');
     const ctaCount = links.filter(l => l.isCta).length + buttonCtaCount;
     let linksScore = 20;
@@ -708,7 +726,7 @@ export function auditLocalHtml(html) {
             title: 'Links & Destinations',
             status: 'pass',
             impact: 'high',
-            detail: linkCount === 0
+            detail: pending ? `${pending} links still need their funnel destinations from upload-funnel.` : linkCount === 0
                 ? 'No broken links detected (0 anchor links on page).'
                 : `All ${linkCount} ${linkCount === 1 ? 'link has' : 'links have'} valid destinations.`,
         };
@@ -717,13 +735,15 @@ export function auditLocalHtml(html) {
         const reasons = [];
         if (deadLinkCount > 0)
             reasons.push(`${deadLinkCount} dead '#' or javascript:`);
+        if (missing)
+            reasons.push(`${missing} missing page ${missing === 1 ? 'target' : 'targets'}`);
         if (emptyLinkCount > 0)
             reasons.push(`${emptyLinkCount} empty href`);
         if (malformedLinkCount > 0)
             reasons.push(`${malformedLinkCount} malformed URL`);
         const allBroken = brokenLinkCount === linkCount;
-        const isFail = allBroken || hasBrokenCtaLink || brokenLinkCount >= 3;
-        linksScore = allBroken ? 0 : isFail ? 6 : 12;
+        const isFail = pending > 0 || hasBrokenCtaLink || brokenLinkCount - missing >= 3 || (allBroken && !missing);
+        linksScore = isFail ? (allBroken ? 0 : 6) : 12;
         let detail;
         if (reasons.length === 1 && deadLinkCount === brokenLinkCount) {
             detail = allBroken
@@ -1376,7 +1396,7 @@ export function scoreCliAdCongruence(ad, html) {
 }
 export function formatCroAuditReport(pageId, versionId, report, adCongruence, adInFront) {
     const m = report.metrics;
-    const imgWord = m.imageCount === 1 ? 'img' : 'imgs';
+    const imgWord = m.imageCount === 1 ? 'image' : 'images';
     const linkCount = m.linkCount ?? m.ctaCount ?? 0;
     const brokenLinkCount = m.brokenLinkCount ?? 0;
     const linkWord = linkCount === 1 ? 'link' : 'links';
@@ -1387,13 +1407,13 @@ export function formatCroAuditReport(pageId, versionId, report, adCongruence, ad
         `${linkCount} ${linkWord}`,
     ];
     if (m.brokenImageCount > 0) {
-        metricParts.push(`${m.brokenImageCount} broken ${m.brokenImageCount === 1 ? 'img' : 'imgs'}`);
+        metricParts.push(`${m.brokenImageCount} broken ${m.brokenImageCount === 1 ? 'image' : 'images'}`);
     }
     if (brokenLinkCount > 0) {
         metricParts.push(`${brokenLinkCount} broken ${brokenLinkCount === 1 ? 'link' : 'links'}`);
     }
     const lines = [
-        `Page Health & Speed — ${sanitizeTerminal(pageId)} (${sanitizeTerminal(versionId)})`,
+        `Page Check — ${sanitizeTerminal(pageId)} (${sanitizeTerminal(versionId)})`,
         `Score: ${report.score}/100 (Grade ${sanitizeTerminal(String(report.grade))})`,
         `Metrics: ${metricParts.join(' · ')}`,
     ];
@@ -1453,7 +1473,7 @@ export function formatCroAuditReport(pageId, versionId, report, adCongruence, ad
 export async function auditCommand(pageId, flags) {
     const filePath = flagString(flags, 'file');
     if (!filePath || (pageId && !pageId.startsWith('-'))) {
-        throw new Error(`Audit a local HTML file with --file. To audit a saved page, download it first: exodus landers download PAGE.\n\nUsage:\n${auditHelp}`);
+        throw new Error(`Check a local HTML file with --file. To check a saved page, download it first: exodus landers download PAGE.\n\nUsage:\n${auditHelp}`);
     }
     const adInFront = parseCliAdInFrontFlags(flags);
     const html = await readLocalText(filePath, 10 * 1024 * 1024);

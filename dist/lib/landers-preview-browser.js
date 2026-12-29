@@ -11,6 +11,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { readLocalBytes } from './landers-local-file.js';
+import { MEASURE_OVERLAP } from './landers-preview-overlap.js';
 import { UPLOAD_LIMITS } from './landers-upload-archive.js';
 import { checkFolders } from './read-bytes.js';
 export const DESKTOP_TILE_WIDTH = 1280;
@@ -131,6 +132,7 @@ export async function captureViewportMetricsAndTiles(page, opts) {
         const pre = await page.evaluate(MEASURE_DESKTOP_PRE_FLATTEN);
         broken = pre.broken;
     }
+    const overlaps = await page.evaluate(MEASURE_OVERLAP);
     const flattenedCount = await page.evaluate(FLATTEN_STICKY_SCRIPT).catch(() => 0);
     const height = await page.evaluate(MEASURE_HEIGHT_SCRIPT(opts.minHeight));
     const tiles = [];
@@ -148,7 +150,7 @@ export async function captureViewportMetricsAndTiles(page, opts) {
             ...(opts.clipFullScreenshot ? { clip: { x: 0, y: 0, width: opts.width, height } } : {}),
         }).catch(() => { fullScreenshot = undefined; });
     }
-    return { height, broken, overflow, flattenedCount, tiles, fullScreenshot };
+    return { height, broken, overflow, flattenedCount, overlaps, tiles, fullScreenshot };
 }
 export async function renderPreviewWithPlaywright(folder, entryPath, sanitizedHtml, outDir) {
     let chromium;
@@ -231,6 +233,14 @@ export async function renderPreviewWithPlaywright(folder, entryPath, sanitizedHt
         const flattenedStickyCount = Math.max(d.flattenedCount, t?.flattenedCount ?? 0, m.flattenedCount);
         return {
             rendered: true, browserSource, desktopHeightPx: d.height,
+            overlap: {
+                checked: !!t,
+                issues: [
+                    ...d.overlaps.map(issue => `Desktop (${DESKTOP_TILE_WIDTH}px): ${issue}`),
+                    ...(t ? t.overlaps.map(issue => `Tablet (${TABLET_TILE_WIDTH}px): ${issue}`) : []),
+                    ...m.overlaps.map(issue => `Phone (${PHONE_TILE_WIDTH}px): ${issue}`),
+                ],
+            },
             ...(t ? { tabletHeightPx: t.height } : {}),
             mobileHeightPx: m.height,
             ...(d.fullScreenshot ? { desktopScreenshot: d.fullScreenshot } : {}),

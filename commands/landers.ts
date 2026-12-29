@@ -1,3 +1,4 @@
+import { hasBrandFlags, listBrandChoices } from '../lib/landers-brand-choices.js';
 import { liveCommand, liveSwitches } from './landers/live.js';
 import { readCommand } from './landers/read.js';
 import { readLocalBytes } from "../lib/landers-local-file.js";
@@ -17,6 +18,7 @@ import { parseLandersInvocation, text } from "../lib/landers-input.js";
 import { promptYesNo } from "../lib/prompts.js";
 import { savedVersion } from "../lib/landers-download.js";
 import { runUploadCommand } from "../lib/landers-upload.js";
+import { runUploadFunnel } from "./landers/upload-funnel.js";
 import { runFinishReviewCommand } from "../lib/landers-finish-review.js";
 import { chatEditCommand } from "../lib/landers-chat-edit.js";
 import { compoundEditCommand } from "../lib/landers-compound-edit.js";
@@ -37,6 +39,7 @@ import { approveSavedVersion } from "../lib/landers-approve.js";
 import { imagePlanCommand } from "../lib/landers-image-plan.js";
 import { micros, usd } from "../lib/landers-money.js";
 import { libraryCommand } from "../lib/landers-library-marks.js";
+import { outsideLine } from "../lib/outside-text.js";
 import { copyLibraryVersion } from "../lib/landers-library-copy.js";
 import { pictureWorkCommand } from "../lib/landers-picture-work.js";
 import { swipeCaptureCommand, swipeChoicesCommand } from "../lib/landers-swipe-capture.js";
@@ -132,7 +135,7 @@ async function runLanders(
   const arg0 = positionals[0];
   const switches = buildLandersSwitches();
   if (sub && Object.hasOwn(liveSwitches, sub) && Object.keys(flags).some(key => /token|api-key|credential/i.test(key))) {
-    throw Error('Connect Cloudflare only in the dashboard: Landers → open a page → Publish. Never paste a token in chat.');
+    throw Error('Connect Cloudflare only in the dashboard: Landers → open a page → Publish. Never paste credentials in chat.');
   }
   for (const [key, value] of Object.entries(flags)) {
     if (!sub || !Object.hasOwn(switches, sub) || !switches[sub].includes(key)) throw new Error(`Unsupported option --${key}. See exodus landers --help.`);
@@ -147,17 +150,25 @@ async function runLanders(
     console.log(await liveCommand(sub, positionals, flags));
     return;
   }
+  if (sub === 'brand-options') {
+    console.log(await listBrandChoices(flags.json === true));
+    return;
+  }
+  if (sub === 'ads') {
+    if (positionals.length) throw Error('Use exodus landers ads [--brand ID] [--json].');
+    console.log(await listCliAds((await api.context()).workspaceId, flags.json === true));
+    return;
+  }
   if (sub === 'templates') {
     console.log(await runTemplatesCommand(flags));
     return;
   }
   if ((sub === 'build' || sub === 'page') && (flags['template-id'] !== undefined || flags['quote-token'] !== undefined)) {
-    if (flags['page-look'] !== undefined || flags.redesign !== undefined) throw Error('Use --page-look with --template, not --template-id.');
     if (flags.options !== undefined) throw Error('Saved template Build does not take bundled purchase options.');
     if (captureFields(flags)) throw Error('Saved template Build does not take signup fields.');
-    const result = await savedBuild(flags, key => required(flags, key), micros);
+    const result = await savedBuild(flags, key => required(flags, key), micros, occurrences);
     if ('jobId' in result) report(result, flags);
-    else console.log(flags.json ? JSON.stringify(result) : `Nothing started. Template ${result.templateId} v${result.version}, ceiling ${usd(result.maxCostMicros)} USD. Confirm with --quote-token ${result.quoteToken} --yes --max-spend ${usd(result.maxCostMicros).slice(1)}${formatBrandFlagHint()}.`);
+    else console.log(flags.json ? JSON.stringify(result) : `Nothing started. Template ${result.templateId} v${result.version}, ceiling ${usd(result.maxCostMicros)} USD.${flags['review-image-plan'] ? ' Plan First includes writing and images.' : ''}\nConfirm: exodus landers build${formatBrandFlagHint(required(flags, 'brand'))} --template-id ${result.templateId} --quote-token ${result.quoteToken} --yes --max-spend ${usd(result.maxCostMicros).slice(1)}`);
     return;
   }
   if ((sub === 'build' || sub === 'page') && flags['review-image-plan'] !== undefined && flags['review-image-plan'] !== true) {
@@ -206,6 +217,13 @@ async function runLanders(
     console.log(await ordinaryVariationCommand(sub, arg0 ?? '', flags, { positionals, occurrences }));
     return;
   }
+  if (isVariationCommand(sub) && flags.ai !== undefined && (flags.ai !== false || flags.read !== true ||
+      flags.status || flags.resume || flags.template !== undefined || flags.file !== undefined)) {
+    throw Error('Use --no-ai with --read only.');
+  }
+  if (isVariationCommand(sub) && (flags.template !== undefined || flags.file !== undefined) && hasBrandFlags(flags)) {
+    throw Error('Choose brand options on a Multiply order without --template or --file.');
+  }
   if (isVariationCommand(sub) && flags.template !== undefined) {
     console.log(await formatVariationCommand(arg0 ?? '', flags, { positionals, occurrences }));
     return;
@@ -234,7 +252,7 @@ async function runLanders(
     console.log(await guidedStartCommand(sub, arg0, flags));
     return;
   }
-  if (sub === 'guided-follow' || sub === 'guided-accept' || sub === 'guided-step-quote' || sub === 'guided-step-confirm') {
+  if (sub === 'guided-follow' || sub === 'guided-accept' || sub === 'guided-step-quote' || sub === 'guided-step-confirm' || sub === 'guided-finish') {
     console.log(await guidedProgressCommand(sub, arg0, flags));
     return;
   }
@@ -285,7 +303,8 @@ async function runLanders(
     console.log(flags.json ? JSON.stringify(receipt) : `Copied ${receipt.sourceVersionId} to page ${receipt.pageId}, version ${receipt.versionId}.`);
     return;
   }
-  if (sub === 'library-list' || sub === 'library-mark') {
+  if (sub === 'library-list' || sub === 'library-mark' || sub === 'library-rename' || sub === 'library-delete' || sub === 'template-rename' || sub === 'template-delete') {
+    if (positionals.length > 1) throw Error('Choose just one saved ID.');
     console.log(await libraryCommand(sub, arg0, flags));
     return;
   }
@@ -301,6 +320,7 @@ async function runLanders(
     console.log(await funnelRunCommand(arg0, flags));
     return;
   }
+  if (sub === 'upload-funnel') return runUploadFunnel(positionals, flags);
   if (sub === 'upload') {
     console.log(await runUploadCommand(arg0, flags, orderKey));
     return;
@@ -308,14 +328,14 @@ async function runLanders(
   if (sub === 'swap-picture') {
     if (!arg0 || arg0.startsWith('-')) throw new Error('Provide the saved page ID.');
     const versionId = required(flags, 'version'), number = required(flags, 'slot'), path = required(flags, 'file'), alt = flags.alt;
-    if (!/^[1-9]\d*$/.test(number) || Number(number) > 1_000) throw new Error('Use a picture number from edit-targets.');
+    if (!/^[1-9]\d*$/.test(number) || Number(number) > 1_000) throw new Error('Use an image number from edit-targets.');
     if (alt !== undefined && (typeof alt !== 'string' || alt.length > 10_000)) throw new Error('--alt needs text (up to 10,000 characters).');
     const followOpts = api.followOptionsFromFlags(flags);
     const requestKey = orderKey(flags);
     const base64 = (await readLocalBytes(path, 2_000_000)).toString('base64');
     const { ok, data, status } = await apiPostDashboard<api.Job & { error?: string }>('/api/v2/landers/swap-picture',
       { pageId: arg0, versionId, slot: Number(number), alt, base64 });
-    if (!ok) throw new api.LandersCliError(data?.error || `Picture swap unavailable (HTTP ${status}).`, { code: 'SWAP_PICTURE_FAILED', requestKey, httpStatus: status || undefined });
+    if (!ok) throw new api.LandersCliError(data?.error || `Image swap unavailable (HTTP ${status}).`, { code: 'SWAP_PICTURE_FAILED', requestKey, httpStatus: status || undefined });
     if (flags.wait === false) {
       report({ ...data, status: data.status ?? 'queued', requestKey }, flags);
       return;
@@ -330,16 +350,30 @@ async function runLanders(
   const { job, workspaceId } = await build(flags, guided, occurrences, positionals);
   if (!job) return;
   if (flags['review-image-plan'] === true) {
-    console.log(flags.json ? JSON.stringify(job) : `Reviewed Build${'requiredMicros' in job && typeof job.requiredMicros === 'number' ? ` (ceiling ${usd(job.requiredMicros)})` : ''}: ${job.pageId ? `page ${job.pageId}, version ${job.versionId}` : job.status}.\nOriginal job: ${job.jobId}. Request key: ${flags['request-key']}.`);
+    console.log(flags.json ? JSON.stringify(job) : `Plan First${'requiredMicros' in job && typeof job.requiredMicros === 'number' ? ` (ceiling ${usd(job.requiredMicros)})` : ''}: ${job.pageId ? `page ${job.pageId}, version ${job.versionId}` : job.status}.\nOriginal request: ${job.jobId}. Request key: ${flags['request-key']}.`);
+    if (!flags.json && job.pageId && job.versionId && (!('pendingImagePlan' in job) || job.pendingImagePlan)) console.log(`Review copy and images: exodus landers image-plan-read ${job.pageId} --version ${job.versionId}`);
+    else if (!flags.json && (job.status === 'queued' || job.status === 'running')) console.log(`Follow with: exodus landers status ${job.jobId}`);
     return;
   }
   report(job, flags);
   if (!guided || flags.wait === false) return;
   const pageId = await resultActions(workspaceId, job);
-  if (pageId && await promptYesNo('Create one wording variation?')) {
+  if (pageId && await promptYesNo('Create a new version of the copy?')) {
     const versionId = await savedVersion(pageId, job.versionId);
     const direction = await text('Direction: what should change in the wording?');
     const variation = await vary(workspaceId, pageId, versionId, direction, flags, true);
     if (variation) { report(variation, flags); await resultActions(workspaceId, variation); }
   }
+}
+
+export async function listCliAds(workspaceId: string, json: boolean) {
+  type Item = { id: string; name: string; video: boolean };
+  const { ok, data } = await apiPostDashboard<{ items: Item[]; error?: string }>(
+    '/api/v2/landers/ad-in-front', { workspaceId, list: true });
+  if (!ok || !Array.isArray(data?.items)) throw Error(outsideLine(data?.error || 'Could not load your ads.'));
+  // The picker also returns signed preview URLs. Never include them in a terminal receipt.
+  const items = data.items.map(({ id, name, video }) => ({ id, name: outsideLine(name), video }));
+  if (json) return JSON.stringify({ items });
+  return items.length ? [...items.map(item => `${item.id}	${item.video ? 'Video' : 'Image'}	${item.name}`),
+    'Use --ad-id ID on your build or swipe quote.'].join('\n') : 'No ads yet. Use --ad with a link or the ad’s copy.';
 }

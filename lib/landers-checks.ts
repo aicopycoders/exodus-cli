@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { apiPostDashboard } from './client.js';
 import type { Job } from './landers-api.js';
 
-export const checkHelp = 'exodus landers check PAGE --version ID [--run [--request-key UUID]] [--json]\n  Read the saved check. --run checks this version, or checks it again if already checked. Retry a submission with the same request key.';
+export const checkHelp = 'exodus landers check PAGE --version ID [--run [--request-key UUID]] [--json]\n  Read the saved Page Check. --run checks this version, or checks it again if already checked. Retry a submission with the same request key.';
 
 type Pin = { pageId: string; versionId: string; sequence: number };
 export type CheckResult = Pin & (
@@ -25,7 +25,7 @@ export async function runCheckCommand(workspaceId: string, pageId: string, flags
   if (data.pageId !== pageId || data.versionId !== versionId) throw new Error('Landers returned a different saved version.');
   if (flags.json) return JSON.stringify(data);
   const version = `Version ${data.sequence} (${versionId})`;
-  if (data.action !== 'read') return `${version} — ${data.action === 'check' ? 'Check' : 'Recheck'}: ${data.status}.\nJob: ${data.jobId}. View it with exodus landers status ${data.jobId}.\nRead findings with exodus landers check ${pageId} --version ${versionId}.`;
+  if (data.action !== 'read') return `${version} — ${data.action === 'check' ? 'Page Check' : 'Recheck'}: ${data.status}.\nRequest: ${data.jobId}. View it with exodus landers status ${data.jobId}.\nRead findings with exodus landers check ${pageId} --version ${versionId}.`;
   const { check } = data;
   if (!check) return `${version} — Not checked yet.`;
   const headline = check.downloadCheck === 'passed' ? 'Ready to download' : check.downloadCheck === 'failed'

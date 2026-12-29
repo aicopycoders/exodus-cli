@@ -6,7 +6,7 @@ import type { UploadSource } from './landers-upload-source.js';
 
 /** Package paths and their readers. Only files the page uses are read. */
 export type SavedFiles = ReadonlyMap<string, () => Promise<Uint8Array>>;
-export const packedPageTooBig = 'This page and its pictures are over 8 MB. Save a smaller copy and try again.';
+export const packedPageTooBig = 'This page and its images are over 8 MB. Save a smaller copy and try again.';
 
 const types: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',

@@ -1,9 +1,11 @@
+import { usd } from '../../lib/landers-money.js';
 import { captureFields, captureFlags } from "../../lib/landers-capture-fields.js";
 import { apiPostDashboard } from "../../lib/client.js";
 import { resolveBrandWorkspaceId } from "../../lib/landers-brand-pin.js";
+import { brandFlags, brandPicks, requireQuotedPicks } from "../../lib/landers-brand-choices.js";
 import { MODEL_OVERRIDE_FLAGS, parseCliModelOverrides } from "../../lib/landers-model-flags.js";
 import { swipeRemakeCommand, swipeRemakeHelp } from "../../lib/landers-swipe-remake.js";
-import { AD_IN_FRONT_FLAGS, parseCliAdInFrontFlags } from "../../lib/landers-ad-in-front.js";
+import { AD_IN_FRONT_FLAGS, parseCliAdInFrontFlags, resolveCliAd } from "../../lib/landers-ad-in-front.js";
 import { CLI_DEFAULT_SWIPE_DEPTH_LEVEL, CLI_SWIPE_DEPTH_LEVELS, formatCliCapturedQuizFlowLines, formatCliSwipePageType, printableCliSwipeProfile, } from "./swipe-profile.js";
 import { buildCliSwipeDynamicNotes, formatCliSwipeDetectedProfileLines, parseCliSwipeDynamicInputFlags, } from "./swipe-inputs.js";
 import { appendCliAdInFrontBridgeNote, CLI_SWIPE_DEPTH_SPECS, formatCliSwipeDepthHolds, parseCliSwipeLevelFlags, } from "./depth-and-mood.js";
@@ -19,6 +21,7 @@ export async function runSwipeRemakeWithLevels(phase, flags) {
         ...pins,
         'json',
         'offer',
+        'sends-to',
         'mode',
         'request-key',
         'inspection',
@@ -34,9 +37,11 @@ export async function runSwipeRemakeWithLevels(phase, flags) {
         'offer-note',
         'angle',
         ...AD_IN_FRONT_FLAGS,
+        'ad', 'ad-id',
         ...MODEL_OVERRIDE_FLAGS,
         'choices',
         ...captureFlags,
+        ...brandFlags,
     ];
     const allowed = phase === 'open' ? openAllowed : quoteAllowed;
     if (Object.keys(flags).some(k => !allowed.includes(k) || (k !== 'json' && typeof flags[k] !== 'string'))) {
@@ -95,7 +100,7 @@ export async function runSwipeRemakeWithLevels(phase, flags) {
             ...quizFlowLines,
             `Whole-lander swipe depth (--swipe-level / --depth / --level <1-5|L1-L5>, default ${defaultLevel}; Copy + Layout + Images):`,
             ...levels.flatMap(s => [
-                `  ${one(s.level)} (${Number(s.number)}) ${one(s.label)} (${one(s.shortTag)})`,
+                `  ${one(s.level)} (${Number(s.number)}) ${one(s.label)} (${s.level === 'L1' ? 'Exact Copy' : one(s.shortTag)})`,
                 `    Holds: ${one(formatCliSwipeDepthHolds(s, profile))}`,
                 `    Copy: ${one(s.copySummary)}`,
                 `    Layout & Images: ${one(s.layoutSummary)} Images (GPT Image 2.6 Flare): ${one(s.imageSummary)}`,
@@ -130,18 +135,23 @@ export async function runSwipeRemakeWithLevels(phase, flags) {
         for await (const chunk of process.stdin) {
             const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
             if ((size += bytes.length) > Math.ceil((64 * 1024 * 1024) / 3) * 4 + 65_536)
-                throw new Error('Too many picture bytes.');
+                throw new Error('Too many image bytes.');
             chunks.push(bytes);
         }
         json = Buffer.concat(chunks).toString('utf8');
     }
     const workspaceId = await resolveBrandWorkspaceId(capture.workspaceId);
+    const picked = await resolveCliAd(flags, workspaceId);
+    const picks = await brandPicks(flags);
     const body = {
         ...capture,
         workspaceId,
         ...steering,
+        ...picks,
         requestKey,
         notes: combinedNotes,
+        sendsTo: flag('sends-to'),
+        ...(picked && { adInFront: picked }),
         ...(level ? { level } : {}),
         ...(swipeLevel ? { swipeLevel } : {}),
         ...modelOverrides,
@@ -156,16 +166,17 @@ export async function runSwipeRemakeWithLevels(phase, flags) {
     if ((q.providerMode !== 'stand-in' && q.providerMode !== 'live') || q.currency !== 'USD' || !Number.isSafeInteger(q.maxCostMicros) || q.maxCostMicros <= 0 || !q.quoteToken || q.requestKey !== requestKey) {
         throw new Error('Invalid quote. Nothing started.');
     }
+    requireQuotedPicks(picks, q);
     if (flags.json === true)
         return JSON.stringify(q);
     const depthSpec = q.swipeLevel ? CLI_SWIPE_DEPTH_SPECS[q.swipeLevel] : undefined;
     return [
         `Nothing started. ${q.providerMode === 'live' ? 'Live paid remake' : 'Offline rehearsal (no provider charge)'} · ${outsideLine(q.mode)} · destination: ${outsideLine(q.offerUrl) || '(none)'} · notes: ${outsideLine(q.notes) || '(none)'}`,
-        ...(depthSpec ? [`Swipe depth: ${depthSpec.level} — ${depthSpec.label} (${depthSpec.shortTag})`] : []),
+        ...(depthSpec ? [`Swipe depth: ${depthSpec.level} — ${depthSpec.label} (${depthSpec.level === 'L1' ? 'Exact Copy' : depthSpec.shortTag})`] : []),
         ...(q.signupAction ? [`Sign-up form address: ${outsideLine(q.signupAction)}`] : []),
-        ...(Array.isArray(q.parts) ? q.parts : []).map(c => `  ${outsideLine(c.target)}: ${outsideLine(c.action)}${c.words ? ` — ${outsideLine(c.words)}` : ''}${c.pictureDigest ? ` · picture ${outsideLine(c.pictureDigest)}` : ''}`),
+        ...(Array.isArray(q.parts) ? q.parts : []).map(c => `  ${outsideLine(c.target)}: ${outsideLine(c.action)}${c.words ? ` — ${outsideLine(c.words)}` : ''}${c.pictureDigest ? ` · image ${outsideLine(c.pictureDigest)}` : ''}`),
         ...(q.level ? [`Writing level: ${outsideLine(q.level)}`] : []),
-        `Maximum: ${q.maxCostMicros} USD micros. Expires: ${new Date(q.expiresAt).toISOString()}.`,
-        `To confirm, use start with the same capture and --request-key ${q.requestKey} --max-micros ${q.maxCostMicros} --quote-token ${outsideLine(q.quoteToken)}`,
+        `Maximum: ${usd(q.maxCostMicros)} USD. Expires: ${new Date(q.expiresAt).toISOString()}.`,
+        `To confirm, use swipe-remake start with the same capture and --request-key ${q.requestKey} --max-spend ${usd(q.maxCostMicros).slice(1)} --quote-token ${outsideLine(q.quoteToken)}`,
     ].join('\n');
 }

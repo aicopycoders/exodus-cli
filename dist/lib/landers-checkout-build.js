@@ -3,12 +3,12 @@ import { apiPostDashboard } from './client.js';
 import { follow } from './landers-api.js';
 import { hasDuplicateFlagOccurrence } from './landers-input.js';
 export const checkoutBuildOptions = ['hero-gif', 'one-kit-gif', 'two-kit-gif', 'one-kit-url', 'two-kit-url'];
-export const checkoutBuildHelp = `  exodus landers build --template sales/pdp-cold-bundle --brand ID --product ID --brief TEXT --offer-url URL
-      --one-kit-url URL --two-kit-url URL --hero-gif HERO.gif --one-kit-gif ONE.gif --two-kit-gif TWO.gif
+export const checkoutBuildHelp = `  exodus landers build --template sales/pdp-cold-bundle --brand ID --product ID --brief TEXT --offer-url LINK
+      --one-kit-url LINK --two-kit-url LINK --hero-gif HERO.gif --one-kit-gif ONE.gif --two-kit-gif TWO.gif
       --review-image-plan --request-key UUID --yes [--name TEXT] [--json]
       Private written Checkout only ($0). Give the one- and two-kit prices in the brief and a distinct checkout link for each.
       Use three distinct original product GIFs, up to 10 MiB each. Retry with the SAME UUID, brand, setup and originals.`;
-const retry = 'Retry the original checkout Build with the same request key and unchanged pictures and choices.';
+const retry = 'Retry the original checkout Build with the same request key and unchanged images and choices.';
 const gifLimit = 10 * 1024 * 1024;
 async function original(path, role) {
     const bytes = await readLocalBytes(path, gifLimit);

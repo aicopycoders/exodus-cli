@@ -36,7 +36,7 @@ const same = (a: BigIntStats, b: BigIntStats) =>
  * Reads a member's local regular file once, up to `limit` bytes. A symbolic link, a network path, an empty file or
  * one that changes while it is read is refused.
  */
-export async function readLocalBytes(name: string, limit: number, rules: ReadRules = {}): Promise<Buffer> {
+export async function readLocalBytes(name: string, limit: number, rules: ReadRules = {}) {
   const before = await regularFile(name, limit, rules);
   const handle = await open(name, READ);
   try {

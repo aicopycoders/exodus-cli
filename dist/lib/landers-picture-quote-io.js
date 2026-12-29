@@ -9,6 +9,10 @@ export const LANDER_PICTURE_ASPECTS = ['1:1', '16:9', '9:16', '4:3', '3:4', '4:5
 export const LANDER_PICTURE_KINDS = ['packshot', 'editorial', 'lifestyle', 'diagram', 'portrait', 'texture'];
 export const LANDER_PICTURE_KIE_SLUGS = {
     flare: { t2i: 'gpt-image-2-6/flare-text-to-image', i2i: 'gpt-image-2-6/flare-image-to-image' },
+    'gpt-image-2.5': { t2i: 'gpt-image-2-5-flare-text-to-image', i2i: 'gpt-image-2-5-flare-image-to-image' },
+    'gpt-image-2.5-sunburst': { t2i: 'gpt-image-2-5-sunburst-text-to-image', i2i: 'gpt-image-2-5-sunburst-image-to-image' },
+    'nano-banana-2-1': { t2i: 'nano-banana-2-1', i2i: 'nano-banana-2-1' },
+    'nano-banana-2': { t2i: 'nano-banana-2', i2i: 'nano-banana-2' },
     'nano-banana-pro': { t2i: 'nano-banana-pro', i2i: 'nano-banana-pro' },
     seedream: { t2i: 'seedream/5-5-text-to-image', i2i: 'seedream/5-5-image-to-image' },
 };
@@ -17,10 +21,16 @@ export function pricedPictureModel(model) {
 }
 const CLI_PICTURE_PRICES = {
     flare: { base: 93_123, perReference: 33_000 },
+    'gpt-image-2.5': { base: 30_000, perReference: 0 },
+    'gpt-image-2.5-sunburst': { base: 30_000, perReference: 0 },
+    'nano-banana-2-1': { base: 20_000, perReference: 0 },
+    'nano-banana-2': { base: 40_000, perReference: 0 },
     'nano-banana-pro': { base: 90_000, perReference: 0 },
     seedream: { base: 18_000, perReference: 7_200 },
 };
 export function cliPicturePriceMicros(model, references) {
+    if (references > 4)
+        throw new api.LandersCliError('Choose up to 4 reference photos per image.', { code: 'INVALID_PICTURE_SPEC' });
     const { base, perReference } = CLI_PICTURE_PRICES[pricedPictureModel(model)];
     return base + references * perReference;
 }
@@ -84,45 +94,45 @@ export function resolveSafeOutFile(outRoot, rawOutFile) {
 export function parsePictureSlotsSpec(raw) {
     const list = Array.isArray(raw) ? raw : isPlainObject(raw) && Array.isArray(raw.slots) ? raw.slots : null;
     if (!list || list.length === 0) {
-        throw new api.LandersCliError('Spec JSON must be a non-empty array of picture slots (or { "slots": [...] }).', { code: 'INVALID_PICTURE_SPEC' });
+        throw new api.LandersCliError('Spec JSON must be a non-empty array of images (or { "slots": [...] }).', { code: 'INVALID_PICTURE_SPEC' });
     }
     if (list.length > MAX_BATCH_SLOTS) {
-        throw new api.LandersCliError(`Picture batch supports at most ${MAX_BATCH_SLOTS} slots per order (got ${list.length}).`, { code: 'TOO_MANY_SLOTS' });
+        throw new api.LandersCliError(`Image batch supports at most ${MAX_BATCH_SLOTS} images per order (got ${list.length}).`, { code: 'TOO_MANY_SLOTS' });
     }
     const seen = new Set();
     return list.map((item, idx) => {
         if (!isPlainObject(item))
-            throw new api.LandersCliError(`Slot #${idx + 1} must be a JSON object.`, { code: 'INVALID_PICTURE_SPEC' });
+            throw new api.LandersCliError(`Image #${idx + 1} must be a JSON object.`, { code: 'INVALID_PICTURE_SPEC' });
         for (const forbidden of FORBIDDEN_AD_CHROME_FIELDS) {
             if (forbidden in item) {
-                throw new api.LandersCliError(`Slot #${idx + 1} includes "${forbidden}". Lander picture orders generate clean photography/editorial images with zero ad-template chrome.`, { code: 'AD_CHROME_NOT_ALLOWED' });
+                throw new api.LandersCliError(`Image #${idx + 1} includes "${forbidden}". Lander image orders generate clean photography/editorial images with zero ad-template chrome.`, { code: 'AD_CHROME_NOT_ALLOWED' });
             }
         }
         const id = typeof item.id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(item.id.trim()) ? item.id.trim() : '';
         if (!id)
-            throw new api.LandersCliError(`Slot #${idx + 1} needs a clean alphanumeric "id".`, { code: 'INVALID_PICTURE_SPEC' });
+            throw new api.LandersCliError(`Image #${idx + 1} needs a clean alphanumeric "id".`, { code: 'INVALID_PICTURE_SPEC' });
         if (seen.has(id))
-            throw new api.LandersCliError(`Duplicate picture slot id "${id}".`, { code: 'DUPLICATE_SLOT_ID' });
+            throw new api.LandersCliError(`Duplicate image id "${id}".`, { code: 'DUPLICATE_SLOT_ID' });
         seen.add(id);
         const prompt = typeof item.prompt === 'string' ? item.prompt.trim() : '';
         if (!prompt || prompt.length > 4_000) {
-            throw new api.LandersCliError(`Slot "${id}" needs a non-empty "prompt" (up to 4,000 characters).`, { code: 'INVALID_PICTURE_SPEC' });
+            throw new api.LandersCliError(`Image "${id}" needs a non-empty "prompt" (up to 4,000 characters).`, { code: 'INVALID_PICTURE_SPEC' });
         }
         const rawKind = item.kind === undefined ? 'editorial' : String(item.kind).trim().toLowerCase();
         if (!LANDER_PICTURE_KINDS.includes(rawKind)) {
-            throw new api.LandersCliError(`Slot "${id}" kind must be one of: ${LANDER_PICTURE_KINDS.join(', ')}.`, { code: 'INVALID_PICTURE_SPEC' });
+            throw new api.LandersCliError(`Image "${id}" kind must be one of: ${LANDER_PICTURE_KINDS.join(', ')}.`, { code: 'INVALID_PICTURE_SPEC' });
         }
         const rawAspect = item.aspect === undefined ? '4:3' : String(item.aspect).trim();
         if (!LANDER_PICTURE_ASPECTS.includes(rawAspect)) {
-            throw new api.LandersCliError(`Slot "${id}" aspect must be one of: ${LANDER_PICTURE_ASPECTS.join(', ')}.`, { code: 'INVALID_PICTURE_SPEC' });
+            throw new api.LandersCliError(`Image "${id}" aspect must be one of: ${LANDER_PICTURE_ASPECTS.join(', ')}.`, { code: 'INVALID_PICTURE_SPEC' });
         }
         const outFile = typeof item.outFile === 'string' && item.outFile.trim() ? item.outFile.trim() : undefined;
         const refs = Array.isArray(item.refs) ? item.refs.filter((r) => typeof r === 'string' && Boolean(r.trim())) : undefined;
         return { id, kind: rawKind, prompt, aspect: rawAspect, ...(outFile ? { outFile } : {}), ...(refs?.length ? { refs } : {}) };
     });
 }
-export function directPictureAspect(aspect) {
-    return aspect === '4:5' ? '3:4' : aspect;
+export function directPictureAspect(aspect, model) {
+    return aspect === '4:5' && model !== 'nano-banana-2-1' && model !== 'nano-banana-2' ? '3:4' : aspect;
 }
 export function buildSlotRequestBody(slot, meta) {
     const hasRefs = Boolean(slot.refs?.length);
@@ -134,7 +144,7 @@ export function buildSlotRequestBody(slot, meta) {
         engine: hasRefs ? 'ref-match' : 'native',
         ...(hasRefs ? { referenceImageIds: slot.refs, subject: exactPrompt } : { steering: exactPrompt }),
         directPrompt: true,
-        aspectRatio: directPictureAspect(slot.aspect),
+        aspectRatio: directPictureAspect(slot.aspect, meta.imageModel),
         variations: 1,
         name: `Lander: ${slot.id}`,
         model,
@@ -150,11 +160,11 @@ function assertSafeDownloadUrl(raw) {
         url = new URL(raw);
     }
     catch {
-        throw new Error('Invalid generated image URL.');
+        throw new Error('Invalid generated image link.');
     }
     const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
     if (url.username || url.password || !(url.protocol === 'https:' || (url.protocol === 'http:' && local))) {
-        throw new Error('Refusing unsafe generated image URL.');
+        throw new Error('Refusing unsafe generated image link.');
     }
     return url;
 }
@@ -194,12 +204,12 @@ export async function defaultPollRun(runId, timeoutMs) {
     for (;;) {
         const res = await apiGetDashboard(`/api/creative-suite/runs/${encodeURIComponent(runId)}`, { poll: true });
         if (!res.ok)
-            throw new api.LandersCliError(extractApiErrorMessage(res.data, `Could not poll picture run ${runId} (HTTP ${res.status}).`), { code: 'PICTURE_POLL_FAILED' });
+            throw new api.LandersCliError(extractApiErrorMessage(res.data, `Could not poll image run ${runId} (HTTP ${res.status}).`), { code: 'PICTURE_POLL_FAILED' });
         if (res.data.isTerminal || res.data.status === 'completed' || res.data.status === 'complete' || res.data.status === 'failed' || res.data.status === 'error') {
             return res.data;
         }
         if (Date.now() >= deadline) {
-            throw new api.LandersCliError(`Timed out waiting for picture run ${runId} to finish. Re-run with the same --request-key to resume without re-ordering.`, { code: 'PICTURE_POLL_TIMEOUT' });
+            throw new api.LandersCliError(`Timed out waiting for image run ${runId} to finish. Re-run with the same --request-key to resume without re-ordering.`, { code: 'PICTURE_POLL_TIMEOUT' });
         }
         await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
     }
@@ -216,7 +226,7 @@ export async function loadExistingLedger(progressPath, requestKey) {
         return null;
     const parsed = await readLocalJson(progressPath, 1024 * 1024);
     if (!isPlainObject(parsed) || parsed.schemaVersion !== 1 || !isPlainObject(parsed.slots)) {
-        throw new Error('Could not read picture order progress. Check the saved receipt before ordering again.');
+        throw new Error('Could not read image order progress. Check the saved receipt before ordering again.');
     }
     if (parsed.requestKey === requestKey)
         return parsed;

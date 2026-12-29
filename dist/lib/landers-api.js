@@ -1,3 +1,4 @@
+import { postBuild } from './landers-member-build.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { apiGetDashboard, apiPostDashboard, getDashboardUrl } from './client.js';
 import { formatBrandFlagHint } from './command-brand.js';
@@ -59,9 +60,9 @@ export const status = (id, options) => get('/jobs/' + encodeURIComponent(id), op
 export const versions = (pageId) => get(`/pages/${encodeURIComponent(pageId)}/versions`);
 export const download = (body) => post('/download', body);
 export async function quote(order, options) {
-    const q = await post('/quote', order, options);
+    const q = data(await postBuild(root + '/quote', order, options));
     if (q.currency !== 'USD' || !Number.isSafeInteger(q.maxCostMicros) || q.maxCostMicros < 0 || typeof q.quoteToken !== 'string' || !q.quoteToken)
-        throw new LandersCliError('Invalid spending limit or token from Landers. Nothing started.', { code: 'INVALID_QUOTE' });
+        throw new LandersCliError('Invalid spending limit or confirmation code from Landers. Nothing started.', { code: 'INVALID_QUOTE' });
     return q;
 }
 export const start = (workspaceId, requestKey, { quoteToken, maxCostMicros }, options) => post('/start', { workspaceId, requestKey, quoteToken, maxCostMicros }, options);
@@ -72,7 +73,7 @@ export function links(job) {
 }
 export async function follow(jobId, options) {
     if (!jobId)
-        throw new LandersCliError('No job ID returned. Check the dashboard before starting another job.', { code: 'MISSING_JOB_ID' });
+        throw new LandersCliError('No request ID returned. Check the dashboard before starting another request.', { code: 'MISSING_JOB_ID' });
     const timeoutMs = options?.timeoutMs ?? DEFAULT_FOLLOW_TIMEOUT_SECONDS * 1000;
     const pollIntervalMs = options?.pollIntervalMs ?? 2000;
     const maxRetries = options?.maxTransientRetries ?? DEFAULT_FOLLOW_MAX_RETRIES;
@@ -83,7 +84,7 @@ export async function follow(jobId, options) {
         ? { activeBrandOverride: options.activeBrandOverride, poll: true }
         : { poll: true };
     const brandHint = formatBrandFlagHint();
-    console.error(`Following job ${jobId} (resume with: exodus landers status ${jobId}${brandHint})`);
+    console.error(`Following request ${jobId} (resume with: exodus landers status ${jobId}${brandHint})`);
     const deadline = nowFn() + timeoutMs;
     let previous = '';
     let consecutiveErrors = 0;
@@ -116,11 +117,11 @@ export async function follow(jobId, options) {
         if (transientMessage !== undefined) {
             consecutiveErrors += 1;
             if (consecutiveErrors > maxRetries) {
-                throw new LandersCliError(`Job ${jobId} polling failed after ${maxRetries} transient retries (${transientMessage}). Resume with: exodus landers status ${jobId}${brandHint}`, { code: 'POLL_TRANSIENT_FAILURE', jobId, httpStatus: transientStatus || undefined });
+                throw new LandersCliError(`Request ${jobId} polling failed after ${maxRetries} transient retries (${transientMessage}). Resume with: exodus landers status ${jobId}${brandHint}`, { code: 'POLL_TRANSIENT_FAILURE', jobId, httpStatus: transientStatus || undefined });
             }
             const remaining = deadline - nowFn();
             if (remaining <= 0) {
-                throw new LandersCliError(`Timed out waiting for job ${jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${jobId}${brandHint}`, { code: 'POLL_TIMEOUT', jobId });
+                throw new LandersCliError(`Timed out waiting for request ${jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${jobId}${brandHint}`, { code: 'POLL_TIMEOUT', jobId });
             }
             const backoffMs = Math.min(retryBaseDelayMs * 2 ** (consecutiveErrors - 1), 30_000);
             console.error(`Transient poll error (${transientMessage}); retry ${consecutiveErrors}/${maxRetries} in ${Math.round(backoffMs / 1000)}s...`);
@@ -139,7 +140,7 @@ export async function follow(jobId, options) {
             case 'failed':
             case 'cancelled': {
                 const serverCode = typeof job.errorCode === 'string' && job.errorCode.trim() ? job.errorCode.trim() : undefined;
-                throw new LandersCliError(`Job ${jobId} ${job.status}: ${job.error || 'See dashboard for details.'}`, {
+                throw new LandersCliError(`Request ${jobId} ${job.status}: ${job.error || 'See dashboard for details.'}`, {
                     code: serverCode ?? (job.status === 'failed' ? 'JOB_FAILED' : 'JOB_CANCELLED'),
                     ...(serverCode ? { errorCode: serverCode } : {}),
                     jobId,
@@ -149,7 +150,7 @@ export async function follow(jobId, options) {
             case 'running': {
                 const remaining = deadline - nowFn();
                 if (remaining <= 0) {
-                    throw new LandersCliError(`Timed out waiting for job ${jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${jobId}${brandHint}`, { code: 'POLL_TIMEOUT', jobId });
+                    throw new LandersCliError(`Timed out waiting for request ${jobId} after ${Math.round(timeoutMs / 1000)}s. Resume with: exodus landers status ${jobId}${brandHint}`, { code: 'POLL_TIMEOUT', jobId });
                 }
                 await sleepFn(Math.min(pollIntervalMs, remaining));
                 break;

@@ -74,26 +74,39 @@ type FileReader = () => Promise<ArrayBuffer>;
 
 /** Inflate only a requested member, bounded by its checked size even if the ZIP header lies. */
 async function readEntry(bytes: ArrayBuffer, entry: ZipEntry) {
+  if (entry.size > UPLOAD_LIMITS.fileBytes) throw new LanderUploadError(UPLOAD_WORDS.malformed);
   const input = new Uint8Array(bytes, entry.start, entry.compressed);
   let output: Uint8Array<ArrayBuffer>;
   if (entry.method === 0) output = input.slice();
   else {
-    output = new Uint8Array(entry.size);
     const stream = new Blob([input]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
     const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
     let offset = 0;
     try {
       for (;;) {
         const chunk = await reader.read();
         if (chunk.done) break;
-        output.set(chunk.value, offset);
-        offset += chunk.value.length;
+        if (!chunk.value?.byteLength) continue;
+        offset += chunk.value.byteLength;
+        if (offset > entry.size || offset > UPLOAD_LIMITS.fileBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new LanderUploadError(UPLOAD_WORDS.malformed);
+        }
+        chunks.push(chunk.value);
       }
-    } catch {
+    } catch (error) {
       await reader.cancel().catch(() => undefined);
+      if (error instanceof LanderUploadError) throw error;
       throw new LanderUploadError(UPLOAD_WORDS.malformed);
     }
     if (offset !== entry.size) throw new LanderUploadError(UPLOAD_WORDS.malformed);
+    output = new Uint8Array(offset);
+    let pos = 0;
+    for (const part of chunks) {
+      output.set(part, pos);
+      pos += part.byteLength;
+    }
   }
   if (output.length !== entry.size || crc32(output) !== entry.crc) throw new LanderUploadError(UPLOAD_WORDS.malformed);
   return output.buffer;

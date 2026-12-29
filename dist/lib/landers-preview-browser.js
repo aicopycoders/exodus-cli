@@ -132,7 +132,7 @@ export async function captureViewportMetricsAndTiles(page, opts) {
         const pre = await page.evaluate(MEASURE_DESKTOP_PRE_FLATTEN);
         broken = pre.broken;
     }
-    const overlaps = await page.evaluate(MEASURE_OVERLAP);
+    const overlaps = await page.evaluate(MEASURE_OVERLAP).catch(() => []);
     const flattenedCount = await page.evaluate(FLATTEN_STICKY_SCRIPT).catch(() => 0);
     const height = await page.evaluate(MEASURE_HEIGHT_SCRIPT(opts.minHeight));
     const tiles = [];

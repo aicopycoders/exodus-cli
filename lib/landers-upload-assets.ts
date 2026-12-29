@@ -227,10 +227,12 @@ function markCssImages(css: string, missingPath: (ref: string) => string | undef
 /** Exported sibling filenames and saved dashboard steps are references, not public URLs.
  * Only Page Check can look up the current destination in the member's brand. */
 export function portableFunnelLink(href: string, marker: string | undefined, routeTarget?: string) {
-  if (marker === undefined ? routeTarget !== 'next' : !/^(?:hop-\d+)?$/.test(marker)) return;
-  const file = /^(?:\.\/)?funnel-([a-zA-Z0-9_-]+)\.html(#[a-zA-Z0-9_-]+)?$/.exec(href);
+  const cleanMarker = marker?.trim();
+  const cleanTarget = routeTarget?.trim().toLowerCase();
+  if (cleanMarker === undefined ? cleanTarget !== 'next' : !/^(?:hop-\d+)?$/i.test(cleanMarker)) return;
+  const file = /^(?:\.\/)?funnel-([a-zA-Z0-9_-]+)\.html(#[a-zA-Z0-9_-]+)?$/i.exec(href);
   if (file) return { hopId: file[1], fragment: file[2] ?? '' };
-  const step = /^\/landers\/funnels\/([a-zA-Z0-9_-]+)\?rev=(\d+)&hop=([a-zA-Z0-9_-]+)(#[a-zA-Z0-9_-]+)?$/.exec(href);
+  const step = /^\/landers\/funnels\/([a-zA-Z0-9_-]+)\?rev=(\d+)&hop=([a-zA-Z0-9_-]+)(#[a-zA-Z0-9_-]+)?$/i.exec(href);
   if (step) return { routeId: step[1], revision: Number(step[2]), hopId: step[3], fragment: step[4] ?? '' };
 }
 
@@ -284,13 +286,28 @@ function inspectHtml(html: string, missingPath: (ref: string) => string | undefi
       const range = loc?.attrs?.[name];
       if (!range || !(tag === 'meta' && name === 'content' && socialImage(node)) && !/^(?:src|data-src|poster|data-poster|srcset|data-srcset|imagesrcset|style|href)$/.test(name)) continue;
       if (name === 'href' && tag !== 'image' && tag !== 'use' || tag === 'script' || tag === 'iframe') continue;
-      const urls = name === 'style' ? extractCssRefs(value) : name.endsWith('srcset') ? parseSrcsetUrls(value) : [value];
       let replacement = value, spot: string | undefined;
-      for (const url of urls) {
-        const path = missingPath(url);
-        if (!path || !imagePath.test(path)) continue;
-        spot ??= path;
-        replacement = replacement.replace(url, imageSpot);
+      if (name === 'style') {
+        const marked = markCssImages(value, missingPath);
+        replacement = marked.text;
+        spot = marked.spot;
+      } else if (name.endsWith('srcset')) {
+        const parts = value.split(',');
+        const nextParts = parts.map(part => {
+          const match = /^(\s*)(\S+)([\s\S]*)$/.exec(part);
+          if (!match) return part;
+          const path = missingPath(match[2]);
+          if (!path || !imagePath.test(path)) return part;
+          spot ??= path;
+          return `${match[1]}${imageSpot}${match[3]}`;
+        });
+        replacement = nextParts.join(',');
+      } else {
+        const path = missingPath(value);
+        if (path && imagePath.test(path)) {
+          spot = path;
+          replacement = imageSpot;
+        }
       }
       if (!spot) continue;
       if (!marker && loc) spots.set(loc.startOffset + tag.length + 1, spot);
@@ -347,6 +364,7 @@ export async function resolvePackageAssets(
 ): Promise<PackageAssetPlan> {
   const byLower = buildLowerPathIndex(available);
   const assets = new Map<string, string>([[entryPath, entryPath]]);
+  const assetLower = new Map<string, string>([[entryPath.toLowerCase(), entryPath]]);
   const missing = new Set<string>();
   const disallowed = new Set<string>();
   const cssQueue: Array<{ targetPath: string; sourcePath: string; sheetOffset?: number }> = [];
@@ -364,10 +382,15 @@ export async function resolvePackageAssets(
         if (!optional) missing.add(res.path);
         continue;
       }
-      if (!assets.has(res.targetPath)) assets.set(res.targetPath, res.sourcePath);
-      if (/\.css$/i.test(res.targetPath) && !visitedCss.has(res.sourcePath)) {
+      const lowerKey = res.targetPath.toLowerCase();
+      const targetPath = assetLower.get(lowerKey) ?? res.targetPath;
+      if (!assets.has(targetPath)) {
+        assets.set(targetPath, res.sourcePath);
+        assetLower.set(lowerKey, targetPath);
+      }
+      if (/\.css$/i.test(targetPath) && !visitedCss.has(res.sourcePath)) {
         visitedCss.add(res.sourcePath);
-        cssQueue.push({ targetPath: res.targetPath, sourcePath: res.sourcePath, sheetOffset });
+        cssQueue.push({ targetPath, sourcePath: res.sourcePath, sheetOffset });
       }
     }
   };
@@ -425,8 +448,9 @@ export function publicWebLink(value: string) {
   if (!/^https?:\/\//i.test(value)) return false;
   try {
     const url = new URL(value);
-    return url.hostname.includes('.') && !/(?:^|\.)(?:localhost|local|internal|invalid)$|^(?:0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(url.hostname) &&
-      !(/^\/landers(?:\/|$)/i.test(url.pathname) && /(?:^|\.)xo\.copycoders\.ai$/i.test(url.hostname)) &&
+    const host = url.hostname.replace(/\.+$/, '');
+    return host.includes('.') && !/(?:^|\.)(?:localhost|local|internal|invalid)$|^(?:0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(host) &&
+      !(/^\/landers(?:\/|$)/i.test(url.pathname) && /(?:^|\.)xo\.copycoders\.ai$/i.test(host)) &&
       !privateApiPath.test(url.pathname) && !url.username && !url.password &&
       ![...url.searchParams.keys()].some(key => /^(?:x-amz-|x-goog-|.*(?:token|signature|credential|password|secret|api[_-]?key|ticket|jwt)$|expires$)/i.test(key));
   } catch { return false; }

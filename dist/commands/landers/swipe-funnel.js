@@ -30,8 +30,16 @@ ${brandHelp}
   exodus landers swipe-funnel PROJECT --yes --quote-token CODE --max-spend USD [--json]
   exodus landers swipe-funnel PROJECT --status [--json]
   exodus landers swipe-funnel PROJECT --resume REQUEST:ATTEMPT [--json]`;
-const pricedFor = ({ productId, personaId, mechanismId }, pages) => JSON.stringify([
-    productId ?? null, personaId ?? null, mechanismId ?? null, ...pages.map(({ url, role, upload }) => [url, role, upload?.sha256])
+const pricedFor = ({ productId, personaId, mechanismId, offerUrl, sendsTo, level, modelOverrides }, pages) => JSON.stringify([
+    productId ?? null,
+    personaId ?? null,
+    mechanismId ?? null,
+    offerUrl ?? null,
+    sendsTo ?? null,
+    level ?? null,
+    modelOverrides?.writerModel ?? null,
+    modelOverrides?.imageModel ?? null,
+    ...pages.map(({ url, role, upload }) => [url, role, upload?.sha256]),
 ]);
 const usage = (message) => new LandersCliError(message, { code: 'INVALID_USAGE' });
 function publicFunnelUrl(raw) {
@@ -156,13 +164,26 @@ export async function swipeFunnelCommand(positionals, flags) {
     let data = await send(body);
     if (flags.quote || flags.inspect)
         requireQuotedPicks(picks, data);
-    const asked = pricedFor({ ...data, ...picks }, 'pages' in body && body.pages || data.hops);
+    const bodyModels = 'writerModel' in body || 'imageModel' in body
+        ? { writerModel: 'writerModel' in body ? body.writerModel : undefined, imageModel: 'imageModel' in body ? body.imageModel : undefined }
+        : undefined;
+    const asked = pricedFor({
+        ...data,
+        ...picks,
+        ...('offerUrl' in body && body.offerUrl ? { offerUrl: URL.canParse(body.offerUrl) ? new URL(body.offerUrl).href : body.offerUrl } : {}),
+        ...('sendsTo' in body && body.sendsTo ? { sendsTo: body.sendsTo } : {}),
+        ...('level' in body && body.level ? { level: body.level } : {}),
+        ...(bodyModels ? { modelOverrides: { ...data.modelOverrides, ...bodyModels } } : {}),
+    }, 'pages' in body && body.pages || data.hops);
     const until = Date.now() + 180_000;
     while (!flags.status && ['mapping', 'inspecting'].includes(data.status) && Date.now() < until) {
         await delay(2500);
         data = await send({ operation: 'status', sessionId: data.sessionId });
     }
-    if ((flags.quote || flags.inspect) && data.quoteToken && pricedFor(data, data.hops) !== asked) {
+    if (flags.inspect && (data.quoteToken || data.status === 'quoted')) {
+        throw new LandersCliError('This funnel was priced by another client while inspecting. Nothing was charged. Check --status or run --quote explicitly.', { code: 'SWIPE_FUNNEL_FAILED' });
+    }
+    if (flags.quote && data.quoteToken && pricedFor(data, data.hops) !== asked) {
         throw new LandersCliError('This funnel was changed somewhere else while it was being priced. Nothing was charged. Ask for the quote again.', { code: 'SWIPE_FUNNEL_FAILED' });
     }
     if (flags.json === true)

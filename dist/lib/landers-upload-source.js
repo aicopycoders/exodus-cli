@@ -69,30 +69,46 @@ export function prepareUploadFolder(files, limit) {
     return { format: "folder", entries, pages, name: root, filename: root, size, fileCount: entries.length };
 }
 async function readEntry(bytes, entry) {
+    if (entry.size > UPLOAD_LIMITS.fileBytes)
+        throw new LanderUploadError(UPLOAD_WORDS.malformed);
     const input = new Uint8Array(bytes, entry.start, entry.compressed);
     let output;
     if (entry.method === 0)
         output = input.slice();
     else {
-        output = new Uint8Array(entry.size);
         const stream = new Blob([input]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
         const reader = stream.getReader();
+        const chunks = [];
         let offset = 0;
         try {
             for (;;) {
                 const chunk = await reader.read();
                 if (chunk.done)
                     break;
-                output.set(chunk.value, offset);
-                offset += chunk.value.length;
+                if (!chunk.value?.byteLength)
+                    continue;
+                offset += chunk.value.byteLength;
+                if (offset > entry.size || offset > UPLOAD_LIMITS.fileBytes) {
+                    await reader.cancel().catch(() => undefined);
+                    throw new LanderUploadError(UPLOAD_WORDS.malformed);
+                }
+                chunks.push(chunk.value);
             }
         }
-        catch {
+        catch (error) {
             await reader.cancel().catch(() => undefined);
+            if (error instanceof LanderUploadError)
+                throw error;
             throw new LanderUploadError(UPLOAD_WORDS.malformed);
         }
         if (offset !== entry.size)
             throw new LanderUploadError(UPLOAD_WORDS.malformed);
+        output = new Uint8Array(offset);
+        let pos = 0;
+        for (const part of chunks) {
+            output.set(part, pos);
+            pos += part.byteLength;
+        }
     }
     if (output.length !== entry.size || crc32(output) !== entry.crc)
         throw new LanderUploadError(UPLOAD_WORDS.malformed);

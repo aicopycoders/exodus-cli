@@ -6,6 +6,7 @@ import { captureFields } from "../lib/landers-capture-fields.js";
 import * as api from "../lib/landers-api.js";
 import { apiPostDashboard } from "../lib/client.js";
 import { formatBrandFlagHint, resetCommandBrandState, setCommandActiveBrand, setCommandExplicitBrand, setLandersBrandPinActive, } from "../lib/command-brand.js";
+import { resolveBrandWorkspaceId } from "../lib/landers-brand-pin.js";
 import { resolveActiveBrand } from "../lib/layout.js";
 import { parseLandersInvocation, text } from "../lib/landers-input.js";
 import { promptYesNo } from "../lib/prompts.js";
@@ -131,7 +132,7 @@ async function runLanders(sub, positionals, flags, occurrences, rawAfterSub) {
     if (sub === 'ads') {
         if (positionals.length)
             throw Error('Use exodus landers ads [--brand ID] [--json].');
-        console.log(await listCliAds((await api.context()).workspaceId, flags.json === true));
+        console.log(await listCliAds(await resolveBrandWorkspaceId(typeof flags.brand === 'string' ? flags.brand : undefined), flags.json === true));
         return;
     }
     if (sub === 'templates') {

@@ -1,5 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import { localFileName, readLocalJson } from '../../lib/landers-local-file.js';
+import { ensurePinnedLandersBrand } from '../../lib/landers-brand-pin.js';
 import { resumeFunnel, saveFunnel } from '../../lib/landers-upload-funnel.js';
 import { outsideLine } from '../../lib/outside-text.js';
 export const uploadFunnelHelp = `Usage: exodus landers upload-funnel PLAN.json [--check] [--json]
@@ -68,8 +69,20 @@ async function execute(args, check, explicitBrand) {
         const path = resolve(localFileName(args[0]));
         const raw = fields(await readLocalJson(path, 1024 * 1024), ['requestKey', 'name', 'brand', 'product', 'persona', 'mechanism', 'steps']);
         const name = text(raw.name, 'the funnel name'), brand = text(raw.brand, 'the brand');
-        if (explicitBrand !== undefined && (typeof explicitBrand !== 'string' || explicitBrand.trim().toLowerCase() !== brand.toLowerCase())) {
-            throw Error('Use the same brand in --brand and the funnel plan.');
+        if (explicitBrand !== undefined) {
+            if (typeof explicitBrand !== 'string' || !explicitBrand.trim()) {
+                throw Error('Use the same brand in --brand and the funnel plan.');
+            }
+            const explicit = explicitBrand.trim();
+            if (explicit.toLowerCase() !== brand.toLowerCase()) {
+                if (check)
+                    throw Error('Use the same brand in --brand and the funnel plan.');
+                const active = await ensurePinnedLandersBrand(explicit);
+                const matchesActive = (value) => value === active.workspaceId || value.toLowerCase() === active.slug?.toLowerCase();
+                if (!matchesActive(explicit) || !matchesActive(brand)) {
+                    throw Error('Use the same brand in --brand and the funnel plan.');
+                }
+            }
         }
         const pick = (key) => raw[key] === undefined ? 'none' : text(raw[key], key, 256);
         const choices = { product: pick('product'), persona: pick('persona'), mechanism: pick('mechanism') };

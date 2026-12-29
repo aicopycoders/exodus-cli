@@ -17,7 +17,17 @@ import * as api from './landers-api.js';
  */
 export async function ensurePinnedLandersBrand(requestedBrand?: string): Promise<ResolvedCommandBrand> {
   const existing = getCommandResolvedBrand();
-  if (existing) return existing;
+  if (existing) {
+    const requested = requestedBrand?.trim();
+    if (requested && requested !== existing.workspaceId &&
+        (!existing.slug || requested.toLowerCase() !== existing.slug.toLowerCase())) {
+      throw new api.LandersCliError(
+        `Brand mismatch: "${requested}" does not match the active brand "${existing.slug ?? existing.workspaceId}".`,
+        { code: 'BRAND_MISMATCH' },
+      );
+    }
+    return existing;
+  }
 
   const explicit = requestedBrand?.trim() || getCommandExplicitBrand();
   if (requestedBrand?.trim() && !getCommandExplicitBrand()) {

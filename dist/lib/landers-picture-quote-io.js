@@ -205,7 +205,7 @@ export async function defaultPollRun(runId, timeoutMs) {
         const res = await apiGetDashboard(`/api/creative-suite/runs/${encodeURIComponent(runId)}`, { poll: true });
         if (!res.ok)
             throw new api.LandersCliError(extractApiErrorMessage(res.data, `Could not poll image run ${runId} (HTTP ${res.status}).`), { code: 'PICTURE_POLL_FAILED' });
-        if (res.data.isTerminal || res.data.status === 'completed' || res.data.status === 'complete' || res.data.status === 'failed' || res.data.status === 'error') {
+        if (res.data.isTerminal || res.data.status === 'completed' || res.data.status === 'complete' || res.data.status === 'failed' || res.data.status === 'error' || res.data.status === 'cancelled' || res.data.status === 'canceled') {
             return res.data;
         }
         if (Date.now() >= deadline) {

@@ -38,10 +38,21 @@ export async function guidedFinish(sessionId: string | undefined, flags: Flags):
   if (typeof key !== 'string' || !uuid.test(key)) throw Error('--request-key takes the UUID printed by an earlier run.');
   if (flags.yes === true) {
     if (flags['request-key'] === undefined) throw Error('Repeat with the --request-key printed with the total.');
+    if (typeof flags.at !== 'string' || !flags.at.trim()) throw Error('Repeat with the --at printed with the total.');
+    if (flags.scope !== undefined && flags.scope !== 'page' && flags.scope !== 'all') throw Error('--scope takes page or all.');
+    if (typeof flags['max-spend'] !== 'string') throw Error('Repeat with --max-spend USD.');
+    const allowedSpend = micros(flags['max-spend']);
     // An earlier try with this key may have started although its reply was lost.
     const started = await send<View>('status', { requestKey: key });
-    if (started) return show(started);
-    if (typeof flags.at !== 'string') throw Error('Repeat with the --at printed with the total.');
+    if (started) {
+      if (flags.scope !== undefined && started.scope !== flags.scope) {
+        throw Error('That --request-key already started with a different --scope. Check --status before ordering again.');
+      }
+      if (started.maxCostMicros > allowedSpend) {
+        throw Error(`That --request-key already started at ${usd(started.maxCostMicros)} USD, above --max-spend. Check --status.`);
+      }
+      return show(started);
+    }
   }
   const quote = await send<Quote>('quote');
   if (flags.yes === true && quote.at !== flags.at) throw Error('This page changed since that total. Nothing started. Run it again without --yes to check the new total.');

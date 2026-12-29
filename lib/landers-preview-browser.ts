@@ -194,7 +194,7 @@ export async function captureViewportMetricsAndTiles(
   }
 
   // Flatten fixed/sticky bars ONLY after measurements, strictly for clean tile screenshots.
-  const overlaps = await page.evaluate<string[]>(MEASURE_OVERLAP);
+  const overlaps = await page.evaluate<string[]>(MEASURE_OVERLAP).catch(() => []);
   const flattenedCount = await page.evaluate<number>(FLATTEN_STICKY_SCRIPT).catch(() => 0);
   const height = await page.evaluate<number>(MEASURE_HEIGHT_SCRIPT(opts.minHeight));
 

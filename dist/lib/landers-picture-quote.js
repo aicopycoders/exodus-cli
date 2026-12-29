@@ -199,7 +199,7 @@ export async function runPictureQuote(options) {
                 }
                 if (!imageUrl && (destPath || options.pollRun)) {
                     const polled = await pollRun(runId, pollTimeoutMs);
-                    if (polled.status === 'failed' || polled.status === 'error') {
+                    if (polled.status === 'failed' || polled.status === 'error' || polled.status === 'cancelled' || polled.status === 'canceled') {
                         terminalFailure = polled.isTerminal !== false;
                         if (terminalFailure) {
                             ledger.failedCapMicros = (ledger.failedCapMicros ?? 0) + slotCap;

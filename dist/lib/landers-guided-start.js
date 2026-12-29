@@ -74,8 +74,12 @@ export async function guidedStartCommand(command, sessionId, flags) {
         throw new Error('Nothing started. Supply --yes and --max-spend USD.');
     if (quote.maxCostMicros > ceiling(value(flags, 'max-spend')))
         throw new Error('Quote exceeds --max-spend. Nothing started.');
-    if (typeof flags.brand === 'string' && flags.brand.trim())
-        await resolveBrandWorkspaceId(flags.brand.trim());
+    if (typeof flags.brand === 'string' && flags.brand.trim()) {
+        const resolvedWorkspaceId = await resolveBrandWorkspaceId(flags.brand.trim());
+        if (resolvedWorkspaceId !== quote.workspaceId) {
+            throw new Error('This Guided quote belongs to another brand. Switch back or request a new quote for this brand.');
+        }
+    }
     if (hasBrandFlags(flags) && (!wrapped || !isDeepStrictEqual(saved.picks, await brandPicks(flags)))) {
         throw Error('Choose brand options on guided-quote and repeat the same choices on guided-start. Nothing started.');
     }

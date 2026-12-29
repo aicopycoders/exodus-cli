@@ -37,11 +37,23 @@ export async function guidedFinish(sessionId, flags) {
     if (flags.yes === true) {
         if (flags['request-key'] === undefined)
             throw Error('Repeat with the --request-key printed with the total.');
-        const started = await send('status', { requestKey: key });
-        if (started)
-            return show(started);
-        if (typeof flags.at !== 'string')
+        if (typeof flags.at !== 'string' || !flags.at.trim())
             throw Error('Repeat with the --at printed with the total.');
+        if (flags.scope !== undefined && flags.scope !== 'page' && flags.scope !== 'all')
+            throw Error('--scope takes page or all.');
+        if (typeof flags['max-spend'] !== 'string')
+            throw Error('Repeat with --max-spend USD.');
+        const allowedSpend = micros(flags['max-spend']);
+        const started = await send('status', { requestKey: key });
+        if (started) {
+            if (flags.scope !== undefined && started.scope !== flags.scope) {
+                throw Error('That --request-key already started with a different --scope. Check --status before ordering again.');
+            }
+            if (started.maxCostMicros > allowedSpend) {
+                throw Error(`That --request-key already started at ${usd(started.maxCostMicros)} USD, above --max-spend. Check --status.`);
+            }
+            return show(started);
+        }
     }
     const quote = await send('quote');
     if (flags.yes === true && quote.at !== flags.at)

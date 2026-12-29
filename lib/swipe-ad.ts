@@ -9,12 +9,12 @@ import { imageMix } from "../commands/image-mix.js";
 import type { FlagOccurrence } from "./args.js";
 import type { OrderFolder } from "./image-order-folder.js";
 import { resultIn } from "./image-order-wait.js";
-import { isRecord, postOnce, waitUntilDone } from "./post-and-wait.js";
+import { isRecord, postOnce, viewIn, waitUntilDone } from "./post-and-wait.js";
 import { isLocalPath } from "./read-bytes.js";
 import { namesFolder } from "./script-files.js";
 import { adsNamed, orderOfSeveral, ONE_AD, planSource, planSwipe, spelledOut, usage, waitOf, type AdSource, type FlowResult, type SwipePlan } from "./swipe-ask.js";
 import { defaultSwipeAdDeps, errorLine, resolveAd, RUNS_PATH, TEXT_PATH, type SwipeAdDeps, type SwipeRunView } from "./swipe-door.js";
-import { notRead, savePictures, swipePictures, SWIPES, wordsRead, wordsReadAlone, type Ids } from "./swipe-pictures.js";
+import { notRead, savePictures, swipePictures, SWIPES, wordsAre, wordsReadAlone, type Ids } from "./swipe-pictures.js";
 import { isError } from "./text-flag.js";
 
 export { planSource, planSwipe, VALUE_FLAGS } from "./swipe-ask.js";
@@ -58,6 +58,7 @@ function textBody({ text = {}, levels }: SwipePlan, { swipeAdId, wholeAdId, word
 /** The words of a swipe: refused, started, waited for in vain, or read. */
 type Words = { refused: string } | { runId: string; later: string; view?: SwipeRunView; lost?: string };
 
+/** `laterFor` is told their run as soon as they have one, for the command that reads it. */
 async function writeWords(plan: SwipePlan, ids: Ids, deps: SwipeAdDeps, laterFor = SWIPES.result): Promise<Words> {
   const res = await postOnce(deps, TEXT_PATH, textBody(plan, ids));
   if (!res.ok || !isRecord(res.data) || typeof res.data.runId !== "string") return { refused: errorLine(res) };
@@ -68,7 +69,8 @@ async function writeWords(plan: SwipePlan, ids: Ids, deps: SwipeAdDeps, laterFor
   return "lost" in view ? { runId, later, lost: view.lost } : { runId, later, view };
 }
 
-const wentWell = (words: Words) => "runId" in words && !words.lost && words.view?.status !== "failed";
+const cameOut = ({ status }: SwipeRunView, made: readonly unknown[]) => status !== "failed" && (status !== "cancelled" || made.length > 0);
+const wentWell = (words: Words) => "runId" in words && !words.lost && (!words.view || cameOut(words.view, words.view.swipes));
 
 /** What --json says of the words, in the shape it always had. */
 const wordsJson = (words: Words, wait: boolean) => ({
@@ -107,14 +109,14 @@ async function picturesFlow(plan: SwipePlan, deps: SwipeAdDeps): Promise<FlowRes
   let writing: Promise<Words> | undefined;
   const whole = plan.kind === "whole";
   const write = async (made: Ids, on: SwipeAdDeps, folder: OrderFolder): Promise<Words> => {
-    const words = await writeWords(plan, made, on, (runId) => resultIn(folder, runId, SWIPES, on.cwd));
-    if ("view" in words && words.view) wordsRead(folder);
+    const words = await writeWords(plan, made, on, (runId) => (wordsAre(folder, "started"), resultIn(folder, runId, SWIPES, on.cwd)));
+    if ("view" in words && words.view) wordsAre(folder, "read");
     return words;
   };
   const { answer, ids, run } = await swipePictures(plan, deps, whole ? (...order) => void (writing = write(...order)) : undefined);
-  const read = plan.json ? JSON.parse(answer.lines[0]) as Record<string, unknown> : {}, cameOut = plan.json && run?.isTerminal && run.status !== "failed";
+  const read = plan.json ? JSON.parse(answer.lines[0]) as Record<string, unknown> : {}, well = plan.json && run?.isTerminal && cameOut(run, run.images);
   // A swipe that came out went well, whatever became of its files here: that trouble has a field of its own, as in `swipe result`.
-  const { error: problem, ...rest } = read, said: Record<string, unknown> = cameOut ? { ...rest, ok: true, problem } : read, code = cameOut ? 0 : answer.code;
+  const { error: problem, ...rest } = read, said: Record<string, unknown> = well ? { ...rest, ok: true, problem } : read, code = well ? 0 : answer.code;
   // Once it was waited for, a run is listed when it is finished. Before that, `waits` says why the wait stopped.
   const stopped = run?.isTerminal ? [] : [said.error], [row] = (said.runs ?? []) as object[];
   const pictures = !plan.wait || run?.isTerminal ? [{ half: "image", runId: said.orderId, ...row, ...run }] : [];
@@ -154,11 +156,11 @@ async function resultFlow(runId: string, flags: Record<string, string | boolean>
   if (out !== undefined && (typeof out !== "string" || !isLocalPath(out))) return usage("--out takes a folder on this computer.");
   const res = await deps.get(`${RUNS_PATH}/${encodeURIComponent(runId)}`).catch(() => null);
   if (!res) return { code: 1, lines: ["The dashboard didn't answer. Try again in a moment."] };
-  if (!res.ok || !isRecord(res.data)) {
+  const view = viewIn<SwipeRunView>(res);
+  if (!view) {
     const line = await notRead(res, runId, out, deps);
     return { code: 1, lines: json ? [JSON.stringify({ ok: false, status: res.status, error: line })] : [line] };
   }
-  const view = res.data as unknown as SwipeRunView;
   if (view.kind === "image") return savePictures(view, out, flags["wait"] === true || flags["timeout"] !== undefined ? minutes : 0, json, deps);
   await wordsReadAlone(view, out, deps);
   if (json) return { code: 0, lines: [JSON.stringify(view)] };
@@ -219,6 +221,7 @@ export async function runSwipeAd(
   deps: SwipeAdDeps = defaultSwipeAdDeps(),
 ): Promise<FlowResult> {
   const flags = spelledOut(typed);
+  if (typeof flags === "string") return usage(flags);
   if (sub === "result") {
     if (ids.length !== 1) return usage("Usage: exodus swipe result <runId>");
     return resultFlow(ids[0], flags, deps);

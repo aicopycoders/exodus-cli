@@ -141,14 +141,15 @@ New pictures from ones that work:
 
 Templates, exact numbers per format or prompts only (starts and doesn't wait):
   exodus template run --input "<text>" [options]
-  exodus template status --id <runId>
-  exodus template resume --id <runId>
+  exodus template status --id <runId>             Free
+  exodus template resume --id <runId>             Draws what a stopped run has left. Paid, with no price beforehand
   exodus template ad-types                        Print all 102 AD_TYPES
   exodus template reptile-triggers                Print the 13 reptile triggers
 
 Template run options:
   --mode auto|manual                              Generation mode (default: auto)
-  --render-mode images|prompts                    prompts = skip render, return LLM prompts only (default: images)
+  --render-mode images|prompts                    prompts = skip render, return LLM prompts only (default: images).
+                                                  The writing is paid, and has no price beforehand
   --aspect 1:1|9:16                               Image aspect ratio (default: 1:1)
   --model <id>                                    Another picture model (default: GPT Image 2.6 Sunburst)
   --realism off|realistic                         Realism enforcement (default: off)

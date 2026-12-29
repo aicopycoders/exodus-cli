@@ -87,12 +87,19 @@ function unknownOption(typed: readonly FlagOccurrence[]): string | null {
   return `--${flag} isn't an option here.${meant ? ` Did you mean --${meant}?` : ""}`;
 }
 
-/** `--aspect=4:5` as `--aspect 4:5`. */
-export const spelledOut = (flags: Record<string, string | boolean>): Record<string, string | boolean> =>
-  Object.fromEntries(Object.entries(flags).map(([key, value]) => {
-    const at = key.indexOf("=");
-    return at < 0 ? [key, value] : [key.slice(0, at), key.slice(at + 1)];
-  }));
+/**
+ * `--aspect=4:5` as `--aspect 4:5`. A switch is only on or off, so `--yes=false` is an error and not a yes. The word
+ * behind one belongs to the command: `--yes ad.png` is a yes, and an ad.
+ */
+export function spelledOut(flags: Flags): Flags | string {
+  const out: Flags = {};
+  for (const [key, value] of Object.entries(flags)) {
+    const at = key.indexOf("="), name = at < 0 ? key : key.slice(0, at), isSwitch = SWITCHES.includes(name);
+    if (isSwitch && at >= 0) return `--${value === false ? "no-" : ""}${name} takes no value.`;
+    out[name] = at >= 0 ? key.slice(at + 1) : isSwitch && value !== false ? true : value;
+  }
+  return out;
+}
 
 export const usage = (line: string): FlowResult => ({ code: 1, lines: [line, "See: exodus swipe --help"], usage: true });
 

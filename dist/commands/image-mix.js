@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { linesOf } from "../lib/image-order-lines.js";
 import { isWritten, takesDirection } from "../lib/image-order-args.js";
-import { elsewhere } from "../lib/image-order-folder.js";
+import { elsewhere, folderMark } from "../lib/image-order-folder.js";
 import { failed, follow, heldTo, resultIn, sentence } from "../lib/image-order-wait.js";
 import { readMix } from "../lib/mixed-ask.js";
 import { MIXED, quoteParts, readingParts, sendParts } from "../lib/mixed-order.js";
@@ -76,9 +76,10 @@ export async function imageMix(args, deps) {
     const { scripts, kinds, levels, aspects, request, out } = ask, name = nameOf(ask);
     const shaped = ask.ads.length > 0 && args.some((arg) => /^--aspect(?:=|$)/.test(arg));
     const content = hash([brand.slug, scripts.map(({ copy, title }) => [copy, title]), kinds, files, levels, aspects, ask.style, ask.person, ask.persona, ask.mechanism, ask.model, ask.direction, ask.realistic, ask.refs, ask.brandless, ...(shaped ? ["shaped"] : [])]);
-    const mark = `${content}-${hash([ask.name, out])}`, earlier = ask.price ? undefined : earlierOrder({ kind: MIXED, request, out, mark }, home, deps);
+    const mark = `${content}-${hash([ask.name, folderMark(deps.cwd, out)])}`, earlier = ask.price ? undefined : earlierOrder({ kind: MIXED, request, out, mark }, home, deps);
+    const again = (started) => sameAgain(ask, started, { content, mark, name, home }, json, on);
     if (earlier)
-        return sameAgain(ask, earlier, { content, mark, name, home, brand }, json, on);
+        return again(earlier);
     const swipes = ask.ads.flatMap((ad) => (shaped ? aspects : [undefined]).map((aspect) => ({ ad, title: ad.title, adId: "", levels, aspect })));
     const requestId = request ?? deps.newId(), unnamed = numberParts(requestId, scripts, kinds, swipes, aspects);
     const sources = new Map(unnamed.filter(({ swipe }) => swipe).map((part, at) => [part.id, swipes[at].ad.source]));
@@ -97,17 +98,17 @@ export async function imageMix(args, deps) {
     }
     for (const line of [`Making ${words}. ${cost} ${withWriting(quoted.cents)}.`, ...notes])
         on.say(line);
-    return send(ask, quoted.parts, undefined, { mark, name, home, told: notes }, json, on);
+    return send(ask, quoted.parts, undefined, { mark, name, home, told: notes, again }, json, on);
 }
-async function send(ask, parts, earlier, { mark, name, home, told }, json, on) {
+async function send(ask, parts, earlier, { mark, name, home, told, again }, json, on) {
     const { id } = parts[0], total = allOf(parts);
     let now = parts;
     const order = {
-        kind: MIXED, request: ask.request, out: ask.out, wait: ask.wait, timeoutMs: ask.timeoutMs, name, total, mark, told, asked: askedRecord(ask), record: { parts, places: total, requestId: id },
-        send: (deps) => sendParts(id, parts, bodies(ask, parts, name), { ...deps, keep: (change) => {
+        kind: MIXED, request: ask.request, out: ask.out, wait: ask.wait, timeoutMs: ask.timeoutMs, name, total, mark, told, again, asked: askedRecord(ask), record: { parts, places: total, requestId: id },
+        send: (deps) => sendParts(id, parts, bodies(ask, parts, name), { ...deps, get: on.get, keep: (change) => {
                 now = change.parts ?? now;
                 deps.keep(change);
-            } }),
+            } }, earlier?.record),
     };
     return placeOrder(order, earlier, home, json, readingParts(on, id, name, () => now));
 }

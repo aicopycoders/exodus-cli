@@ -47,12 +47,14 @@ export declare function wordsOf(flag: "script" | "ad" | "input", value: string, 
     error: string;
 };
 type Typed = Pick<ReadOptions, "values" | "on">;
+export declare const ONLY_AN_IDEA = "Pictures are made from finished copy. You only have an idea, so write the copy first: exodus genesis run --brief \"<your idea>\". Then run image on what it wrote.";
 export declare function readOrder(args: readonly string[]): ReadOptions | {
     error: string;
 };
 export declare function scriptOf({ values }: Pick<Typed, "values">, read: ReadWords): ScriptWords | undefined | {
     error: string;
 };
+export declare const typeOf: ({ type, script }: Record<string, string>, said?: ScriptWords) => OrderType;
 export declare function kindOf(type: OrderType, { values, on }: Typed): KindAsk | {
     error: string;
 };

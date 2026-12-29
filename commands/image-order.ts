@@ -3,7 +3,7 @@
 // return what to print, so one place prints.
 import { createHash } from "node:crypto";
 import { readAsk, readResultAsk, type ImageAsk } from "../lib/image-order-args.js";
-import { lookedIn, savedOrders } from "../lib/image-order-folder.js";
+import { folderMark, lookedIn, savedOrders } from "../lib/image-order-folder.js";
 import { counted, linesOf, OLDER } from "../lib/image-order-lines.js";
 import { liveDeps, print } from "../lib/image-order-live.js";
 import {
@@ -11,7 +11,7 @@ import {
 } from "../lib/image-order-wait.js";
 import { outsideLine } from "../lib/outside-text.js";
 import { collect, earlierOrder, fullPrice, placeOrder, priceOnly, tallied, withWriting, type PictureOrder } from "../lib/place-order.js";
-import { cutOrFault, isRecord, postOnce } from "../lib/post-and-wait.js";
+import { cutOrFault, postOnce, viewIn } from "../lib/post-and-wait.js";
 import { isError } from "../lib/text-flag.js";
 
 export type { ImageOrderDeps };
@@ -29,8 +29,9 @@ const askedRecord = (ask: ImageAsk) => ({
   style: ask.style ?? null, person: ask.person ?? null, persona: ask.persona ?? null, model: ask.model ?? null,
   ...(ask.mechanism ? { mechanism: ask.mechanism } : {}), ...(ask.formats.length ? { formats: ask.formats } : {}), ...(ask.realistic ? { realistic: true } : {}),
 });
-const fingerprint = (ask: ImageAsk, brand?: string | null) => createHash("sha256")
-  .update(JSON.stringify([brand ?? null, askedRecord(ask), ask.copy ?? null, ask.name ?? null, ask.out ?? null])).digest("hex");
+/** The script goes in as seen from the workspace's top folder, like `--out`, so the same one is known from every folder. */
+const fingerprint = (ask: ImageAsk, brand: string | null, cwd: string) => createHash("sha256")
+  .update(JSON.stringify([brand, { ...askedRecord(ask), script: folderMark(cwd, ask.file) ?? null }, ask.copy ?? null, ask.name ?? null, folderMark(cwd, ask.out) ?? null])).digest("hex");
 
 /** What is sent. A part the member didn't give is left out by JSON. Only --yes says yes, to a price or to a brand's own limit. */
 const orderBody = (ask: ImageAsk, requestId: string): unknown => JSON.parse(JSON.stringify({
@@ -58,7 +59,7 @@ export async function imageOrder(args: readonly string[], deps: ImageOrderDeps):
   }
   const order: PictureOrder = {
     kind, request: ask.request, out: ask.out, wait: ask.wait, timeoutMs: ask.timeoutMs, name: nameOf(ask), total,
-    asked: askedRecord(ask), mark: fingerprint(ask, brand.slug), body: (requestId) => orderBody(ask, requestId),
+    asked: askedRecord(ask), mark: fingerprint(ask, brand.slug, deps.cwd), body: (requestId) => orderBody(ask, requestId),
     making: (about, answer) => makingLine(ask, total ?? tallied(answer) ?? 0, about, brand.slug),
   };
   return placeOrder(order, earlierOrder(order, home, deps), home, json, on);
@@ -81,10 +82,11 @@ export async function imageResult(args: readonly string[], deps: ImageOrderDeps,
   if (!orderId) return failed(json, `No order${brand.slug ? ` for ${outsideLine(brand.slug)}` : ""} was found in ${lookedIn(deps.cwd)}. Name one: exodus image result <id>`);
 
   const res = await on.get(orderPath(orderId)).catch(() => null);
-  if (!res || cutOrFault(res)) return failed(json, UNANSWERED);
+  const view = viewIn<OrderView>(res);
+  if (!res || cutOrFault(res) || (res.ok && !view)) return failed(json, UNANSWERED);
   if (unsure && isGone(res)) return failed(json, "That order couldn't be read just now. Try again in a minute, and check the id if it stays that way.");
-  if (!res.ok || !isRecord(res.data)) return failed(json, `${refusal(res)}${letGo(res, saved.find(({ record }) => record.orderId === orderId), deps.now())}`);
-  return collect(IMAGE_ORDERS.read(res.data as unknown as OrderView), saved, ask.out, home, ask.wait ? ask.timeoutMs : 0, json, on, IMAGE_ORDERS);
+  if (!view) return failed(json, `${refusal(res)}${letGo(res, saved.find(({ record }) => record.orderId === orderId), deps.now())}`);
+  return collect(IMAGE_ORDERS.read(view), saved, ask.out, home, ask.wait ? ask.timeoutMs : 0, json, on, IMAGE_ORDERS);
 }
 
 /** Runs one of the two and prints it. */

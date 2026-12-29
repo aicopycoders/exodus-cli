@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import type { KindOrdered } from "../lib/image-order-lines.js";
 import { linesOf } from "../lib/image-order-lines.js";
 import { isWritten, takesDirection } from "../lib/image-order-args.js";
-import { elsewhere, type Home, type OrderFolder } from "../lib/image-order-folder.js";
+import { elsewhere, folderMark, type Home, type OrderFolder } from "../lib/image-order-folder.js";
 import { failed, follow, heldTo, resultIn, sentence, type Answer, type Brand } from "../lib/image-order-wait.js";
 import { readMix, type MixAsk } from "../lib/mixed-ask.js";
 import { MIXED, quoteParts, readingParts, sendParts, type PartBody, type Quoted } from "../lib/mixed-order.js";
@@ -90,8 +90,9 @@ export async function imageMix(args: readonly string[], deps: SwipeAdDeps): Prom
   // With no shape named a swipe follows their ad's, which is another picture than the 1:1 a script gets by default.
   const shaped = ask.ads.length > 0 && args.some((arg) => /^--aspect(?:=|$)/.test(arg));
   const content = hash([brand.slug, scripts.map(({ copy, title }) => [copy, title]), kinds, files, levels, aspects, ask.style, ask.person, ask.persona, ask.mechanism, ask.model, ask.direction, ask.realistic, ask.refs, ask.brandless, ...(shaped ? ["shaped"] : [])]);
-  const mark = `${content}-${hash([ask.name, out])}`, earlier = ask.price ? undefined : earlierOrder({ kind: MIXED, request, out, mark }, home, deps);
-  if (earlier) return sameAgain(ask, earlier, { content, mark, name, home, brand }, json, on);
+  const mark = `${content}-${hash([ask.name, folderMark(deps.cwd, out)])}`, earlier = ask.price ? undefined : earlierOrder({ kind: MIXED, request, out, mark }, home, deps);
+  const again = (started: OrderFolder) => sameAgain(ask, started, { content, mark, name, home }, json, on);
+  if (earlier) return again(earlier);
 
   const swipes = ask.ads.flatMap((ad) => (shaped ? aspects : [undefined]).map((aspect) => ({ ad, title: ad.title, adId: "", levels, aspect })));
   const requestId = request ?? deps.newId(), unnamed = numberParts(requestId, scripts, kinds, swipes, aspects);
@@ -108,27 +109,27 @@ export async function imageMix(args: readonly string[], deps: SwipeAdDeps): Prom
     return failed(json, `${words}. ${cost} ${fullPrice(quoted.cents)}. That is ${over}, so nothing was made. To make them, run the same command with --yes.`, { needsYes: true, asked: quoted.total, maxCents: quoted.cents });
   }
   for (const line of [`Making ${words}. ${cost} ${withWriting(quoted.cents)}.`, ...notes]) on.say(line);
-  return send(ask, quoted.parts, undefined, { mark, name, home, told: notes }, json, on);
+  return send(ask, quoted.parts, undefined, { mark, name, home, told: notes, again }, json, on);
 }
 
-interface Placing { mark: string; name: string; home: Home; /** What was said before it was sent. */ told?: string[] }
+interface Placing extends Pick<PictureOrder, "again"> { mark: string; name: string; home: Home; /** What was said before it was sent. */ told?: string[] }
 
 /** Sends every part, or sends them again for an order that was cut, and follows them as one. */
-async function send(ask: MixAsk, parts: OrderPart[], earlier: OrderFolder | undefined, { mark, name, home, told }: Placing, json: boolean, on: SwipeAdDeps): Promise<Answer> {
+async function send(ask: MixAsk, parts: OrderPart[], earlier: OrderFolder | undefined, { mark, name, home, told, again }: Placing, json: boolean, on: SwipeAdDeps): Promise<Answer> {
   const { id } = parts[0], total = allOf(parts);
   let now = parts;
   const order: PictureOrder = {
-    kind: MIXED, request: ask.request, out: ask.out, wait: ask.wait, timeoutMs: ask.timeoutMs, name, total, mark, told, asked: askedRecord(ask), record: { parts, places: total, requestId: id },
-    send: (deps) => sendParts(id, parts, bodies(ask, parts, name), { ...deps, keep: (change) => {
+    kind: MIXED, request: ask.request, out: ask.out, wait: ask.wait, timeoutMs: ask.timeoutMs, name, total, mark, told, again, asked: askedRecord(ask), record: { parts, places: total, requestId: id },
+    send: (deps) => sendParts(id, parts, bodies(ask, parts, name), { ...deps, get: on.get, keep: (change) => {
       now = change.parts ?? now;
       deps.keep(change);
-    } }),
+    } }, earlier?.record),
   };
   return placeOrder(order, earlier, home, json, readingParts(on, id, name, () => now));
 }
 
 /** The order this command started before: its own parts, so it can't become a second one. */
-async function sameAgain(ask: MixAsk, earlier: OrderFolder, { content, mark, name, home }: Placing & { content: string; brand: Brand }, json: boolean, on: SwipeAdDeps): Promise<Answer> {
+async function sameAgain(ask: MixAsk, earlier: OrderFolder, { content, mark, name, home }: Placing & { content: string }, json: boolean, on: SwipeAdDeps): Promise<Answer> {
   const { parts, requestId, fingerprint } = earlier.record;
   if (!parts?.length || !fingerprint.startsWith(content)) return otherOrder(requestId, { request: ask.request, kind: MIXED }, json, (id) => resultIn(earlier, id, MIXED, on.cwd));
   return send(ask, parts, earlier, { mark, name, home }, json, on);

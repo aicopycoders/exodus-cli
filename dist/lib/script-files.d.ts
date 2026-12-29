@@ -17,6 +17,7 @@ export declare function filesIn(cwd: string, dir: string, counts: RegExp): strin
 export declare function namesOf(files: readonly string[]): string[];
 export declare const folderName: (typed: string) => string;
 export declare const namesFolder: (cwd: string, typed: string) => boolean;
+export declare const scriptPath: (cwd: string, typed: string) => string;
 export declare function findScripts(typed: readonly string[], read: ReadWords, cwd: string): FoundScripts;
 export interface ScriptList {
     lines: string[];

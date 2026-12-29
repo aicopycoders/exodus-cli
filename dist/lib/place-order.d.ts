@@ -23,12 +23,14 @@ export interface PictureOrder {
     send?: (deps: SendDeps) => Promise<ApiResponse<unknown>>;
     told?: readonly string[];
     started?: (folder: OrderFolder) => void;
+    again?: (earlier: OrderFolder) => Promise<Answer>;
 }
 export interface SendDeps extends Pick<PostAndWaitDeps, "post" | "sleep"> {
     keep: (change: Partial<OrderRecord>) => void;
 }
 export declare function earlierOrder(ask: Pick<PictureOrder, "kind" | "request" | "out" | "mark">, home: Home, deps: Pick<ImageOrderDeps, "cwd">): OrderFolder | undefined;
-export declare function placeOrder(order: PictureOrder, earlier: OrderFolder | undefined, home: Home, json: boolean, on: ImageOrderDeps): Promise<Answer>;
+export declare const notThereNow: (get: ImageOrderDeps["get"], path: string) => Promise<ApiResponse<unknown> | null>;
+export declare function placeOrder(order: PictureOrder, before: OrderFolder | undefined, home: Home, json: boolean, on: ImageOrderDeps): Promise<Answer>;
 export declare function collect(view: OrderView, saved: OrderFolder[], out: string | undefined, home: Home, timeoutMs: number, json: boolean, on: ImageOrderDeps, kind: OrderKind): Promise<Answer>;
 export declare const OTHER_ORDER = "other_order";
 export declare function otherOrder(requestId: string, { request, kind }: Pick<PictureOrder, "request" | "kind">, json: boolean, getWith?: (orderId: string) => string): Answer;

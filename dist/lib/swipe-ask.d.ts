@@ -66,7 +66,7 @@ export interface SwipePlan {
     timeoutMs: number;
 }
 export declare const VALUE_FLAGS: Set<string>;
-export declare const spelledOut: (flags: Record<string, string | boolean>) => Record<string, string | boolean>;
+export declare function spelledOut(flags: Flags): Flags | string;
 export declare const usage: (line: string) => FlowResult;
 export declare function parseLevels(raw: string): {
     level: string;

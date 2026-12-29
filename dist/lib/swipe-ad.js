@@ -1,11 +1,11 @@
 import { imageMix } from "../commands/image-mix.js";
 import { resultIn } from "./image-order-wait.js";
-import { isRecord, postOnce, waitUntilDone } from "./post-and-wait.js";
+import { isRecord, postOnce, viewIn, waitUntilDone } from "./post-and-wait.js";
 import { isLocalPath } from "./read-bytes.js";
 import { namesFolder } from "./script-files.js";
 import { adsNamed, orderOfSeveral, ONE_AD, planSource, planSwipe, spelledOut, usage, waitOf } from "./swipe-ask.js";
 import { defaultSwipeAdDeps, errorLine, resolveAd, RUNS_PATH, TEXT_PATH } from "./swipe-door.js";
-import { notRead, savePictures, swipePictures, SWIPES, wordsRead, wordsReadAlone } from "./swipe-pictures.js";
+import { notRead, savePictures, swipePictures, SWIPES, wordsAre, wordsReadAlone } from "./swipe-pictures.js";
 import { isError } from "./text-flag.js";
 export { planSource, planSwipe, VALUE_FLAGS } from "./swipe-ask.js";
 export { ADS_PATH, defaultSwipeAdDeps, resolveAd } from "./swipe-door.js";
@@ -54,7 +54,8 @@ async function writeWords(plan, ids, deps, laterFor = SWIPES.result) {
     const view = await waitForRun(runId, later, deps, deps.now() + plan.timeoutMs);
     return "lost" in view ? { runId, later, lost: view.lost } : { runId, later, view };
 }
-const wentWell = (words) => "runId" in words && !words.lost && words.view?.status !== "failed";
+const cameOut = ({ status }, made) => status !== "failed" && (status !== "cancelled" || made.length > 0);
+const wentWell = (words) => "runId" in words && !words.lost && (!words.view || cameOut(words.view, words.view.swipes));
 const wordsJson = (words, wait) => ({
     runs: "refused" in words || (wait && !words.view) ? [] : [words.view ?? { half: "text", runId: words.runId }],
     refused: "refused" in words ? [{ half: "text", error: words.refused }] : [],
@@ -86,14 +87,14 @@ async function picturesFlow(plan, deps) {
     let writing;
     const whole = plan.kind === "whole";
     const write = async (made, on, folder) => {
-        const words = await writeWords(plan, made, on, (runId) => resultIn(folder, runId, SWIPES, on.cwd));
+        const words = await writeWords(plan, made, on, (runId) => (wordsAre(folder, "started"), resultIn(folder, runId, SWIPES, on.cwd)));
         if ("view" in words && words.view)
-            wordsRead(folder);
+            wordsAre(folder, "read");
         return words;
     };
     const { answer, ids, run } = await swipePictures(plan, deps, whole ? (...order) => void (writing = write(...order)) : undefined);
-    const read = plan.json ? JSON.parse(answer.lines[0]) : {}, cameOut = plan.json && run?.isTerminal && run.status !== "failed";
-    const { error: problem, ...rest } = read, said = cameOut ? { ...rest, ok: true, problem } : read, code = cameOut ? 0 : answer.code;
+    const read = plan.json ? JSON.parse(answer.lines[0]) : {}, well = plan.json && run?.isTerminal && cameOut(run, run.images);
+    const { error: problem, ...rest } = read, said = well ? { ...rest, ok: true, problem } : read, code = well ? 0 : answer.code;
     const stopped = run?.isTerminal ? [] : [said.error], [row] = (said.runs ?? []);
     const pictures = !plan.wait || run?.isTerminal ? [{ half: "image", runId: said.orderId, ...row, ...run }] : [];
     if (!writing || !ids) {
@@ -135,11 +136,11 @@ async function resultFlow(runId, flags, deps) {
     const res = await deps.get(`${RUNS_PATH}/${encodeURIComponent(runId)}`).catch(() => null);
     if (!res)
         return { code: 1, lines: ["The dashboard didn't answer. Try again in a moment."] };
-    if (!res.ok || !isRecord(res.data)) {
+    const view = viewIn(res);
+    if (!view) {
         const line = await notRead(res, runId, out, deps);
         return { code: 1, lines: json ? [JSON.stringify({ ok: false, status: res.status, error: line })] : [line] };
     }
-    const view = res.data;
     if (view.kind === "image")
         return savePictures(view, out, flags["wait"] === true || flags["timeout"] !== undefined ? minutes : 0, json, deps);
     await wordsReadAlone(view, out, deps);
@@ -193,6 +194,8 @@ dashboard. The command waits for it (--no-wait to return at once, --timeout <min
 `.trim();
 export async function runSwipeAd(sub, ids, typed, occurrences = [], deps = defaultSwipeAdDeps()) {
     const flags = spelledOut(typed);
+    if (typeof flags === "string")
+        return usage(flags);
     if (sub === "result") {
         if (ids.length !== 1)
             return usage("Usage: exodus swipe result <runId>");

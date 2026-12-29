@@ -84,12 +84,13 @@ export async function orderFromPictures(order: FromPictures, json: boolean, deps
   // An order that is in needs none of its pictures again.
   const ready = earlier?.record.orderId && !request ? { imageIds: [], added: [] } : await sendPictures(named, on);
   if (isError(ready)) return stop(ready.error);
-  const sent = same ? { ...ready, ...sentBefore(earlier.record) } : ready;
+  const before = same ? sentBefore(earlier.record) : {}, sent = { ...ready, ...before, drawn: ready.drawn ?? before.drawn };
   const paid: PictureOrder = {
     ...placed, out: placed.out ?? (beside ? folderOf(sent.imageIds[0], home, on.cwd) : undefined), wait: ask.wait, timeoutMs: ask.timeoutMs, name: order.name, total,
     asked: { ...body(sent, {}), ...(order.pictures.length === 1 ? { picture: order.pictures[0] } : { pictures: order.pictures }) },
     body: (idempotencyKey) => body(sent, { idempotencyKey }),
     making: (about) => `Making ${what(total, brand.slug)}.${about === null ? "" : ` ${total === 1 ? "It costs" : "They cost"} ${costs?.(about) ?? `about ${dollars(about)}`}.`}`,
+    again: () => orderFromPictures({ ...order, aside: undefined }, json, deps),
   };
   return placeOrder(paid, earlier, home, json, on);
 }

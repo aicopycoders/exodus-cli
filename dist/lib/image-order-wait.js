@@ -39,7 +39,7 @@ export function letGo(res, folder, now) {
     if (!folder || !isGone(res))
         return "";
     saveRecord(folder, { finishedAt: new Date(now).toISOString(), wordsOpen: undefined });
-    return " To make the pictures again, run the command that ordered them.";
+    return ` To make the pictures again, run the command that ordered them${folder.record.ownId ? " with another --request id, or without one" : ""}.`;
 }
 export function refusal(res, older = IMAGE_ORDERS.older) {
     const data = isRecord(res.data) ? res.data : {};
@@ -139,11 +139,12 @@ function fileLines(folder, view) {
 }
 function ending(view, saved, json, deps, kind, told) {
     const left = notInFolder(saved, view.images).length, ready = view.images.length;
-    const waiting = view.status === "cancelled" ? [] : neverStarted(view, saved.record), unsure = unconfirmedIn(saved.record.parts);
-    const folder = left || waiting.length || unsure.length ? saved : saveRecord(saved, { finishedAt: new Date(deps.now()).toISOString() });
+    const waiting = neverStarted(view, saved.record), unsure = unconfirmedIn(saved.record.parts);
+    const folder = waiting.length ? saveRecord(saved, { notStarted: waiting })
+        : left || unsure.length ? saved : saveRecord(saved, { finishedAt: new Date(deps.now()).toISOString() });
     const dashboard = onDashboard(view, deps.dashboardUrl);
     const again = unsure.length ? [CHECK_AGAIN] : !waiting.length ? [] : folder.record.fingerprint ? ["Run the same command again to start only those."]
-        : [`Start only those with the same command and --request ${view.orderId}`];
+        : kind.byRequestId ? [`Start only those with the same command and --request ${view.orderId}`] : [];
     const notes = [...new Set([...view.notes, ...view.runs.flatMap(({ note }) => note ?? [])].map((note) => sentence(outsideLine(note, 600)))), ...again];
     const tried = view.runs.filter((run) => (run.runId !== null || run.lost) && !waiting.some((one) => sameLine(one, run)));
     const why = [...new Set([...unsure, ...waiting.map(notStartedLine), ...tried.flatMap(({ error }) => error ? sentence(outsideLine(error, 600)) : [])])];
@@ -162,7 +163,7 @@ function ending(view, saved, json, deps, kind, told) {
     return { code, lines: [
             headline(view, ready, kind, summed), ...(view.parts?.lines ?? []), ...(ready ? fileLines(folder, view) : []), ...(lost ? [lost] : []),
             ...reasons.map((reason) => `Why${ready ? " some are missing" : ""}: ${reason}`), ...notes.filter((note) => !told.includes(note)),
-            ...(dashboard.length > 1 ? ["On the dashboard:", ...dashboard.map((page) => `  ${page}`)] : [`On the dashboard: ${dashboard.join("")}`]),
+            ...(dashboard.length > 1 ? ["On the dashboard:", ...dashboard.map((page) => `  ${page}`)] : dashboard.map((page) => `On the dashboard: ${page}`)),
         ] };
 }
 function headline({ status, asked, costCents }, ready, { work }, summed) {

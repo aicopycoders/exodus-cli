@@ -1,6 +1,7 @@
 import { waiting, wordsOf } from "./image-order-args.js";
+import { toCopy } from "./outside-text.js";
 import { ADDED_KINDS, changeSteps, MAX_ADDED, MAX_VERSIONS, PICTURE_SHAPES } from "./picture-change.js";
-import { readOptions } from "./strict-options.js";
+import { leftEmpty, readOptions } from "./strict-options.js";
 import { isError, textOf } from "./text-flag.js";
 const TAKES = ["say", "style", "person", "persona", "mechanism", "aspect", "model", "count", "request", "out", "timeout"];
 const SWITCHES = ["price", "yes", "wait", "no-wait", "json"];
@@ -48,7 +49,7 @@ function takeAdded(args) {
     return added.length > MAX_ADDED ? { error: `At most ${MAX_ADDED} other pictures can go in.` } : { added, rest };
 }
 export function readChoices(args, rules, read) {
-    const taken = takeAdded(args);
+    const taken = leftEmpty(args, rules.takes) ?? takeAdded(args);
     if (isError(taken))
         return taken;
     const options = readOptions(taken.rest, { ...rules, takes: [...rules.takes, "add", "as"] });
@@ -87,8 +88,8 @@ export function readEditAsk(args, read) {
     const { choices, values, on, words } = parts, erase = on.has("erase");
     const loose = inline ?? words[1];
     if (loose !== undefined) {
-        return { error: inline || erase ? `--erase takes no value. Say what has to go: --erase --where "${loose}"`
-                : `"${loose}" doesn't belong to an option. Say the change with --say "${loose}".` };
+        return { error: inline || erase ? `--erase takes no value. Say what has to go: --erase --where ${toCopy(loose, "what it is")}`
+                : `"${loose}" doesn't belong to an option. Say the change with --say ${toCopy(loose, "the change")}.` };
     }
     if (!words.length)
         return { error: "Which picture? Give its number in the order (7), a file, an id or a link." };

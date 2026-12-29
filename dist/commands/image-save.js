@@ -1,7 +1,7 @@
 import { dollars, failed, heldTo, olderDashboard, refusal, sentence, unreadable } from "../lib/image-order-wait.js";
 import { print } from "../lib/image-order-live.js";
 import { libraryPicture } from "../lib/library-picture.js";
-import { outsideLine } from "../lib/outside-text.js";
+import { outsideLine, toCopy } from "../lib/outside-text.js";
 import { cutOrFault, isRecord, postOnce, waitUntilDone } from "../lib/post-and-wait.js";
 import { readOptions } from "../lib/strict-options.js";
 import { defaultSwipeAdDeps } from "../lib/swipe-door.js";
@@ -53,13 +53,15 @@ function readSave(args) {
     return { picture: words[0] ?? "", as, name, price: on.has("price"), wait: !on.has("no-wait"), timeoutMs: minutes * 60_000 };
 }
 const OLDER = "This dashboard can't save a picture from the command line yet. Save it on the dashboard for now.";
+const ONCE = "Run the same command again: a picture is only saved once under a name.";
 const quoted = (name) => `"${outsideLine(name)}"`;
 function next({ as, name, status }) {
+    const it = toCopy(outsideLine(name), "name");
     if (as === "style")
-        return status === "ready" ? [`Use it with: exodus image --script ad.txt --style ${quoted(name)}`] : [];
+        return status === "ready" ? [`Use it with: exodus image --script ad.txt --style ${it}`] : [];
     return [
-        `Change something on it: exodus image from ${quoted(name)} --swap dog "a black pug"  (or text, product, person)`,
-        ...(status === "ready" ? [`New ads in its layout: exodus image --type template --format ${quoted(name)} --input "<the ad's words>"`] : []),
+        `Change something on it: exodus image from ${it} --swap dog "a black pug"  (or text, product, person)`,
+        ...(status === "ready" ? [`New ads in its layout: exodus image --type template --format ${it} --input "<the ad's words>"`] : []),
     ];
 }
 function said({ as, name, status }, already) {
@@ -98,24 +100,35 @@ export async function imageSave(args, deps) {
     const body = { picture: picture.imageId, as, name, ...(ask.price ? { preview: true } : {}) };
     const res = await postOnce(on, SAVED, body, cutOrFault);
     if (cutOrFault(res) && !isRecord(res.data))
-        return failed(json, "The dashboard didn't answer. Run the same command again: a picture is only saved once under a name.");
-    if (!res.ok || !isRecord(res.data))
+        return failed(json, `The dashboard didn't answer. ${ONCE}`);
+    if (!res.ok || !isRecord(res.data) || unreadable(res))
         return failed(json, refusal(res, OLDER));
-    const maxCents = typeof res.data.maxCents === "number" ? res.data.maxCents : 0;
+    const data = res.data, price = typeof data.maxCents === "number" ? data.maxCents : null;
     if (ask.price) {
-        return { code: 0, lines: [json ? JSON.stringify({ ok: true, preview: true, brand: brand.slug, maxCents })
-                    : `Saving that picture as a ${as} costs about ${dollars(maxCents)}. Nothing was saved. Run it without --price to save it.`] };
+        if (price === null)
+            return failed(json, "The dashboard's answer couldn't be read, so there is no price yet. Nothing was saved. Try again in a minute.");
+        return { code: 0, lines: [json ? JSON.stringify({ ok: true, preview: true, brand: brand.slug, maxCents: price })
+                    : `Saving that picture as a ${as} costs about ${dollars(price)}. Nothing was saved. Run it without --price to save it.`] };
     }
-    const row = res.data, already = res.data.already === true;
+    if ([data.id, data.name, data.status].some((part) => typeof part !== "string"))
+        return failed(json, `The dashboard's answer couldn't be read, so it may be saved. ${ONCE}`);
+    const row = data, already = data.already === true, maxCents = price ?? 0;
     if (maxCents)
         on.say(`Saving it as the ${as} ${quoted(row.name)}${brand.slug ? ` for ${outsideLine(brand.slug)}` : ""}. That costs about ${dollars(maxCents)}.`);
     const status = ask.wait && row.status === "pending" ? await settled(row.id, ask.timeoutMs, brand, deps) : row.status;
-    return ending({ ...row, status }, already && !maxCents, maxCents, json);
+    if (typeof status === "string")
+        return ending({ ...row, status }, already && !maxCents, maxCents, json);
+    const line = `The ${as} ${quoted(row.name)} was saved, but whether its ${as === "style" ? "look" : "layout"} has been read couldn't be checked: ${sentence(status.error)} See it with: exodus image saved`;
+    return failed(json, line, { id: row.id, as, name: row.name, status: row.status, maxCents });
 }
 async function settled(id, timeoutMs, brand, deps) {
     const get = (path) => deps.get(path, brand);
     const waited = await waitUntilDone({ ...deps, get }, `${SAVED}?id=${encodeURIComponent(id)}`, deps.now() + timeoutMs, () => { }, cutOrFault);
-    return "view" in waited ? waited.view.status : "pending";
+    if ("refused" in waited)
+        return { error: refusal(waited.refused, OLDER) };
+    if ("view" in waited)
+        return waited.view.status;
+    return waited.stopped === "timeout" ? "pending" : { error: "The dashboard didn't answer." };
 }
 function ending(row, already, maxCents, json) {
     const { id, as, name, status } = row, line = said(row, already);

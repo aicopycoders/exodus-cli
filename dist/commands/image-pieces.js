@@ -1,7 +1,7 @@
 import { failed, heldTo, olderDashboard, refusal, sentence } from "../lib/image-order-wait.js";
 import { libraryPicture } from "../lib/library-picture.js";
-import { outsideLine } from "../lib/outside-text.js";
-import { cutOrFault, isRecord, postOnce, waitUntilDone } from "../lib/post-and-wait.js";
+import { outsideLine, toCopy } from "../lib/outside-text.js";
+import { cutOrFault, postOnce, viewIn, waitUntilDone } from "../lib/post-and-wait.js";
 import { readOptions } from "../lib/strict-options.js";
 import { isError } from "../lib/text-flag.js";
 import { takenLine, whichPicture } from "../lib/which-picture.js";
@@ -43,7 +43,7 @@ export async function imagePieces(args, deps) {
     if (isError(brand))
         return failed(json, brand.error);
     const on = heldTo(deps, brand), home = { dashboard: deps.dashboardUrl, workspaceId: brand.workspaceId };
-    const [typed = ""] = options.words, which = whichPicture(typed, home, on), shown = /\s/.test(typed) ? `"${typed}"` : typed;
+    const [typed = ""] = options.words, which = whichPicture(typed, home, on), shown = /^[\w./-]*$/.test(typed) ? typed : toCopy(typed, "picture");
     if (isError(which))
         return failed(json, which.error);
     const taken = takenLine(which, on.cwd);
@@ -53,9 +53,9 @@ export async function imagePieces(args, deps) {
     if (isError(kept))
         return failed(json, sentence(kept.error));
     const res = await postOnce(on, PATH, { imageId: kept.imageId }, cutOrFault);
-    if (!res.ok || !isRecord(res.data))
+    let view = viewIn(res);
+    if (!view)
         return failed(json, cutOrFault(res) ? "The dashboard didn't answer. Try again in a minute." : olderDashboard(res) ? OLDER : refusal(res));
-    let view = res.data;
     if (!view.isTerminal) {
         on.say(`Reading the picture: one to ten minutes, and free. A change by words doesn't wait for this: exodus image edit ${shown} --where "<words>" --say "<change>"`);
         const start = on.now();

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { savedOrders, saveRecord } from "./image-order-folder.js";
+import { folderMark, savedOrders, saveRecord } from "./image-order-folder.js";
 import { dollars, failed, heldTo, isGone, letGo, sentence, unreadable } from "./image-order-wait.js";
 import { notThere } from "./library-picture.js";
 import { outsideLine } from "./outside-text.js";
@@ -34,11 +34,11 @@ function pictureOf(picture, at, levels) {
 }
 const inOrder = (a, b) => (a.level ?? "").localeCompare(b.level ?? "") || (a.n ?? 0) - (b.n ?? 0);
 function orderOf(raw) {
-    const { runId, status, isTerminal, total, error, partial, images, levels, costCents = null } = raw;
+    const { runId, status, isTerminal, total, error, partial, images, levels, costCents = null, neverStarted } = raw;
     const asked = total ?? images.length, done = images.length;
     return {
         orderId: runId, name: "swipe", status, isTerminal, asked, done, notes: [], costCents,
-        runs: [{ runId, engine: "swipe", status, asked, done, error, note: partial }],
+        runs: [{ runId, engine: "swipe", status, asked, done, error, note: partial, ...(neverStarted ? { runId: null, aspect: "as theirs", what: "pictures" } : {}) }],
         images: [...images].sort(inOrder).map((picture, at) => pictureOf(picture, at, levels)),
     };
 }
@@ -81,9 +81,9 @@ function idsOf(earlier) {
     const asked = earlier?.record.asked;
     return asked && typeof asked.swipeAdId === "string" ? asked : null;
 }
-export function wordsRead(folder) {
+export function wordsAre(folder, now) {
     try {
-        saveRecord(folder, { wordsOpen: undefined });
+        saveRecord(folder, { wordsOpen: now === "started" && folder.record.wordsOpen ? now : undefined });
     }
     catch {
     }
@@ -121,7 +121,7 @@ export async function swipePictures(plan, deps, started) {
     }
     const home = { dashboard: deps.dashboardUrl, workspaceId: brand.workspaceId };
     const content = contentOf(plan, picture?.bytes), { kind, run } = kept();
-    const placed = { kind, request: ask.request, out: ask.out, mark: `${content} ${JSON.stringify([ask.name, ask.out])}` };
+    const placed = { kind, request: ask.request, out: ask.out, mark: `${content} ${JSON.stringify([ask.name, folderMark(on.cwd, ask.out)])}` };
     const earlier = earlierOrder(placed, home, on);
     if (earlier && !earlier.record.fingerprint.startsWith(content)) {
         return { answer: otherOrder(earlier.record.requestId, placed, json), ids: null };
@@ -129,6 +129,7 @@ export async function swipePictures(plan, deps, started) {
     const ids = idsOf(earlier) ?? await newIds(plan, on);
     if (isError(ids))
         return stop(sentence(ids.error));
+    let since;
     const order = {
         ...placed, wait: plan.wait, timeoutMs: plan.timeoutMs, name: nameOf(plan), total, asked: { ...ids, levels, ...image },
         body: (requestId) => ({
@@ -137,8 +138,10 @@ export async function swipePictures(plan, deps, started) {
         making: (about, answer) => `Making ${pictures(answer, "1:1")}.${about === null ? "" : ` ${total === 1 ? "It costs" : "They cost"} about ${dollars(about)}.`}`,
         ...(plan.kind === "whole" ? { record: { wordsOpen: true } } : {}),
         started: (folder) => started?.(ids, on, folder),
+        again: async () => (since = await swipePictures(plan, deps, started)).answer,
     };
-    return { answer: await placeOrder(order, earlier, home, json, on), ids, run: run() };
+    const answer = await placeOrder(order, earlier, home, json, on);
+    return since ?? { answer, ids, run: run() };
 }
 async function newIds(plan, on) {
     const ad = await resolveAd(plan.source, on);
@@ -153,10 +156,10 @@ async function swipesHere(out, deps) {
 export async function wordsReadAlone({ isTerminal, wholeAdId }, out, deps) {
     if (!isTerminal || !wholeAdId)
         return;
-    (await swipesHere(out, deps)).filter(({ record }) => record.wordsOpen && record.asked.wholeAdId === wholeAdId).forEach(wordsRead);
+    (await swipesHere(out, deps)).filter(({ record }) => record.wordsOpen && record.asked.wholeAdId === wholeAdId).forEach((folder) => wordsAre(folder, "read"));
 }
 export async function notRead(res, runId, out, deps) {
-    if (serverFault(res) && unreadable(res))
+    if (res.ok || (serverFault(res) && unreadable(res)))
         return "The dashboard didn't answer. The swipe goes on without it. Try again in a minute.";
     const why = errorLine(res), saved = isGone(res) ? (await swipesHere(out, deps)).find(({ record }) => record.orderId === runId) : undefined;
     return saved ? `${sentence(why)}${letGo(res, saved, deps.now())}` : why;

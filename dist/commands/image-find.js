@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { discardFolder, holdsAnother, notInFolder, openFolder, picturesThere, putBack, savedOrders, savePicture, saveRecord, } from "../lib/image-order-folder.js";
+import { discardFolder, discardRefused, folderMark, holdsAnother, notInFolder, openFolder, openingAlone, picturesThere, putBack, savedOrders, savePicture, saveRecord, takeUp, } from "../lib/image-order-folder.js";
 import { liveDeps, print } from "../lib/image-order-live.js";
-import { failed, heldTo, isGone, olderDashboard, refusal, sentence, unreadable } from "../lib/image-order-wait.js";
+import { failed, heldTo, isGone, refusal, sentence } from "../lib/image-order-wait.js";
 import { outsideLine } from "../lib/outside-text.js";
+import { isRefusal } from "../lib/place-order.js";
 import { cutOrFault, isRecord, postOnce, waitUntilDone } from "../lib/post-and-wait.js";
 import { isLocalPath } from "../lib/read-bytes.js";
 import { readOptions } from "../lib/strict-options.js";
@@ -73,7 +74,7 @@ export async function imageFind(args, deps) {
     if (isError(brand))
         return failed(json, `${brand.error} Nothing was looked for.`);
     const on = heldTo(deps, brand);
-    const opened = openSearch(ask, brand, on);
+    const opened = openingAlone(on.cwd, () => openSearch(ask, brand, on));
     if (isError(opened))
         return failed(json, opened.error);
     const { folder, earlier } = opened;
@@ -82,17 +83,14 @@ export async function imageFind(args, deps) {
     if (earlier?.record.orderId)
         return waitFor(earlier.record.orderId, folder, ask, json, on);
     const { requestId } = folder.record;
-    const res = await postOnce({ post: (route, body) => on.post(route, body), sleep: on.sleep }, FIND, { words: ask.words, from: ask.from, count: ask.count, requestId }, cutOrFault);
+    let sends = 0;
+    const res = await postOnce({ post: (route, body) => (sends++, on.post(route, body)), sleep: on.sleep }, FIND, { words: ask.words, from: ask.from, count: ask.count, requestId }, cutOrFault);
     const searchId = res.ok && isRecord(res.data) && typeof res.data.searchId === "string" ? res.data.searchId : null;
     if (!searchId) {
-        const refused = olderDashboard(res) || (!res.ok && !cutOrFault(res) && !unreadable(res));
-        if (refused) {
-            if (!earlier)
-                discardFolder(folder);
-            const older = "This dashboard doesn't have photo searches for the command line yet. Look for photos on the dashboard instead.";
-            return failed(json, `${refusal(res, older)} Nothing was looked for.`);
-        }
-        return failed(json, `The dashboard didn't answer, so the search may have started. ${AGAIN}: it picks up the same search and spends nothing twice.`, { requestId });
+        const why = isRefusal(res) ? refusal(res, "This dashboard doesn't have photo searches for the command line yet. Look for photos on the dashboard instead.") : null;
+        if (why && !earlier && sends === 1 && discardRefused(folder))
+            return failed(json, `${why} Nothing was looked for.`);
+        return failed(json, `${why ? `${why} An earlier try may have started.` : "The dashboard didn't answer, so the search may have started."} ${AGAIN}: it picks up the same search and spends nothing twice.`, { requestId });
     }
     if (!earlier) {
         on.say(`Looking for up to ${ask.count} real photos on ${ask.from.map((place) => PLACES[place]).join(" and ")}${brand.slug ? `, for ${outsideLine(brand.slug)}` : ""}. ` +
@@ -107,17 +105,17 @@ function openSearch(ask, brand, deps) {
     const { words, from, count, out, request } = ask;
     const home = { dashboard: deps.dashboardUrl, workspaceId: brand.workspaceId };
     const asked = { words, from, count };
-    const fingerprint = createHash("sha256").update(JSON.stringify([asked, out ?? null])).digest("hex");
+    const fingerprint = createHash("sha256").update(JSON.stringify([asked, folderMark(deps.cwd, out) ?? null])).digest("hex");
     const earlier = savedOrders(deps.cwd, out, home, KIND).filter(({ record }) => record.orderId || !record.finishedAt)
         .find(({ record }) => request ? record.requestId === request : !record.finishedAt && record.fingerprint === fingerprint);
     if (earlier && JSON.stringify(earlier.record.asked) !== JSON.stringify(asked)) {
         return { error: `The request id ${request} already belongs to a search for "${outsideLine(earlier.record.name)}". Use another one, or leave it out. Nothing was looked for.` };
     }
-    if (earlier)
-        return { folder: earlier, earlier };
-    if (holdsAnother(deps.cwd, out, home))
+    if (!earlier && holdsAnother(deps.cwd, out, home))
         return { error: `${out} already holds another brand's pictures. Choose another folder with --out <folder>.` };
     try {
+        if (earlier)
+            return { folder: takeUp(earlier), earlier };
         return { folder: openFolder(deps.cwd, out, {
                 ...home, kind: KIND, orderId: null, requestId: request ?? deps.newId(), name: words, asked, ordered: count,
                 fingerprint, maxCents: null, startedAt: new Date(deps.now()).toISOString(), finishedAt: null, pictures: [],
@@ -175,7 +173,7 @@ function ending(view, folder, ask, json, deps) {
     const note = view.note ? sentence(outsideLine(view.note, 600)) : null;
     const saved = picturesThere(folder);
     const left = notInFolder(folder, wanted(view, ask)).length;
-    if (status === "failed" && !saved.length) {
+    if (status === "failed" && !saved.length && !left) {
         discardFolder(folder);
         return failed(json, view.error ? sentence(outsideLine(view.error, 600)) : "The search failed. Try again in a minute.", { searchId, dashboard });
     }

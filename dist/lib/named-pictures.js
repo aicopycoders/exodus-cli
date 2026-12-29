@@ -3,6 +3,7 @@ import { everyOrder, numberOf } from "./image-order-folder.js";
 import { imageSizeFromBytes } from "./image-size.js";
 import { libraryPicture, pictureFile, uploadPicture } from "./library-picture.js";
 import { picturesOf } from "./picture-versions.js";
+import { isRecord } from "./post-and-wait.js";
 import { isError } from "./text-flag.js";
 import { whichPicture } from "./which-picture.js";
 const hashOf = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -66,8 +67,11 @@ export async function sendPictures({ sources, added, drawn }, on) {
     const upload = drawn ? await uploadPicture(drawn, on) : undefined;
     return isError(upload) ? upload : { imageIds, added: extra, ...(upload ? { drawn: upload } : {}) };
 }
-export function sentBefore({ asked: { imageId, imageIds, added } }) {
-    const ids = typeof imageId === "string" ? [imageId] : imageIds;
-    return { ...(Array.isArray(ids) ? { imageIds: ids } : {}), ...(Array.isArray(added) ? { added: added } : {}) };
+export function sentBefore({ asked: { imageId, imageIds, added, mark, sketch } }) {
+    const ids = typeof imageId === "string" ? [imageId] : imageIds, drawn = mark ?? sketch;
+    return {
+        ...(Array.isArray(ids) ? { imageIds: ids } : {}), ...(Array.isArray(added) ? { added: added } : {}),
+        ...(isRecord(drawn) ? { drawn: drawn } : {}),
+    };
 }
 export const folderOf = (imageId, home, cwd) => picturesOf(everyOrder(cwd, undefined, home)).find((picture) => picture.imageId === imageId)?.dir;

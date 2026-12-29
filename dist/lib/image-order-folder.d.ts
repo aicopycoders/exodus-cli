@@ -22,20 +22,23 @@ export interface OrderRecord extends Partial<Home> {
     kind?: string;
     orderId: string | null;
     requestId: string;
+    ownId?: true;
     name: string;
     asked: Record<string, unknown>;
     ordered?: number;
     notStarted?: NotStarted[];
     unconfirmed?: true;
+    notTaken?: true;
     fingerprint: string;
     maxCents: number | null;
     startedAt: string;
     finishedAt: string | null;
-    wordsOpen?: true;
+    wordsOpen?: true | "started";
     pictures: SavedPicture[];
     numbersFrom?: number;
     places?: number;
     parts?: OrderPart[];
+    takenUp?: true;
     from?: SavedPicture;
     versionsFrom?: number;
     saving?: SavedPicture & {
@@ -49,9 +52,12 @@ export interface OrderFolder {
     made?: string;
 }
 export declare function slug(words: string, fallback: string, max?: number): string;
+export declare function openingAlone<T>(cwd: string, work: () => T): T;
 export declare function openFolder(cwd: string, out: string | undefined, record: OrderRecord, now: number): OrderFolder;
 export declare const saveRecord: (folder: OrderFolder, change: Partial<OrderRecord>) => OrderFolder;
-export declare function discardFolder({ dir, file, made }: OrderFolder): void;
+export declare const takeUp: (folder: OrderFolder) => OrderFolder;
+export declare function discardFolder(folder: OrderFolder): void;
+export declare function discardRefused(folder: OrderFolder): boolean;
 export declare const numberOf: (file: string) => number;
 export type Place = number | {
     from: number;
@@ -68,8 +74,9 @@ export declare function putBack(folder: OrderFolder, imageId: string, bytes: Uin
 export declare const ordersIn: (dir: string) => OrderFolder[];
 export declare const isOf: (home: Home) => ({ record }: OrderFolder) => boolean;
 export declare const isLookedIn: (dir: string, cwd: string) => boolean;
-export declare const lookedIn: (cwd: string) => string;
+export declare function lookedIn(cwd: string): string;
 export declare function everyOrder(cwd: string, out: string | undefined, home: Home): OrderFolder[];
 export declare const savedOrders: (cwd: string, out: string | undefined, home: Home, kind?: string) => OrderFolder[];
 export declare const elsewhere: ({ dir }: OrderFolder, cwd: string, out: string | undefined) => string | null;
+export declare const folderMark: (cwd: string, out: string | undefined) => string | undefined;
 export declare const holdsAnother: (cwd: string, out: string | undefined, home: Home) => boolean;

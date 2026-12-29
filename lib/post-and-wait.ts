@@ -18,6 +18,10 @@ export const serverFault = (res: Answer): boolean => !res || res.status >= 500;
 /** The same, for a caller that has checked its settings first: status 0 is then a cut connection, not a missing key. */
 export const cutOrFault = (res: Answer): boolean => serverFault(res) || res?.status === 0;
 
+/** What a look at a run answered, or null when that isn't one: a web page has been known to come back as a good answer. */
+export const viewIn = <T extends { isTerminal: boolean }>(res: Answer): T | null =>
+  res?.ok && isRecord(res.data) && typeof res.data.isTerminal === "boolean" ? res.data as unknown as T : null;
+
 /** How many times a post that got no answer is sent again, with the same request id. */
 const POST_TRIES = 3;
 
@@ -39,7 +43,7 @@ const MISSES = 3;
 
 export type Waited<T> = { view: T } | { stopped: "no-answer" | "timeout" } | { refused: ApiResponse<unknown> };
 
-/** Reads `path` until its answer says `isTerminal`. `onView` sees every answer, the last one included. */
+/** Reads `path` until its answer says `isTerminal`. `onView` sees every view, the last one included; an answer without one is a miss. */
 export async function waitUntilDone<T extends { isTerminal: boolean }>(
   deps: Pick<PostAndWaitDeps, "get" | "sleep" | "now">, path: string, until: number,
   onView: (view: T) => void | Promise<void>, missed = serverFault,
@@ -47,13 +51,13 @@ export async function waitUntilDone<T extends { isTerminal: boolean }>(
   let misses = 0;
   for (;;) {
     const res = await runInCliPollScope(() => deps.get(path)).catch(() => null);
-    if (!res || missed(res) || res.status === 429) {
+    const view = viewIn<T>(res);
+    if (!res || missed(res) || res.status === 429 || (res.ok && !view)) {
       if (++misses >= MISSES) return { stopped: "no-answer" };
-    } else if (!res.ok || !isRecord(res.data)) {
+    } else if (!view) {
       return { refused: res };
     } else {
       misses = 0;
-      const view = res.data as unknown as T;
       await onView(view);
       if (view.isTerminal) return { view };
     }

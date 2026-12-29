@@ -2,7 +2,7 @@
 // `--person`, `--model` and `--format` accept. Free.
 import { apiGetDashboard, apiRequestProblem } from "../lib/client.js";
 import { dollars, olderDashboard, refusal } from "../lib/image-order-wait.js";
-import { outsideLine } from "../lib/outside-text.js";
+import { outsideLine, toCopy } from "../lib/outside-text.js";
 import { isRecord } from "../lib/post-and-wait.js";
 
 export type OptionKind = "styles" | "people" | "models" | "memes" | "visual-formats";
@@ -64,5 +64,5 @@ export async function imageOptions(kind: OptionKind, args: readonly string[]): P
   for (const match of matches) console.log(kind === "models" ? modelLine(match) : `${outsideLine(match.name)}  (${outsideLine(match.family)})`);
   if (matches.length < total) console.log(`Showing ${matches.length} of ${total}. Add a word to narrow it.`);
   if (kind === "models") console.log(DRAWING_ALONE);
-  console.log(kind === "models" ? "Without --model Exodus uses its usual one." : `Use one with: ${ONE[kind].flag} "${nameToType(kind, matches[0].name)}"`);
+  console.log(kind === "models" ? "Without --model Exodus uses its usual one." : `Use one with: ${ONE[kind].flag} ${toCopy(nameToType(kind, matches[0].name), "name")}`);
 }

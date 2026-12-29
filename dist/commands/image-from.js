@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { savePicture } from "../lib/image-order-folder.js";
+import fs from "node:fs";
+import path from "node:path";
+import { folderMark, savePicture } from "../lib/image-order-folder.js";
 import { print } from "../lib/image-order-live.js";
 import { dollars, failed, heldTo, sentence } from "../lib/image-order-wait.js";
 import { forPrice, namePictures, sendPictures } from "../lib/named-pictures.js";
@@ -10,7 +12,7 @@ import { SWAPPABLE, swapProblem } from "../lib/picture-swaps.js";
 import { placeOrder, priceOnly } from "../lib/place-order.js";
 import { cutOrFault, postOnce } from "../lib/post-and-wait.js";
 import { sameOrder } from "../lib/same-order.js";
-import { readOptions } from "../lib/strict-options.js";
+import { leftEmpty, readOptions } from "../lib/strict-options.js";
 import { defaultSwipeAdDeps } from "../lib/swipe-door.js";
 import { isError } from "../lib/text-flag.js";
 import { takenLine, whichPicture } from "../lib/which-picture.js";
@@ -70,11 +72,11 @@ const whole = (typed, usual, most) => {
     return Number.isInteger(number) && number >= 1 && number <= most ? number : null;
 };
 function readFrom(args) {
-    const taken = takeSwaps(args);
+    const takes = ["count", "name", "out", "timeout", "request"], taken = leftEmpty(args, takes) ?? takeSwaps(args);
     if (isError(taken))
         return taken;
     const options = readOptions(taken.rest, {
-        takes: ["count", "name", "out", "timeout", "request"], switches: ["price", "yes", "no-wait", "json"],
+        takes, switches: ["price", "yes", "no-wait", "json"],
         alsoCalled: { versions: "count", variations: "count", template: "swap", dog: "swap", text: "swap", product: "swap", person: "swap" }, help: "exodus image from --help",
     });
     if (isError(options))
@@ -94,14 +96,15 @@ function readFrom(args) {
         name: values.name?.trim(), out: values.out, request: values.request,
     };
 }
-const LIKE_A_PICTURE = /^#?\d+(-v\d+)?$|^https?:\/\/|^[.~]?[\\/]|^[\w-]+:\\|\.(png|jpe?g|webp|gif|heic|avif)$/i;
+const LIKE_A_PICTURE = /^(\S+[\\/])?#?\d+(-v\d+)?$|^https?:\/\/|^[.~]?[\\/]|^[\w-]+:\\|\.(png|jpe?g|webp|gif|heic|avif)$/i;
 function isPictured({ what, to }, home, where) {
     if (what === "text")
         return false;
     const which = whichPicture(to, home, where);
     if (!isError(which))
         return true;
-    return LIKE_A_PICTURE.test(to) ? which : false;
+    const inFolder = /[\\/]/.test(to) && fs.existsSync(path.resolve(where.cwd, path.dirname(to)));
+    return inFolder || LIKE_A_PICTURE.test(to) ? which : false;
 }
 const inShort = ({ what, to }, pictured) => (what === "text" ? to.split(/\s*[=-]>\s*/).at(-1) : pictured ? what : to);
 const quoted = (words) => `"${outsideLine(words)}"`;
@@ -147,7 +150,7 @@ export async function imageFrom(args, deps) {
         if (isError(named))
             return named;
         const words = ask.swaps.map((swap) => (named.pictured.includes(swap) ? swap.what : swap));
-        const mark = createHash("sha256").update(JSON.stringify([FROM_TEMPLATE.path, template, words, named.mark, count, ask.name, out])).digest("hex");
+        const mark = createHash("sha256").update(JSON.stringify([FROM_TEMPLATE.path, template, words, named.mark, count, ask.name, folderMark(on.cwd, out)])).digest("hex");
         return { named, placed: { kind: FROM_TEMPLATE, request, out, mark } };
     }, { kind: FROM_TEMPLATE, request, out }, home, on);
     if (isError(found))
@@ -166,6 +169,7 @@ export async function imageFrom(args, deps) {
         ...placed, wait: ask.wait, timeoutMs: ask.timeoutMs, name: ask.name || [template, ...ask.swaps.map((swap) => inShort(swap, pictured.includes(swap)))].join(" "), total: count, asked,
         body: (idempotencyKey) => ({ ...asked, confirm: ask.yes, idempotencyKey }),
         making: (about) => `Changing the ${what} on ${quoted(template)}${brand.slug ? ` for ${outsideLine(brand.slug)}` : ""}${count > 1 ? `, ${count} versions` : ""}.${about === null ? "" : ` That costs about ${dollars(about)}.`}`,
+        again: () => imageFrom(args, deps),
     };
     return placeOrder(order, earlier, home, json, on);
 }

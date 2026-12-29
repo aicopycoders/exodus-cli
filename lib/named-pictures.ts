@@ -6,6 +6,7 @@ import { libraryPicture, pictureFile, uploadPicture, type PictureDeps, type Uplo
 import type { AddedKind } from "./picture-change.js";
 import type { AddedPicture } from "./picture-ask.js";
 import { picturesOf } from "./picture-versions.js";
+import { isRecord } from "./post-and-wait.js";
 import { isError } from "./text-flag.js";
 import { whichPicture, type Which } from "./which-picture.js";
 
@@ -94,9 +95,12 @@ export async function sendPictures({ sources, added, drawn }: Named, on: Picture
 }
 
 /** What an order went out with, for sending it again: one of its numbers may mean a newer picture by now. */
-export function sentBefore({ asked: { imageId, imageIds, added } }: OrderRecord): Partial<Sent> {
-  const ids = typeof imageId === "string" ? [imageId] : imageIds;
-  return { ...(Array.isArray(ids) ? { imageIds: ids as string[] } : {}), ...(Array.isArray(added) ? { added: added as Sent["added"] } : {}) };
+export function sentBefore({ asked: { imageId, imageIds, added, mark, sketch } }: OrderRecord): Partial<Sent> {
+  const ids = typeof imageId === "string" ? [imageId] : imageIds, drawn = mark ?? sketch;
+  return {
+    ...(Array.isArray(ids) ? { imageIds: ids as string[] } : {}), ...(Array.isArray(added) ? { added: added as Sent["added"] } : {}),
+    ...(isRecord(drawn) ? { drawn: drawn as unknown as Upload } : {}),
+  };
 }
 
 /** The folder here that already holds this picture, so its next version lands beside it. */

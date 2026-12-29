@@ -48,3 +48,9 @@ export function outsideField(label: string, text: unknown): string[] {
   const block = outsideBlock(text);
   return block.length > 3 ? [label, ...block] : [`${label} ${outsideLine(text)}`.trimEnd()];
 }
+
+/**
+ * Words inside a command to copy: `--style "Old camcorder"`. When a shell would read something in them as its own, and so
+ * run it or drop it, their place is shown instead: `--style "<name>"`.
+ */
+export const toCopy = (words: string, place: string): string => /["“”„$`\\!]/.test(words) ? `"<${place}>"` : `"${words}"`;

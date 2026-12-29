@@ -131,11 +131,11 @@ export const olderDashboard = (res: ApiResponse<unknown>) =>
 
 /** The dashboard's own word that nothing is there: deleted. An older one without the route answers with a web page. */
 export const isGone = (res: ApiResponse<unknown>) => res.status === 404 && !unreadable(res);
-/** An order that is gone is over, so the same command may start a new one. What to say then, or nothing for any other answer. */
+/** An order that is gone is over, so the same command starts a new one, unless it names this one's id. What to say then, or nothing for any other answer. */
 export function letGo(res: ApiResponse<unknown>, folder: OrderFolder | undefined, now: number): string {
   if (!folder || !isGone(res)) return "";
   saveRecord(folder, { finishedAt: new Date(now).toISOString(), wordsOpen: undefined });
-  return " To make the pictures again, run the command that ordered them.";
+  return ` To make the pictures again, run the command that ordered them${folder.record.ownId ? " with another --request id, or without one" : ""}.`;
 }
 
 /** Why the server said no: its own words, except where they'd mean nothing to a member. */
@@ -254,12 +254,14 @@ function fileLines(folder: OrderFolder, view?: OrderView): string[] {
 
 function ending(view: OrderView, saved: OrderFolder, json: boolean, deps: ImageOrderDeps, kind: OrderKind, told: readonly string[]): Answer {
   const left = notInFolder(saved, view.images).length, ready = view.images.length;
-  const waiting = view.status === "cancelled" ? [] : neverStarted(view, saved.record), unsure = unconfirmedIn(saved.record.parts);
+  const waiting = neverStarted(view, saved.record), unsure = unconfirmedIn(saved.record.parts);
   // Left unfinished while a shape can still be started or confirmed, so the same command sends this order again and not a new one.
-  const folder = left || waiting.length || unsure.length ? saved : saveRecord(saved, { finishedAt: new Date(deps.now()).toISOString() });
+  // What the dashboard's clean-up closed since it was sent goes in the record: only a line in there is sent again.
+  const folder = waiting.length ? saveRecord(saved, { notStarted: waiting })
+    : left || unsure.length ? saved : saveRecord(saved, { finishedAt: new Date(deps.now()).toISOString() });
   const dashboard = onDashboard(view, deps.dashboardUrl);
   const again = unsure.length ? [CHECK_AGAIN] : !waiting.length ? [] : folder.record.fingerprint ? ["Run the same command again to start only those."]
-    : [`Start only those with the same command and --request ${view.orderId}`];
+    : kind.byRequestId ? [`Start only those with the same command and --request ${view.orderId}`] : [];
   const notes = [...new Set([...view.notes, ...view.runs.flatMap(({ note }) => note ?? [])].map((note) => sentence(outsideLine(note, 600)))), ...again];
   const tried = view.runs.filter((run) => (run.runId !== null || run.lost) && !waiting.some((one) => sameLine(one, run)));
   const why = [...new Set([...unsure, ...waiting.map(notStartedLine), ...tried.flatMap(({ error }) => error ? sentence(outsideLine(error, 600)) : [])])];
@@ -279,7 +281,7 @@ function ending(view: OrderView, saved: OrderFolder, json: boolean, deps: ImageO
   return { code, lines: [
     headline(view, ready, kind, summed), ...(view.parts?.lines ?? []), ...(ready ? fileLines(folder, view) : []), ...(lost ? [lost] : []),
     ...reasons.map((reason) => `Why${ready ? " some are missing" : ""}: ${reason}`), ...notes.filter((note) => !told.includes(note)),
-    ...(dashboard.length > 1 ? ["On the dashboard:", ...dashboard.map((page) => `  ${page}`)] : [`On the dashboard: ${dashboard.join("")}`]),
+    ...(dashboard.length > 1 ? ["On the dashboard:", ...dashboard.map((page) => `  ${page}`)] : dashboard.map((page) => `On the dashboard: ${page}`)),
   ] };
 }
 

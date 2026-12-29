@@ -1,7 +1,9 @@
 // `exodus image from`: a saved template with its dog, words, product or person swapped and the rest left alone. All
 // swaps go in one order that starts from the template's own picture.
 import { createHash } from "node:crypto";
-import { savePicture, type Home } from "../lib/image-order-folder.js";
+import fs from "node:fs";
+import path from "node:path";
+import { folderMark, savePicture, type Home } from "../lib/image-order-folder.js";
 import { print } from "../lib/image-order-live.js";
 import { dollars, failed, heldTo, sentence, type Answer, type OrderKind } from "../lib/image-order-wait.js";
 import type { PictureDeps } from "../lib/library-picture.js";
@@ -13,7 +15,7 @@ import { SWAPPABLE, swapProblem, type Swappable } from "../lib/picture-swaps.js"
 import { placeOrder, priceOnly, type PictureOrder } from "../lib/place-order.js";
 import { cutOrFault, postOnce } from "../lib/post-and-wait.js";
 import { sameOrder } from "../lib/same-order.js";
-import { readOptions } from "../lib/strict-options.js";
+import { leftEmpty, readOptions } from "../lib/strict-options.js";
 import { defaultSwipeAdDeps } from "../lib/swipe-door.js";
 import { isError } from "../lib/text-flag.js";
 import { takenLine, whichPicture } from "../lib/which-picture.js";
@@ -85,10 +87,10 @@ const whole = (typed: string | undefined, usual: number, most: number) => {
 };
 
 function readFrom(args: readonly string[]): FromAsk | { error: string } {
-  const taken = takeSwaps(args);
+  const takes = ["count", "name", "out", "timeout", "request"], taken = leftEmpty(args, takes) ?? takeSwaps(args);
   if (isError(taken)) return taken;
   const options = readOptions(taken.rest, {
-    takes: ["count", "name", "out", "timeout", "request"], switches: ["price", "yes", "no-wait", "json"],
+    takes, switches: ["price", "yes", "no-wait", "json"],
     alsoCalled: { versions: "count", variations: "count", template: "swap", dog: "swap", text: "swap", product: "swap", person: "swap" }, help: "exodus image from --help",
   });
   if (isError(options)) return options;
@@ -104,15 +106,17 @@ function readFrom(args: readonly string[]): FromAsk | { error: string } {
   };
 }
 
-/** What only names a picture: a number, a link, a path or a file name. Any other words that find none say what it looks like. */
-const LIKE_A_PICTURE = /^#?\d+(-v\d+)?$|^https?:\/\/|^[.~]?[\\/]|^[\w-]+:\\|\.(png|jpe?g|webp|gif|heic|avif)$/i;
+/** What only names a picture: a number, also behind a folder, a link, a path or a file name. */
+const LIKE_A_PICTURE = /^(\S+[\\/])?#?\d+(-v\d+)?$|^https?:\/\/|^[.~]?[\\/]|^[\w-]+:\\|\.(png|jpe?g|webp|gif|heic|avif)$/i;
 
 /** Whether a picture shows the new one, or a sentence when it means a picture that isn't there. */
 function isPictured({ what, to }: Typed, home: Home, where: { cwd: string; without?: string }): boolean | { error: string } {
   if (what === "text") return false;
   const which = whichPicture(to, home, where);
   if (!isError(which)) return true;
-  return LIKE_A_PICTURE.test(to) ? which : false;
+  const inFolder = /[\\/]/.test(to) && fs.existsSync(path.resolve(where.cwd, path.dirname(to)));
+  // Any other words that find none say what it looks like.
+  return inFolder || LIKE_A_PICTURE.test(to) ? which : false;
 }
 
 /** What is new, for the name of the folder and its pictures. */
@@ -158,7 +162,7 @@ export async function imageFrom(args: readonly string[], deps: PictureDeps): Pro
     const named = read(without);
     if (isError(named)) return named;
     const words = ask.swaps.map((swap) => (named.pictured.includes(swap) ? swap.what : swap));
-    const mark = createHash("sha256").update(JSON.stringify([FROM_TEMPLATE.path, template, words, named.mark, count, ask.name, out])).digest("hex");
+    const mark = createHash("sha256").update(JSON.stringify([FROM_TEMPLATE.path, template, words, named.mark, count, ask.name, folderMark(on.cwd, out)])).digest("hex");
     return { named, placed: { kind: FROM_TEMPLATE, request, out, mark } };
   }, { kind: FROM_TEMPLATE, request, out }, home, on);
   if (isError(found)) return stop(found.error);
@@ -177,6 +181,7 @@ export async function imageFrom(args: readonly string[], deps: PictureDeps): Pro
     body: (idempotencyKey) => ({ ...asked, confirm: ask.yes, idempotencyKey }),
     making: (about) => `Changing the ${what} on ${quoted(template)}${brand.slug ? ` for ${outsideLine(brand.slug)}` : ""}${count > 1 ? `, ${count} versions` : ""}.${
       about === null ? "" : ` That costs about ${dollars(about)}.`}`,
+    again: () => imageFrom(args, deps),
   };
   return placeOrder(order, earlier, home, json, on);
 }

@@ -14,11 +14,13 @@ Two kinds, never mixed up in front of the member:
 
 **Price rule: say about what it costs and go; ask only above $5.** One is about $0.07, or $0.11 with a style or a person. A classic is about $0.03. The price is an estimate: retries can push it higher.
 
+**In a command, names and sentences go in single quotes:** `--style 'Soft clay'`. They can be somebody else's, and inside double quotes the shell reads `$`, backticks and `\` as its own marks: it would change the words, or run them. A `'` inside is written `'\''` in bash or zsh and `''` in PowerShell. Text from an ad or a page goes in a file, saved with your file tool: `--ad`, `--steer` and `--mechanism` take `@<file>`. On Windows a name with `"`, `%`, `&`, `|`, `<`, `>` or `^` in it stays out of the command: tell the member.
+
 ## "Make me 4 memes for this"
 
 Ask nothing when the request is clear. No count means 4, or one of each when you name formats. No shape means 1:1.
 
-1. **Get the script into a file** in the folder you work in, word for word, for example `inputs/rock-ad.txt`. An offer in a sentence is enough too: `--ad "<the words>"`.
+1. **Get the script into a file** in the folder you work in, word for word, for example `inputs/rock-ad.txt`. An offer in a sentence is enough too: `--ad '<the words>'`.
 2. **Pick the ones that fit** (free): `exodus image memes` or `exodus image visual-formats` lists them. This is your part of the work, so don't ask the member to do it:
    - Relatable beats clever. A meme the buyer has to work out gets scrolled past.
    - It has to be one this buyer sees in their own feed. A 60-year-old and a 22-year-old don't share memes.
@@ -29,7 +31,7 @@ Ask nothing when the request is clear. No count means 4, or one of each when you
 3. **Get the price** with `--price` (free, makes nothing), **say it in one line and go:** "Making 4 memes for Picky-Eater Priya, about $0.29: Boardroom Meeting, …" Then the same command without `--price`.
 
 ```bash
-exodus image --type meme --script inputs/rock-ad.txt --count 4 --format "<name>,<name>,<name>,<name>" --persona "Picky-Eater Priya" --mechanism "Kibble is sprayed with fat to smell like food"
+exodus image --type meme --script inputs/rock-ad.txt --count 4 --format '<name>,<name>,<name>,<name>' --persona 'Picky-Eater Priya' --mechanism 'Kibble is sprayed with fat to smell like food'
 exodus image --type visual-format --script inputs/rock-ad.txt --count 2 --format "Fake Group Chat,Receipt / Invoice"
 ```
 
@@ -44,12 +46,12 @@ Add only what they said. The buyer and the idea in the examples above are there 
 
 | They say | Add |
 |---|---|
-| a saved buyer | `--persona "<name>"`. A wrong name is answered with the saved ones. Two that fit: take the plainer name and say which |
-| the idea it argues | `--mechanism "<a saved mechanism's name, or the idea in words>"` |
-| a look ("in felt") | `--style "<name>"`. Find names with `exodus image styles find "felt"` |
-| someone in particular | `--person "<name>"`, a built-in one (`exodus image people`) or a description (`--person "a grandma in her 70s in a cardigan"`). Each picture is drawn on its own: for the same person in all of them, describe age, hair, face and clothes |
+| a saved buyer | `--persona '<name>'`. A wrong name is answered with the saved ones. Two that fit: take the plainer name and say which |
+| the idea it argues | `--mechanism '<a saved mechanism by name, or the idea in words>'` |
+| a look ("in felt") | `--style '<name>'`. Find names with `exodus image styles find "felt"` |
+| someone in particular | `--person '<name>'`, a built-in one (`exodus image people`) or a description (`--person 'a grandma in her 70s in a cardigan'`). Each picture is drawn on its own: for the same person in all of them, describe age, hair, face and clothes |
 | another shape | `--aspect 4:5` or `9:16`, or a few: `1:1,9:16` |
-| a direction for all of them | `--steer "<direction>"` |
+| a direction for all of them | `--steer '<direction>'` |
 
 In a visual format the person stands beside it or holds it.
 
@@ -57,7 +59,7 @@ In a visual format the person stands beside it or holds it.
 
 ## One isn't right
 
-- **Other words or another try:** order that one again with `--count 1 --format "<name>"` and `--steer "<what to change>"`, with the same buyer, idea, style and person.
+- **Other words or another try:** order that one again with `--count 1 --format '<name>'` and `--steer '<what to change>'`, with the same buyer, idea, style and person.
 - **A small change to the picture:** `exodus image edit`, see `exodus-image`.
 - **Some are missing:** the command says which and why. When Kie's filter refused one you named (it stops some cartoon and film characters), order another format in its place. One Exodus picked itself is swapped for another on its own.
 
@@ -69,14 +71,14 @@ Never show prompts, JSON or caption drafts in chat.
 
 ```operator-guide
 Older commands, still working (they start a run and don't wait):
-  exodus meme recommend --brief "<text>" [--avatar "<text>"]
+  exodus meme recommend --brief '<text>' [--avatar '<text>']
     15 picks with a reason each, about $0.05 on the member's LLM key. Use it when they ask what would fit.
     Pass a pick's name to --format.
-  exodus meme run --brief "<text>" --formats '<json>' [--formats-file <path>] [--avatar "<text>"] [--name "<label>"]
+  exodus meme run --brief '<text>' --formats '<json>' [--formats-file <path>] [--avatar '<text>'] [--name '<label>']
     Takes the recommend picks as a JSON array, 1 to 50. Poll: exodus workflow status --id <runId>
     (ends in succeeded, succeeded-with-warnings, failed or cancelled). Page: /runs/<runId>
-  exodus meme regenerate --brief "<text>" --layer 1 --template-id <id> --template-name "<name>" --boxes <N> --id <runId>
-  exodus meme regenerate --brief "<text>" --layer 2|3 --format <formatId> [--hint "<text>"] --id <runId>
+  exodus meme regenerate --brief '<text>' --layer 1 --template-id <id> --template-name '<name>' --boxes <N> --id <runId>
+  exodus meme regenerate --brief '<text>' --layer 2|3 --format <formatId> [--hint '<text>'] --id <runId>
     One picture again, about $0.07. It keeps that run's shape, style, person, buyer and idea, and is saved
     with the run. Without --id it is saved nowhere: only a link that stops working.
     A wrong --id, --format or --template-id is refused before anything is paid.

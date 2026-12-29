@@ -113,6 +113,8 @@ export interface SwipeRunView {
   levels?: { level: string; count: number }[] | null;
   /** What the pictures came to, reading, planning and checking included. */
   costCents?: number | null;
+  /** No worker ever had it, so the same swipe sent again starts it under the id it has. */
+  neverStarted?: true;
 }
 
 /** A picture of a run. An older dashboard names only its address and label. */

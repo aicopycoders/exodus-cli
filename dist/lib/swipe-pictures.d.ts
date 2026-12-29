@@ -14,7 +14,7 @@ export interface Pictures {
     ids: Ids | null;
     run?: SwipeRunView;
 }
-export declare function wordsRead(folder: OrderFolder): void;
+export declare function wordsAre(folder: OrderFolder, now: "started" | "read"): void;
 export declare function swipePictures(plan: SwipePlan, deps: SwipeAdDeps, started?: (ids: Ids, on: SwipeAdDeps, folder: OrderFolder) => void): Promise<Pictures>;
 export declare function wordsReadAlone({ isTerminal, wholeAdId }: SwipeRunView, out: string | undefined, deps: SwipeAdDeps): Promise<void>;
 export declare function notRead(res: ApiResponse<unknown>, runId: string, out: string | undefined, deps: SwipeAdDeps): Promise<string>;

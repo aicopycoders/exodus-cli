@@ -2,6 +2,7 @@ import { runInCliPollScope } from "./telemetry.js";
 export const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 export const serverFault = (res) => !res || res.status >= 500;
 export const cutOrFault = (res) => serverFault(res) || res?.status === 0;
+export const viewIn = (res) => res?.ok && isRecord(res.data) && typeof res.data.isTerminal === "boolean" ? res.data : null;
 const POST_TRIES = 3;
 export async function postOnce(deps, path, body, again = serverFault) {
     let last = null;
@@ -20,16 +21,16 @@ export async function waitUntilDone(deps, path, until, onView, missed = serverFa
     let misses = 0;
     for (;;) {
         const res = await runInCliPollScope(() => deps.get(path)).catch(() => null);
-        if (!res || missed(res) || res.status === 429) {
+        const view = viewIn(res);
+        if (!res || missed(res) || res.status === 429 || (res.ok && !view)) {
             if (++misses >= MISSES)
                 return { stopped: "no-answer" };
         }
-        else if (!res.ok || !isRecord(res.data)) {
+        else if (!view) {
             return { refused: res };
         }
         else {
             misses = 0;
-            const view = res.data;
             await onView(view);
             if (view.isTerminal)
                 return { view };

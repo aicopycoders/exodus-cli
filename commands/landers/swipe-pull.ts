@@ -1,5 +1,6 @@
 import * as api from '../../lib/landers-api.js';
 import { isSwipePullUrl, runSwipePull, swipePullHelp } from '../../lib/landers-swipe-pull.js';
+import { toCopy } from '../../lib/outside-text.js';
 import { option, type Flags } from './build-actions.js';
 import { assertCliPublicSwipeUrl } from './swipe-profile.js';
 
@@ -30,6 +31,6 @@ export async function runSwipePullCommand(target: string | undefined, flags: Fla
     `Desktop tiles: ${result.desktopTiles.length} (${result.desktopTiles.join(', ') || 'none'})`,
     `Mobile tiles: ${result.mobileTiles.length} (${result.mobileTiles.join(', ') || 'none'})`,
     `Files: telemetry.json, tokens.json, copy.md, images.json, meta.json`,
-    `When uploading your finished page, pass: --capture ${result.captureJobId} --source-url "${result.sourceUrl}"`,
+    `When uploading your finished page, pass: --capture ${result.captureJobId} --source-url ${toCopy(result.sourceUrl, "the source above")}`,
   ].join('\n');
 }

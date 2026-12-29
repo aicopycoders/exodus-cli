@@ -1,8 +1,9 @@
 // What a member typed after `exodus image edit` or `exodus image like`, read into one order. Everything that can be wrong is said here, in a
 // sentence, before a file is read or anything is sent.
 import { waiting, wordsOf, type ReadWords } from "./image-order-args.js";
+import { toCopy } from "./outside-text.js";
 import { ADDED_KINDS, changeSteps, MAX_ADDED, MAX_VERSIONS, PICTURE_SHAPES, type AddedKind, type ChangeStep } from "./picture-change.js";
-import { readOptions, type OptionRules } from "./strict-options.js";
+import { leftEmpty, readOptions, type OptionRules } from "./strict-options.js";
 import { isError, textOf } from "./text-flag.js";
 
 export interface AddedPicture { picture: string; as?: AddedKind }
@@ -81,7 +82,7 @@ function takeAdded(args: readonly string[]): { added: AddedPicture[]; rest: stri
 
 type Read = { choices: PictureChoices; values: Record<string, string>; on: Set<string>; words: string[] };
 export function readChoices(args: readonly string[], rules: OptionRules, read: ReadFile): Read | { error: string } {
-  const taken = takeAdded(args);
+  const taken = leftEmpty(args, rules.takes) ?? takeAdded(args);
   if (isError(taken)) return taken;
   const options = readOptions(taken.rest, { ...rules, takes: [...rules.takes, "add", "as"] });
   if (isError(options)) return options;
@@ -113,8 +114,8 @@ export function readEditAsk(args: readonly string[], read: ReadFile): EditAsk | 
   const { choices, values, on, words } = parts, erase = on.has("erase");
   const loose = inline ?? words[1];
   if (loose !== undefined) {
-    return { error: inline || erase ? `--erase takes no value. Say what has to go: --erase --where "${loose}"`
-      : `"${loose}" doesn't belong to an option. Say the change with --say "${loose}".` };
+    return { error: inline || erase ? `--erase takes no value. Say what has to go: --erase --where ${toCopy(loose, "what it is")}`
+      : `"${loose}" doesn't belong to an option. Say the change with --say ${toCopy(loose, "the change")}.` };
   }
   if (!words.length) return { error: "Which picture? Give its number in the order (7), a file, an id or a link." };
   const { where, mark, sketch } = values;

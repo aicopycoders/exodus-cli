@@ -16,6 +16,7 @@ export interface OrderPart {
     title: string;
     slots: Slot[];
     state?: "sent" | "started" | "taken";
+    cents?: number;
     swipe?: {
         adId: string;
         levels: Levels;

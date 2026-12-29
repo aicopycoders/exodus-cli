@@ -8,7 +8,7 @@ import { MIXED } from "../lib/mixed-order.js";
 import { folderOf } from "../lib/named-pictures.js";
 import { EDITS, LIKES, type PictureRunView } from "../lib/picture-edits-order.js";
 import { collect } from "../lib/place-order.js";
-import { cutOrFault, isRecord } from "../lib/post-and-wait.js";
+import { cutOrFault, viewIn } from "../lib/post-and-wait.js";
 import { isError } from "../lib/text-flag.js";
 import { WINNER_ORDERS, type WinnerOrder } from "../lib/winner-orders.js";
 import { winnerPictures } from "../lib/winner-pictures.js";
@@ -37,13 +37,14 @@ export async function pictureResult(args: readonly string[], deps: PictureDeps):
 
   const kindOf = (made: string): OrderKind => isWinners(made) ? winnerPictures(made, on) : KINDS[made] ?? EDITS;
   const res = await on.get(EDITS.at(orderId)).catch(() => null);
-  if (!res?.ok || !isRecord(res.data)) {
-    const silent = !res || cutOrFault(res);
+  const run = viewIn<PictureRunView>(res);
+  if (!run) {
+    const silent = !res || cutOrFault(res) || res.ok;
     if (!known) return imageResult(args, deps, silent);
     if (silent) return failed(json, UNANSWERED);
     return failed(json, isGone(res) ? `The dashboard doesn't have that order any more.${letGo(res, known, deps.now())}` : refusal(res, kindOf(known.record.kind ?? "").older));
   }
-  const run = res.data as unknown as PictureRunView, made: string = known?.record.kind ?? run.kind;
+  const made: string = known?.record.kind ?? run.kind;
   const kind = kindOf(made);
   const beside = ask.out ?? (made === "edit" || isWinners(made) ? folderOf(run.from[0]?.imageId, home, on.cwd) : undefined);
   return collect(kind.read(run as never), savedOrders(deps.cwd, ask.out, home, kind.name), beside, home, ask.wait ? ask.timeoutMs : 0, json, on, kind);

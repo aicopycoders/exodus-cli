@@ -2,13 +2,13 @@
 // beside them (--swipe). Everything that can be wrong is said here, before anything is sent.
 import fs from "node:fs";
 import path from "node:path";
-import { linesOf, orderType, type KindOrdered, type OrderType } from "./image-order-lines.js";
+import { linesOf, type KindOrdered, type OrderType } from "./image-order-lines.js";
 import {
-  choicesOf, isWritten, kindOf, listOf, NO_COPY, NO_DIRECTION, readOrder, scriptOf, swipeOnly, takesDirection, type OrderChoices, type ReadWords,
+  choicesOf, isWritten, kindOf, listOf, NO_COPY, NO_DIRECTION, readOrder, scriptOf, swipeOnly, takesDirection, typeOf, type OrderChoices, type ReadWords, type ScriptWords,
 } from "./image-order-args.js";
 import { readMake } from "./make-words.js";
 import { inList, type Levels } from "./mixed-parts.js";
-import { filesIn, findScripts, folderName, namesFolder, namesOf, whichScript, type Script, type ScriptList } from "./script-files.js";
+import { filesIn, findScripts, folderName, namesFolder, namesOf, scriptPath, whichScript, type Script, type ScriptList } from "./script-files.js";
 import type { ReadOptions } from "./strict-options.js";
 import { isLink, NEEDS_BRAND_INFO, parseLevels, planSource, TEXT_MAX, type AdSource } from "./swipe-ask.js";
 import { isError } from "./text-flag.js";
@@ -41,19 +41,19 @@ const valuesOf = (args: readonly string[], name: string) =>
 /** Whether this is more than one kind for one script, or a question which script. */
 export function isMixed(args: readonly string[], cwd: string): boolean {
   const has = (...names: string[]) => names.some((name) => valuesOf(args, name).length > 0), scripts = valuesOf(args, "script");
-  return has("make", "swipe", "levels") || scripts.length > 1 || scripts.some((one) => namesFolder(cwd, one)) ||
+  return has("make", "swipe", "levels") || scripts.length > 1 || scripts.some((one) => namesFolder(cwd, scriptPath(cwd, one))) ||
     (!scripts.length && !has("ad", "input", "steer", "direction"));
 }
 
 const listed = (all: readonly string[], last = "and") => all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} ${last} ${all.at(-1)}`;
 const named = (types: readonly OrderType[]) => listed(types.map((type) => inList(type, 2).slice(2)));
 
-function kindsOf({ values, many, on }: ReadOptions): { type: OrderType; count?: number }[] | { error: string } {
+function kindsOf({ values, many, on }: ReadOptions, said: ScriptWords | undefined): { type: OrderType; count?: number }[] | { error: string } {
   if (values.make === undefined) {
     const typed = values.type ?? values.count ?? values.variations ?? values.script ?? values.ad ?? values.input;
     // Their ads alone are an order too.
     if (many.swipe && typed === undefined) return [];
-    const type = orderType(values.type ?? "native") ?? "native", kind = kindOf(type, { values, on });
+    const type = typeOf(values, said), kind = kindOf(type, { values, on });
     return isError(kind) ? kind : [{ type, count: kind.count }];
   }
   const other = ["type", "count", "variations"].find((name) => values[name] !== undefined);
@@ -62,6 +62,12 @@ function kindsOf({ values, many, on }: ReadOptions): { type: OrderType; count?: 
 
 /** What one kind can't take that the whole order asked for, naming the kind and what to leave out. */
 function cantMix(types: readonly OrderType[], { aspects }: OrderChoices, { values, on }: ReadOptions): string | null {
+  if (!types.length) {
+    if (values.format) return '--format names a template, a meme or a visual format, and this order has only swipes. Leave it out, or add the script those are for: --script <file> --make "2 template".';
+    if (on.has("realistic") || (values.realism ?? "off") !== "off") {
+      return `--${values.realism ? "realism" : "realistic"} is a finish for templates only, and this order has only swipes. Leave it out. A look for the swipes goes with --style "<name>".`;
+    }
+  }
   const others = types.filter((type) => type !== "template");
   if (types.includes("template") && aspects.includes("4:5")) return "Templates come in 1:1 and 9:16 only. Leave 4:5 out, or leave the templates out.";
   if ((on.has("realistic") || values.realism === "realistic") && types.includes("template") && others.length) {
@@ -131,7 +137,9 @@ function adsOf(typed: readonly string[], read: ReadWords, cwd: string, out: stri
 export function readMix(args: readonly string[], read: ReadWords, cwd: string): MixAsk | { which: ScriptList } | { error: string } {
   const options = readOrder(args);
   if (isError(options)) return options;
-  const { values, many, on } = options, made = kindsOf(options), choices = choicesOf(options, read), only = swipeOnly(options);
+  const { values, many, on } = options, said = (values.ad ?? values.input) === undefined ? undefined : scriptOf(options, read);
+  if (isError(said)) return said;
+  const made = kindsOf(options, said), choices = choicesOf(options, read), only = swipeOnly(options);
   if (isError(made)) return made;
   if (isError(choices)) return choices;
   if (values.levels !== undefined && !many.swipe) return { error: '--levels says how close the swipes stay to their ad. Add --swipe "<their ad>" for each ad.' };
@@ -163,22 +171,19 @@ export function readMix(args: readonly string[], read: ReadWords, cwd: string): 
   for (const [name, words = ""] of ads.length ? [["mechanism", choices.mechanism], [values.steer ? "steer" : "direction", choices.direction]] : []) {
     if (words.length > TEXT_MAX) return { error: `--${name} is ${words.length} characters, and a swipe takes ${TEXT_MAX} at most. Shorten it.` };
   }
-  const scripts = kinds.length ? scriptsOf(options, read, cwd, types[0]) : [];
+  const scripts = kinds.length ? scriptsOf(options, said, read, cwd, types[0]) : [];
   return "error" in scripts || "which" in scripts ? scripts : {
     ...choices, scripts, kinds, realistic, ads, levels, levelsNamed: values.levels !== undefined, refs: values.refs ? listOf(values.refs) : undefined, brandless, notes: unreached(types, choices),
   };
 }
 
-function scriptsOf(options: ReadOptions, read: ReadWords, cwd: string, type: OrderType): Script[] | { which: ScriptList } | { error: string } {
-  const { values, many } = options;
-  if (many.script && (values.ad ?? values.input) === undefined) {
+function scriptsOf({ many }: ReadOptions, said: ScriptWords | undefined, read: ReadWords, cwd: string, type: OrderType): Script[] | { which: ScriptList } | { error: string } {
+  if (said) return [{ ...said, title: said.file ? path.basename(said.file) : "the script" }];
+  if (many.script) {
     const found = findScripts(many.script, read, cwd);
     if ("choose" in found) return { which: whichScript(read, cwd, found.choose)! };
     return "scripts" in found ? found.scripts : found;
   }
-  const said = scriptOf(options, read);
-  if (isError(said)) return said;
-  if (said) return [{ ...said, title: said.file ? path.basename(said.file) : "the script" }];
   const which = whichScript(read, cwd);
   return which ? { which } : { error: NO_COPY[type] };
 }

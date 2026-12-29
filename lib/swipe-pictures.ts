@@ -2,7 +2,7 @@
 // like the pictures of `exodus image` (place-order.ts), with what changed on each one printed under its file.
 import { createHash } from "node:crypto";
 import type { ApiResponse } from "./client.js";
-import { savedOrders, saveRecord, type Home, type OrderFolder } from "./image-order-folder.js";
+import { folderMark, savedOrders, saveRecord, type Home, type OrderFolder } from "./image-order-folder.js";
 import { dollars, failed, heldTo, isGone, letGo, sentence, unreadable, type Answer, type Brand, type OrderKind, type OrderPicture, type OrderView } from "./image-order-wait.js";
 import { notThere } from "./library-picture.js";
 import { outsideLine } from "./outside-text.js";
@@ -45,11 +45,11 @@ function pictureOf(picture: SwipePicture, at: number, levels: Levels | null | un
 const inOrder = (a: SwipePicture, b: SwipePicture) => (a.level ?? "").localeCompare(b.level ?? "") || (a.n ?? 0) - (b.n ?? 0);
 
 function orderOf(raw: unknown): OrderView {
-  const { runId, status, isTerminal, total, error, partial, images, levels, costCents = null } = raw as SwipeRunView;
+  const { runId, status, isTerminal, total, error, partial, images, levels, costCents = null, neverStarted } = raw as SwipeRunView;
   const asked = total ?? images.length, done = images.length;
   return {
     orderId: runId, name: "swipe", status, isTerminal, asked, done, notes: [], costCents,
-    runs: [{ runId, engine: "swipe", status, asked, done, error, note: partial }],
+    runs: [{ runId, engine: "swipe", status, asked, done, error, note: partial, ...(neverStarted ? { runId: null, aspect: "as theirs", what: "pictures" } : {}) }],
     images: [...images].sort(inOrder).map((picture, at) => pictureOf(picture, at, levels)),
   };
 }
@@ -113,10 +113,11 @@ export interface Pictures {
   run?: SwipeRunView;
 }
 
-/** The words of a whole ad were read to their end. Until then the same command is still this order. */
-export function wordsRead(folder: OrderFolder): void {
+/** Notes that the words of a whole ad have a run, or were read to their end. Until they were read the same command is still this order. */
+export function wordsAre(folder: OrderFolder, now: "started" | "read"): void {
   try {
-    saveRecord(folder, { wordsOpen: undefined });
+    // Words that were read once aren't open again because they are asked for again.
+    saveRecord(folder, { wordsOpen: now === "started" && folder.record.wordsOpen ? now : undefined });
   } catch {
     // The folder is gone by now: the words are printed all the same.
   }
@@ -153,13 +154,14 @@ export async function swipePictures(plan: SwipePlan, deps: SwipeAdDeps, started?
 
   const home: Home = { dashboard: deps.dashboardUrl, workspaceId: brand.workspaceId };
   const content = contentOf(plan, picture?.bytes), { kind, run } = kept();
-  const placed = { kind, request: ask.request, out: ask.out, mark: `${content} ${JSON.stringify([ask.name, ask.out])}` };
+  const placed = { kind, request: ask.request, out: ask.out, mark: `${content} ${JSON.stringify([ask.name, folderMark(on.cwd, ask.out)])}` };
   const earlier = earlierOrder(placed, home, on);
   if (earlier && !earlier.record.fingerprint.startsWith(content)) {
     return { answer: otherOrder(earlier.record.requestId, placed, json), ids: null };
   }
   const ids = idsOf(earlier) ?? await newIds(plan, on);
   if (isError(ids)) return stop(sentence(ids.error));
+  let since: Pictures | undefined;
   const order: PictureOrder = {
     ...placed, wait: plan.wait, timeoutMs: plan.timeoutMs, name: nameOf(plan), total, asked: { ...ids, levels, ...image },
     body: (requestId) => ({
@@ -168,8 +170,10 @@ export async function swipePictures(plan: SwipePlan, deps: SwipeAdDeps, started?
     making: (about, answer) => `Making ${pictures(answer, "1:1")}.${about === null ? "" : ` ${total === 1 ? "It costs" : "They cost"} about ${dollars(about)}.`}`,
     ...(plan.kind === "whole" ? { record: { wordsOpen: true } } : {}),
     started: (folder) => started?.(ids, on, folder),
+    again: async () => (since = await swipePictures(plan, deps, started)).answer,
   };
-  return { answer: await placeOrder(order, earlier, home, json, on), ids, run: run() };
+  const answer = await placeOrder(order, earlier, home, json, on);
+  return since ?? { answer, ids, run: run() };
 }
 
 async function newIds(plan: SwipePlan, on: SwipeAdDeps): Promise<Ids | { error: string }> {
@@ -187,12 +191,12 @@ async function swipesHere(out: string | undefined, deps: SwipeAdDeps): Promise<O
 /** The words of a whole ad, read by themselves: its order is told. */
 export async function wordsReadAlone({ isTerminal, wholeAdId }: SwipeRunView, out: string | undefined, deps: SwipeAdDeps): Promise<void> {
   if (!isTerminal || !wholeAdId) return;
-  (await swipesHere(out, deps)).filter(({ record }) => record.wordsOpen && record.asked.wholeAdId === wholeAdId).forEach(wordsRead);
+  (await swipesHere(out, deps)).filter(({ record }) => record.wordsOpen && record.asked.wholeAdId === wholeAdId).forEach((folder) => wordsAre(folder, "read"));
 }
 
 /** Why a swipe couldn't be read. Only one that is gone on the dashboard is let go. */
 export async function notRead(res: ApiResponse<unknown>, runId: string, out: string | undefined, deps: SwipeAdDeps): Promise<string> {
-  if (serverFault(res) && unreadable(res)) return "The dashboard didn't answer. The swipe goes on without it. Try again in a minute.";
+  if (res.ok || (serverFault(res) && unreadable(res))) return "The dashboard didn't answer. The swipe goes on without it. Try again in a minute.";
   const why = errorLine(res), saved = isGone(res) ? (await swipesHere(out, deps)).find(({ record }) => record.orderId === runId) : undefined;
   return saved ? `${sentence(why)}${letGo(res, saved, deps.now())}` : why;
 }

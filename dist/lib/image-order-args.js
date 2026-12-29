@@ -66,9 +66,10 @@ export function wordsOf(flag, value, read) {
         return fromFile(read.readText(file), file);
     }
     catch (error) {
-        return { error: `--${flag}: can't read "${nameOf(file)}"` + (whyNot(error) || `. Check the file's name, or give the words themselves with --ad "<the ad's words>".`) };
+        return { error: `--${flag}: can't read "${nameOf(file)}"` + (whyNot(error) || `. Check the file's name, or give the words themselves with --${flag === "script" ? "ad" : flag} "<the ad's words>".`) };
     }
 }
+export const ONLY_AN_IDEA = 'Pictures are made from finished copy. You only have an idea, so write the copy first: exodus genesis run --brief "<your idea>". Then run image on what it wrote.';
 export function readOrder(args) {
     if (args.some((arg) => /^--subject(?:=|$)/.test(arg)))
         return { error: "--subject only works with --type ref-match." };
@@ -78,6 +79,10 @@ export function readOrder(args) {
     const only = options.many.swipe ? null : swipeOnly(options);
     if (only)
         return { error: only === "--refs" ? "--refs only works with --type ref-match, or with --swipe." : `${only} is for swipes of their ads. Add --swipe "<their ad>", or leave it out.` };
+    const { from = "copy" } = options.values;
+    if (from !== "copy")
+        return { error: from === "idea" ? ONLY_AN_IDEA : `--from can't be "${from}" here: these pictures are made from your copy. Give it with --script <file> or --ad "<the ad's words>". ` +
+                'For a template of yours: exodus image from "<name>" --swap text "<new>"' };
     if (!options.words.length)
         return options;
     return { error: `"${options.words[0]}" doesn't belong to an option. Put words with spaces between quotes, or save them to a file and use --script <file>.` };
@@ -92,6 +97,15 @@ export function scriptOf({ values }, read) {
     const copy = said.copy.trim();
     return copy.length < 3 ? { error: `--${flag}: the script is empty or too short to make pictures from.` } : { ...said, copy };
 }
+function areAds(words) {
+    const lines = words.split("\n");
+    const starts = lines.flatMap((line, at) => { const number = /^\s*(?:#{1,6}\s*)?(\d{1,3})[.)]\s+\S/.exec(line)?.[1]; return number ? [{ at, number: Number(number) }] : []; });
+    if (starts[0]?.at !== 0 || starts[0].number !== 1)
+        return false;
+    const isRun = starts.every(({ number }, at) => number === at + 1);
+    return (isRun ? starts : starts.filter(({ at }) => !lines[at - 1]?.trim())).length > 1;
+}
+export const typeOf = ({ type, script }, said) => orderType(type) ?? (script === undefined && said && areAds(said.copy) ? "template" : "native");
 export function kindOf(type, { values, on }) {
     if (type !== "template" && (on.has("realistic") || values.realism)) {
         return { error: `--${values.realism ? "realism" : "realistic"} only works with --type template.` };
@@ -143,7 +157,7 @@ export function readAsk(args, read) {
     const said = scriptOf(options, read);
     if (isError(said))
         return said;
-    const type = orderType(options.values.type ?? "native") ?? "native", choices = choicesOf(options, read);
+    const type = typeOf(options.values, said), choices = choicesOf(options, read);
     if (isError(choices))
         return choices;
     const kind = kindOf(type, options);

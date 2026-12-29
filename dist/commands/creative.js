@@ -1,6 +1,9 @@
 import { apiGet, apiGetDashboard, apiPost, getDashboardUrl, } from "../lib/client.js";
 import { displayRunStatus, formatError } from "../lib/format.js";
+import { wordsOf } from "../lib/image-order-args.js";
+import { liveDeps } from "../lib/image-order-live.js";
 import { PICTURE_SHAPES } from "../lib/picture-change.js";
+import { isError } from "../lib/text-flag.js";
 export const helpText = `
 exodus creative — Creative-suite engines (native, copy-derived, ref-match)
 
@@ -9,6 +12,9 @@ Usage:
   exodus creative copy-derived --ad "<text>" [options]
   exodus creative ref-match --refs <id,id,...> [--subject "<text>"] [--objects <id,id>] [options]
   exodus creative status --id <runId>
+
+native and copy-derived:
+  --ad "<text>"             Required: the ad's words, or @file
 
 Shared options (kickoffs):
   --variations N            Renders to generate (default: engine-specific)
@@ -61,8 +67,13 @@ function validateAspect(aspect, allowed = ["1:1", "4:5", "9:16"]) {
     return aspect;
 }
 async function runTextEngine(engine, flags) {
-    const adText = flagString(flags, "ad");
-    if (!adText || adText.trim().length < 3) {
+    const typed = flagString(flags, "ad"), said = typed === undefined ? undefined : wordsOf("ad", typed, liveDeps());
+    if (isError(said)) {
+        console.error(`Error: ${said.error}`);
+        process.exit(1);
+        return;
+    }
+    if (!said || said.copy.trim().length < 3) {
         console.error(`Error: creative ${engine} requires --ad "<text>" (min 3 chars).`);
         process.exit(1);
         return;
@@ -75,12 +86,14 @@ async function runTextEngine(engine, flags) {
     const body = {
         workspaceId: ws.workspaceId,
         engine,
-        adText,
+        adText: said.copy,
         aspectRatio: aspect,
         ...(variations !== undefined ? { variations } : {}),
         ...(name ? { name } : {}),
         ...(adGroupId ? { adGroupId } : {}),
     };
+    if (said.left)
+        console.log(said.left);
     console.log(`Creative run: brand=${ws.slug}, engine=${engine}, aspect=${aspect}`);
     const res = await apiPost("/api/creative-suite/run", body);
     if (!res.ok) {

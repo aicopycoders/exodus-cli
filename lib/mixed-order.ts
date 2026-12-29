@@ -2,11 +2,12 @@
 // after another, and the whole of it read back. The dashboard knows a script's order and a swipe; that they belong
 // together is in the record in the member's folder.
 import type { ApiResponse } from "./client.js";
-import { IMAGE_ORDERS, isGone, orderPath, refusal, resultCommand, type OrderKind, type OrderView } from "./image-order-wait.js";
+import type { OrderRecord } from "./image-order-folder.js";
+import { IMAGE_ORDERS, isGone, refusal, resultCommand, type OrderKind, type OrderView } from "./image-order-wait.js";
 import { notThere } from "./library-picture.js";
 import { allOf, asOneOrder, isLost, keyIn, numbered, whatIs, type OrderPart, type PartView } from "./mixed-parts.js";
-import { isRefusal, numberOr, OTHER_ORDER, saidNotes, tallied, type SendDeps } from "./place-order.js";
-import { cutOrFault, isRecord, postOnce } from "./post-and-wait.js";
+import { isRefusal, notThereNow, numberOr, OTHER_ORDER, saidNotes, tallied, type SendDeps } from "./place-order.js";
+import { cutOrFault, isRecord, postOnce, viewIn } from "./post-and-wait.js";
 import { resolveAd, IMAGE_PATH, type SwipeAdDeps } from "./swipe-door.js";
 import type { AdSource } from "./swipe-ask.js";
 import { SWIPES } from "./swipe-pictures.js";
@@ -14,6 +15,8 @@ import { isError } from "./text-flag.js";
 
 export type PartBody = (part: OrderPart, how: { preview?: true }) => Record<string, unknown>;
 const doorOf = (part: OrderPart): OrderKind => part.swipe ? SWIPES : IMAGE_ORDERS;
+/** Where a part that started is read. */
+const placeOf = (part: OrderPart) => doorOf(part).at(part.swipe ? part.swipe.runId! : part.id);
 const NO_ANSWER = "The dashboard didn't answer";
 
 const MIXED_PATH = "mixed/";
@@ -28,10 +31,11 @@ const GONE = "The dashboard doesn't have this any more";
 async function readPart(part: OrderPart, on: Pick<SwipeAdDeps, "get">): Promise<PartView | { bad: ApiResponse<unknown> }> {
   if (part.state === "taken") return { lost: `The request id ${part.id} already belongs to a different order, so these weren't made. Order them again with another --request id.` };
   if (part.state !== "started") return null;
-  const door = doorOf(part), res = await on.get(part.swipe ? door.at(part.swipe.runId!) : orderPath(part.id)).catch(() => null);
+  const res = await on.get(placeOf(part)).catch(() => null);
   if (!res) return { bad: { ok: false, status: 0, data: { error: NO_ANSWER } } };
   if (isGone(res)) return { lost: GONE };
-  return res.ok && isRecord(res.data) ? door.read(res.data as unknown as OrderView) : { bad: res };
+  const view = viewIn<OrderView>(res);
+  return view ? doorOf(part).read(view) : { bad: res };
 }
 
 /** The same deps, with the whole of a mixed order at its own address. A part that is done is read once. */
@@ -119,19 +123,27 @@ const notStarted = (part: OrderPart, parts: readonly OrderPart[], reason: string
 /**
  * Sends the parts one after another and answers as one door would. Each goes out under its own id, so sending them all
  * again starts only what never started. Nothing after the first is sent when that one is refused, and nothing after one
- * that got no answer. That one is marked before it goes out: only a refusal of the one time it was sent clears it.
+ * that got no answer. That one is marked before it goes out: only a refusal of the one time it was sent clears it. A part
+ * that had started, and isn't confirmed now, stays as `before` had it: what it is missing, and its price.
  */
-export async function sendParts(orderId: string, asked: readonly OrderPart[], body: PartBody, { post, sleep, keep }: SendDeps): Promise<ApiResponse<unknown>> {
-  let parts = [...asked], cents = 0, silent = false, unconfirmed = false;
+export async function sendParts(orderId: string, asked: readonly OrderPart[], body: PartBody, { post, get, sleep, keep }: SendDeps & Pick<SwipeAdDeps, "get">, before: Partial<OrderRecord> = {}): Promise<ApiResponse<unknown>> {
+  let parts = [...asked], silent = false, unconfirmed = false;
   const mark = (id: string, change: Partial<OrderPart>) => {
     parts = parts.map((one) => one.id === id ? { ...one, ...change } : one);
     keep({ parts });
   };
   const runs: object[] = [], failed: object[] = [], notes: string[] = [];
-  const missed = (at: number, why: string) => {
+  const started = (part: OrderPart, missing: readonly { lineKey?: unknown; aspect?: unknown; reason?: unknown }[]) => {
+    for (const slot of part.slots) {
+      const lineKey = keyIn(part, slot.key), miss = missing.find((line) => line.lineKey === lineKey && line.aspect === slot.aspect);
+      (miss ? failed : runs).push({ aspect: slot.aspect, lineKey, what: whatIs(part, slot, parts), ...(miss ? { reason: miss.reason } : {}) });
+    }
+  };
+  const missed = (at: number, why: string, gone = false) => {
     const { state } = parts[at];
-    unconfirmed ||= state === "sent";
+    unconfirmed ||= state === "sent" || (state === "started" && !gone && before.unconfirmed === true);
     if (state === "sent" && !silent) notes.push(why);
+    if (state === "started") started(parts[at], gone ? [] : before.notStarted ?? []);
     if (!state || state === "taken") failed.push(...notStarted(parts[at], parts, why));
   };
   for (const [at, part] of asked.entries()) {
@@ -142,25 +154,22 @@ export async function sendParts(orderId: string, asked: readonly OrderPart[], bo
     let sends = 0;
     if (!part.state) mark(part.id, { state: "sent" });
     const once = (path: string, sent: unknown) => (sends++, post(path, sent));
-    const door = doorOf(part), res = await postOnce({ post: once, sleep }, door.path, body(part, {}), cutOrFault), id = door.idOf(res);
+    const door = doorOf(part), res = (part.state === "started" && await notThereNow(get, placeOf(part))) || await postOnce({ post: once, sleep }, door.path, body(part, {}), cutOrFault);
+    const id = door.idOf(res), gone = !sends && isGone(res);
     if (!id) {
-      if (at === 0) return res;
+      if (at === 0 && !gone) return res;
       silent = cutOrFault(res);
       if (isRecord(res.data) && res.data.code === OTHER_ORDER) mark(part.id, { state: "taken" });
       else if (!part.state && sends === 1 && isRefusal(res)) mark(part.id, { state: undefined });
-      missed(at, silent ? NO_ANSWER : refusal(res, door.older));
+      missed(at, silent ? NO_ANSWER : refusal(res, door.older), gone);
       continue;
     }
     const data = isRecord(res.data) ? res.data : {};
-    mark(part.id, { state: "started", ...(part.swipe ? { swipe: { ...part.swipe, runId: id } } : {}) });
-    cents += numberOr(data.maxCents) ?? 0;
+    mark(part.id, { state: "started", cents: numberOr(data.maxCents) ?? part.cents, ...(part.swipe ? { swipe: { ...part.swipe, runId: id } } : {}) });
     unconfirmed ||= data.unconfirmed === true;
     notes.push(...saidNotes(data));
-    const failures = (Array.isArray(data.failed) ? data.failed : []).filter(isRecord);
-    for (const slot of part.slots) {
-      const what = whatIs(part, slot, parts), miss = failures.find(({ lineKey, aspect }) => lineKey === slot.key && aspect === slot.aspect);
-      (miss ? failed : runs).push({ aspect: slot.aspect, lineKey: keyIn(part, slot.key), what, ...(miss ? { reason: miss.reason } : {}) });
-    }
+    started(part, (Array.isArray(data.failed) ? data.failed : []).filter(isRecord).map((line) => ({ ...line, lineKey: keyIn(part, String(line.lineKey)) })));
   }
-  return { ok: true, status: 201, data: { orderId, runs, failed, tally: { total: allOf(parts) }, maxCents: cents, ...(unconfirmed ? { unconfirmed } : {}), ...(notes.length ? { notes: [...new Set(notes)] } : {}) } };
+  const cents = parts.reduce((sum, part) => part.state === "started" ? sum + (part.cents ?? 0) : sum, 0);
+  return { ok: true, status: 201, data: { orderId, runs, failed, tally: { total: allOf(parts) }, maxCents: Math.max(cents, before.maxCents ?? 0), ...(unconfirmed ? { unconfirmed } : {}), ...(notes.length ? { notes: [...new Set(notes)] } : {}) } };
 }

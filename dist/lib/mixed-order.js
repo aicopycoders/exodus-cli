@@ -1,12 +1,13 @@
-import { IMAGE_ORDERS, isGone, orderPath, refusal, resultCommand } from "./image-order-wait.js";
+import { IMAGE_ORDERS, isGone, refusal, resultCommand } from "./image-order-wait.js";
 import { notThere } from "./library-picture.js";
 import { allOf, asOneOrder, isLost, keyIn, numbered, whatIs } from "./mixed-parts.js";
-import { isRefusal, numberOr, OTHER_ORDER, saidNotes, tallied } from "./place-order.js";
-import { cutOrFault, isRecord, postOnce } from "./post-and-wait.js";
+import { isRefusal, notThereNow, numberOr, OTHER_ORDER, saidNotes, tallied } from "./place-order.js";
+import { cutOrFault, isRecord, postOnce, viewIn } from "./post-and-wait.js";
 import { resolveAd, IMAGE_PATH } from "./swipe-door.js";
 import { SWIPES } from "./swipe-pictures.js";
 import { isError } from "./text-flag.js";
 const doorOf = (part) => part.swipe ? SWIPES : IMAGE_ORDERS;
+const placeOf = (part) => doorOf(part).at(part.swipe ? part.swipe.runId : part.id);
 const NO_ANSWER = "The dashboard didn't answer";
 const MIXED_PATH = "mixed/";
 export const MIXED = {
@@ -19,12 +20,13 @@ async function readPart(part, on) {
         return { lost: `The request id ${part.id} already belongs to a different order, so these weren't made. Order them again with another --request id.` };
     if (part.state !== "started")
         return null;
-    const door = doorOf(part), res = await on.get(part.swipe ? door.at(part.swipe.runId) : orderPath(part.id)).catch(() => null);
+    const res = await on.get(placeOf(part)).catch(() => null);
     if (!res)
         return { bad: { ok: false, status: 0, data: { error: NO_ANSWER } } };
     if (isGone(res))
         return { lost: GONE };
-    return res.ok && isRecord(res.data) ? door.read(res.data) : { bad: res };
+    const view = viewIn(res);
+    return view ? doorOf(part).read(view) : { bad: res };
 }
 export function readingParts(on, orderId, name, partsNow) {
     const done = new Map();
@@ -102,18 +104,26 @@ export async function quoteParts(parts, body, on, ads, priceOnly) {
     return { ...quoted, parts: numbered(quoted.parts), notes: [...new Set(quoted.notes)] };
 }
 const notStarted = (part, parts, reason) => part.slots.map((slot) => ({ aspect: slot.aspect, lineKey: keyIn(part, slot.key), what: whatIs(part, slot, parts), reason }));
-export async function sendParts(orderId, asked, body, { post, sleep, keep }) {
-    let parts = [...asked], cents = 0, silent = false, unconfirmed = false;
+export async function sendParts(orderId, asked, body, { post, get, sleep, keep }, before = {}) {
+    let parts = [...asked], silent = false, unconfirmed = false;
     const mark = (id, change) => {
         parts = parts.map((one) => one.id === id ? { ...one, ...change } : one);
         keep({ parts });
     };
     const runs = [], failed = [], notes = [];
-    const missed = (at, why) => {
+    const started = (part, missing) => {
+        for (const slot of part.slots) {
+            const lineKey = keyIn(part, slot.key), miss = missing.find((line) => line.lineKey === lineKey && line.aspect === slot.aspect);
+            (miss ? failed : runs).push({ aspect: slot.aspect, lineKey, what: whatIs(part, slot, parts), ...(miss ? { reason: miss.reason } : {}) });
+        }
+    };
+    const missed = (at, why, gone = false) => {
         const { state } = parts[at];
-        unconfirmed ||= state === "sent";
+        unconfirmed ||= state === "sent" || (state === "started" && !gone && before.unconfirmed === true);
         if (state === "sent" && !silent)
             notes.push(why);
+        if (state === "started")
+            started(parts[at], gone ? [] : before.notStarted ?? []);
         if (!state || state === "taken")
             failed.push(...notStarted(parts[at], parts, why));
     };
@@ -126,28 +136,25 @@ export async function sendParts(orderId, asked, body, { post, sleep, keep }) {
         if (!part.state)
             mark(part.id, { state: "sent" });
         const once = (path, sent) => (sends++, post(path, sent));
-        const door = doorOf(part), res = await postOnce({ post: once, sleep }, door.path, body(part, {}), cutOrFault), id = door.idOf(res);
+        const door = doorOf(part), res = (part.state === "started" && await notThereNow(get, placeOf(part))) || await postOnce({ post: once, sleep }, door.path, body(part, {}), cutOrFault);
+        const id = door.idOf(res), gone = !sends && isGone(res);
         if (!id) {
-            if (at === 0)
+            if (at === 0 && !gone)
                 return res;
             silent = cutOrFault(res);
             if (isRecord(res.data) && res.data.code === OTHER_ORDER)
                 mark(part.id, { state: "taken" });
             else if (!part.state && sends === 1 && isRefusal(res))
                 mark(part.id, { state: undefined });
-            missed(at, silent ? NO_ANSWER : refusal(res, door.older));
+            missed(at, silent ? NO_ANSWER : refusal(res, door.older), gone);
             continue;
         }
         const data = isRecord(res.data) ? res.data : {};
-        mark(part.id, { state: "started", ...(part.swipe ? { swipe: { ...part.swipe, runId: id } } : {}) });
-        cents += numberOr(data.maxCents) ?? 0;
+        mark(part.id, { state: "started", cents: numberOr(data.maxCents) ?? part.cents, ...(part.swipe ? { swipe: { ...part.swipe, runId: id } } : {}) });
         unconfirmed ||= data.unconfirmed === true;
         notes.push(...saidNotes(data));
-        const failures = (Array.isArray(data.failed) ? data.failed : []).filter(isRecord);
-        for (const slot of part.slots) {
-            const what = whatIs(part, slot, parts), miss = failures.find(({ lineKey, aspect }) => lineKey === slot.key && aspect === slot.aspect);
-            (miss ? failed : runs).push({ aspect: slot.aspect, lineKey: keyIn(part, slot.key), what, ...(miss ? { reason: miss.reason } : {}) });
-        }
+        started(part, (Array.isArray(data.failed) ? data.failed : []).filter(isRecord).map((line) => ({ ...line, lineKey: keyIn(part, String(line.lineKey)) })));
     }
-    return { ok: true, status: 201, data: { orderId, runs, failed, tally: { total: allOf(parts) }, maxCents: cents, ...(unconfirmed ? { unconfirmed } : {}), ...(notes.length ? { notes: [...new Set(notes)] } : {}) } };
+    const cents = parts.reduce((sum, part) => part.state === "started" ? sum + (part.cents ?? 0) : sum, 0);
+    return { ok: true, status: 201, data: { orderId, runs, failed, tally: { total: allOf(parts) }, maxCents: Math.max(cents, before.maxCents ?? 0), ...(unconfirmed ? { unconfirmed } : {}), ...(notes.length ? { notes: [...new Set(notes)] } : {}) } };
 }

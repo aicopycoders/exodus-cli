@@ -10,6 +10,8 @@ export interface OptionRules {
   alsoCalled?: Record<string, string>;
   /** Shown when nothing is close: where the list of options is. */
   help: string;
+  /** Said in its place, by a command that knows a better one to send people to. */
+  instead?: string;
 }
 /** `many` has every value of an option that may repeat; `values` has its first. */
 export interface ReadOptions { values: Record<string, string>; many: Record<string, string[]>; on: Set<string>; words: string[] }
@@ -31,6 +33,12 @@ export function closest(typed: string, options: readonly string[]): string | nul
   return best && best.off <= Math.max(1, Math.floor(typed.length / 3)) ? best.option : null;
 }
 
+/** Asked before a command takes options out for itself: what then stands after an empty one would become its value. */
+export function leftEmpty(args: readonly string[], takes: readonly string[]): { error: string } | null {
+  const empty = args.find((arg, at) => args[at + 1]?.startsWith("--") && takes.some((name) => arg === `--${name}`));
+  return empty === undefined ? null : { error: `${empty} needs a value.` };
+}
+
 export function readOptions(args: readonly string[], rules: OptionRules): ReadOptions | { error: string } {
   const known = [...rules.takes, ...rules.switches];
   const values: Record<string, string> = {}, many: Record<string, string[]> = {}, on = new Set<string>(), words: string[] = [];
@@ -42,7 +50,7 @@ export function readOptions(args: readonly string[], rules: OptionRules): ReadOp
     const [, name, inline] = /^--([^=]*)(?:=([\s\S]*))?$/.exec(args[i])!;
     if (!known.includes(name)) {
       const meant = rules.alsoCalled?.[name] ?? closest(name, known);
-      return { error: `--${name} isn't an option here. ${meant ? `Did you mean --${meant}?` : `See the list with: ${rules.help}`}` };
+      return { error: `--${name} isn't an option here. ${meant ? `Did you mean --${meant}?` : rules.instead ?? `See the list with: ${rules.help}`}` };
     }
     const again = rules.repeats?.includes(name);
     if ((name in values && !again) || on.has(name)) return { error: `--${name} is there twice. Keep one.` };

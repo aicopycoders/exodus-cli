@@ -40,5 +40,5 @@ export declare function sendPictures({ sources, added, drawn }: Named, on: Pictu
 } | {
     error: string;
 }>;
-export declare function sentBefore({ asked: { imageId, imageIds, added } }: OrderRecord): Partial<Sent>;
+export declare function sentBefore({ asked: { imageId, imageIds, added, mark, sketch } }: OrderRecord): Partial<Sent>;
 export declare const folderOf: (imageId: string | undefined, home: Home, cwd: string) => string | undefined;

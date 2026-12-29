@@ -12,7 +12,7 @@
 >
 > In the question, give the command's exact maximum when available. Otherwise use the skill's estimate and call it an estimate. Video swipes always require exact maximums. For a deletion, say exactly what would be lost.
 >
-> Image orders: say about what it costs and go; ask only above $5. This is only for the picture runs of `exodus-image` and `exodus-meme`, and for `exodus swipe image`. Video, copy, every other swipe and everything else keep the rule above, and a deletion always needs its yes.
+> Image orders: say about what it costs and go; ask only above $5. The $5 is for the whole request, however many commands it takes, and what has no price beforehand is asked first. This is only for the picture runs of `exodus-image` and `exodus-meme`, and for `exodus swipe image`. Video, copy, every other swipe and everything else keep the rule above, and a deletion always needs its yes.
 >
 > In a video swipe use the tool for every question you ask, including setup and sheet review. Only `exodus-top-ads` and `exodus video job` reserve it for prices and destructive confirmations and keep other choices in chat. Answer the member's own questions and pushback in chat, including replies in "Other". Keep thinking, critique, browsing and explanations conversational. Only without a question tool, ask one short question at a time in chat, with options on the same line.
 

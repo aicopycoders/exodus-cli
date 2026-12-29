@@ -9,6 +9,9 @@ export declare const isRecord: (v: unknown) => v is Record<string, unknown>;
 type Answer = ApiResponse<unknown> | null;
 export declare const serverFault: (res: Answer) => boolean;
 export declare const cutOrFault: (res: Answer) => boolean;
+export declare const viewIn: <T extends {
+    isTerminal: boolean;
+}>(res: Answer) => T | null;
 export declare function postOnce(deps: Pick<PostAndWaitDeps, "post" | "sleep">, path: string, body: unknown, again?: (res: Answer) => boolean): Promise<ApiResponse<unknown>>;
 export type Waited<T> = {
     view: T;

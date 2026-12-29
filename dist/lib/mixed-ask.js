@@ -1,33 +1,40 @@
 import fs from "node:fs";
 import path from "node:path";
-import { linesOf, orderType } from "./image-order-lines.js";
-import { choicesOf, isWritten, kindOf, listOf, NO_COPY, NO_DIRECTION, readOrder, scriptOf, swipeOnly, takesDirection, } from "./image-order-args.js";
+import { linesOf } from "./image-order-lines.js";
+import { choicesOf, isWritten, kindOf, listOf, NO_COPY, NO_DIRECTION, readOrder, scriptOf, swipeOnly, takesDirection, typeOf, } from "./image-order-args.js";
 import { readMake } from "./make-words.js";
 import { inList } from "./mixed-parts.js";
-import { filesIn, findScripts, folderName, namesFolder, namesOf, whichScript } from "./script-files.js";
+import { filesIn, findScripts, folderName, namesFolder, namesOf, scriptPath, whichScript } from "./script-files.js";
 import { isLink, NEEDS_BRAND_INFO, parseLevels, planSource, TEXT_MAX } from "./swipe-ask.js";
 import { isError } from "./text-flag.js";
 const MOST_LINES = 50;
 const valuesOf = (args, name) => args.flatMap((arg, at) => arg === `--${name}` ? args[at + 1] ?? "" : arg.startsWith(`--${name}=`) ? arg.slice(name.length + 3) : []);
 export function isMixed(args, cwd) {
     const has = (...names) => names.some((name) => valuesOf(args, name).length > 0), scripts = valuesOf(args, "script");
-    return has("make", "swipe", "levels") || scripts.length > 1 || scripts.some((one) => namesFolder(cwd, one)) ||
+    return has("make", "swipe", "levels") || scripts.length > 1 || scripts.some((one) => namesFolder(cwd, scriptPath(cwd, one))) ||
         (!scripts.length && !has("ad", "input", "steer", "direction"));
 }
 const listed = (all, last = "and") => all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} ${last} ${all.at(-1)}`;
 const named = (types) => listed(types.map((type) => inList(type, 2).slice(2)));
-function kindsOf({ values, many, on }) {
+function kindsOf({ values, many, on }, said) {
     if (values.make === undefined) {
         const typed = values.type ?? values.count ?? values.variations ?? values.script ?? values.ad ?? values.input;
         if (many.swipe && typed === undefined)
             return [];
-        const type = orderType(values.type ?? "native") ?? "native", kind = kindOf(type, { values, on });
+        const type = typeOf(values, said), kind = kindOf(type, { values, on });
         return isError(kind) ? kind : [{ type, count: kind.count }];
     }
     const other = ["type", "count", "variations"].find((name) => values[name] !== undefined);
     return other ? { error: `--make says which kinds and how many of each, so leave --${other} out.` } : readMake(values.make);
 }
 function cantMix(types, { aspects }, { values, on }) {
+    if (!types.length) {
+        if (values.format)
+            return '--format names a template, a meme or a visual format, and this order has only swipes. Leave it out, or add the script those are for: --script <file> --make "2 template".';
+        if (on.has("realistic") || (values.realism ?? "off") !== "off") {
+            return `--${values.realism ? "realism" : "realistic"} is a finish for templates only, and this order has only swipes. Leave it out. A look for the swipes goes with --style "<name>".`;
+        }
+    }
     const others = types.filter((type) => type !== "template");
     if (types.includes("template") && aspects.includes("4:5"))
         return "Templates come in 1:1 and 9:16 only. Leave 4:5 out, or leave the templates out.";
@@ -96,7 +103,10 @@ export function readMix(args, read, cwd) {
     const options = readOrder(args);
     if (isError(options))
         return options;
-    const { values, many, on } = options, made = kindsOf(options), choices = choicesOf(options, read), only = swipeOnly(options);
+    const { values, many, on } = options, said = (values.ad ?? values.input) === undefined ? undefined : scriptOf(options, read);
+    if (isError(said))
+        return said;
+    const made = kindsOf(options, said), choices = choicesOf(options, read), only = swipeOnly(options);
     if (isError(made))
         return made;
     if (isError(choices))
@@ -136,24 +146,20 @@ export function readMix(args, read, cwd) {
         if (words.length > TEXT_MAX)
             return { error: `--${name} is ${words.length} characters, and a swipe takes ${TEXT_MAX} at most. Shorten it.` };
     }
-    const scripts = kinds.length ? scriptsOf(options, read, cwd, types[0]) : [];
+    const scripts = kinds.length ? scriptsOf(options, said, read, cwd, types[0]) : [];
     return "error" in scripts || "which" in scripts ? scripts : {
         ...choices, scripts, kinds, realistic, ads, levels, levelsNamed: values.levels !== undefined, refs: values.refs ? listOf(values.refs) : undefined, brandless, notes: unreached(types, choices),
     };
 }
-function scriptsOf(options, read, cwd, type) {
-    const { values, many } = options;
-    if (many.script && (values.ad ?? values.input) === undefined) {
+function scriptsOf({ many }, said, read, cwd, type) {
+    if (said)
+        return [{ ...said, title: said.file ? path.basename(said.file) : "the script" }];
+    if (many.script) {
         const found = findScripts(many.script, read, cwd);
         if ("choose" in found)
             return { which: whichScript(read, cwd, found.choose) };
         return "scripts" in found ? found.scripts : found;
     }
-    const said = scriptOf(options, read);
-    if (isError(said))
-        return said;
-    if (said)
-        return [{ ...said, title: said.file ? path.basename(said.file) : "the script" }];
     const which = whichScript(read, cwd);
     return which ? { which } : { error: NO_COPY[type] };
 }

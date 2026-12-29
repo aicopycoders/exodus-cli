@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { readAsk, readResultAsk } from "../lib/image-order-args.js";
-import { lookedIn, savedOrders } from "../lib/image-order-folder.js";
+import { folderMark, lookedIn, savedOrders } from "../lib/image-order-folder.js";
 import { counted, linesOf, OLDER } from "../lib/image-order-lines.js";
 import { liveDeps, print } from "../lib/image-order-live.js";
 import { failed, heldTo, IMAGE_ORDERS, isGone, letGo, orderPath, ORDERS, refusal, } from "../lib/image-order-wait.js";
 import { outsideLine } from "../lib/outside-text.js";
 import { collect, earlierOrder, fullPrice, placeOrder, priceOnly, tallied, withWriting } from "../lib/place-order.js";
-import { cutOrFault, isRecord, postOnce } from "../lib/post-and-wait.js";
+import { cutOrFault, postOnce, viewIn } from "../lib/post-and-wait.js";
 import { isError } from "../lib/text-flag.js";
 const listed = (all) => all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
 const askedLine = (ask, total, brand) => `${counted(ask.type, total)}, ${listed(ask.aspects)}${brand ? `, for ${outsideLine(brand)}` : ""}`;
@@ -17,8 +17,8 @@ const askedRecord = (ask) => ({
     style: ask.style ?? null, person: ask.person ?? null, persona: ask.persona ?? null, model: ask.model ?? null,
     ...(ask.mechanism ? { mechanism: ask.mechanism } : {}), ...(ask.formats.length ? { formats: ask.formats } : {}), ...(ask.realistic ? { realistic: true } : {}),
 });
-const fingerprint = (ask, brand) => createHash("sha256")
-    .update(JSON.stringify([brand ?? null, askedRecord(ask), ask.copy ?? null, ask.name ?? null, ask.out ?? null])).digest("hex");
+const fingerprint = (ask, brand, cwd) => createHash("sha256")
+    .update(JSON.stringify([brand, { ...askedRecord(ask), script: folderMark(cwd, ask.file) ?? null }, ask.copy ?? null, ask.name ?? null, folderMark(cwd, ask.out) ?? null])).digest("hex");
 const orderBody = (ask, requestId) => JSON.parse(JSON.stringify({
     name: nameOf(ask), adCopy: ask.copy, steering: ask.direction, persona: ask.persona, mechanism: ask.mechanism, person: ask.person,
     realistic: ask.realistic || undefined,
@@ -47,7 +47,7 @@ export async function imageOrder(args, deps) {
     }
     const order = {
         kind, request: ask.request, out: ask.out, wait: ask.wait, timeoutMs: ask.timeoutMs, name: nameOf(ask), total,
-        asked: askedRecord(ask), mark: fingerprint(ask, brand.slug), body: (requestId) => orderBody(ask, requestId),
+        asked: askedRecord(ask), mark: fingerprint(ask, brand.slug, deps.cwd), body: (requestId) => orderBody(ask, requestId),
         making: (about, answer) => makingLine(ask, total ?? tallied(answer) ?? 0, about, brand.slug),
     };
     return placeOrder(order, earlierOrder(order, home, deps), home, json, on);
@@ -70,13 +70,14 @@ export async function imageResult(args, deps, unsure = false) {
     if (!orderId)
         return failed(json, `No order${brand.slug ? ` for ${outsideLine(brand.slug)}` : ""} was found in ${lookedIn(deps.cwd)}. Name one: exodus image result <id>`);
     const res = await on.get(orderPath(orderId)).catch(() => null);
-    if (!res || cutOrFault(res))
+    const view = viewIn(res);
+    if (!res || cutOrFault(res) || (res.ok && !view))
         return failed(json, UNANSWERED);
     if (unsure && isGone(res))
         return failed(json, "That order couldn't be read just now. Try again in a minute, and check the id if it stays that way.");
-    if (!res.ok || !isRecord(res.data))
+    if (!view)
         return failed(json, `${refusal(res)}${letGo(res, saved.find(({ record }) => record.orderId === orderId), deps.now())}`);
-    return collect(IMAGE_ORDERS.read(res.data), saved, ask.out, home, ask.wait ? ask.timeoutMs : 0, json, on, IMAGE_ORDERS);
+    return collect(IMAGE_ORDERS.read(view), saved, ask.out, home, ask.wait ? ask.timeoutMs : 0, json, on, IMAGE_ORDERS);
 }
 export async function printImageOrder(flow, args) {
     print(await flow(args, liveDeps()), args.includes("--json"));

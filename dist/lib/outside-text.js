@@ -25,3 +25,4 @@ export function outsideField(label, text) {
     const block = outsideBlock(text);
     return block.length > 3 ? [label, ...block] : [`${label} ${outsideLine(text)}`.trimEnd()];
 }
+export const toCopy = (words, place) => /["“”„$`\\!]/.test(words) ? `"<${place}>"` : `"${words}"`;

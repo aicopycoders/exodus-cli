@@ -23,6 +23,16 @@ function day(now) {
     const at = new Date(now), two = (n) => String(n).padStart(2, "0");
     return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 }
+export function openingAlone(cwd, work) {
+    const root = findParentRoot(cwd);
+    try {
+        fs.accessSync(root, fs.constants.W_OK);
+    }
+    catch {
+        return work();
+    }
+    return holding(root, work);
+}
 export function openFolder(cwd, out, record, now) {
     if (out) {
         const dir = path.resolve(cwd, out);
@@ -78,14 +88,29 @@ function latest(folder) {
     return { ...folder, record: settled(folder.dir, raw) };
 }
 export const saveRecord = (folder, change) => holding(folder.dir, () => { const now = latest(folder); return write(now, { ...now.record, ...change }); });
-export function discardFolder({ dir, file, made }) {
-    fs.unlinkSync(path.join(dir, file));
+export const takeUp = (folder) => folder.record.orderId ? folder : saveRecord(folder, { takenUp: true });
+export function discardFolder(folder) {
+    fs.unlinkSync(path.join(folder.dir, folder.file));
+    clearMade(folder);
+}
+function clearMade({ dir, made }) {
     try {
         for (let at = dir; made && at.startsWith(made); at = path.dirname(at))
             fs.rmdirSync(at);
     }
     catch {
     }
+}
+export function discardRefused(folder) {
+    const alone = holding(folder.dir, () => {
+        if (latest(folder).record.takenUp)
+            return false;
+        fs.unlinkSync(path.join(folder.dir, folder.file));
+        return true;
+    });
+    if (alone)
+        clearMade(folder);
+    return alone;
 }
 export const numberOf = (file) => Number(/^(\d+)-/.exec(file)?.[1] ?? 0);
 function takenIn(dir, apart) {
@@ -196,14 +221,15 @@ catch {
 export const ordersIn = (dir) => names(dir).filter((name) => RECORD.test(name)).map((name) => readRecord(dir, name))
     .filter((folder) => folder !== null);
 export const isOf = (home) => ({ record }) => (record.dashboard ?? home.dashboard) === home.dashboard && (record.workspaceId ?? home.workspaceId) === home.workspaceId;
-function nearby(cwd) {
-    const root = findParentRoot(cwd), brands = listBrandDirs(root), { slug } = resolveActiveBrand({ cwd, root });
-    const own = brands.filter((brand) => brand.slug === slug);
-    return [root, ...(own.length ? own : brands).map(({ dir }) => dir)].filter((dir) => dir !== cwd);
+function nearby(cwd, brands = listBrandDirs(findParentRoot(cwd))) {
+    return [findParentRoot(cwd), ...brands.map(({ dir }) => dir)].filter((dir) => dir !== cwd);
 }
 const imagesOf = (dir) => path.join(dir, "images");
 export const isLookedIn = (dir, cwd) => [cwd, ...nearby(cwd)].some((root) => imagesOf(root) === path.dirname(dir));
-export const lookedIn = (cwd) => new Intl.ListFormat("en", { type: "disjunction" }).format([cwd, ...nearby(cwd)].map((dir) => path.relative(cwd, imagesOf(dir)).split(path.sep).join("/")));
+export function lookedIn(cwd) {
+    const root = findParentRoot(cwd), brands = listBrandDirs(root), { slug } = resolveActiveBrand({ cwd, root }), own = brands.filter((brand) => brand.slug === slug);
+    return new Intl.ListFormat("en", { type: "disjunction" }).format([cwd, ...nearby(cwd, own.length ? own : brands)].map((dir) => path.relative(cwd, imagesOf(dir)).split(path.sep).join("/")));
+}
 export function everyOrder(cwd, out, home) {
     const inside = (dir) => names(imagesOf(dir)).map((name) => path.join(imagesOf(dir), name));
     const here = [...new Set([...inside(cwd), ...(out ? [path.resolve(cwd, out)] : [])])];
@@ -219,4 +245,5 @@ catch {
     return dir;
 } };
 export const elsewhere = ({ dir }, cwd, out) => out === undefined || real(path.resolve(cwd, out)) === real(dir) ? null : `This order was started in another folder, so its pictures are in ${dir}, not in ${out}.`;
+export const folderMark = (cwd, out) => out === undefined ? undefined : path.relative(findParentRoot(cwd), path.resolve(cwd, out)).split(path.sep).join("/") || ".";
 export const holdsAnother = (cwd, out, home) => out !== undefined && !ordersIn(path.resolve(cwd, out)).every(isOf(home));

@@ -2,13 +2,13 @@
 // record goes in the folder before the order goes out, so a command that was cut finds its order again instead of
 // paying for a second one.
 import type { ApiResponse } from "./client.js";
-import { discardFolder, elsewhere, holdsAnother, openFolder, savedOrders, saveRecord, type Home, type NotStarted, type OrderFolder, type OrderRecord } from "./image-order-folder.js";
+import { discardRefused, elsewhere, holdsAnother, openFolder, openingAlone, savedOrders, saveRecord, takeUp, type Home, type NotStarted, type OrderFolder, type OrderRecord } from "./image-order-folder.js";
 import {
-  CHECK_AGAIN, dollars, failed, follow, notStartedLine, olderDashboard, refusal, resultIn, sentence, unreadable, type Answer, type ImageOrderDeps, type OrderKind, type OrderView,
+  CHECK_AGAIN, dollars, failed, follow, isGone, notStartedLine, olderDashboard, refusal, resultIn, sentence, unreadable, type Answer, type ImageOrderDeps, type OrderKind, type OrderView,
 } from "./image-order-wait.js";
 import { unconfirmedIn } from "./mixed-parts.js";
 import { outsideLine } from "./outside-text.js";
-import { cutOrFault, isRecord, postOnce, type PostAndWaitDeps } from "./post-and-wait.js";
+import { cutOrFault, isRecord, postOnce, viewIn, type PostAndWaitDeps } from "./post-and-wait.js";
 
 /** Above this the server asks for a yes. */
 export const ASK_ABOVE_CENTS = 500;
@@ -44,8 +44,10 @@ export interface PictureOrder {
   send?: (deps: SendDeps) => Promise<ApiResponse<unknown>>;
   /** What was said about it already: said once. */
   told?: readonly string[];
-  /** Told once the dashboard has the order, before its pictures are waited for. */
+  /** Told once the dashboard has taken the order, before its pictures are waited for. */
   started?: (folder: OrderFolder) => void;
+  /** Goes on with the same order when another command opened it while this one was still looking things up. None when nothing had to be. */
+  again?: (earlier: OrderFolder) => Promise<Answer>;
 }
 
 export interface SendDeps extends Pick<PostAndWaitDeps, "post" | "sleep"> {
@@ -62,6 +64,16 @@ export function earlierOrder(ask: Pick<PictureOrder, "kind" | "request" | "out" 
     : (!record.finishedAt || record.wordsOpen) && record.fingerprint === ask.mark);
 }
 
+/**
+ * An order that is in is looked at before it is sent again: one that is gone on the dashboard would be made, and paid
+ * for, anew. Null when it is there, else what the dashboard said.
+ */
+export const notThereNow = async (get: ImageOrderDeps["get"], path: string): Promise<ApiResponse<unknown> | null> => {
+  const res = await get(path).catch(() => null);
+  if (viewIn(res)) return null;
+  return res && !res.ok ? res : { ok: false, status: 0, data: {} };
+};
+
 /** How a member asks for a second set. Every kind takes --request; a picture changed, or made from others, has no --name. */
 const apart = (kind: OrderKind) => kind.name ? "add --request with a new id of your own" : "give it its own --name";
 
@@ -74,27 +86,30 @@ function pickedUp(folder: OrderFolder, { request, kind, out }: PictureOrder, now
     `${record.notStarted?.length ? " Only what never started is started now." : ""}${where ? ` ${where}` : ""} For a second set, ${request ? "use another --request id" : apart(kind)}.`;
 }
 
-/** Sends the order, or picks up `earlier`, waits, and leaves its pictures in the folder. `on` is held to one brand. */
-export async function placeOrder(order: PictureOrder, earlier: OrderFolder | undefined, home: Home, json: boolean, on: ImageOrderDeps): Promise<Answer> {
+/** Sends the order, or picks up `before`, waits, and leaves its pictures in the folder. `on` is held to one brand. */
+export async function placeOrder(order: PictureOrder, before: OrderFolder | undefined, home: Home, json: boolean, on: ImageOrderDeps): Promise<Answer> {
   const { kind, request, out, total, told = [] } = order;
-  if (!earlier && holdsAnother(on.cwd, out, home)) return failed(json, `${anotherBrands(out!)} Nothing was made.`);
-  let folder: OrderFolder;
+  if (!before && holdsAnother(on.cwd, out, home)) return failed(json, `${anotherBrands(out!)} Nothing was made.`);
+  let folder: OrderFolder, earlier = before;
   try {
-    folder = earlier ?? openFolder(on.cwd, out, {
-      ...home, ...(kind.name ? { kind: kind.name } : {}), orderId: null, requestId: request ?? on.newId(), ...order.record, name: order.name, asked: order.asked, ordered: total,
+    folder = openingAlone(on.cwd, () => (earlier ??= earlierOrder(order, home, on)) ?? openFolder(on.cwd, out, {
+      ...home, ...(kind.name ? { kind: kind.name } : {}), orderId: null, requestId: request ?? on.newId(), ...(request ? { ownId: true } : {}), ...order.record, name: order.name, asked: order.asked, ordered: total,
       fingerprint: order.mark, maxCents: null, startedAt: new Date(on.now()).toISOString(), finishedAt: null, pictures: [],
-    }, on.now());
+    }, on.now()));
+    if (earlier) folder = earlier = takeUp(earlier);
   } catch {
     return failed(json, `${noFolder(out ?? on.cwd)} Nothing was made.`);
   }
+  if (!before && earlier && order.again) return order.again(earlier);
   const getWith = (id: string) => resultIn(folder, id, kind, on.cwd);
   const again = earlier && pickedUp(earlier, order, on.now(), on.cwd);
   // With --request the server may still say the id is another order's.
   if (again && !request) on.say(again);
-  const known = folder.record.orderId;
-  let notes: string[] = [];
+  const known = folder.record.orderId, noWords = folder.record.wordsOpen === true;
+  let notes: string[] = [], isIn = !!known && !folder.record.notTaken;
   // Sending a known order again starts only what never started or was never confirmed, and is refused when it is another order now.
-  if (!known || request || folder.record.unconfirmed || folder.record.notStarted?.length) {
+  // Before a whole ad's words are started for it, it says whether its pictures are still coming.
+  if (!known || request || noWords || folder.record.unconfirmed || folder.record.notStarted?.length) {
     let sends = 0;
     const post = (path: string, body: unknown) => {
       sends++;
@@ -102,21 +117,29 @@ export async function placeOrder(order: PictureOrder, earlier: OrderFolder | und
     };
     const keep = (change: Partial<OrderRecord>) => void (folder = saveRecord(folder, change));
     const res = order.send ? await order.send({ post, sleep: on.sleep, keep })
-      : await postOnce({ post, sleep: on.sleep }, kind.path, order.body?.(folder.record.requestId), cutOrFault);
+      : (known && await notThereNow(on.get, kind.at(known))) || await postOnce({ post, sleep: on.sleep }, kind.path, order.body?.(folder.record.requestId), cutOrFault);
     const data = isRecord(res.data) ? res.data : {};
     const orderId = kind.idOf(res);
     if (known && !orderId && data.code !== OTHER_ORDER) {
-      on.say(`Nothing more was started: ${cutOrFault(res) ? "The dashboard didn't answer." : refusal(res, kind.older)}`);
+      const why = cutOrFault(res) ? "The dashboard didn't answer." : refusal(res, kind.older);
+      // Under an id of the member's own, what was asked now can be something else than what that order made.
+      if (request && folder.record.fingerprint !== order.mark) {
+        return failed(json, `${why} Nothing was made. The request id ${request} is of an order you made before, so give this one another --request id. The pictures of that order: ${getWith(known)}`, { requestId: request });
+      }
+      on.say(`Nothing more was started: ${why}`);
+      // Nobody pays for the words of pictures that are gone.
+      if (noWords && isGone(res)) isIn = false;
     } else if (!orderId) {
       // Only a refusal of the one time it was sent says that nothing was made. Anything else leaves that open.
-      const only = !earlier && sends === 1, clear = isRefusal(res);
-      if (clear && only) discardFolder(folder);
+      const clear = isRefusal(res), only = clear && !earlier && sends === 1 && discardRefused(folder);
       if (data.code === OTHER_ORDER) return otherOrder(folder.record.requestId, order, json, earlier && getWith);
       return clear && (only || data.code === "needs_yes") ? refused(res, data, order, json) : unclear(res, data, folder.record.requestId, order, json, getWith);
     } else {
       const notStarted = whatFailed(data);
       const ordered = total ?? tallied(data) ?? folder.record.ordered;
-      folder = saveRecord(folder, { ...home, orderId, maxCents: numberOr(data.maxCents), ordered, notStarted, unconfirmed: data.unconfirmed === true || undefined, finishedAt: null });
+      // A run that failed for good answers with its id too, to be read: nothing more is started for it, and only words that have a run are waited for.
+      isIn = res.ok || (isIn && !noWords);
+      folder = saveRecord(folder, { ...home, orderId, maxCents: numberOr(data.maxCents) ?? folder.record.maxCents, ordered, notStarted, unconfirmed: data.unconfirmed === true || undefined, finishedAt: null, notTaken: !isIn || undefined, ...(isIn ? {} : { wordsOpen: undefined }) });
       if (again && request) on.say(again);
       if (!known && order.making) on.say(order.making(folder.record.maxCents, data));
       notes = saidNotes(data);
@@ -124,8 +147,8 @@ export async function placeOrder(order: PictureOrder, earlier: OrderFolder | und
     }
   }
   const orderId = folder.record.orderId!;
-  order.started?.(folder);
-  if (!order.wait) return underWay(orderId, folder, notes, getWith(orderId), json);
+  if (isIn) order.started?.(folder);
+  if (!order.wait && isIn) return underWay(orderId, folder, notes, getWith(orderId), json);
   on.say(`Folder: ${folder.dir}`);
   on.say(`If this stops early nothing is lost. Get the pictures with: ${getWith(orderId)}`);
   return follow(orderId, folder, order.timeoutMs, json, on, kind, [...told, ...notes]);

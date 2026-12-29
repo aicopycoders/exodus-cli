@@ -5,10 +5,13 @@ import { runResearch } from "./ads-research.js";
 // `exodus creative` uses, which owns the finer options.
 import { apiGet, apiPost, getDashboardUrl } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
+import { ONLY_AN_IDEA } from "../lib/image-order-args.js";
 import { ORDER_TYPES, orderType } from "../lib/image-order-lines.js";
 import { isMixed } from "../lib/mixed-ask.js";
+import { toCopy } from "../lib/outside-text.js";
 import { PICTURE_SHAPES } from "../lib/picture-change.js";
-import { closest } from "../lib/strict-options.js";
+import { closest, readOptions } from "../lib/strict-options.js";
+import { isError } from "../lib/text-flag.js";
 import { pictureCommand, pictureHelp } from "./picture-edits.js";
 import { collectedCommand, collectedHelp, loopbackHelp } from "./image-collected.js";
 import { imageEdit, imageEditHelp, isQuotedEdit, printPictures } from "./image-edit.js";
@@ -41,7 +44,8 @@ Make pictures:
 
   --script <file>           The script or ad copy (- reads what is piped in). More than once, or a folder of
                             scripts: each one gets its own pictures
-  --ad "<words>"            The words themselves, or @file
+  --ad "<words>"            The words themselves, or @file. Several ads numbered 1. 2. 3. from the first
+                            word on come out as templates, unless --type says otherwise
   --type <type>             native: one strong picture idea each (default)
                             copy-derived: pictures of what the copy says
                             template: finished ads in proven layouts, with the words on them
@@ -178,14 +182,6 @@ function flagInt(flags: Record<string, string | boolean>, name: string): number 
   return Number.isFinite(n) ? n : undefined;
 }
 
-// A "numbered list of ads" looks like two or more lines/segments that begin
-// with "1.", "2.", … — the signal that the user handed us many ads at once,
-// which only `template` can take.
-function looksLikeNumberedList(text: string): boolean {
-  const matches = text.match(/(^|\n)\s*\d+[.)]\s+\S/g);
-  return (matches?.length ?? 0) >= 2;
-}
-
 async function resolveWhoami(): Promise<WhoamiResponse> {
   const who = await apiGet<WhoamiResponse>("/api/v2/whoami");
   if (!who.ok || !who.data.workspaceId) {
@@ -197,8 +193,8 @@ async function resolveWhoami(): Promise<WhoamiResponse> {
   return who.data;
 }
 
-/** The kind of picture asked for, or the sentence that says why there is none. */
-function resolveEngine(flags: Record<string, string | boolean>): Engine | { error: string } {
+/** The kind of picture asked for, or the sentence that says why there is none. Undefined when nobody said: the words decide. */
+function resolveEngine(flags: Record<string, string | boolean>): Engine | undefined | { error: string } {
   const typed = flagString(flags, "type") ?? process.argv.find((arg) => arg.startsWith("--type="))?.slice(7);
   if (typed !== undefined) {
     const known = typed === "ref-match" ? typed : orderType(typed);
@@ -206,8 +202,7 @@ function resolveEngine(flags: Record<string, string | boolean>): Engine | { erro
     return known ?? { error: `--type is native, copy-derived, template, meme, visual-format or ref-match. "${typed}" isn't one.${meant ? ` Did you mean ${meant}?` : ""}` };
   }
   // Beside --swipe they are pictures of the brand's own that the swipe looks at.
-  if (flagString(flags, "refs") && !process.argv.some((arg) => /^--swipe(?:=|$)/.test(arg))) return "ref-match";
-  return looksLikeNumberedList(flagString(flags, "input") ?? "") ? "template" : "native";
+  return flagString(flags, "refs") && !process.argv.some((arg) => /^--swipe(?:=|$)/.test(arg)) ? "ref-match" : undefined;
 }
 
 // ── Route: creative-suite (ref-match) ─────────────────────────────
@@ -291,37 +286,29 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
   if (action === "more") return printPictures(imageMore, rest);
   if (action === "blend") return printPictures(imageBlend, rest);
   if (kind === "rig") return pictureCommand("image/rig", flags);
-  // --from idea: no finished copy yet. Pictures need copy, and there is no concept-mining path here.
-  if (flagString(flags, "from") === "idea") {
-    console.error("image needs finished copy to render. You only have an idea — write copy first:");
-    console.error('  exodus genesis run --brief "<your idea>"');
-    console.error("Then come back and run image on the resulting copy.");
-    process.exit(1);
-    return;
-  }
-
   const engine = resolveEngine(flags);
-  if (typeof engine !== "string") {
+  const refuse = (error: string) => {
     process.exitCode = 1;
-    if (args.includes("--json")) console.log(JSON.stringify({ ok: false, error: engine.error }));
-    else console.error(engine.error);
-    return;
-  }
-  if (engine !== "ref-match" && isMixed(args, process.cwd())) return printPictures(imageMix, args);
-  if (engine !== "ref-match") return printImageOrder(imageOrder, args.some((arg) => /^--type(=|$)/.test(arg)) ? args : [...args, "--type", engine]);
+    if (args.includes("--json")) console.log(JSON.stringify({ ok: false, error }));
+    else console.error(error);
+  };
+  if (typeof engine === "object") return refuse(engine.error);
+  if (engine !== "ref-match") return isMixed(args, process.cwd()) ? printPictures(imageMix, args) : printImageOrder(imageOrder, args);
 
   // Validate inputs BEFORE the network call so bad invocations fail fast with a
   // helpful message instead of a whoami error.
+  if (args.some((arg, i) => arg === "--from=idea" || (arg === "--from" && args[i + 1] === "idea"))) return refuse(ONLY_AN_IDEA);
   const refs = (flagString(flags, "refs") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (refs.length === 0) {
-    console.error("Error: ref-match requires --refs <id,id,...> (creativeSuiteImages ids from the library).");
-    process.exit(1);
-    return;
-  }
-  if (args.includes("--price")) {
-    console.error(`This way of matching has no price beforehand, so nothing was made. For a price first: exodus image like ${refs.join(" ")} --say "<what yours shows>" --price`);
-    process.exitCode = 1;
-    return;
-  }
-  return runRefMatch(flags, await resolveWhoami());
+  if (refs.length === 0) return refuse("ref-match requires --refs <id,id,...> (creativeSuiteImages ids from the library).");
+  const like = `exodus image like ${refs.map((id) => /^[\w-]+$/.test(id) ? id : toCopy(id, "picture")).join(" ")}`;
+  if (args.includes("--price")) return refuse(`This way of matching has no price beforehand, so nothing was made. For a price first: ${like} --say "<what yours shows>" --price`);
+  const options = readOptions(args, {
+    takes: ["type", "refs", "subject", "variations", "aspect", "name"],
+    // This way never waits anyway.
+    switches: ["no-wait"],
+    help: "exodus image --help", instead: `Nothing was made. This takes --count, --request and --json too: ${like}`,
+  });
+  if (isError(options)) return refuse(options.error);
+  if (options.words.length) return refuse(`"${options.words[0]}" doesn't belong to an option. Put words with spaces between quotes.`);
+  return runRefMatch(options.values, await resolveWhoami());
 }

@@ -75,7 +75,8 @@ function statusOf(known, seen) {
         return "running";
     if (seen.some(({ part }) => part.state === "sent"))
         return UNCONFIRMED;
-    if (known.length && known.every(({ status }) => status === "cancelled"))
+    const waits = seen.some(({ runs }) => runs.some(({ runId, lost }) => runId === null && !lost));
+    if (known.length && !waits && known.every(({ status }) => status === "cancelled"))
         return "cancelled";
     return seen.some(({ images }) => images.length) ? "completed" : "failed";
 }

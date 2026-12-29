@@ -23,10 +23,16 @@ function unknownOption(typed) {
     const meant = ALSO_CALLED[flag] ?? closest(flag, known);
     return `--${flag} isn't an option here.${meant ? ` Did you mean --${meant}?` : ""}`;
 }
-export const spelledOut = (flags) => Object.fromEntries(Object.entries(flags).map(([key, value]) => {
-    const at = key.indexOf("=");
-    return at < 0 ? [key, value] : [key.slice(0, at), key.slice(at + 1)];
-}));
+export function spelledOut(flags) {
+    const out = {};
+    for (const [key, value] of Object.entries(flags)) {
+        const at = key.indexOf("="), name = at < 0 ? key : key.slice(0, at), isSwitch = SWITCHES.includes(name);
+        if (isSwitch && at >= 0)
+            return `--${value === false ? "no-" : ""}${name} takes no value.`;
+        out[name] = at >= 0 ? key.slice(at + 1) : isSwitch && value !== false ? true : value;
+    }
+    return out;
+}
 export const usage = (line) => ({ code: 1, lines: [line, "See: exodus swipe --help"], usage: true });
 export function parseLevels(raw) {
     const out = [];

@@ -1,25 +1,28 @@
 import { apiGet, apiPost, apiPostDashboard } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
+import { wordsOf } from "../lib/image-order-args.js";
 import { liveDeps } from "../lib/image-order-live.js";
 import { AD_TYPES, AD_TYPE_NAMES, REPTILE_TRIGGERS, } from "../lib/template-constants.js";
 import { asksPrice, refusedPrice } from "../lib/price-first.js";
 import { MOST, templatePrice, templateStop } from "../lib/template-price.js";
 import { dashboardUrlForRun, runStatus } from "../lib/template-status.js";
+import { isError } from "../lib/text-flag.js";
 export const helpText = `
 exodus template — Fernando's Template pipeline (${AD_TYPES.length} AD_TYPES, resume)
 
 Usage:
   exodus template run --input "<ad brief or numbered ads>" [options]
   exodus template status --id <runId>
-  exodus template resume --id <runId>
+  exodus template resume --id <runId>       Draw what a stopped run has left (paid)
   exodus template ad-types
   exodus template reptile-triggers
 
 Run options:
   --input "<text>"               Input ads block. One brief, or numbered list
-                                  ("1. ad copy ... 2. ad copy ..."). Required.
+                                  ("1. ad copy ... 2. ad copy ..."), or @file. Required.
   --mode auto|manual              Generation mode (default: auto)
-  --render-mode images|prompts    Skip render and return prompts only (default: images)
+  --render-mode images|prompts    Skip render and return prompts only (default: images).
+                                  The writing is paid, and has no price beforehand
   --aspect 1:1|9:16               Image aspect ratio (default: 1:1)
   --model gpt-image-2.6-sunburst|gpt-image-2.5|gpt-image-2.5-sunburst|gpt-image-2|nano-banana-pro|nano-banana-2-1
                                   Kie.ai model (default: gpt-image-2.6-sunburst)
@@ -83,8 +86,13 @@ function parseQuantities(raw) {
     return out;
 }
 async function runTemplate(flags) {
-    const input = typeof flags["input"] === "string" ? flags["input"] : undefined;
-    if (!input || input.trim().length < 3) {
+    const said = typeof flags["input"] === "string" ? wordsOf("input", flags["input"], liveDeps()) : undefined;
+    if (isError(said)) {
+        console.error(`Error: ${said.error}`);
+        process.exit(1);
+        return;
+    }
+    if (!said || said.copy.trim().length < 3) {
         console.error("Error: template run requires --input \"<text>\" (min 3 chars).");
         process.exit(1);
         return;
@@ -166,9 +174,11 @@ async function runTemplate(flags) {
         return;
     }
     const asked = {
-        copy: input, aspect, model, requested: requestedImageCount, quantities: mode === "manual" ? manualQuantities : undefined,
-        brand: { workspaceId: who.data.workspaceId, slug: who.data.workspaceSlug }, yes: process.argv.includes("--yes"),
+        copy: said.copy, aspect, model, requested: requestedImageCount, quantities: mode === "manual" ? manualQuantities : undefined,
+        brand: { workspaceId: who.data.workspaceId, slug: who.data.workspaceSlug }, yes: flags["yes"] === true,
     };
+    if (said.left)
+        console.log(said.left);
     if (asksPrice()) {
         const { code, lines } = await templatePrice(asked, liveDeps());
         for (const line of lines)
@@ -187,7 +197,7 @@ async function runTemplate(flags) {
         submittedBy: who.data.userId,
         mode,
         renderMode,
-        inputAds: input,
+        inputAds: said.copy,
         aspectRatio: aspect,
         ...(model ? { model } : {}),
         realismMode: realism,

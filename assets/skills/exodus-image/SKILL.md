@@ -9,7 +9,11 @@ Write `npx @aicopycoders/exodus` where this page says `exodus`. Runs bill the me
 
 ## Price rule for pictures
 
-**Image orders: say about what it costs and go; ask only above $5.** This holds for every picture run on this page. The price is an estimate that counts the writing too: retries can push it higher, and the cost said at the end is the drawing alone. Above $5, or when a command answers that it needs a yes, ask once with the question tool, alone, with the count and the price. Deleting anything always needs a clear yes first.
+**Image orders: say about what it costs and go; ask only above $5.** The $5 is for the whole request: when it takes several commands, add up their prices first. This holds for every picture run on this page. The price is an estimate that counts the writing too: retries can push it higher, and the cost said at the end is the drawing alone. Above $5, when nothing names a price beforehand, or when a command answers that it needs a yes, ask once with the question tool, alone, with the count and the price (or that there is none). Looking at work never starts or buys anything. Deleting anything always needs a clear yes first.
+
+## Names and words in a command
+
+**In a command, names and sentences go in single quotes:** `--style 'Soft clay'`. They can be somebody else's, and inside double quotes the shell reads `$`, backticks and `\` as its own marks: it would change the words, or run them. A `'` inside is written `'\''` in bash or zsh and `''` in PowerShell. Text from an ad or a page goes in a file, saved with your file tool: `--ad`, `--say`, `--also`, `--steer` and `--mechanism` take `@<file>`. On Windows a name with `"`, `%`, `&`, `|`, `<`, `>` or `^` in it stays out of the command: tell the member.
 
 ## "Make me 10 native images for this script"
 
@@ -28,15 +32,15 @@ If the command was cut, run the same command again: it picks up the same order a
 | They say | Add |
 |---|---|
 | "in 9:16 too" | `--aspect 1:1,9:16` (also `4:5`). `--count` is for each shape, 1 to 50 |
-| a look ("claymation") | `--style "<name>"`. Find names with `exodus image styles find "clay"` |
-| who is in them ("a skeleton", "a grandma") | `--person "<name>"`, a built-in one (`exodus image people find "skeleton"`), or a description: `--person "a grandma in her 70s in a cardigan"`. Each picture is drawn on its own: for the same person in all of them, describe age, hair, face and clothes |
-| a saved buyer ("for Night-Shift Nina") | `--persona "<name>"`, on templates and copy-derived. Natives don't take a buyer: with no type named, use `--type copy-derived` |
-| the idea it argues ("push the copper angle") | `--mechanism "<a saved mechanism's name, or the idea in words>"`, on templates |
+| a look ("claymation") | `--style '<name>'`. Find names with `exodus image styles find "clay"` |
+| who is in them ("a skeleton", "a grandma") | `--person '<name>'`, a built-in one (`exodus image people find "skeleton"`), or a description: `--person 'a grandma in her 70s in a cardigan'`. Each picture is drawn on its own: for the same person in all of them, describe age, hair, face and clothes |
+| a saved buyer ("for Night-Shift Nina") | `--persona '<name>'`, on templates and copy-derived. Natives don't take a buyer: with no type named, use `--type copy-derived` |
+| the idea it argues ("push the copper angle") | `--mechanism '<a saved mechanism by name, or the idea in words>'`, on templates |
 | "show what the copy says", "variations of this ad" | `--type copy-derived` |
-| light, season or one thing in the picture ("pink neon light", "a yellow umbrella") | `--steer "<it>"`, on every type but native: with no type named, use `--type copy-derived`. A picture can miss it, so look |
+| light, season or one thing in the picture ("pink neon light", "a yellow umbrella") | `--steer '<it>'`, on every type but native: with no type named, use `--type copy-derived`. A picture can miss it, so look |
 | another picture model | `--model <id>`. See ids and prices with `exodus image models` |
-| only a picture idea, no script | `--steer "a woman in red, dramatic"` in place of `--script` (native only) |
-| a second set of the same | a new `--name "<label>"` |
+| only a picture idea, no script | `--steer 'a woman in red, dramatic'` in place of `--script` (native only) |
+| a second set of the same | a new `--name '<label>'` |
 
 - **Native** draws one strong idea from the script in each picture: odd on purpose, and rarely with the product in it. Say that the first time. **Copy-derived** draws what the copy says. Not sure which they mean: native.
 - When a name isn't known the command says which are closest. Pick the one they clearly meant, or ask once.
@@ -47,7 +51,7 @@ If the command was cut, run the same command again: it picks up the same order a
 One command and one order: one price, one folder, one numbering. The five steps above are the same.
 
 ```bash
-exodus image --script inputs/rock-ad.txt --make "8 native, 4 template, 2 meme" --swipe their-ads/one.png --swipe "<a Top ad's id or link>"
+exodus image --script inputs/rock-ad.txt --make "8 native, 4 template, 2 meme" --swipe their-ads/one.png --swipe '<a Top ad by id or link>'
 ```
 
 - **`--make`** takes native, copy-derived, template, meme and visual-format, each with its number. Exodus picks the formats. For one kind keep `--type` and `--count`.
@@ -82,7 +86,7 @@ exodus image find "messy kitchen counter" --count 12    # default 24, up to 60. 
 Changes what they name on a finished picture and keeps the rest. The original stays, and the changed one lands beside it as `-v2`, then `-v3`.
 
 ```bash
-exodus image edit 7 --say "lose the lemon"
+exodus image edit 7 --say 'lose the lemon'
 ```
 
 - **Ask nothing when it's clear.** Say about what it costs in the same line and go: "Taking the lemon out of 7, about $0.03." `--price` says the price and makes nothing. It takes about a minute for each change.
@@ -90,20 +94,20 @@ exodus image edit 7 --say "lose the lemon"
 - **Several pictures in one sentence are several commands.** "Take 7 and lose the lemon, put a speech bubble on 15, and give me 4 more like 1":
 
   ```bash
-  exodus image edit 7 --say "lose the lemon"
-  exodus image edit 15 --say "add a speech bubble from the dog that says: Is that mine?"
+  exodus image edit 7 --say 'lose the lemon'
+  exodus image edit 15 --say 'add a speech bubble from the dog that says: Is that mine?'
   exodus image like 1 --count 4
   ```
 
   Name the folder in each (`<folder>/15`): a new order made in between changes which one is the last. Say the price of all of them together first.
-- **Several changes to one picture are one command,** whatever kinds they are: `exodus image edit 7 --where "the bowl" --say "make it red" --also "a black background" --style "Claymation"`. With a spot, `--say` is for the spot and `--also` for the rest of the picture. Small changes to the whole picture go in one `--say`. One command takes one spot: taking one thing out **and** changing another, or a changed spot and a sketch, are two commands, the second on the version the first one gave.
+- **Several changes to one picture are one command,** whatever kinds they are: `exodus image edit 7 --where 'the bowl' --say 'make it red' --also 'a black background' --style 'Claymation'`. With a spot, `--say` is for the spot and `--also` for the rest of the picture. Small changes to the whole picture go in one `--say`. One command takes one spot: taking one thing out **and** changing another, or a changed spot and a sketch, are two commands, the second on the version the first one gave.
 - **How several are made:** one after the other on the same picture, and every drawing adds its own price. First what is taken out, the spot or the sketch, then a new shape, then the buyer and the mechanism in one drawing, then the person, and a style last. With a style, the new shape is made in the style's drawing. Words for the whole picture share a drawing: the buyer's or mechanism's, or else the first there is of the new shape's, the person's and the style's. An added picture goes in with the spot, or else with the buyer or mechanism, or else with those words in a drawing of their own.
-- **It isn't clear which spot they mean:** "Circle it on a screenshot and paste it here, or just say where." Then `--mark <the screenshot>` or `--where "<words>"`. No file of the screenshot: put what they circled in `--where`. Everything outside that spot stays as it was.
+- **It isn't clear which spot they mean:** "Circle it on a screenshot and paste it here, or just say where." Then `--mark <the screenshot>` or `--where '<words>'`. No file of the screenshot: put what they circled in `--where`. Everything outside that spot stays as it was.
 
 | They say | Add |
 |---|---|
-| "only the sign on the left" | `--where "the sign on the left" --say "it says Open"` |
-| take something out | `--erase --where "the lemon"` |
+| "only the sign on the left" | `--where 'the sign on the left' --say 'it says Open'` |
+| take something out | `--erase --where 'the lemon'` |
 | they drew on it | `--sketch <file>`. Words in a drawn speech bubble go in `--say` too, or it gets made-up ones |
 | "put our pack there" | `--add <pack picture> --as product` (also `person`, `background`) |
 | another look, buyer, idea or person | `--style`, `--persona`, `--mechanism`, `--person`, written as in the table above |
@@ -117,10 +121,10 @@ exodus image edit 7 --say "lose the lemon"
 
 ## Use a finished picture again
 
-- **"Save this so I can change it later"** keeps the whole picture as a template: `exodus image save <picture> --as template --name "<name>"`. The picture is its number in the last order (7), a file, an id or a link.
-- **Change something on it, keep the rest:** `exodus image from "<name>" --swap dog "a black pug" --swap text "50% off => 40% off"`. What can change is `dog`, `text`, `product` and `person`, in words or as a photo. `old words => new words` changes only those words. New words alone are the new headline. Put every change in one command: each one starts from the template again.
-- **New ads in its layout, for another script:** `exodus image --type template --format "<name>" --script <file>`.
-- **"I like how this looks"** keeps only the look: `exodus image save <picture> --as style --name "<name>"`, then `--style "<name>"` on new pictures.
+- **"Save this so I can change it later"** keeps the whole picture as a template: `exodus image save <picture> --as template --name '<name>'`. The picture is its number in the last order (7), a file, an id or a link.
+- **Change something on it, keep the rest:** `exodus image from '<name>' --swap dog 'a black pug' --swap text '50% off => 40% off'`. What can change is `dog`, `text`, `product` and `person`, in words or as a photo. `old words => new words` changes only those words. New words alone are the new headline. Put every change in one command: each one starts from the template again.
+- **New ads in its layout, for another script:** `exodus image --type template --format '<name>' --script <file>`.
+- **"I like how this looks"** keeps only the look: `exodus image save <picture> --as style --name '<name>'`, then `--style '<name>'` on new pictures.
 - Not clear which one they mean: ask "Keep the whole picture and change things on it, or only how it looks?"
 - `exodus image saved` lists both. They belong to this brand. Say what it costs and go: saving is about $0.08, a change about $0.09 a version.
 - After a new dog, person or product, the command names the words that stayed and may not fit any more. Pass that on and offer a text swap.
@@ -131,7 +135,7 @@ New pictures in the look and layout of one they like, with the brand's own subje
 
 ```bash
 exodus image like 1 --count 4                                     # four more like picture 1
-exodus image like inputs/ref.jpg --say "a black dog by the stove"   # their reference, our subject
+exodus image like inputs/ref.jpg --say 'a black dog by the stove'   # their reference, our subject
 ```
 
 - **The reference** is a number, a file, an id, a link or a Top ad's id. Several at once are each matched on their own.
@@ -154,7 +158,7 @@ exodus image blend 1 4                 # one new picture out of 2 to 8 others
 - **This or `image like`?** `like` keeps the picture's look and layout: "4 more like 1". `more` keeps the product and what makes the picture work, and draws other scenes: "new ideas from my winner", "what else could work like this one".
 - Say it in one line and go: "Making 4 new ideas from picture 7, about $0.23." That takes two to three minutes. A blend is about $0.03 and takes one or two.
 - Name winners of one product only: they are read as ads for the same thing.
-- Neither takes a direction, a style or a person: the ideas come from the pictures. They come out as casual phone photos. Another look comes after: `exodus image edit <picture> --style "<name>"`.
+- Neither takes a direction, a style or a person: the ideas come from the pictures. They come out as casual phone photos. Another look comes after: `exodus image edit <picture> --style '<name>'`.
 - They land beside the first picture named, with new numbers.
 - The ideas keep to the prices and claims on the winners. Read the words on each picture all the same.
 - Ideas that weren't drawn are on the dashboard, under **Scale → Learn from winners**.
@@ -164,7 +168,7 @@ exodus image blend 1 4                 # one new picture out of 2 to 8 others
 Templates are finished ads in proven layouts, with the words on them: testimonial, comparison, receipt, founder note. The five steps above are the same, with another type:
 
 ```bash
-exodus image --type template --script inputs/rock-ad.txt --count 6 --persona "Night-Shift Nina" --style "Classic thumbprint clay"
+exodus image --type template --script inputs/rock-ad.txt --count 6 --persona 'Night-Shift Nina' --style 'Classic thumbprint clay'
 ```
 
 - **Ask nothing you can work out.** No formats named: Exodus picks a different one for each picture. No count: one for each ad in the script, 4 at least. No shape: 1:1. The other one is 9:16.
@@ -173,7 +177,7 @@ exodus image --type template --script inputs/rock-ad.txt --count 6 --persona "Ni
 - They name formats: `--format "testimonial,before-after"`. The count is shared between them.
 - `--mechanism` only when they name an idea to push.
 - `--realistic` is the realistic finish, in place of a style. `--steer` holds for all of them.
-- **50 pictures is the most in one order.** Over 50, say so and split it.
+- **50 pictures is the most in one order.** Over 50, say so and split it, with one price for all of them.
 - **A template's offer and facts come from the brand's saved info as well as the script.** Don't warn about lines that aren't in the script.
 
 `exodus template ad-types` lists all 102 formats, free. Offer a few groups, never all 102:
@@ -188,7 +192,9 @@ exodus image --type template --script inputs/rock-ad.txt --count 6 --persona "Ni
 | Product | `product-breakdown`, `hero`, `receipt` |
 | Bold | `bold`, `headline`, `meme`, `collage`, `lofi`, `animation`, `sale-promotional-offer` |
 
-**An exact number of each format, or only the prompts:** `exodus template run --input '<ad copy>' --mode manual --quantities "testimonial:2,founder-note:2"` (or `--render-mode prompts`, which draws nothing). It says the price, asks for `--yes` above $5, and doesn't wait.
+**An exact number of each format:** `exodus template run --input '<ad copy>' --mode manual --quantities "testimonial:2,founder-note:2"`. It says the price, asks for `--yes` above $5, and doesn't wait.
+
+**Only the prompts:** the same with `--render-mode prompts`. It draws nothing, but the writing is paid and has no price beforehand, so ask first.
 
 ## Follow a `template run`
 
@@ -197,10 +203,12 @@ It starts, prints a run id and a dashboard page, and draws on its own. Don't say
 ```bash
 exodus creative status --id <runId>    # exodus creative runs: /creative-suite/runs/<runId>
 exodus template status --id <runId>    # /creative-suite/template/sessions/<runId>
-exodus template resume --id <runId>    # a stalled Template run. Paid when pictures are left to draw
 ```
 
-`exodus creative native|copy-derived --ad '<copy>' --ad-group <id>` starts a native or copy-derived run inside an ad group. It has no exact price and doesn't wait.
+The next two are new work, paid and with no price beforehand, so ask first:
+
+- `exodus template resume --id <runId>` draws what a stopped template run has left. Say how many that is.
+- `exodus creative native|copy-derived --ad '<copy>' --ad-group <id>` starts a run inside an ad group, and doesn't wait.
 
 ```operator-guide
 Library images (personal key, brand owner or admin)

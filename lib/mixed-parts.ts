@@ -16,6 +16,8 @@ export interface OrderPart {
   slots: Slot[];
   /** None until it is sent, or when it was turned down. "sent" got no clear answer, so it may be made and paid for. */
   state?: "sent" | "started" | "taken";
+  /** The price the dashboard gave when it started. A record from before this was kept only has the whole order's. */
+  cents?: number;
   /** Their ad in the swipe library, and the run that remakes it once the dashboard has named one. */
   swipe?: { adId: string; levels: Levels; aspect?: string; runId?: string };
 }
@@ -123,7 +125,8 @@ function standing({ kind, asked, done, coming, notStarted, unconfirmed }: Return
 function statusOf(known: readonly OrderView[], seen: readonly Seen[]): string {
   if (known.some(({ isTerminal }) => !isTerminal)) return "running";
   if (seen.some(({ part }) => part.state === "sent")) return UNCONFIRMED;
-  if (known.length && known.every(({ status }) => status === "cancelled")) return "cancelled";
+  const waits = seen.some(({ runs }) => runs.some(({ runId, lost }) => runId === null && !lost));
+  if (known.length && !waits && known.every(({ status }) => status === "cancelled")) return "cancelled";
   return seen.some(({ images }) => images.length) ? "completed" : "failed";
 }
 

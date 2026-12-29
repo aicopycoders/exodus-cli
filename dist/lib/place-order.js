@@ -1,8 +1,8 @@
-import { discardFolder, elsewhere, holdsAnother, openFolder, savedOrders, saveRecord } from "./image-order-folder.js";
-import { CHECK_AGAIN, dollars, failed, follow, notStartedLine, olderDashboard, refusal, resultIn, sentence, unreadable, } from "./image-order-wait.js";
+import { discardRefused, elsewhere, holdsAnother, openFolder, openingAlone, savedOrders, saveRecord, takeUp } from "./image-order-folder.js";
+import { CHECK_AGAIN, dollars, failed, follow, isGone, notStartedLine, olderDashboard, refusal, resultIn, sentence, unreadable, } from "./image-order-wait.js";
 import { unconfirmedIn } from "./mixed-parts.js";
 import { outsideLine } from "./outside-text.js";
-import { cutOrFault, isRecord, postOnce } from "./post-and-wait.js";
+import { cutOrFault, isRecord, postOnce, viewIn } from "./post-and-wait.js";
 export const ASK_ABOVE_CENTS = 500;
 export const withWriting = (cents) => `about ${dollars(cents)} with the writing`;
 const RETRIES = "and retries can push it higher";
@@ -13,6 +13,12 @@ export function earlierOrder(ask, home, deps) {
     return savedOrders(deps.cwd, ask.out, home, ask.kind.name).find(({ record }) => ask.request ? record.requestId === ask.request
         : (!record.finishedAt || record.wordsOpen) && record.fingerprint === ask.mark);
 }
+export const notThereNow = async (get, path) => {
+    const res = await get(path).catch(() => null);
+    if (viewIn(res))
+        return null;
+    return res && !res.ok ? res : { ok: false, status: 0, data: {} };
+};
 const apart = (kind) => kind.name ? "add --request with a new id of your own" : "give it its own --name";
 function pickedUp(folder, { request, kind, out }, now, cwd) {
     const { record } = folder, where = elsewhere(folder, cwd, out);
@@ -22,27 +28,31 @@ function pickedUp(folder, { request, kind, out }, now, cwd) {
     return `Picked up the order you started ${when}, so it's not made or paid for twice.` +
         `${record.notStarted?.length ? " Only what never started is started now." : ""}${where ? ` ${where}` : ""} For a second set, ${request ? "use another --request id" : apart(kind)}.`;
 }
-export async function placeOrder(order, earlier, home, json, on) {
+export async function placeOrder(order, before, home, json, on) {
     const { kind, request, out, total, told = [] } = order;
-    if (!earlier && holdsAnother(on.cwd, out, home))
+    if (!before && holdsAnother(on.cwd, out, home))
         return failed(json, `${anotherBrands(out)} Nothing was made.`);
-    let folder;
+    let folder, earlier = before;
     try {
-        folder = earlier ?? openFolder(on.cwd, out, {
-            ...home, ...(kind.name ? { kind: kind.name } : {}), orderId: null, requestId: request ?? on.newId(), ...order.record, name: order.name, asked: order.asked, ordered: total,
+        folder = openingAlone(on.cwd, () => (earlier ??= earlierOrder(order, home, on)) ?? openFolder(on.cwd, out, {
+            ...home, ...(kind.name ? { kind: kind.name } : {}), orderId: null, requestId: request ?? on.newId(), ...(request ? { ownId: true } : {}), ...order.record, name: order.name, asked: order.asked, ordered: total,
             fingerprint: order.mark, maxCents: null, startedAt: new Date(on.now()).toISOString(), finishedAt: null, pictures: [],
-        }, on.now());
+        }, on.now()));
+        if (earlier)
+            folder = earlier = takeUp(earlier);
     }
     catch {
         return failed(json, `${noFolder(out ?? on.cwd)} Nothing was made.`);
     }
+    if (!before && earlier && order.again)
+        return order.again(earlier);
     const getWith = (id) => resultIn(folder, id, kind, on.cwd);
     const again = earlier && pickedUp(earlier, order, on.now(), on.cwd);
     if (again && !request)
         on.say(again);
-    const known = folder.record.orderId;
-    let notes = [];
-    if (!known || request || folder.record.unconfirmed || folder.record.notStarted?.length) {
+    const known = folder.record.orderId, noWords = folder.record.wordsOpen === true;
+    let notes = [], isIn = !!known && !folder.record.notTaken;
+    if (!known || request || noWords || folder.record.unconfirmed || folder.record.notStarted?.length) {
         let sends = 0;
         const post = (path, body) => {
             sends++;
@@ -50,16 +60,20 @@ export async function placeOrder(order, earlier, home, json, on) {
         };
         const keep = (change) => void (folder = saveRecord(folder, change));
         const res = order.send ? await order.send({ post, sleep: on.sleep, keep })
-            : await postOnce({ post, sleep: on.sleep }, kind.path, order.body?.(folder.record.requestId), cutOrFault);
+            : (known && await notThereNow(on.get, kind.at(known))) || await postOnce({ post, sleep: on.sleep }, kind.path, order.body?.(folder.record.requestId), cutOrFault);
         const data = isRecord(res.data) ? res.data : {};
         const orderId = kind.idOf(res);
         if (known && !orderId && data.code !== OTHER_ORDER) {
-            on.say(`Nothing more was started: ${cutOrFault(res) ? "The dashboard didn't answer." : refusal(res, kind.older)}`);
+            const why = cutOrFault(res) ? "The dashboard didn't answer." : refusal(res, kind.older);
+            if (request && folder.record.fingerprint !== order.mark) {
+                return failed(json, `${why} Nothing was made. The request id ${request} is of an order you made before, so give this one another --request id. The pictures of that order: ${getWith(known)}`, { requestId: request });
+            }
+            on.say(`Nothing more was started: ${why}`);
+            if (noWords && isGone(res))
+                isIn = false;
         }
         else if (!orderId) {
-            const only = !earlier && sends === 1, clear = isRefusal(res);
-            if (clear && only)
-                discardFolder(folder);
+            const clear = isRefusal(res), only = clear && !earlier && sends === 1 && discardRefused(folder);
             if (data.code === OTHER_ORDER)
                 return otherOrder(folder.record.requestId, order, json, earlier && getWith);
             return clear && (only || data.code === "needs_yes") ? refused(res, data, order, json) : unclear(res, data, folder.record.requestId, order, json, getWith);
@@ -67,7 +81,8 @@ export async function placeOrder(order, earlier, home, json, on) {
         else {
             const notStarted = whatFailed(data);
             const ordered = total ?? tallied(data) ?? folder.record.ordered;
-            folder = saveRecord(folder, { ...home, orderId, maxCents: numberOr(data.maxCents), ordered, notStarted, unconfirmed: data.unconfirmed === true || undefined, finishedAt: null });
+            isIn = res.ok || (isIn && !noWords);
+            folder = saveRecord(folder, { ...home, orderId, maxCents: numberOr(data.maxCents) ?? folder.record.maxCents, ordered, notStarted, unconfirmed: data.unconfirmed === true || undefined, finishedAt: null, notTaken: !isIn || undefined, ...(isIn ? {} : { wordsOpen: undefined }) });
             if (again && request)
                 on.say(again);
             if (!known && order.making)
@@ -78,8 +93,9 @@ export async function placeOrder(order, earlier, home, json, on) {
         }
     }
     const orderId = folder.record.orderId;
-    order.started?.(folder);
-    if (!order.wait)
+    if (isIn)
+        order.started?.(folder);
+    if (!order.wait && isIn)
         return underWay(orderId, folder, notes, getWith(orderId), json);
     on.say(`Folder: ${folder.dir}`);
     on.say(`If this stops early nothing is lost. Get the pictures with: ${getWith(orderId)}`);

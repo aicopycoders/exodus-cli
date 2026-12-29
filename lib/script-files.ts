@@ -43,11 +43,14 @@ const hasTakes = (files: readonly string[]) => {
   return new Set(ads).size < ads.length;
 };
 
-export const namesFolder = (cwd: string, typed: string) => typed !== "-" && isLocalPath(typed) && !!fs.statSync(path.resolve(cwd, typed), { throwIfNoEntry: false })?.isDirectory();
+export const namesFolder = (cwd: string, typed: string) => typed !== "" && typed !== "-" && isLocalPath(typed) && !!fs.statSync(path.resolve(cwd, typed), { throwIfNoEntry: false })?.isDirectory();
+
+/** What --script names: a folder as it is typed, else what stands behind one @, if there is one. */
+export const scriptPath = (cwd: string, typed: string) => namesFolder(cwd, typed) ? typed : typed.replace(/^@/, "");
 
 export function findScripts(typed: readonly string[], read: ReadWords, cwd: string): FoundScripts {
   const files: string[] = [];
-  for (const one of typed) {
+  for (const one of typed.map((name) => scriptPath(cwd, name))) {
     if (!namesFolder(cwd, one)) {
       files.push(one);
       continue;
@@ -63,7 +66,8 @@ export function findScripts(typed: readonly string[], read: ReadWords, cwd: stri
   const titles = namesOf(files.map((file) => file === "-" ? "the script" : file));
   const scripts: Script[] = [];
   for (const [at, file] of files.entries()) {
-    const said = wordsOf("script", file, read);
+    // It takes one @ off itself, and here that has been done.
+    const said = wordsOf("script", file === "-" ? file : `@${file}`, read);
     if (isError(said)) return said;
     const copy = said.copy.trim(), title = titles[at];
     if (copy.length < 3) return { error: `${title} is empty or too short to make pictures from.` };

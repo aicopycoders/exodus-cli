@@ -48,6 +48,7 @@ export interface SwipeRunView {
         count: number;
     }[] | null;
     costCents?: number | null;
+    neverStarted?: true;
 }
 export interface SwipePicture {
     url: string;

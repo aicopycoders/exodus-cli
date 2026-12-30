@@ -94,7 +94,7 @@ function seenIn(part: OrderPart, told: PartView, parts: readonly OrderPart[]): S
     const runs: OrderRun[] = mine.length ? mine.map((run) => ({ ...run, status: view!.isTerminal || !part.swipe ? run.status : "running", aspect: slot.aspect, lineKey, what, order: part.id, error: labelled(run.error), note: labelled(run.note) }))
       : [{ runId: null, engine: slot.kind, aspect: slot.aspect, lineKey, status: part.state === "sent" ? UNCONFIRMED : "failed", asked: slot.count, done: 0, error: labelled(lost), note: null, what, order: part.id, ...(lost ? { lost: true } : {}) }];
     const images = (view?.images ?? []).filter(({ runId }) => part.swipe || mine.some((run) => run.runId === runId)).map((image) => ({
-      ...image, heading: `${capital(what)}:`, numbers: slot, about: { lines: linesUnder(part, image), json: { ...about, ...image.about?.json } },
+      ...image, heading: `${capital(what)}:`, numbers: image.story ? slot.from + image.story.place - 1 : slot, about: { lines: linesUnder(part, image), json: { ...about, ...image.about?.json } },
     }));
     return { part, slot, runs, images };
   });

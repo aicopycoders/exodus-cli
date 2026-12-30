@@ -1,6 +1,6 @@
 import { counted } from "./image-order-lines.js";
 import { dollars, heldTo, olderDashboard, ORDERS, refusal } from "./image-order-wait.js";
-import { ASK_ABOVE_CENTS, numberOr, priceOnly, tallied } from "./place-order.js";
+import { ASK_ABOVE_CENTS, numberOr, priceOnly, saidNotes, tallied } from "./place-order.js";
 import { cutOrFault, isRecord, postOnce } from "./post-and-wait.js";
 export const MOST = 50;
 const PRICED_AS = { "nano-banana-2-1": "nano-banana-3" };
@@ -15,7 +15,7 @@ async function priceOf(run, deps) {
         }, cutOrFault);
         const data = res.ok && isRecord(res.data) ? res.data : {};
         const total = tallied(data) ?? 0;
-        return { res, total, cents: numberOr(data.maxCents), ads: numberOr(data.ads) ?? total };
+        return { res, total, cents: numberOr(data.maxCents), ads: numberOr(data.ads) ?? total, notes: saidNotes(data) };
     };
     let price = await quote(quantities ? Object.entries(quantities).map(([adType, count]) => ({ adType, count })) : [{ adType: "auto" }]);
     if (!quantities) {
@@ -33,7 +33,7 @@ export async function templatePrice(run, deps) {
 }
 export async function templateStop(run, deps) {
     const { yes } = run;
-    const { res, total, cents } = await priceOf(run, deps);
+    const { res, total, cents, notes } = await priceOf(run, deps);
     if (olderDashboard(res))
         return null;
     if (cents === null) {
@@ -43,9 +43,10 @@ export async function templateStop(run, deps) {
         return res.status === 400 ? why : `${why} To start it without knowing the price, run the same command with --yes.`;
     }
     if (cents > ASK_ABOVE_CENTS && !yes) {
-        return `${counted("template", total)} cost about ${dollars(cents)}, and retries can push it higher. That is over ${dollars(ASK_ABOVE_CENTS)}, so nothing was made. ` +
-            "To make them, run the same command with --yes.";
+        return [`${counted("template", total)} cost about ${dollars(cents)}, and retries can push it higher. That is over ${dollars(ASK_ABOVE_CENTS)}, so nothing was made. ` +
+                "To make them, run the same command with --yes.", ...notes].join(" ");
     }
-    deps.say(`Making ${counted("template", total)}. ${total === 1 ? "It costs" : "They cost"} about ${dollars(cents)}.`);
+    for (const line of [`Making ${counted("template", total)}. ${total === 1 ? "It costs" : "They cost"} about ${dollars(cents)}.`, ...notes])
+        deps.say(line);
     return null;
 }

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { linesOf } from "./image-order-lines.js";
-import { choicesOf, isWritten, kindOf, listOf, NO_COPY, NO_DIRECTION, readOrder, scriptOf, swipeOnly, takesDirection, typeOf, } from "./image-order-args.js";
+import { isPlainNative, linesOf } from "./image-order-lines.js";
+import { choicesOf, isWritten, kindOf, listOf, NO_COPY, NO_DIRECTION, NO_PHOTO, readOrder, scriptOf, swipeOnly, typeOf, } from "./image-order-args.js";
 import { readMake } from "./make-words.js";
 import { inList } from "./mixed-parts.js";
 import { filesIn, findScripts, folderName, namesFolder, namesOf, scriptPath, whichScript } from "./script-files.js";
@@ -27,7 +27,9 @@ function kindsOf({ values, many, on }, said) {
     const other = ["type", "count", "variations"].find((name) => values[name] !== undefined);
     return other ? { error: `--make says which kinds and how many of each, so leave --${other} out.` } : readMake(values.make);
 }
-function cantMix(types, { aspects }, { values, on }) {
+function cantMix(types, { aspects, phone }, { values, on }) {
+    if (phone && !types.some(isWritten))
+        return NO_PHOTO;
     if (!types.length) {
         if (values.format)
             return '--format names a template, a meme or a visual format, and this order has only swipes. Leave it out, or add the script those are for: --script <file> --make "2 template".';
@@ -42,18 +44,16 @@ function cantMix(types, { aspects }, { values, on }) {
         return `--realistic is a finish for templates only, and this order has ${named(others)} pictures too. Leave it out, or order the templates on their own.`;
     }
     const laidOut = types.filter((type) => !isWritten(type));
-    if (values.format && types.length > 1 && laidOut.length !== 1) {
-        return laidOut.length ? `--format names the layouts of one kind, and this order has ${named(laidOut)}. Leave --format out, or order that kind on its own.`
-            : "--format names a template, a meme or a visual format, and this order has none. Leave it out.";
-    }
-    return null;
+    return values.format && laidOut.length > 1 ? `--format names the layouts of one kind, and this order has ${named(laidOut)}. Leave --format out, or order that kind on its own.` : null;
 }
-function unreached(types, { persona, mechanism, direction }) {
-    const written = types.filter(isWritten);
+const namedKind = (types) => types.length === 1 ? types[0] : types.find((type) => !isWritten(type)) ?? "native";
+function unreached(kinds, { persona, mechanism, direction, phone }, swipes) {
+    const types = kinds.map(({ type }) => type), written = types.filter(isWritten);
     return [
-        ...(persona && types.includes("native") ? ["The persona doesn't reach the Native pictures: those are written from the ad alone."] : []),
+        ...(persona && kinds.some(isPlainNative) ? ["The persona doesn't reach the Native pictures: those are written from the ad alone."] : []),
         ...(mechanism && written.length ? [`The mechanism doesn't reach the ${listed(written.map((type) => type === "native" ? "Native" : type))} pictures: those argue what the ad itself says.`] : []),
-        ...(direction && !types.every(takesDirection) ? ["The Native pictures don't take the direction."] : []),
+        ...(direction && kinds.some(isPlainNative) ? ["The Native pictures don't take the direction."] : []),
+        ...(phone && (swipes || written.length < types.length) ? ["Only the native and copy-derived pictures look taken with that phone."] : []),
     ];
 }
 const TOP_AD_ID = /^m?\d{6,}$/;
@@ -127,8 +127,7 @@ export function readMix(args, read, cwd) {
     const { format, realism } = values, kinds = [];
     let realistic = false;
     for (const { type, count } of made) {
-        const laidOut = !isWritten(type), alone = types.length === 1;
-        const kind = kindOf(type, { values: { ...(count === undefined ? {} : { count: String(count) }), ...(format && (laidOut || alone) ? { format } : {}), ...(realism ? { realism } : {}) }, on });
+        const kind = kindOf(type, { values: { ...(count === undefined ? {} : { count: String(count) }), ...(format && type === namedKind(types) ? { format } : {}), ...(realism ? { realism } : {}) }, on });
         if (isError(kind))
             return kind;
         realistic ||= kind.realistic;
@@ -140,7 +139,7 @@ export function readMix(args, read, cwd) {
     const ads = adsOf(many.swipe ?? [], read, cwd, values.out);
     if (isError(ads))
         return ads;
-    if (choices.direction && kinds.length && !ads.length && !types.some(takesDirection))
+    if (choices.direction && kinds.length && !ads.length && kinds.every(isPlainNative))
         return { error: NO_DIRECTION };
     for (const [name, words = ""] of ads.length ? [["mechanism", choices.mechanism], [values.steer ? "steer" : "direction", choices.direction]] : []) {
         if (words.length > TEXT_MAX)
@@ -148,7 +147,7 @@ export function readMix(args, read, cwd) {
     }
     const scripts = kinds.length ? scriptsOf(options, said, read, cwd, types[0]) : [];
     return "error" in scripts || "which" in scripts ? scripts : {
-        ...choices, scripts, kinds, realistic, ads, levels, levelsNamed: values.levels !== undefined, refs: values.refs ? listOf(values.refs) : undefined, brandless, notes: unreached(types, choices),
+        ...choices, scripts, kinds, realistic, ads, levels, levelsNamed: values.levels !== undefined, refs: values.refs ? listOf(values.refs) : undefined, brandless, notes: unreached(kinds, choices, ads.length > 0),
     };
 }
 function scriptsOf({ many }, said, read, cwd, type) {

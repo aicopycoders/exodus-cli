@@ -5,8 +5,9 @@ export function formatRenderLines(renders) {
     if (!renders || renders.length === 0)
         return [];
     const lines = [`renders:      ${renders.length} (URLs below)`];
-    renders.forEach((r, i) => {
-        lines.push(`  ${String(i + 1).padStart(2)}. ${r.url}${r.adType ? `   (${r.adType})` : ""}`);
+    renders.forEach(({ url, adType, story }, i) => {
+        const what = [adType, story && `story ${story.number}, page ${story.page}`].filter(Boolean).join(", ");
+        lines.push(`  ${String(i + 1).padStart(2)}. ${url}${what ? `   (${what})` : ""}`);
     });
     return lines;
 }

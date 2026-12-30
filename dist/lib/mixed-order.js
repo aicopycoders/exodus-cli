@@ -51,7 +51,7 @@ export function readingParts(on, orderId, name, partsNow) {
 const about = (part, parts, why) => parts.length === 1 ? why : `${part.title}: ${why}`;
 function countedIn(part, { tally }) {
     const lines = isRecord(tally) && Array.isArray(tally.perLine) ? tally.perLine.filter(isRecord) : [];
-    return { ...part, slots: part.slots.map((slot) => slot.count ? slot : { ...slot, count: numberOr(lines.find(({ key }) => key === slot.key)?.images) ?? 0 }) };
+    return { ...part, slots: part.slots.map((slot) => slot.kind !== "template" ? slot : { ...slot, count: numberOr(lines.find(({ key }) => key === slot.key)?.images) ?? slot.count }) };
 }
 export async function quoteParts(parts, body, on, ads, priceOnly) {
     if (parts.some(({ swipe }) => swipe)) {

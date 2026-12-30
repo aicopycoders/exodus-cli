@@ -2,6 +2,10 @@ export declare const dashboardUrlForRun: (runId: string) => string;
 interface TemplateRender {
     url: string;
     adType?: string;
+    story?: {
+        number: number;
+        page: number;
+    };
     status?: string;
     model?: string;
 }

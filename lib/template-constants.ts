@@ -113,6 +113,24 @@ export const AD_TYPES = [
   "zipper-reveal",
   // /gen:new-bots:AD_TYPES
   "curiosity-bait",
+  "home-inside",
+  "map",
+  "this-much",
+  "too-much",
+  "challenge",
+  "volunteers",
+  "guarantee",
+  "lineup-tested",
+  "which-ours",
+  "farewell",
+  "how-little",
+  "honest-price",
+  "find-yours",
+  "wrapped",
+  "time-machine",
+  "spot-fake",
+  "suspects",
+  "swipe-story",
 ] as const;
 
 export type AdType = (typeof AD_TYPES)[number];
@@ -222,6 +240,33 @@ export const AD_TYPE_NAMES: Record<AdType, string> = {
   "zipper-reveal": "Zipper Reveal",
   // /gen:new-bots:AD_TYPE_NAMES
   "curiosity-bait": "Curiosity Bait",
+  "home-inside": "Their home, and inside the body",
+  "map": "Map with red marks",
+  "this-much": "This much, or two of these",
+  "too-much": "We made too much",
+  "challenge": "The challenge",
+  "volunteers": "Volunteers wanted",
+  "guarantee": "The guarantee is the headline",
+  "lineup-tested": "The lineup, tested",
+  "which-ours": "Which one of ours?",
+  "farewell": "The farewell",
+  "how-little": "How little it takes",
+  "honest-price": "The honest price",
+  "find-yours": "Find yours",
+  "wrapped": "The year, wrapped",
+  "time-machine": "Time machine",
+  "spot-fake": "Spot the fake",
+  "suspects": "The lineup of suspects",
+  "swipe-story": "Swipe-through story",
+};
+
+/** The pictures one of a format is: a story is five (video/lib/storyAd.ts). */
+export const picturesEach = (adType: string): number => (adType === "swipe-story" ? 5 : 1);
+
+/** What a format needs said before it is picked (video/lib/storyAd.ts). The name says it for every other one. */
+export const AD_TYPE_NOTES: Partial<Record<string, string>> = {
+  "carousel": "One picture that shows several cards.",
+  "swipe-story": "Makes 5 pictures that tell one story. Post them together, in order, as a carousel ad.",
 };
 
 export const REPTILE_TRIGGERS = [

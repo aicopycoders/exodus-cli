@@ -34,6 +34,7 @@ export interface OrderRun {
     done: number;
     error: string | null;
     note: string | null;
+    stories?: number;
     what?: string;
     order?: string;
     lost?: true;
@@ -62,6 +63,11 @@ export interface OrderPicture {
     heading?: string;
     place?: number;
     numbers?: Place;
+    story?: {
+        number: number;
+        page: number;
+        place: number;
+    };
     about?: {
         lines: string[];
         json: Record<string, unknown>;

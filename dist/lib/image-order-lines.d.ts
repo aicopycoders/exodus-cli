@@ -12,11 +12,13 @@ export interface KindOrdered {
 export interface Ordered extends KindOrdered {
     aspects: string[];
 }
+export declare const isPlainNative: ({ type, formats }: KindOrdered) => boolean;
 export interface OrderLine {
     key: string;
     engine: "reptile" | "copy-derived" | "template" | "meme";
     adType?: string;
     memeFormat?: string;
+    nativeKind?: string;
     count?: number;
     aspects: string[];
     style?: string;

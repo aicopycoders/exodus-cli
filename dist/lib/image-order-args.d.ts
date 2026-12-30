@@ -16,6 +16,7 @@ export interface OrderChoices {
     model?: string;
     name?: string;
     out?: string;
+    phone?: string;
     request?: string;
     wait: boolean;
     timeoutMs: number;
@@ -62,7 +63,7 @@ export declare function choicesOf({ values, on }: Typed, read: ReadWords): Order
     error: string;
 };
 export declare const isWritten: (type: OrderType) => type is "native" | "copy-derived";
-export declare const takesDirection: (type: OrderType) => type is "template" | "copy-derived" | "meme" | "visual-format";
+export declare const NO_PHOTO = "--phone is for native and copy-derived pictures, and this order has none. Leave it out, or pick a camera look with --style.";
 export declare const NO_DIRECTION: string;
 export declare function readAsk(args: readonly string[], read: ReadWords): ImageAsk | {
     error: string;

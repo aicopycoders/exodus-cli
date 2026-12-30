@@ -62,10 +62,10 @@ export interface Quoted { parts: OrderPart[]; cents: number; total: number; note
 /** A part's refusal says whose it is when there are several. */
 const about = (part: OrderPart, parts: readonly OrderPart[], why: string) => parts.length === 1 ? why : `${part.title}: ${why}`;
 
-/** With the dashboard's count in every slot that had none. */
+/** With the dashboard's count of the templates: a script can hold several ads, and a swipe-through story is five pictures. */
 function countedIn(part: OrderPart, { tally }: Record<string, unknown>): OrderPart {
   const lines = isRecord(tally) && Array.isArray(tally.perLine) ? tally.perLine.filter(isRecord) : [];
-  return { ...part, slots: part.slots.map((slot) => slot.count ? slot : { ...slot, count: numberOr(lines.find(({ key }) => key === slot.key)?.images) ?? 0 }) };
+  return { ...part, slots: part.slots.map((slot) => slot.kind !== "template" ? slot : { ...slot, count: numberOr(lines.find(({ key }) => key === slot.key)?.images) ?? slot.count }) };
 }
 
 /**

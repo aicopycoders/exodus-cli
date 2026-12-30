@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { linesOf } from "../lib/image-order-lines.js";
-import { isWritten, takesDirection } from "../lib/image-order-args.js";
+import { isPlainNative, linesOf } from "../lib/image-order-lines.js";
+import { isWritten } from "../lib/image-order-args.js";
 import { elsewhere, folderMark } from "../lib/image-order-folder.js";
 import { failed, follow, heldTo, resultIn, sentence } from "../lib/image-order-wait.js";
 import { readMix } from "../lib/mixed-ask.js";
 import { MIXED, quoteParts, readingParts, sendParts } from "../lib/mixed-order.js";
 import { allOf, inList, numberParts, totalOf } from "../lib/mixed-parts.js";
+import { cantDraw } from "../lib/native-templates.js";
 import { outsideLine } from "../lib/outside-text.js";
 import { earlierOrder, fullPrice, needsYes, nextStep, otherOrder, placeOrder, SAME_AGAIN, withWriting } from "../lib/place-order.js";
 import { readPicture, resolveAd } from "../lib/swipe-door.js";
@@ -30,7 +31,7 @@ function scripted({ scripts, kinds, aspects }, parts) {
     const each = parts.map(totalOf), least = Math.min(...each), most = Math.max(...each);
     if (least !== most)
         return `${inList(kinds[0].type, allOf(parts))} for ${scripts.length} scripts, ${least} to ${most} each, ${listed(aspects)}`;
-    const made = listed(kinds.map(({ type, count }) => inList(type, count === undefined ? most : count * aspects.length)));
+    const made = listed(kinds.map(({ type }) => inList(type, totalOf({ slots: parts[0].slots.filter(({ kind }) => kind === type) }))));
     return `${scripts.length > 1 ? `${most} for each of ${scripts.length} scripts (${made})` : made}, ${listed(aspects)}`;
 }
 function inWords(ask, parts, brand) {
@@ -39,17 +40,17 @@ function inWords(ask, parts, brand) {
     return `${pictures(allOf(parts))}${brand ? ` for ${outsideLine(brand)}` : ""}: ${both.join(", and ")}`;
 }
 function bodies(ask, parts, name) {
-    const { scripts, kinds, ads, person, style, model, realistic, yes } = ask, types = kinds.map(({ type }) => type);
-    const persona = !ads.length || types.some((type) => type !== "native") ? ask.persona : undefined;
-    const mechanism = !ads.length || types.some((type) => !isWritten(type)) ? ask.mechanism : undefined;
-    const lines = kinds.flatMap((kind) => linesOf({ ...kind, aspects: ask.aspects }).map((line) => takesDirection(kind.type) ? { ...line, steering: ask.direction } : line));
+    const { scripts, kinds, ads, person, style, phone, model, realistic, yes } = ask;
+    const persona = !ads.length || !kinds.every(isPlainNative) ? ask.persona : undefined;
+    const mechanism = !ads.length || kinds.some(({ type }) => !isWritten(type)) ? ask.mechanism : undefined;
+    const lines = kinds.flatMap((kind) => linesOf({ ...kind, aspects: ask.aspects }).map((line) => isPlainNative(kind) ? line : { ...line, steering: ask.direction }));
     return (part, { preview }) => JSON.parse(JSON.stringify(part.swipe ? {
         swipeAdId: part.swipe.adId || undefined, levels: part.swipe.levels, persona: ask.persona, mechanism: ask.mechanism, person, style, model, direction: ask.direction,
         referenceImageIds: ask.refs, includeBrandContext: ask.brandless ? false : undefined,
         ...(part.swipe.aspect ? { aspectRatio: part.swipe.aspect } : { matchShape: true }), ...(preview ? { preview } : { confirm: yes, idempotencyKey: part.id }),
     } : {
         name: scripts.length > 1 ? `${name}: ${part.title}` : name, adCopy: scripts[parts.findIndex(({ id }) => id === part.id)].copy, persona, mechanism, person,
-        realistic: realistic || undefined, plan: { model, confirmLargeRun: yes || undefined, lines }, ...(preview ? { preview } : { confirm: yes || undefined, idempotencyKey: part.id }),
+        phone, realistic: realistic || undefined, plan: { model, confirmLargeRun: yes || undefined, lines }, ...(preview ? { preview } : { confirm: yes || undefined, idempotencyKey: part.id }),
     }));
 }
 export async function imageMix(args, deps) {
@@ -75,11 +76,14 @@ export async function imageMix(args, deps) {
     const on = heldTo(deps, brand), home = { dashboard: deps.dashboardUrl, workspaceId: brand.workspaceId };
     const { scripts, kinds, levels, aspects, request, out } = ask, name = nameOf(ask);
     const shaped = ask.ads.length > 0 && args.some((arg) => /^--aspect(?:=|$)/.test(arg));
-    const content = hash([brand.slug, scripts.map(({ copy, title }) => [copy, title]), kinds, files, levels, aspects, ask.style, ask.person, ask.persona, ask.mechanism, ask.model, ask.direction, ask.realistic, ask.refs, ask.brandless, ...(shaped ? ["shaped"] : [])]);
+    const content = hash([brand.slug, scripts.map(({ copy, title }) => [copy, title]), kinds, files, levels, aspects, ask.style, ask.person, ask.persona, ask.mechanism, ask.model, ask.direction, ask.realistic, ask.refs, ask.brandless, ...(shaped ? ["shaped"] : []), ...(ask.phone ? [{ phone: ask.phone }] : [])]);
     const mark = `${content}-${hash([ask.name, folderMark(deps.cwd, out)])}`, earlier = ask.price ? undefined : earlierOrder({ kind: MIXED, request, out, mark }, home, deps);
     const again = (started) => sameAgain(ask, started, { content, mark, name, home }, json, on);
     if (earlier)
         return again(earlier);
+    const cant = await cantDraw(ask, on);
+    if (cant)
+        return stop(cant);
     const swipes = ask.ads.flatMap((ad) => (shaped ? aspects : [undefined]).map((aspect) => ({ ad, title: ad.title, adId: "", levels, aspect })));
     const requestId = request ?? deps.newId(), unnamed = numberParts(requestId, scripts, kinds, swipes, aspects);
     const sources = new Map(unnamed.filter(({ swipe }) => swipe).map((part, at) => [part.id, swipes[at].ad.source]));
@@ -136,9 +140,9 @@ async function withAds(parts, sources, priceOnly, on) {
     }
     return named;
 }
-const askedRecord = ({ scripts, kinds, ads, levels, aspects, direction, style, person, persona, mechanism, model, realistic, refs, brandless }) => JSON.parse(JSON.stringify({
+const askedRecord = ({ scripts, kinds, ads, levels, aspects, direction, style, phone, person, persona, mechanism, model, realistic, refs, brandless }) => JSON.parse(JSON.stringify({
     make: kinds.map(({ type, count, formats }) => ({ type, count, ...(formats.length ? { formats } : {}) })), scripts: scripts.map(({ title }) => title), aspects,
-    ...(ads.length ? { swipes: ads.map(({ title }) => title), levels, refs, withoutBrand: brandless || undefined } : {}), direction, style, person, persona, mechanism, model, realistic: realistic || undefined,
+    ...(ads.length ? { swipes: ads.map(({ title }) => title), levels, refs, withoutBrand: brandless || undefined } : {}), direction, style, phone, person, persona, mechanism, model, realistic: realistic || undefined,
 }));
 function priced({ total, cents }, words, notes, over, brand, json) {
     if (json)

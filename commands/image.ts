@@ -28,7 +28,7 @@ import { imageSaveHelp, printImageSave } from "./image-save.js";
 import { imageStyles, imageStylesHelp } from "./image-styles.js";
 
 /** The lists `imageOptions` prints. `styles` is one only with find. */
-const isOption = (action: string | undefined): action is Exclude<OptionKind, "styles"> => ["people", "models", "memes", "visual-formats"].includes(action ?? "");
+const isOption = (action: string | undefined): action is Exclude<OptionKind, "styles"> => ["people", "models", "natives", "memes", "visual-formats"].includes(action ?? "");
 
 const imageAction = () => process.argv.slice(3).find(arg => arg !== "--json");
 
@@ -52,7 +52,8 @@ Make pictures:
                             meme: jokes people know, with new words
                             visual-format: everyday things to read, like a text chat, a receipt or a table
   --count N                 Pictures in each shape, 1 to 50. Default 10; 4 memes or visual formats; a template
-                            for each pasted ad, 4 at least
+                            for each pasted ad, 4 at least; one of each native template, meme or visual format you name.
+                            Of the template swipe-story, how many stories: each is 5 pictures to post together
   --make "<how many of which>"  Several kinds at once, in place of --type and --count. Each script gets all of it
   --swipe <their ad>        A picture file, a folder of them, a Top ad's id or link, or a swipe-library id. Once for
                             each ad, with a script or without one: several ads are one order
@@ -60,16 +61,19 @@ Make pictures:
   --refs <id,id>            Swipes only: Library pictures of yours to look at
   --no-brand-info           Swipes only: made without any brand, and nothing on them is checked
   --aspect 1:1|4:5|9:16     One shape, or a few: 1:1,9:16 (default 1:1). Templates: 1:1 and 9:16
-  --format "<name>,<name>"  Which template, meme or visual format. Left out, Exodus picks a different one each time
-                            (exodus template ad-types, exodus image memes, exodus image visual-formats)
+  --format "<name>,<name>"  Which native template, template, meme or visual format. Left out, Exodus picks a different one
+                            each time (exodus image natives, exodus template ad-types, exodus image memes, exodus image
+                            visual-formats). With --make: of the kind with layouts, else of native
   --style "<name>"          One look for all of them (exodus image styles find "<words>")
+  --phone older|newer       native, copy-derived: the phone the photos look taken with (default older), instead of a style
   --person "<name>"         Who is in them: a name from exodus image people, or your own words (age, looks, clothes)
-  --persona "<name>"        The saved buyer they speak to. Not for native
+  --persona "<name>"        The saved buyer they speak to. native takes one with a native template in --format
   --mechanism "<name>"      The idea they argue: a saved mechanism, your own words or @file. Not for native, copy-derived
   --realistic               template: the realistic finish, instead of a style
   --model <id>              Another picture model (exodus image models)
   --steer "<direction>"     Light, season or one thing in the picture, like "strong pink neon light". A picture can
-                            miss it. native doesn't take one with a script: there it is the picture you want in words
+                            miss it. With a script, native takes one with a native template in --format only. Without
+                            a script it is the picture you want in words
   --name "<label>"          Name of the order and its folder
   --out <folder>            Save the pictures there instead
   --no-wait                 Send the order and stop. Get it later with image result
@@ -82,6 +86,7 @@ Make pictures:
   exodus image styles find "<words>"                     Find a style
   exodus image people [find "<words>"]                   Find a person
   exodus image models                                    Picture models and their price
+  exodus image natives [find "<words>"]                  Native templates, for --format
   exodus image memes [find "<words>"]                    Memes, for --format
   exodus image visual-formats [find "<words>"]           Visual formats, for --format
   exodus image find "<words>"                            Real photos from Reddit and Pinterest, with where each came from
@@ -123,6 +128,7 @@ Other kinds of pictures:
 
 Examples:
   exodus image --script winning-ad.txt --count 10 --style "Classic thumbprint clay"
+  exodus image --script ad.txt --type native --format "The guilty selfie,Mirror check" --count 4 --phone newer
   exodus image --type copy-derived --script ad.txt --persona "Night-Shift Nina" --aspect 1:1,9:16
   exodus image --type template --script ad.txt --count 6 --persona "Night-Shift Nina" --style "Classic thumbprint clay"
   exodus image --type meme --script ad.txt --count 4 --mechanism "Grounded sleep"

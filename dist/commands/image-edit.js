@@ -55,10 +55,12 @@ function bodyOf(ask, { imageIds, added, size, drawn }, more) {
 const nameOf = ({ say, also, where, style, person, persona, mechanism, aspectRatio, erase }) => (say ?? also ?? [erase && "without", where, persona, mechanism, style, person, aspectRatio].filter(Boolean).join(" ")).split(/\s+/).slice(0, 6).join(" ") || "changed picture";
 const heldPrice = (cents) => `at most about ${dollars(cents)}, and usually half that`;
 function madeHow(steps) {
-    const styled = steps.some(({ kind }) => kind === "look");
+    const has = (wanted) => steps.some(({ kind }) => kind === wanted), styled = has("look"), cast = has("person");
+    const inPhoto = `on ${STYLE_MODEL.name} when the picture is an everyday photo.`;
     if (steps.length === 1)
-        return `Changes like this are always drawn on ${(styled ? STYLE_MODEL : CHANGE_MODEL).name}.`;
-    return `${steps.length} changes, made one after the other on the same picture. They are always drawn on ${CHANGE_MODEL.name}${styled ? `, and the style on ${STYLE_MODEL.name}` : ""}.`;
+        return cast ? `A person is drawn on ${CHANGE_MODEL.name}, or ${inPhoto}` : `Changes like this are always drawn on ${(styled ? STYLE_MODEL : CHANGE_MODEL).name}.`;
+    return `${steps.length} changes, made one after the other on the same picture. They are ${cast ? "" : "always "}drawn on ${CHANGE_MODEL.name}` +
+        `${styled ? `, and the style on ${STYLE_MODEL.name}` : ""}.${cast ? ` The person is drawn ${inPhoto}` : ""}`;
 }
 const decidesOf = ({ say, style, person, persona, mechanism, aspectRatio, model, count, where, mark, sketch, erase, also }, kind) => ({ say, style, person, persona, mechanism, aspectRatio, model, count, kind, where, mark, sketch, erase, also });
 const SEVERAL = { field: "also", without: "This dashboard makes only one kind of change at a time. Give each one a command of its own." };

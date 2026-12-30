@@ -34,6 +34,8 @@ export interface Answer { code: number; lines: string[] }
 /** `runId` is null for a line that never started. An older dashboard names neither the line nor the format. */
 export interface OrderRun {
   runId: string | null; engine: string; aspect?: string | null; lineKey?: string | null; format?: string | null; status: string; asked: number; done: number; error: string | null; note: string | null;
+  /** How many swipe-through stories its pictures are, on a run of those. */
+  stories?: number;
   /** In an order of several kinds: which pictures these are, and the order on the dashboard they belong to. */
   what?: string; order?: string;
   /** Its pictures won't come, and `error` says why: not one that can still be started. */
@@ -57,6 +59,8 @@ export interface OrderPicture {
   place?: number;
   /** The places its line has, when any of them will do. */
   numbers?: Place;
+  /** The page of a swipe-through story it is, and its place among its run's pictures. */
+  story?: { number: number; page: number; place: number };
   /** Said under its file, and more of the same for --json. */
   about?: { lines: string[]; json: Record<string, unknown> };
   /** The picture it was made from, when it is that picture changed. */
@@ -99,9 +103,20 @@ function typed(dir: string, cwd: string): string {
 /** The command that gets the pictures of an order. It names the folder when that isn't one it looks in by itself. */
 export const resultIn = ({ dir }: OrderFolder, orderId: string, kind: OrderKind, cwd: string): string =>
   `${kind.result(orderId)}${isLookedIn(dir, cwd) ? "" : ` --out ${typed(dir, cwd)}`}`;
+/** The pages of a story come in as they are drawn, so in an order with stories every line has its numbers from the start. */
+function numberStories(view: OrderView): OrderView {
+  if (!view.runs.some(({ stories }) => stories)) return view;
+  const images = view.images.map((image) => {
+    const { story } = image, at = view.runs.findIndex(({ runId }) => runId === image.runId);
+    const from = view.runs.slice(0, Math.max(0, at)).reduce((next, { asked }) => next + asked, 1);
+    return story ? { ...image, place: from + story.place - 1, about: { lines: [], json: { story: story.number, page: story.page } } }
+      : { ...image, numbers: { from, count: view.runs[at]?.asked ?? 0 } };
+  });
+  return { ...view, images };
+}
 export const IMAGE_ORDERS: OrderKind = {
   path: ORDERS, at: orderPath, result: resultCommand, byRequestId: true, work: "Drawing",
-  read: (view) => view,
+  read: numberStories,
   idOf: (res) => res.ok && isRecord(res.data) && typeof res.data.orderId === "string" ? res.data.orderId : null,
   older: `This dashboard doesn't have image orders yet. Start the pictures with exodus creative native --ad "<the ad's words>", or make them on the dashboard.`,
 };
@@ -120,7 +135,7 @@ export function failed(json: boolean, error: string, extra: Record<string, unkno
 export const heldTo = <T extends Pick<ImageOrderDeps, "post" | "get">>(deps: T, brand: Brand): T => ({
   ...deps,
   post: (path: string, body: object) => deps.post(path, { ...body, workspaceId: brand.workspaceId }, brand),
-  get: (path: string) => deps.get(`${path}?workspaceId=${encodeURIComponent(brand.workspaceId)}`, brand),
+  get: (path: string) => deps.get(`${path}${path.includes("?") ? "&" : "?"}workspaceId=${encodeURIComponent(brand.workspaceId)}`, brand),
 });
 
 /** The client marks an answer that isn't JSON with `httpStatus`. */

@@ -2,7 +2,7 @@
 // cost before one starts.
 import { counted } from "./image-order-lines.js";
 import { dollars, heldTo, olderDashboard, ORDERS, refusal, type Answer, type Brand, type ImageOrderDeps } from "./image-order-wait.js";
-import { ASK_ABOVE_CENTS, numberOr, priceOnly, tallied } from "./place-order.js";
+import { ASK_ABOVE_CENTS, numberOr, priceOnly, saidNotes, tallied } from "./place-order.js";
 import { cutOrFault, isRecord, postOnce } from "./post-and-wait.js";
 
 export interface TemplateRun {
@@ -35,7 +35,7 @@ async function priceOf(run: TemplateRun, deps: Deps) {
     }, cutOrFault);
     const data = res.ok && isRecord(res.data) ? res.data : {};
     const total = tallied(data) ?? 0;
-    return { res, total, cents: numberOr(data.maxCents), ads: numberOr(data.ads) ?? total };
+    return { res, total, cents: numberOr(data.maxCents), ads: numberOr(data.ads) ?? total, notes: saidNotes(data) };
   };
 
   let price = await quote(quantities ? Object.entries(quantities).map(([adType, count]) => ({ adType, count })) : [{ adType: "auto" }]);
@@ -59,7 +59,7 @@ export async function templatePrice(run: TemplateRun, deps: Deps): Promise<Answe
 /** Why the run may not start, or null when it may. The price is said on the way. */
 export async function templateStop(run: TemplateRun, deps: Deps): Promise<string | null> {
   const { yes } = run;
-  const { res, total, cents } = await priceOf(run, deps);
+  const { res, total, cents, notes } = await priceOf(run, deps);
   // A dashboard too old to name a price starts the run as it always has.
   if (olderDashboard(res)) return null;
   if (cents === null) {
@@ -69,9 +69,9 @@ export async function templateStop(run: TemplateRun, deps: Deps): Promise<string
     return res.status === 400 ? why : `${why} To start it without knowing the price, run the same command with --yes.`;
   }
   if (cents > ASK_ABOVE_CENTS && !yes) {
-    return `${counted("template", total)} cost about ${dollars(cents)}, and retries can push it higher. That is over ${dollars(ASK_ABOVE_CENTS)}, so nothing was made. ` +
-      "To make them, run the same command with --yes.";
+    return [`${counted("template", total)} cost about ${dollars(cents)}, and retries can push it higher. That is over ${dollars(ASK_ABOVE_CENTS)}, so nothing was made. ` +
+      "To make them, run the same command with --yes.", ...notes].join(" ");
   }
-  deps.say(`Making ${counted("template", total)}. ${total === 1 ? "It costs" : "They cost"} about ${dollars(cents)}.`);
+  for (const line of [`Making ${counted("template", total)}. ${total === 1 ? "It costs" : "They cost"} about ${dollars(cents)}.`, ...notes]) deps.say(line);
   return null;
 }

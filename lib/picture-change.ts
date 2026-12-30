@@ -13,9 +13,9 @@ export const MAX_ADDED = 7;
 export const MAX_VERSIONS = 10;
 export const SAY_MAX = 4000;
 export const WHERE_MAX = 500;
-/** Every change but a typed one and a style is drawn on this model: it is the one they were tested on. */
+/** Every change but a typed one and a style is drawn on this model: it is the one they were tested on. A person is too, unless the picture is an everyday photo. */
 export const CHANGE_MODEL = { id: "nano-banana-3", name: "Nano Banana 3" };
-/** A style is put on by this one: on the other it hardly showed. */
+/** A style is put on by this one: on the other it hardly showed. So is a person in an everyday photo, which the dashboard sees when it looks at the picture. */
 export const STYLE_MODEL = { id: "gpt-image-2.6-flare", name: "GPT Image 2.6 Flare" };
 
 export type ChangeKind = "typed" | "spot" | "erase" | "sketch" | "fit" | "look" | "person";

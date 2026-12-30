@@ -234,7 +234,7 @@ export const saidNotes = ({ notes }: Record<string, unknown>) => Array.isArray(n
 function refused(res: ApiResponse<unknown>, data: Record<string, unknown>, { total, kind }: PictureOrder, json: boolean): Answer {
   const maxCents = numberOr(data.maxCents);
   if (data.code !== "needs_yes" || maxCents === null) return failed(json, `${refusal(res, kind.older)} Nothing was made.`);
-  return failed(json, `${refusal(res, kind.older)} To do that, run the same command with --yes.`, { needsYes: true, asked: total, maxCents });
+  return failed(json, [`${refusal(res, kind.older)} To do that, run the same command with --yes.`, ...saidNotes(data)].join(" "), { needsYes: true, asked: total ?? tallied(data), maxCents });
 }
 
 /** A refusal in words the command could read. */

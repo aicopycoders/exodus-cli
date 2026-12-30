@@ -30,16 +30,20 @@ const ANY: Partial<Record<OrderType, string>> = { meme: "auto", "visual-format":
 export interface KindOrdered { type: OrderType; count?: number; formats: string[]; style?: string }
 export interface Ordered extends KindOrdered { aspects: string[] }
 
+/** Written from the ad alone: it takes no persona and no direction. A native template takes both, for its story is somebody's. */
+export const isPlainNative = ({ type, formats }: KindOrdered): boolean => type === "native" && !formats.length;
+
 /** One entry of the plan the order door takes. */
 export interface OrderLine {
   key: string;
   engine: "reptile" | "copy-derived" | "template" | "meme";
-  adType?: string; memeFormat?: string; count?: number; aspects: string[]; style?: string;
+  adType?: string; memeFormat?: string; nativeKind?: string; count?: number; aspects: string[]; style?: string;
 }
 
 export function linesOf({ type, count, aspects, formats, style }: Ordered): OrderLine[] {
+  /** The count shared out over the names, the first ones getting what is left over. */
+  const share = (at: number) => count === undefined ? undefined : Math.floor(count / formats.length) + (at < count % formats.length ? 1 : 0);
   if (type === "template") {
-    const share = (at: number) => count === undefined ? undefined : Math.floor(count / formats.length) + (at < count % formats.length ? 1 : 0);
     const kinds = formats.length ? formats.map((adType, at) => ({ adType, count: share(at) })) : [{ adType: "auto", count }];
     // A template line is drawn in one shape, so each shape has lines of its own.
     return aspects.flatMap((shape) => kinds.map((kind, at) =>
@@ -49,6 +53,9 @@ export function linesOf({ type, count, aspects, formats, style }: Ordered): Orde
   if (any) {
     return Array.from({ length: count ?? 1 }, (_, at) =>
       ({ key: `${type}-${at + 1}`, engine: "meme" as const, memeFormat: formats[at % formats.length] ?? any, count: 1, aspects, style }));
+  }
+  if (type === "native" && formats.length) {
+    return formats.map((nativeKind, at) => ({ key: `native-${at + 1}`, engine: "reptile", nativeKind, count: share(at), aspects, style }));
   }
   return [{ key: type, engine: type === "copy-derived" ? type : "reptile", count, aspects, style }];
 }

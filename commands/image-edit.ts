@@ -70,9 +70,11 @@ const heldPrice = (cents: number) => `at most about ${dollars(cents)}, and usual
 
 /** How it is made, for the line under the price. */
 function madeHow(steps: readonly ChangeStep[]): string {
-  const styled = steps.some(({ kind }) => kind === "look");
-  if (steps.length === 1) return `Changes like this are always drawn on ${(styled ? STYLE_MODEL : CHANGE_MODEL).name}.`;
-  return `${steps.length} changes, made one after the other on the same picture. They are always drawn on ${CHANGE_MODEL.name}${styled ? `, and the style on ${STYLE_MODEL.name}` : ""}.`;
+  const has = (wanted: ChangeStep["kind"]) => steps.some(({ kind }) => kind === wanted), styled = has("look"), cast = has("person");
+  const inPhoto = `on ${STYLE_MODEL.name} when the picture is an everyday photo.`;
+  if (steps.length === 1) return cast ? `A person is drawn on ${CHANGE_MODEL.name}, or ${inPhoto}` : `Changes like this are always drawn on ${(styled ? STYLE_MODEL : CHANGE_MODEL).name}.`;
+  return `${steps.length} changes, made one after the other on the same picture. They are ${cast ? "" : "always "}drawn on ${CHANGE_MODEL.name}` +
+    `${styled ? `, and the style on ${STYLE_MODEL.name}` : ""}.${cast ? ` The person is drawn ${inPhoto}` : ""}`;
 }
 
 /** What tells this change from every other. The last step's kind is what a change was called before several could go together, so an order from then is found again. */

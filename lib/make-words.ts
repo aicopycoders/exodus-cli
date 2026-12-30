@@ -13,6 +13,7 @@ function kindNamed(words: string): OrderType | undefined {
 }
 
 function unknown(words: string): string {
+  if (/^swipe.*\bstor(?:y|ies)\b/i.test(words)) return 'A swipe-through story is a template: --make "1 template" --format swipe-story.';
   if (/^swipes?\b/i.test(words)) return '--make is for pictures from your script. To remake an ad, add --swipe "<their ad>" for each one.';
   if (/^ref/i.test(words)) return "Pictures like ones in your library are an order of their own: exodus image --type ref-match --refs <ids>.";
   const meant = closest(words.toLowerCase(), ORDER_TYPES);

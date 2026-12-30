@@ -2,7 +2,7 @@ import { apiGet, apiPost, apiPostDashboard } from "../lib/client.js";
 import { formatError } from "../lib/format.js";
 import { wordsOf } from "../lib/image-order-args.js";
 import { liveDeps } from "../lib/image-order-live.js";
-import { AD_TYPES, AD_TYPE_NAMES, REPTILE_TRIGGERS, } from "../lib/template-constants.js";
+import { AD_TYPES, AD_TYPE_NAMES, AD_TYPE_NOTES, REPTILE_TRIGGERS, picturesEach, } from "../lib/template-constants.js";
 import { asksPrice, refusedPrice } from "../lib/price-first.js";
 import { MOST, templatePrice, templateStop } from "../lib/template-price.js";
 import { dashboardUrlForRun, runStatus } from "../lib/template-status.js";
@@ -56,8 +56,10 @@ function runAdTypes() {
     console.log(`AD_TYPES (${AD_TYPES.length} total):`);
     console.log("");
     for (const slug of AD_TYPES) {
-        const name = AD_TYPE_NAMES[slug];
+        const name = AD_TYPE_NAMES[slug], note = AD_TYPE_NOTES[slug];
         console.log(`  ${slug.padEnd(28)} ${name}`);
+        if (note)
+            console.log(`  ${"".padEnd(28)} ${note}`);
     }
 }
 function runReptileTriggers() {
@@ -158,7 +160,7 @@ async function runTemplate(flags) {
         process.exit(1);
         return;
     }
-    const asksFor = mode === "manual" ? Object.values(manualQuantities ?? {}).reduce((sum, count) => sum + count, 0) : requestedImageCount ?? 0;
+    const asksFor = mode === "manual" ? Object.entries(manualQuantities ?? {}).reduce((sum, [slug, count]) => sum + count * picturesEach(slug), 0) : requestedImageCount ?? 0;
     if (asksFor > MOST) {
         console.error(`One template run makes at most ${MOST} pictures, and this asks for ${asksFor}. Nothing was made.`);
         process.exit(1);

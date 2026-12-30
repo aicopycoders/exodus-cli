@@ -11,7 +11,7 @@ In Claude Code you don't click buttons. You say **"exodus"** plus what you want 
 | exodus-write | The front door for copy — routes brand → primer → brief → Genesis → Doc. Start here. |
 | scriptwriter | "Help me write ads", "give me ideas", product setup, ad hooks and scripts to read. |
 | exodus-genesis | Brief → Ad Copy (two voices; 1 pass = 2 variants, scalable via `--passes`; hook gate + swipe support) |
-| exodus-image | All static image ads. Start here for "make me images / statics": one command turns a script into pictures in a folder. Also templates (finished ads in 102 layouts), changing one finished picture ("take 7 and lose the lemon") and more pictures like one. |
+| exodus-image | All static image ads. Start here for "make me images / statics": one command turns a script into pictures in a folder. Also templates (finished ads in 120 layouts), changing one finished picture ("take 7 and lose the lemon") and more pictures like one. |
 | exodus-meme | Memes, and visual formats (a text chat, a receipt, a table): `exodus image --type meme` or `visual-format`, saved in a folder |
 | exodus-workflow | Run/build saved multi-node workflows, resolve inbox checkpoint/repair parks, continue sessions, fire triggers, read banks + promote winners |
 | exodus-hooks | Read the Scout library of hook cards — composable filters, one-card detail, pattern matches, CSV export (read-only) |
@@ -108,19 +108,22 @@ Examples:
 
 ## exodus-image (start here for statics)
 
-**What it does:** All static image ads in one skill. Say "exodus, make me 10 native images for this script" and `exodus-image` says about what it costs, makes them, saves them in `images/` and shows them. It asks first only above $5. It also finds real photos on Reddit and Pinterest (`image find`), makes templates (finished ads in 102 layouts), changes one finished picture ("take 7 and lose the lemon") and makes more like one you like.
+**What it does:** All static image ads in one skill. Say "exodus, make me 10 native images for this script" and `exodus-image` says about what it costs, makes them, saves them in `images/` and shows them. It asks first only above $5. It also finds real photos on Reddit and Pinterest (`image find`), makes templates (finished ads in 120 layouts), changes one finished picture ("take 7 and lose the lemon") and makes more like one you like.
 
 ```operator-guide
 Pictures for a script:
   exodus image --script <file> [--count N] [--aspect 1:1|4:5|9:16[,...]] [--price]
                [--type native|copy-derived|template|meme|visual-format] [--format "<name>,<name>"] [--style "<name>"]
-               [--person "<name>"] [--persona "<saved buyer>"] [--mechanism "<idea>"] [--model <id>]
+               [--person "<name>"] [--persona "<saved buyer>"] [--mechanism "<idea>"] [--model <id>] [--phone older|newer]
   exodus image --script <file> --make "8 native, 4 template, 2 meme" [--swipe <their ad>]... [--levels "L1=1"]
                                                   Several kinds, and their ads swiped, as one order
   exodus image --script <file> --script <file>    Each script gets its own pictures. A folder of scripts works too
   exodus image --swipe <ad> --swipe <ad>          Several ads swiped as one order, with no script. Or a folder of them
   exodus image result [<order id>]                Get an order made earlier
   exodus image styles find "<words>"              Also: image people, image models
+  exodus image natives [find "<words>"]          Native templates (the guilty selfie, a mirror check), for --type native --format
+  exodus image --type template --format swipe-story --script <file> [--count <stories>]
+                                                  A story to swipe through: 5 pictures each, to post together as one carousel ad
 
 Change a finished picture and keep the rest (<picture> is its number in the last order, a file, an id or a link):
   exodus image edit <picture> --say "<change>" [--where "<the spot>" | --mark <file>] [--add <picture> --as product|person|background]
@@ -143,7 +146,7 @@ Templates, exact numbers per format or prompts only (starts and doesn't wait):
   exodus template run --input "<text>" [options]
   exodus template status --id <runId>             Free
   exodus template resume --id <runId>             Draws what a stopped run has left. Paid, with no price beforehand
-  exodus template ad-types                        Print all 102 AD_TYPES
+  exodus template ad-types                        Print all 120 AD_TYPES
   exodus template reptile-triggers                Print the 13 reptile triggers
 
 Template run options:

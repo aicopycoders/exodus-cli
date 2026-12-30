@@ -11,6 +11,7 @@ import {
 } from "../lib/image-order-wait.js";
 import { outsideLine } from "../lib/outside-text.js";
 import { collect, earlierOrder, fullPrice, placeOrder, priceOnly, tallied, withWriting, type PictureOrder } from "../lib/place-order.js";
+import { cantDraw } from "../lib/native-templates.js";
 import { cutOrFault, postOnce, viewIn } from "../lib/post-and-wait.js";
 import { isError } from "../lib/text-flag.js";
 
@@ -28,6 +29,7 @@ const askedRecord = (ask: ImageAsk) => ({
   type: ask.type, count: ask.count ?? null, aspects: ask.aspects, script: ask.file ?? null, direction: ask.direction ?? null,
   style: ask.style ?? null, person: ask.person ?? null, persona: ask.persona ?? null, model: ask.model ?? null,
   ...(ask.mechanism ? { mechanism: ask.mechanism } : {}), ...(ask.formats.length ? { formats: ask.formats } : {}), ...(ask.realistic ? { realistic: true } : {}),
+  ...(ask.phone ? { phone: ask.phone } : {}),
 });
 /** The script goes in as seen from the workspace's top folder, like `--out`, so the same one is known from every folder. */
 const fingerprint = (ask: ImageAsk, brand: string | null, cwd: string) => createHash("sha256")
@@ -36,7 +38,7 @@ const fingerprint = (ask: ImageAsk, brand: string | null, cwd: string) => create
 /** What is sent. A part the member didn't give is left out by JSON. Only --yes says yes, to a price or to a brand's own limit. */
 const orderBody = (ask: ImageAsk, requestId: string): unknown => JSON.parse(JSON.stringify({
   name: nameOf(ask), adCopy: ask.copy, steering: ask.direction, persona: ask.persona, mechanism: ask.mechanism, person: ask.person,
-  realistic: ask.realistic || undefined,
+  phone: ask.phone, realistic: ask.realistic || undefined,
   plan: { model: ask.model, confirmLargeRun: ask.yes || undefined, lines: linesOf(ask) },
   confirm: ask.yes || undefined, preview: ask.price || undefined, idempotencyKey: requestId,
 }));
@@ -51,18 +53,22 @@ export async function imageOrder(args: readonly string[], deps: ImageOrderDeps):
   if (isError(brand)) return failed(json, `${brand.error} Nothing was made.`);
   const on = heldTo(deps, brand), home = { dashboard: deps.dashboardUrl, workspaceId: brand.workspaceId };
   const kind = { ...IMAGE_ORDERS, older: OLDER[ask.type] };
-  const total = ask.count === undefined ? undefined : ask.count * ask.aspects.length;
+  // The dashboard counts the pictures of a named template: a swipe-through story is five of them.
+  const total = ask.count === undefined || (ask.type === "template" && ask.formats.length) ? undefined : ask.count * ask.aspects.length;
   if (ask.left) on.say(ask.left);
-  if (ask.price) {
-    const res = await postOnce({ post: (path, body) => on.post(path, body as object), sleep: deps.sleep }, ORDERS, orderBody(ask, deps.newId()), cutOrFault);
-    return priceOnly(res, (count, of) => askedLine(ask, count, of), total, json, kind.older, fullPrice);
-  }
   const order: PictureOrder = {
     kind, request: ask.request, out: ask.out, wait: ask.wait, timeoutMs: ask.timeoutMs, name: nameOf(ask), total,
     asked: askedRecord(ask), mark: fingerprint(ask, brand.slug, deps.cwd), body: (requestId) => orderBody(ask, requestId),
     making: (about, answer) => makingLine(ask, total ?? tallied(answer) ?? 0, about, brand.slug),
   };
-  return placeOrder(order, earlierOrder(order, home, deps), home, json, on);
+  const earlier = ask.price ? undefined : earlierOrder(order, home, deps);
+  const cant = earlier ? null : await cantDraw({ kinds: [ask], phone: ask.phone }, on);
+  if (cant) return failed(json, `${cant} Nothing was made.`);
+  if (ask.price) {
+    const res = await postOnce({ post: (path, body) => on.post(path, body as object), sleep: deps.sleep }, ORDERS, orderBody(ask, deps.newId()), cutOrFault);
+    return priceOnly(res, (count, of) => askedLine(ask, count, of), total, json, kind.older, fullPrice);
+  }
+  return placeOrder(order, earlier, home, json, on);
 }
 
 export const UNANSWERED = "The dashboard didn't answer. The order goes on without it. Try again in a minute.";

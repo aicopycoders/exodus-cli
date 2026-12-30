@@ -1,5 +1,5 @@
 import path from "node:path";
-import { orderType } from "./image-order-lines.js";
+import { isPlainNative, orderType } from "./image-order-lines.js";
 import { isLocalPath } from "./read-bytes.js";
 import { spokenWords } from "./script-words.js";
 import { readOptions } from "./strict-options.js";
@@ -9,7 +9,7 @@ const MAX_COUNT = 50;
 const HELP = "exodus image --help";
 const WAITING = { takes: ["out", "timeout"], switches: ["wait", "no-wait", "json"] };
 const ORDER = {
-    takes: ["script", "ad", "input", "type", "format", "count", "variations", "aspect", "style", "person", "persona", "mechanism", "model", "name",
+    takes: ["script", "ad", "input", "type", "format", "count", "variations", "aspect", "style", "phone", "person", "persona", "mechanism", "model", "name",
         "steer", "direction", "realism", "request", "from", "make", "swipe", "levels", "refs", ...WAITING.takes],
     repeats: ["script", "swipe"],
     switches: ["realistic", "price", "yes", "no-brand-info", ...WAITING.switches],
@@ -31,7 +31,7 @@ export const NO_COPY = {
     meme: `What are the memes for? Give the ad copy or a brief with --script <file>, or --ad "<the words>".`,
     "visual-format": `What are the visual formats for? Give the ad copy or a brief with --script <file>, or --ad "<the words>".`,
 };
-const usualCount = (type, named) => type === "template" ? undefined : type === "native" || type === "copy-derived" ? 10 : named || 4;
+const usualCount = (type, named) => type === "template" ? undefined : named || (isWritten(type) ? 10 : 4);
 export function waiting(values, on) {
     const minutes = Number(values.timeout ?? 30);
     if (!(minutes >= 1 && minutes <= 120))
@@ -113,8 +113,9 @@ export function kindOf(type, { values, on }) {
     if (values.realism && !["realistic", "off"].includes(values.realism))
         return { error: "--realism takes realistic or off." };
     const formats = listOf(values.format);
-    if (formats.length && isWritten(type))
-        return { error: "--format names a template, a meme or a visual format. Add --type template, meme or visual-format." };
+    if (formats.length && type === "copy-derived") {
+        return { error: "--format names a native template, a template, a meme or a visual format, and copy-derived pictures don't take one. Add --type native, template, meme or visual-format." };
+    }
     if (values.count && values.variations)
         return { error: "--count and --variations are the same option. Keep one." };
     const typed = values.count ?? values.variations;
@@ -134,6 +135,11 @@ export function choicesOf({ values, on }, read) {
     const wrong = aspects.find((shape) => !ASPECTS.includes(shape));
     if (wrong || !aspects.length)
         return { error: `--aspect takes 1:1, 4:5 or 9:16, or a few with commas between them. "${wrong ?? values.aspect}" isn't one.` };
+    const phone = values.phone?.trim().toLowerCase();
+    if (phone !== undefined && !["older", "newer"].includes(phone))
+        return { error: "--phone takes older or newer." };
+    if (phone && values.style)
+        return { error: "Keep --style or --phone, not both: a style is a camera of its own." };
     if (values.request && !/^[\w-]{8,100}$/.test(values.request))
         return { error: "--request takes 8 to 100 letters, numbers, - or _." };
     const how = waiting(values, on), direction = textOf(values.steer ?? values.direction, values.steer ? "steer" : "direction", read), mechanism = textOf(values.mechanism, "mechanism", read);
@@ -142,13 +148,13 @@ export function choicesOf({ values, on }, read) {
     if (isError(direction))
         return direction;
     return isError(mechanism) ? mechanism : {
-        ...how, aspects, direction: direction?.trim(), style: values.style, person: values.person, persona: values.persona,
+        ...how, aspects, direction: direction?.trim(), style: values.style, phone, person: values.person, persona: values.persona,
         mechanism: mechanism?.trim(), model: values.model, name: values.name, request: values.request, price: on.has("price"), yes: on.has("yes"),
     };
 }
 export const isWritten = (type) => type === "native" || type === "copy-derived";
-export const takesDirection = (type) => type !== "native";
-export const NO_DIRECTION = "Native pictures made from a script don't take a direction, so nothing was sent. Use --style for the look, --person for who is in them, --type copy-derived " +
+export const NO_PHOTO = "--phone is for native and copy-derived pictures, and this order has none. Leave it out, or pick a camera look with --style.";
+export const NO_DIRECTION = "Native pictures made from a script don't take a direction, so nothing was sent. Use --style for the look, --person for who is in them, --format for a native template that takes one, --type copy-derived " +
     'to have it in the pictures, or change a finished one with: exodus image edit <picture> --say "<what to change>"';
 export function readAsk(args, read) {
     const options = readOrder(args);
@@ -163,7 +169,9 @@ export function readAsk(args, read) {
     const kind = kindOf(type, options);
     if (isError(kind))
         return kind;
-    if (said && choices.direction && !takesDirection(type))
+    if (choices.phone && !isWritten(type))
+        return { error: NO_PHOTO };
+    if (said && choices.direction && isPlainNative(kind))
         return { error: NO_DIRECTION };
     if (!said && !(type === "native" && choices.direction))
         return { error: NO_COPY[type] };

@@ -169,7 +169,7 @@ function refused(res, data, { total, kind }, json) {
     const maxCents = numberOr(data.maxCents);
     if (data.code !== "needs_yes" || maxCents === null)
         return failed(json, `${refusal(res, kind.older)} Nothing was made.`);
-    return failed(json, `${refusal(res, kind.older)} To do that, run the same command with --yes.`, { needsYes: true, asked: total, maxCents });
+    return failed(json, [`${refusal(res, kind.older)} To do that, run the same command with --yes.`, ...saidNotes(data)].join(" "), { needsYes: true, asked: total ?? tallied(data), maxCents });
 }
 export const isRefusal = (res) => olderDashboard(res) || (!res.ok && !cutOrFault(res) && !unreadable(res));
 export const SAME_AGAIN = "Run the same command again: it picks up the same order and never pays twice.";

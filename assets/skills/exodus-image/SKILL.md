@@ -1,6 +1,6 @@
 ---
 name: exodus-image
-description: Make static image ads in Exodus: pictures for a script or ad copy (native and copy-derived), pictures in the look of one the member likes, and templates (finished ads in 102 proven layouts, for a saved buyer, in any style, with any person). Also finds real photos on Reddit and Pinterest, changes a finished picture ("lose the lemon", a circled spot, another buyer or look), makes more like one, and looks after saved styles. Says about what a run costs and goes, and asks only above $5. Invoke when the user says "exodus" with an image request ("exodus, make me 10 native images for this script", "exodus, 8 native, 4 templates and 2 memes for this", "exodus, make me statics", "exodus, make me 6 templates for this for my nurse persona, in clay", "exodus, take 7 and lose the lemon", "exodus, make 4 more like 1", "exodus, make one like this", "exodus, find me real photos of a messy kitchen"), names this skill or `/exodus-image`, runs `npx @aicopycoders/exodus image|creative|template`, or when the `exodus` hub routes here. Never claim generic image asks without Exodus context. For memes and visual formats (a text chat, a receipt, a table) use `exodus-meme`. For swiping a competitor's image ad (remaking their picture for this brand), use `swipe` (`exodus swipe image`).
+description: Make static image ads in Exodus: pictures for a script or ad copy (native and copy-derived), pictures in the look of one the member likes, and templates (finished ads in 120 proven layouts, for a saved buyer, in any style, with any person). Also finds real photos on Reddit and Pinterest, changes a finished picture ("lose the lemon", a circled spot, another buyer or look), makes more like one, and looks after saved styles. Says about what a run costs and goes, and asks only above $5. Invoke when the user says "exodus" with an image request ("exodus, make me 10 native images for this script", "exodus, 8 native, 4 templates and 2 memes for this", "exodus, make me statics", "exodus, make me 6 templates for this for my nurse persona, in clay", "exodus, take 7 and lose the lemon", "exodus, make 4 more like 1", "exodus, make one like this", "exodus, find me real photos of a messy kitchen"), names this skill or `/exodus-image`, runs `npx @aicopycoders/exodus image|creative|template`, or when the `exodus` hub routes here. Never claim generic image asks without Exodus context. For memes and visual formats (a text chat, a receipt, a table) use `exodus-meme`. For swiping a competitor's image ad (remaking their picture for this brand), use `swipe` (`exodus swipe image`).
 ---
 
 # Image: static image ads in Exodus
@@ -34,15 +34,20 @@ If the command was cut, run the same command again: it picks up the same order a
 | "in 9:16 too" | `--aspect 1:1,9:16` (also `4:5`). `--count` is for each shape, 1 to 50 |
 | a look ("claymation") | `--style '<name>'`. Find names with `exodus image styles find "clay"` |
 | who is in them ("a skeleton", "a grandma") | `--person '<name>'`, a built-in one (`exodus image people find "skeleton"`), or a description: `--person 'a grandma in her 70s in a cardigan'`. Each picture is drawn on its own: for the same person in all of them, describe age, hair, face and clothes |
-| a saved buyer ("for Night-Shift Nina") | `--persona '<name>'`, on templates and copy-derived. Natives don't take a buyer: with no type named, use `--type copy-derived` |
+| a kind of native ("guilty selfies", "a mirror check") | `--type native --format '<name>,<name>'`: native templates, below. One picture of each, or `--count` shared between them |
+| the phone it looks taken with ("like a new iPhone") | `--phone newer`, on native and copy-derived. Without it the photos look like an older phone's. A style is a camera of its own, so it's one or the other |
+| a saved buyer ("for Night-Shift Nina") | `--persona '<name>'`, on templates, copy-derived and native templates. Plain natives don't take a buyer: with no type named, use `--type copy-derived` |
 | the idea it argues ("push the copper angle") | `--mechanism '<a saved mechanism by name, or the idea in words>'`, on templates |
 | "show what the copy says", "variations of this ad" | `--type copy-derived` |
-| light, season or one thing in the picture ("pink neon light", "a yellow umbrella") | `--steer '<it>'`, on every type but native: with no type named, use `--type copy-derived`. A picture can miss it, so look |
+| "a carousel", "a story people swipe through" | `--type template --format swipe-story`: 5 pictures for each story, below |
+| light, season or one thing in the picture ("pink neon light", "a yellow umbrella") | `--steer '<it>'`, on every type but plain native, so native templates take it too: with no type named, use `--type copy-derived`. A picture can miss it, so look |
 | another picture model | `--model <id>`. See ids and prices with `exodus image models` |
 | only a picture idea, no script | `--steer 'a woman in red, dramatic'` in place of `--script` (native only) |
 | a second set of the same | a new `--name '<label>'` |
 
 - **Native** draws one strong idea from the script in each picture: odd on purpose, and rarely with the product in it. Say that the first time. **Copy-derived** draws what the copy says. Not sure which they mean: native.
+- **Native templates** are 66 scenes that keep working in top ads: a guilty selfie, one telling object, what was on the plate. Every ad gets scenes of its own, never the example the dashboard shows. "More of those" is the same command again: Exodus knows what this brand already has of a template and draws new ones. `exodus image natives` lists them by group, free, and `exodus image natives find "selfie"` looks for one. When they ask what kinds there are, offer a few groups, never all 66. With no kind named, leave `--format` out: Exodus thinks of its own ideas.
+- Pass on what the command says about a kind that keeps its own look: a style isn't on that one.
 - When a name isn't known the command says which are closest. Pick the one they clearly meant, or ask once.
 - `--json` gives one answer with each picture's file and id. The ids are also in `order.json` in the folder.
 
@@ -54,7 +59,7 @@ One command and one order: one price, one folder, one numbering. The five steps 
 exodus image --script inputs/rock-ad.txt --make "8 native, 4 template, 2 meme" --swipe their-ads/one.png --swipe '<a Top ad by id or link>'
 ```
 
-- **`--make`** takes native, copy-derived, template, meme and visual-format, each with its number. Exodus picks the formats. For one kind keep `--type` and `--count`.
+- **`--make`** takes native, copy-derived, template, meme and visual-format, each with its number. Exodus picks the formats. `--format` names native templates here when no template, meme or visual format is in the order. For one kind keep `--type` and `--count`.
 - **`--swipe`** is there once for each ad: a picture file or a folder of them, a Top ad's id or link, or a swipe-library id. Each is remade once at L1, in its own shape. Looser, or more of each: `--levels "L1=1,L3=1"`. **"Swipe these three ads" is one order too:** the same command, no script. One ad alone: `swipe`.
 - A style, person, buyer, idea, model or shape holds for all of it. The command says which kinds one doesn't reach: pass that on.
 - Sum up by kind: how many of each came, and why any didn't. Picture 7 in the list is `7` in every other command.
@@ -177,16 +182,17 @@ exodus image --type template --script inputs/rock-ad.txt --count 6 --persona 'Ni
 - They name formats: `--format "testimonial,before-after"`. The count is shared between them.
 - `--mechanism` only when they name an idea to push.
 - `--realistic` is the realistic finish, in place of a style. `--steer` holds for all of them.
+- **"Make me a carousel", "a story people swipe through":** `--format swipe-story`. One story is 5 pictures that are posted together, in order, as one carousel ad: page 1 opens a question, and the product shows on page 5. `--count` is how many stories, so `--count 2` makes and charges 10 pictures. Before you make it, say both numbers and what they are for: "1 story, 5 pictures to post together as a carousel, about $0.50." The files are in page order, with the story and the page in their names. Page 1 couldn't be drawn: the other four weren't made or paid for. The format `carousel` is something else: one picture that shows several cards.
 - **50 pictures is the most in one order.** Over 50, say so and split it, with one price for all of them.
 - **A template's offer and facts come from the brand's saved info as well as the script.** Don't warn about lines that aren't in the script.
 
-`exodus template ad-types` lists all 102 formats, free. Offer a few groups, never all 102:
+`exodus template ad-types` lists all 120 formats, free. Offer a few groups, never all 120:
 
 | Group | Formats to start with |
 |---|---|
 | Best first pick | `testimonial`, `founder-note`, `before-after`, `comparison`, `scientific`, `statistics`, `cost-of-inaction`, `problem-solution` |
 | Social proof | `multi-testimonial`, `ugc`, `comment`, `happy-avatar` |
-| Story | `handwritten`, `holding-sign`, `writing-on-body` |
+| Story | `handwritten`, `holding-sign`, `writing-on-body`, `swipe-story` (5 pictures to post together) |
 | News | `native-news`, `breaking-news`, `screenshot` |
 | Data and steps | `infographic`, `step-by-step`, `carousel`, `quiz-interactive`, `post-it-notes` |
 | Product | `product-breakdown`, `hero`, `receipt` |

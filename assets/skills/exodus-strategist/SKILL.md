@@ -210,7 +210,7 @@ This skill is the persona and the map. The other skills are the work.
 
 - **exodus-write** — the front door for copy. When the user wants Exodus to write and hasn't named a pipeline ("exodus, write me ads", "I have a brief for exodus"), start here: it routes new-brand→onboarding / brief→exodus-genesis / rerun→exodus-browse and sequences the arc.
 - **exodus-genesis** — the copy pipeline (Mario + Infeed; default 1 pass = 2 variants, scale with `--passes`), once routing is decided.
-- **exodus-image** — all static image ads: native, copy-derived, pictures like a reference, and 102 structured template ad-type formats.
+- **exodus-image** — all static image ads: native, copy-derived, pictures like a reference, and 120 structured template ad-type formats.
 - **exodus-primer / exodus-brand** — onboarding, multi-primer management, per-lane steering (where feedback bakes back), legacy no-ads foundation fallback, brand switching, media/B-roll, and pronunciation dictionary.
 - **exodus-setup / exodus-mining / exodus-ideas** — workspace setup, key sync, and `update`; competitor watchlist and weekly Swipe pipeline; Idea Bank capture, curation, and writing.
 - **exodus-drive / exodus-browse** — operational lookups and run history; to pull the latest CLI and skills, run `npx @aicopycoders/exodus@latest update`.

@@ -15,15 +15,19 @@ export const OLDER = {
     "visual-format": `This dashboard doesn't have image orders yet. Make them with exodus meme run --brief "<the ad's words>" --formats <ids>, or on the dashboard.`,
 };
 const ANY = { meme: "auto", "visual-format": "auto-visual-format" };
+export const isPlainNative = ({ type, formats }) => type === "native" && !formats.length;
 export function linesOf({ type, count, aspects, formats, style }) {
+    const share = (at) => count === undefined ? undefined : Math.floor(count / formats.length) + (at < count % formats.length ? 1 : 0);
     if (type === "template") {
-        const share = (at) => count === undefined ? undefined : Math.floor(count / formats.length) + (at < count % formats.length ? 1 : 0);
         const kinds = formats.length ? formats.map((adType, at) => ({ adType, count: share(at) })) : [{ adType: "auto", count }];
         return aspects.flatMap((shape) => kinds.map((kind, at) => ({ key: `template-${at + 1}-${shape.replace(":", "x")}`, engine: "template", ...kind, aspects: [shape], style })));
     }
     const any = ANY[type];
     if (any) {
         return Array.from({ length: count ?? 1 }, (_, at) => ({ key: `${type}-${at + 1}`, engine: "meme", memeFormat: formats[at % formats.length] ?? any, count: 1, aspects, style }));
+    }
+    if (type === "native" && formats.length) {
+        return formats.map((nativeKind, at) => ({ key: `native-${at + 1}`, engine: "reptile", nativeKind, count: share(at), aspects, style }));
     }
     return [{ key: type, engine: type === "copy-derived" ? type : "reptile", count, aspects, style }];
 }

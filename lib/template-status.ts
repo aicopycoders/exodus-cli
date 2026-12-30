@@ -7,6 +7,8 @@ export const dashboardUrlForRun = (runId: string): string => `${getDashboardUrl(
 interface TemplateRender {
   url: string;
   adType?: string;
+  /** The page of a swipe-through story it is. */
+  story?: { number: number; page: number };
   status?: string;
   model?: string;
 }
@@ -28,8 +30,9 @@ interface TemplateStatusResponse {
 export function formatRenderLines(renders: TemplateRender[] | undefined): string[] {
   if (!renders || renders.length === 0) return [];
   const lines = [`renders:      ${renders.length} (URLs below)`];
-  renders.forEach((r, i) => {
-    lines.push(`  ${String(i + 1).padStart(2)}. ${r.url}${r.adType ? `   (${r.adType})` : ""}`);
+  renders.forEach(({ url, adType, story }, i) => {
+    const what = [adType, story && `story ${story.number}, page ${story.page}`].filter(Boolean).join(", ");
+    lines.push(`  ${String(i + 1).padStart(2)}. ${url}${what ? `   (${what})` : ""}`);
   });
   return lines;
 }

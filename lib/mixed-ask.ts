@@ -2,9 +2,9 @@
 // beside them (--swipe). Everything that can be wrong is said here, before anything is sent.
 import fs from "node:fs";
 import path from "node:path";
-import { linesOf, type KindOrdered, type OrderType } from "./image-order-lines.js";
+import { isPlainNative, linesOf, type KindOrdered, type OrderType } from "./image-order-lines.js";
 import {
-  choicesOf, isWritten, kindOf, listOf, NO_COPY, NO_DIRECTION, readOrder, scriptOf, swipeOnly, takesDirection, typeOf, type OrderChoices, type ReadWords, type ScriptWords,
+  choicesOf, isWritten, kindOf, listOf, NO_COPY, NO_DIRECTION, NO_PHOTO, readOrder, scriptOf, swipeOnly, typeOf, type OrderChoices, type ReadWords, type ScriptWords,
 } from "./image-order-args.js";
 import { readMake } from "./make-words.js";
 import { inList, type Levels } from "./mixed-parts.js";
@@ -61,7 +61,8 @@ function kindsOf({ values, many, on }: ReadOptions, said: ScriptWords | undefine
 }
 
 /** What one kind can't take that the whole order asked for, naming the kind and what to leave out. */
-function cantMix(types: readonly OrderType[], { aspects }: OrderChoices, { values, on }: ReadOptions): string | null {
+function cantMix(types: readonly OrderType[], { aspects, phone }: OrderChoices, { values, on }: ReadOptions): string | null {
+  if (phone && !types.some(isWritten)) return NO_PHOTO;
   if (!types.length) {
     if (values.format) return '--format names a template, a meme or a visual format, and this order has only swipes. Leave it out, or add the script those are for: --script <file> --make "2 template".';
     if (on.has("realistic") || (values.realism ?? "off") !== "off") {
@@ -74,20 +75,21 @@ function cantMix(types: readonly OrderType[], { aspects }: OrderChoices, { value
     return `--realistic is a finish for templates only, and this order has ${named(others)} pictures too. Leave it out, or order the templates on their own.`;
   }
   const laidOut = types.filter((type) => !isWritten(type));
-  if (values.format && types.length > 1 && laidOut.length !== 1) {
-    return laidOut.length ? `--format names the layouts of one kind, and this order has ${named(laidOut)}. Leave --format out, or order that kind on its own.`
-      : "--format names a template, a meme or a visual format, and this order has none. Leave it out.";
-  }
-  return null;
+  return values.format && laidOut.length > 1 ? `--format names the layouts of one kind, and this order has ${named(laidOut)}. Leave --format out, or order that kind on its own.` : null;
 }
 
-/** What the buyer, the idea and the direction don't reach. The server says the same of the first two; it isn't asked about swipes. */
-function unreached(types: readonly OrderType[], { persona, mechanism, direction }: OrderChoices): string[] {
-  const written = types.filter(isWritten);
+/** The one kind --format names in this order: the kind with layouts, else the native templates. */
+const namedKind = (types: readonly OrderType[]): OrderType | undefined =>
+  types.length === 1 ? types[0] : types.find((type) => !isWritten(type)) ?? "native";
+
+/** What the buyer, the idea, the direction and the phone don't reach. The server says the same of the first two; it isn't asked about swipes. */
+function unreached(kinds: readonly KindOrdered[], { persona, mechanism, direction, phone }: OrderChoices, swipes: boolean): string[] {
+  const types = kinds.map(({ type }) => type), written = types.filter(isWritten);
   return [
-    ...(persona && types.includes("native") ? ["The persona doesn't reach the Native pictures: those are written from the ad alone."] : []),
+    ...(persona && kinds.some(isPlainNative) ? ["The persona doesn't reach the Native pictures: those are written from the ad alone."] : []),
     ...(mechanism && written.length ? [`The mechanism doesn't reach the ${listed(written.map((type) => type === "native" ? "Native" : type))} pictures: those argue what the ad itself says.`] : []),
-    ...(direction && !types.every(takesDirection) ? ["The Native pictures don't take the direction."] : []),
+    ...(direction && kinds.some(isPlainNative) ? ["The Native pictures don't take the direction."] : []),
+    ...(phone && (swipes || written.length < types.length) ? ["Only the native and copy-derived pictures look taken with that phone."] : []),
   ];
 }
 
@@ -155,8 +157,7 @@ export function readMix(args: readonly string[], read: ReadWords, cwd: string): 
   const { format, realism } = values, kinds: KindOrdered[] = [];
   let realistic = false;
   for (const { type, count } of made) {
-    const laidOut = !isWritten(type), alone = types.length === 1;
-    const kind = kindOf(type, { values: { ...(count === undefined ? {} : { count: String(count) }), ...(format && (laidOut || alone) ? { format } : {}), ...(realism ? { realism } : {}) }, on });
+    const kind = kindOf(type, { values: { ...(count === undefined ? {} : { count: String(count) }), ...(format && type === namedKind(types) ? { format } : {}), ...(realism ? { realism } : {}) }, on });
     if (isError(kind)) return kind;
     realistic ||= kind.realistic;
     kinds.push({ type, count: kind.count, formats: kind.formats, style: choices.style });
@@ -167,13 +168,13 @@ export function readMix(args: readonly string[], read: ReadWords, cwd: string): 
 
   const ads = adsOf(many.swipe ?? [], read, cwd, values.out);
   if (isError(ads)) return ads;
-  if (choices.direction && kinds.length && !ads.length && !types.some(takesDirection)) return { error: NO_DIRECTION };
+  if (choices.direction && kinds.length && !ads.length && kinds.every(isPlainNative)) return { error: NO_DIRECTION };
   for (const [name, words = ""] of ads.length ? [["mechanism", choices.mechanism], [values.steer ? "steer" : "direction", choices.direction]] : []) {
     if (words.length > TEXT_MAX) return { error: `--${name} is ${words.length} characters, and a swipe takes ${TEXT_MAX} at most. Shorten it.` };
   }
   const scripts = kinds.length ? scriptsOf(options, said, read, cwd, types[0]) : [];
   return "error" in scripts || "which" in scripts ? scripts : {
-    ...choices, scripts, kinds, realistic, ads, levels, levelsNamed: values.levels !== undefined, refs: values.refs ? listOf(values.refs) : undefined, brandless, notes: unreached(types, choices),
+    ...choices, scripts, kinds, realistic, ads, levels, levelsNamed: values.levels !== undefined, refs: values.refs ? listOf(values.refs) : undefined, brandless, notes: unreached(kinds, choices, ads.length > 0),
   };
 }
 

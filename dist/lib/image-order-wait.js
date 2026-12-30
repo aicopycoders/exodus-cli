@@ -14,9 +14,20 @@ function typed(dir, cwd) {
     return process.platform === "win32" ? `"${name}"` : `'${name.replaceAll("'", "'\\''")}'`;
 }
 export const resultIn = ({ dir }, orderId, kind, cwd) => `${kind.result(orderId)}${isLookedIn(dir, cwd) ? "" : ` --out ${typed(dir, cwd)}`}`;
+function numberStories(view) {
+    if (!view.runs.some(({ stories }) => stories))
+        return view;
+    const images = view.images.map((image) => {
+        const { story } = image, at = view.runs.findIndex(({ runId }) => runId === image.runId);
+        const from = view.runs.slice(0, Math.max(0, at)).reduce((next, { asked }) => next + asked, 1);
+        return story ? { ...image, place: from + story.place - 1, about: { lines: [], json: { story: story.number, page: story.page } } }
+            : { ...image, numbers: { from, count: view.runs[at]?.asked ?? 0 } };
+    });
+    return { ...view, images };
+}
 export const IMAGE_ORDERS = {
     path: ORDERS, at: orderPath, result: resultCommand, byRequestId: true, work: "Drawing",
-    read: (view) => view,
+    read: numberStories,
     idOf: (res) => res.ok && isRecord(res.data) && typeof res.data.orderId === "string" ? res.data.orderId : null,
     older: `This dashboard doesn't have image orders yet. Start the pictures with exodus creative native --ad "<the ad's words>", or make them on the dashboard.`,
 };
@@ -30,7 +41,7 @@ export function failed(json, error, extra = {}) {
 export const heldTo = (deps, brand) => ({
     ...deps,
     post: (path, body) => deps.post(path, { ...body, workspaceId: brand.workspaceId }, brand),
-    get: (path) => deps.get(`${path}?workspaceId=${encodeURIComponent(brand.workspaceId)}`, brand),
+    get: (path) => deps.get(`${path}${path.includes("?") ? "&" : "?"}workspaceId=${encodeURIComponent(brand.workspaceId)}`, brand),
 });
 export const unreadable = (res) => isRecord(res.data) && typeof res.data.httpStatus === "number";
 export const olderDashboard = (res) => unreadable(res) && (res.status === 404 || (res.status < 400 && /text\/html/.test(String(res.data.contentType))));

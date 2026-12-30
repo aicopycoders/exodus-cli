@@ -1,4 +1,5 @@
 import { defaultTreeAdapter as tree, parse, serialize } from 'parse5';
+import { maskCssComments, scanCssImports, wrapCssImportRules } from './landers-css-import.js';
 const DROP = { applet: true, base: true, embed: true, fencedframe: true, frame: true, frameset: true, noscript: true, object: true, portal: true, script: true, template: true, title: true, xmp: true };
 const BOUNDARY = { header: true, section: true, footer: true, aside: true, nav: true };
 const WRAPPER = { body: true, main: true, article: true };
@@ -60,52 +61,6 @@ export function previewAssetPathLocal(reference, from) {
     catch {
         return null;
     }
-}
-const maskCssComments = (source) => source.replace(/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\*[\s\S]*?\*\//g, t => t.startsWith('/*') ? ' '.repeat(t.length) : t);
-function* scanCssImports(css) {
-    const pattern = /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(@import\b\s*)(?:(url\(\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'()]+))\s*\)|"([^"]*)"|'([^']*)')?\s*([^;{}]*)(?:;|(?=[{}]|$))/gi;
-    let cursor = 0, active = true;
-    for (const m of css.matchAll(pattern)) {
-        const [, prefix, , dUrl, sUrl, bUrl, dbl, sgl, cond] = m;
-        if (prefix === undefined)
-            continue;
-        const start = m.index;
-        active &&= /^(?:\s|@(?:layer|charset)\s+[^;{}]+;)*$/i.test(css.slice(cursor, start));
-        cursor = start + m[0].length;
-        yield { start, end: cursor, active, reference: dUrl ?? sUrl ?? bUrl ?? dbl ?? sgl, conditions: cond?.trim() ?? '' };
-    }
-}
-function wrapCssImportRules(imported, conditions) {
-    const wrappers = [];
-    for (const kind of ['layer', 'supports']) {
-        if (!conditions.startsWith(kind))
-            continue;
-        const off = kind.length;
-        if (conditions[off] !== '(') {
-            if (kind === 'layer' && /^layer(?:\s|$)/.test(conditions)) {
-                wrappers.push('@layer');
-                conditions = conditions.slice(off).trim();
-            }
-            continue;
-        }
-        let depth = 1, end = off + 1;
-        for (; end < conditions.length && depth; end++) {
-            if (conditions[end] === '(')
-                depth++;
-            if (conditions[end] === ')')
-                depth--;
-        }
-        if (depth)
-            return;
-        const c = conditions.slice(off + 1, end - 1);
-        wrappers.push(kind === 'layer' ? `@layer ${c}` : `@supports (${c})`);
-        conditions = conditions.slice(end).trim();
-    }
-    if (conditions)
-        wrappers.push(`@media ${conditions}`);
-    for (const w of wrappers.reverse())
-        imported = `${w}{${imported}}`;
-    return imported;
 }
 function calendarFrameAttrs(src, marked) {
     if (!marked || !src || !/^https:\/\//i.test(src) || /[\x00-\x20\\\x7f]/.test(src))

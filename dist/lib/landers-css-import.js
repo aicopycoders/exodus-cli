@@ -1,8 +1,66 @@
+const isCssName = (c) => (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95 || c === 45 || c >= 128 || c === 0;
+const SPACE = String.raw `[ \t\r\n\f]`;
+const letter = (plain, hex) => String.raw `(?:\\?${plain}|\\0{0,4}(?:${hex})(?:\r\n|${SPACE})?)`;
+const URL_TOKEN = String.raw `${letter("u", "55|75")}${letter("r", "52|72")}${letter("l", "4c|6c")}\(${SPACE}*(?!["' \t\r\n\f])[^\\)]*(?:\\[\s\S][^\\)]*)*\)?`;
+const NAME_TOKEN = String.raw `<!--|[#@]?(?:[\w\x00\x80-\uffff-]|\\(?:[\da-f]{1,6}(?:\r\n|${SPACE})?|[^\r\n\f\da-f]))+`;
+const nameOrUrl = new RegExp(`${URL_TOKEN}|${NAME_TOKEN}`, "iy");
 export function maskCssComments(source) {
-    return source.replace(/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\*[\s\S]*?\*\//g, token => token.startsWith("/*") ? " ".repeat(token.length) : token);
+    if (!source.includes("/*"))
+        return source;
+    const out = [];
+    const len = source.length;
+    let last = 0;
+    let i = 0;
+    while (i < len) {
+        const ch = source.charCodeAt(i);
+        if (ch === 92 || ch === 35 || ch === 64 || ch === 60 || isCssName(ch)) {
+            nameOrUrl.lastIndex = i;
+            i = nameOrUrl.test(source) ? nameOrUrl.lastIndex : i + 1;
+            continue;
+        }
+        if (ch === 34 || ch === 39) {
+            i += 1;
+            while (i < len) {
+                const c = source.charCodeAt(i);
+                if (c === 92) {
+                    i += i + 1 < len && source.charCodeAt(i + 1) === 13 && i + 2 < len && source.charCodeAt(i + 2) === 10 ? 3 : 2;
+                    continue;
+                }
+                if (c === ch) {
+                    i += 1;
+                    break;
+                }
+                if (c === 10 || c === 13 || c === 12)
+                    break;
+                i += 1;
+            }
+            continue;
+        }
+        if (ch === 47 && i + 1 < len && source.charCodeAt(i + 1) === 42) {
+            const start = i;
+            const close = source.indexOf("*/", i + 2);
+            const end = close === -1 ? len : close + 2;
+            if (start > last)
+                out.push(source.slice(last, start));
+            out.push(" ".repeat(end - start));
+            last = i = end;
+            continue;
+        }
+        i += 1;
+    }
+    if (!out.length)
+        return source;
+    if (last < len)
+        out.push(source.slice(last));
+    return out.join("");
 }
+const CSS_TOKENS = [
+    String.raw `"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n\f])*"?|'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n\f])*'?`,
+    String.raw `(@import\b\s*)(?:(url\(\s*)(?:"([^"\r\n\f]*)"|'([^'\r\n\f]*)'|([^\s"'()]+))\s*\)|"([^"\r\n\f]*)"|'([^'\r\n\f]*)')?\s*([^;{}]*)(?:;|(?=[{}]|$))`,
+    URL_TOKEN, NAME_TOKEN,
+].join("|");
 export function* scanCssImports(css) {
-    const pattern = /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(@import\b\s*)(?:(url\(\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'()]+))\s*\)|"([^"]*)"|'([^']*)')?\s*([^;{}]*)(?:;|(?=[{}]|$))/gi;
+    const pattern = new RegExp(CSS_TOKENS, "gi");
     let cursor = 0, active = true;
     for (const match of css.matchAll(pattern)) {
         const [, prefix, urlPrefix, doubleUrl, singleUrl, bareUrl, double, single, conditions] = match;

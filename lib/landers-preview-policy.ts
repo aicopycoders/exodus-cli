@@ -1,4 +1,5 @@
 import { defaultTreeAdapter as tree, parse, serialize, type DefaultTreeAdapterTypes } from 'parse5';
+import { maskCssComments, scanCssImports, wrapCssImportRules } from './landers-css-import.js';
 
 type Element = DefaultTreeAdapterTypes.Element;
 type ParentNode = DefaultTreeAdapterTypes.ParentNode;
@@ -58,43 +59,6 @@ export function previewAssetPathLocal(reference: string, from: string): string |
   if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(value) || /[\\\u0000-\u001f]/.test(value)) return null;
   try { return decodeURIComponent(new URL(value, new URL(`/${from}`, 'https://package.invalid')).pathname.slice(1)).normalize('NFC'); }
   catch { return null; }
-}
-
-const maskCssComments = (source: string) =>
-  source.replace(/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\*[\s\S]*?\*\//g, t => t.startsWith('/*') ? ' '.repeat(t.length) : t);
-
-function* scanCssImports(css: string) {
-  const pattern = /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(@import\b\s*)(?:(url\(\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'()]+))\s*\)|"([^"]*)"|'([^']*)')?\s*([^;{}]*)(?:;|(?=[{}]|$))/gi;
-  let cursor = 0, active = true;
-  for (const m of css.matchAll(pattern)) {
-    const [, prefix, , dUrl, sUrl, bUrl, dbl, sgl, cond] = m;
-    if (prefix === undefined) continue;
-    const start = m.index;
-    active &&= /^(?:\s|@(?:layer|charset)\s+[^;{}]+;)*$/i.test(css.slice(cursor, start));
-    cursor = start + m[0].length;
-    yield { start, end: cursor, active, reference: dUrl ?? sUrl ?? bUrl ?? dbl ?? sgl, conditions: cond?.trim() ?? '' };
-  }
-}
-
-function wrapCssImportRules(imported: string, conditions: string): string | undefined {
-  const wrappers: string[] = [];
-  for (const kind of ['layer', 'supports'] as const) {
-    if (!conditions.startsWith(kind)) continue;
-    const off = kind.length;
-    if (conditions[off] !== '(') {
-      if (kind === 'layer' && /^layer(?:\s|$)/.test(conditions)) { wrappers.push('@layer'); conditions = conditions.slice(off).trim(); }
-      continue;
-    }
-    let depth = 1, end = off + 1;
-    for (; end < conditions.length && depth; end++) { if (conditions[end] === '(') depth++; if (conditions[end] === ')') depth--; }
-    if (depth) return;
-    const c = conditions.slice(off + 1, end - 1);
-    wrappers.push(kind === 'layer' ? `@layer ${c}` : `@supports (${c})`);
-    conditions = conditions.slice(end).trim();
-  }
-  if (conditions) wrappers.push(`@media ${conditions}`);
-  for (const w of wrappers.reverse()) imported = `${w}{${imported}}`;
-  return imported;
 }
 
 function calendarFrameAttrs(src: string | undefined, marked: boolean): Record<string, string> | undefined {

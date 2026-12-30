@@ -4,6 +4,7 @@ import { isLookedIn, notInFolder, numberOf, picturesThere, putBack, savePicture,
 import { UNCONFIRMED, unconfirmedIn } from "./mixed-parts.js";
 import { outsideLine } from "./outside-text.js";
 import { cutOrFault, isRecord, waitUntilDone } from "./post-and-wait.js";
+import { picturesEach } from "./template-constants.js";
 export const ORDERS = "/api/v2/image/orders";
 export const orderPath = (orderId) => `${ORDERS}/${encodeURIComponent(orderId)}`;
 export const resultCommand = (orderId) => `exodus image result ${orderId}`;
@@ -20,8 +21,10 @@ function numberStories(view) {
     const images = view.images.map((image) => {
         const { story } = image, at = view.runs.findIndex(({ runId }) => runId === image.runId);
         const from = view.runs.slice(0, Math.max(0, at)).reduce((next, { asked }) => next + asked, 1);
-        return story ? { ...image, place: from + story.place - 1, about: { lines: [], json: { story: story.number, page: story.page } } }
-            : { ...image, numbers: { from, count: view.runs[at]?.asked ?? 0 } };
+        if (story)
+            return { ...image, place: from + story.place - 1, about: { lines: [], json: { story: story.number, page: story.page } } };
+        const { asked = 0, stories = 0 } = view.runs[at] ?? {}, pages = stories * picturesEach("swipe-story");
+        return { ...image, numbers: { from: from + pages, count: asked - pages } };
     });
     return { ...view, images };
 }
@@ -35,7 +38,9 @@ const AT_ONCE = 5;
 const MOST_LINKS = 3;
 export const dollars = (cents) => `$${(Math.ceil(cents - 1e-6) / 100).toFixed(2)}`;
 export const sentence = (text) => /[.!?]$/.test(text) ? text : `${text}.`;
-export function failed(json, error, extra = {}) {
+const saidOnce = (error) => error.replace(/(\bNothing was made[^.]*\.) Nothing was made\./, "$1");
+export function failed(json, said, extra = {}) {
+    const error = saidOnce(said);
     return { code: 1, lines: [json ? JSON.stringify({ ok: false, error, ...extra }) : error] };
 }
 export const heldTo = (deps, brand) => ({

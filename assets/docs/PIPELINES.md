@@ -150,7 +150,7 @@ Templates, exact numbers per format or prompts only (starts and doesn't wait):
   exodus template reptile-triggers                Print the 13 reptile triggers
 
 Template run options:
-  --mode auto|manual                              Generation mode (default: auto)
+  --mode auto|manual                              Generation mode (default: auto, or manual with --quantities)
   --render-mode images|prompts                    prompts = skip render, return LLM prompts only (default: images).
                                                   The writing is paid, and has no price beforehand
   --aspect 1:1|9:16                               Image aspect ratio (default: 1:1)

@@ -47,7 +47,7 @@ Usage:
 Run options:
   --input "<text>"               Input ads block. One brief, or numbered list
                                   ("1. ad copy ... 2. ad copy ..."), or @file. Required.
-  --mode auto|manual              Generation mode (default: auto)
+  --mode auto|manual              Generation mode (default: auto, or manual with --quantities)
   --render-mode images|prompts    Skip render and return prompts only (default: images).
                                   The writing is paid, and has no price beforehand
   --aspect 1:1|9:16               Image aspect ratio (default: 1:1)
@@ -161,9 +161,28 @@ async function runTemplate(flags: Record<string, string | boolean>): Promise<voi
     return;
   }
 
-  const mode = typeof flags["mode"] === "string" ? flags["mode"] : "auto";
+  // Without this it would be a paid run of formats the member didn't pick.
+  if (flags["quantities"] === true || Object.keys(flags).some((flag) => flag.startsWith("quantities="))) {
+    console.error('Error: --quantities takes its numbers after a space, like --quantities "testimonial:3,hero:2". Nothing was made.');
+    process.exit(1);
+    return;
+  }
+
+  if (flags["mode"] === true || Object.keys(flags).some((flag) => flag.startsWith("mode="))) {
+    console.error("Error: --mode takes its value after a space, like --mode auto or --mode manual. Nothing was made.");
+    process.exit(1);
+    return;
+  }
+
+  const picksFormats = typeof flags["quantities"] === "string";
+  const mode = typeof flags["mode"] === "string" ? flags["mode"] : picksFormats ? "manual" : "auto";
   if (mode !== "auto" && mode !== "manual") {
     console.error(`Error: --mode must be auto | manual (got "${mode}").`);
+    process.exit(1);
+    return;
+  }
+  if (mode === "auto" && picksFormats) {
+    console.error("Error: --quantities picks the formats, and --mode auto lets Exodus pick them. Leave one of the two out. Nothing was made.");
     process.exit(1);
     return;
   }

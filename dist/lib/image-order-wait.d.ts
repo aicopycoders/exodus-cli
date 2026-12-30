@@ -97,7 +97,7 @@ export declare const resultIn: ({ dir }: OrderFolder, orderId: string, kind: Ord
 export declare const IMAGE_ORDERS: OrderKind;
 export declare const dollars: (cents: number) => string;
 export declare const sentence: (text: string) => string;
-export declare function failed(json: boolean, error: string, extra?: Record<string, unknown>): Answer;
+export declare function failed(json: boolean, said: string, extra?: Record<string, unknown>): Answer;
 export declare const heldTo: <T extends Pick<ImageOrderDeps, "post" | "get">>(deps: T, brand: Brand) => T;
 export declare const unreadable: (res: ApiResponse<unknown>) => boolean;
 export declare const olderDashboard: (res: ApiResponse<unknown>) => boolean;

@@ -10,6 +10,7 @@ import {
 import { UNCONFIRMED, unconfirmedIn } from "./mixed-parts.js";
 import { outsideLine } from "./outside-text.js";
 import { cutOrFault, isRecord, waitUntilDone, type PostAndWaitDeps, type Waited } from "./post-and-wait.js";
+import { picturesEach } from "./template-constants.js";
 
 /** The brand a command works on. Asked once, so every send, re-send and read of the command stays on it. */
 export interface Brand { workspaceId: string; slug: string | null }
@@ -103,14 +104,15 @@ function typed(dir: string, cwd: string): string {
 /** The command that gets the pictures of an order. It names the folder when that isn't one it looks in by itself. */
 export const resultIn = ({ dir }: OrderFolder, orderId: string, kind: OrderKind, cwd: string): string =>
   `${kind.result(orderId)}${isLookedIn(dir, cwd) ? "" : ` --out ${typed(dir, cwd)}`}`;
-/** The pages of a story come in as they are drawn, so in an order with stories every line has its numbers from the start. */
+/** The pages of a story come in as they are drawn, so in an order with stories every line has its numbers from the start: its stories' first, then its other pictures'. */
 function numberStories(view: OrderView): OrderView {
   if (!view.runs.some(({ stories }) => stories)) return view;
   const images = view.images.map((image) => {
     const { story } = image, at = view.runs.findIndex(({ runId }) => runId === image.runId);
     const from = view.runs.slice(0, Math.max(0, at)).reduce((next, { asked }) => next + asked, 1);
-    return story ? { ...image, place: from + story.place - 1, about: { lines: [], json: { story: story.number, page: story.page } } }
-      : { ...image, numbers: { from, count: view.runs[at]?.asked ?? 0 } };
+    if (story) return { ...image, place: from + story.place - 1, about: { lines: [], json: { story: story.number, page: story.page } } };
+    const { asked = 0, stories = 0 } = view.runs[at] ?? {}, pages = stories * picturesEach("swipe-story");
+    return { ...image, numbers: { from: from + pages, count: asked - pages } };
   });
   return { ...view, images };
 }
@@ -127,7 +129,11 @@ const MOST_LINKS = 3;
 export const dollars = (cents: number) => `$${(Math.ceil(cents - 1e-6) / 100).toFixed(2)}`;
 export const sentence = (text: string) => /[.!?]$/.test(text) ? text : `${text}.`;
 
-export function failed(json: boolean, error: string, extra: Record<string, unknown> = {}): Answer {
+/** A refusal can say itself that nothing was made, and every command adds it. */
+const saidOnce = (error: string) => error.replace(/(\bNothing was made[^.]*\.) Nothing was made\./, "$1");
+
+export function failed(json: boolean, said: string, extra: Record<string, unknown> = {}): Answer {
+  const error = saidOnce(said);
   return { code: 1, lines: [json ? JSON.stringify({ ok: false, error, ...extra }) : error] };
 }
 

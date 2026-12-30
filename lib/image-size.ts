@@ -101,6 +101,39 @@ function jpegSize(bytes: Uint8Array, view: DataView): ImageSize | null {
   return null;
 }
 
+/** JPEG: how the picture is turned when shown, from the Orientation tag (0x0112) phones write in the EXIF block, which
+ *  sits in an APP1 segment ahead of the frame header. 1 (as stored) when there is none. */
+function jpegOrientation(bytes: Uint8Array, view: DataView): number {
+  if (!startsWith(bytes, [0xff, 0xd8])) return 1;
+  // Only the APPn (0xe0-0xef) and comment (0xfe) segments at the front can hold or precede it.
+  for (let at = 2; bytes[at] === 0xff && ((bytes[at + 1] & 0xf0) === 0xe0 || bytes[at + 1] === 0xfe); at += 2 + view.getUint16(at + 2)) {
+    if (bytes[at + 1] !== 0xe1 || !startsWith(bytes, [0x45, 0x78, 0x69, 0x66, 0, 0], at + 4)) continue; // "Exif\0\0"
+    const tiff = at + 10;
+    const little = view.getUint16(tiff) === 0x4949; // "II", else "MM"
+    const directory = tiff + view.getUint32(tiff + 4, little);
+    for (let entry = 0; entry < view.getUint16(directory, little); entry++) {
+      const tag = directory + 2 + entry * 12;
+      if (view.getUint16(tag, little) === 0x0112) return view.getUint16(tag + 8, little);
+    }
+    return 1;
+  }
+  return 1;
+}
+
+/** `imageSizeFromBytes`, as the picture is shown: a phone photo stored on its side (orientation 5 to 8) has its width
+ *  and height swapped. An orientation that can't be read leaves the stored size. */
+export function shownImageSizeFromBytes(bytes: Uint8Array): ImageSize | null {
+  const size = imageSizeFromBytes(bytes);
+  if (!size) return null;
+  let orientation = 1;
+  try {
+    orientation = jpegOrientation(bytes, new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  } catch {
+    // A malformed EXIF block that points past the end of the file.
+  }
+  return orientation >= 5 && orientation <= 8 ? { width: size.height, height: size.width } : size;
+}
+
 /**
  * Pixel dimensions from an image file's leading bytes, or null when they can't
  * be read — an unknown format, a header cut short by our bounded read, or a

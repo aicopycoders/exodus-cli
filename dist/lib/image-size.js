@@ -82,6 +82,36 @@ function jpegSize(bytes, view) {
     }
     return null;
 }
+function jpegOrientation(bytes, view) {
+    if (!startsWith(bytes, [0xff, 0xd8]))
+        return 1;
+    for (let at = 2; bytes[at] === 0xff && ((bytes[at + 1] & 0xf0) === 0xe0 || bytes[at + 1] === 0xfe); at += 2 + view.getUint16(at + 2)) {
+        if (bytes[at + 1] !== 0xe1 || !startsWith(bytes, [0x45, 0x78, 0x69, 0x66, 0, 0], at + 4))
+            continue;
+        const tiff = at + 10;
+        const little = view.getUint16(tiff) === 0x4949;
+        const directory = tiff + view.getUint32(tiff + 4, little);
+        for (let entry = 0; entry < view.getUint16(directory, little); entry++) {
+            const tag = directory + 2 + entry * 12;
+            if (view.getUint16(tag, little) === 0x0112)
+                return view.getUint16(tag + 8, little);
+        }
+        return 1;
+    }
+    return 1;
+}
+export function shownImageSizeFromBytes(bytes) {
+    const size = imageSizeFromBytes(bytes);
+    if (!size)
+        return null;
+    let orientation = 1;
+    try {
+        orientation = jpegOrientation(bytes, new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    }
+    catch {
+    }
+    return orientation >= 5 && orientation <= 8 ? { width: size.height, height: size.width } : size;
+}
 export function imageSizeFromBytes(bytes) {
     if (bytes.length < 8)
         return null;

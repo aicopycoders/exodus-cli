@@ -54,9 +54,15 @@ export function maskCssComments(source) {
         out.push(source.slice(last));
     return out.join("");
 }
+const IDENT_END = String.raw `(?![\w\x00\x80-\uffff-]|\\)`;
+const IMPORT_AT = String.raw `@${letter("i", "49|69")}${letter("m", "4d|6d")}${letter("p", "50|70")}${letter("o", "4f|6f")}${letter("r", "52|72")}${letter("t", "54|74")}${IDENT_END}`;
+const URL_FUNC = String.raw `${letter("u", "55|75")}${letter("r", "52|72")}${letter("l", "4c|6c")}\(`;
+const LAYER_AT = String.raw `@${letter("l", "4c|6c")}${letter("a", "41|61")}${letter("y", "59|79")}${letter("e", "45|65")}${letter("r", "52|72")}${IDENT_END}`;
+const CHARSET_AT = String.raw `@${letter("c", "43|63")}${letter("h", "48|68")}${letter("a", "41|61")}${letter("r", "52|72")}${letter("s", "53|73")}${letter("e", "45|65")}${letter("t", "54|74")}${IDENT_END}`;
+const LEADING_AT = new RegExp(String.raw `^(?:\s|(?:${LAYER_AT}|${CHARSET_AT})\s+[^;{}]+;)*$`, "i");
 const CSS_TOKENS = [
     String.raw `"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n\f])*"?|'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n\f])*'?`,
-    String.raw `(@import\b\s*)(?:(url\(\s*)(?:"([^"\r\n\f]*)"|'([^'\r\n\f]*)'|([^\s"'()]+))\s*\)|"([^"\r\n\f]*)"|'([^'\r\n\f]*)')?\s*([^;{}]*)(?:;|(?=[{}]|$))`,
+    String.raw `(${IMPORT_AT}\s*)(?:(${URL_FUNC}\s*)(?:"([^"\r\n\f]*)"|'([^'\r\n\f]*)'|([^\s"'()]+))\s*\)|"([^"\r\n\f]*)"|'([^'\r\n\f]*)')?\s*([^;{}]*)(?:;|(?=[{}]|$))`,
     URL_TOKEN, NAME_TOKEN,
 ].join("|");
 export function* scanCssImports(css) {
@@ -67,7 +73,7 @@ export function* scanCssImports(css) {
         if (prefix === undefined)
             continue;
         const start = match.index;
-        active &&= /^(?:\s|@(?:layer|charset)\s+[^;{}]+;)*$/i.test(css.slice(cursor, start));
+        active &&= LEADING_AT.test(css.slice(cursor, start));
         cursor = start + match[0].length;
         const reference = doubleUrl ?? singleUrl ?? bareUrl ?? double ?? single;
         const referenceStart = start + prefix.length + (urlPrefix?.length ?? 0) + (bareUrl === undefined ? 1 : 0);

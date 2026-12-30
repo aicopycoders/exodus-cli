@@ -71,8 +71,6 @@ export async function ensurePinnedLandersBrand(requestedBrand?: string): Promise
  * mocked client does not implement `/api/v2/landers/context`.
  */
 export async function resolveBrandWorkspaceId(rawFlag?: string): Promise<string> {
-  const existing = getCommandResolvedBrand();
-  if (existing) return existing.workspaceId;
   try {
     const resolved = await ensurePinnedLandersBrand(rawFlag);
     if (resolved?.workspaceId) return resolved.workspaceId;

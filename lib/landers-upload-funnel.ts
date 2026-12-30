@@ -193,11 +193,6 @@ export async function resumeFunnel(path: string, brand: string, requestKey: stri
     state.ordinal = i + 1;
     const attempt = saved.retries[i];
     const found = await receipt(attempt ? hash(key, attempt) : key, saved.pages[i]);
-    if (!found && !saved.pages[i]) {
-      // Server confirmed 404 for an unconfirmed pending step: clear its stale key so the step can be fixed and retried.
-      saved.keys.length = i;
-      break;
-    }
     if (found?.retry) {
       // A terminal failure with no page is safe to correct; a lost reply is not.
       saved.keys.length = i;

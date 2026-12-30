@@ -82,6 +82,7 @@ export declare function captureViewportMetricsAndTiles(page: PwPage, opts: {
     overflow: number | null;
     flattenedCount: number;
     overlaps: string[];
+    overlapChecked: boolean;
     tiles: RenderedTileInfo[];
     fullScreenshot?: string;
 }>;

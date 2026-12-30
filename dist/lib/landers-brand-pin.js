@@ -41,9 +41,6 @@ export async function ensurePinnedLandersBrand(requestedBrand) {
     return resolved;
 }
 export async function resolveBrandWorkspaceId(rawFlag) {
-    const existing = getCommandResolvedBrand();
-    if (existing)
-        return existing.workspaceId;
     try {
         const resolved = await ensurePinnedLandersBrand(rawFlag);
         if (resolved?.workspaceId)

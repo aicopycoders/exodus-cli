@@ -32,7 +32,11 @@ export async function runPreviewCheckCommand(target: string | undefined, flags: 
   const overlap = result.browser.overlap;
   lines.push(`Overlap: ${overlap?.issues.length ? 'needs fixes' : overlap?.checked ? 'passed' : 'not checked'}`);
   for (const issue of overlap?.issues ?? []) lines.push(`  ! ${issue}`);
-  if (overlap && !overlap.checked) lines.push('Tablet check could not finish. Run preview-check again.');
+  if (overlap && !overlap.checked) {
+    lines.push(result.browser.tabletTiles
+      ? 'Overlap check could not finish. Run preview-check again.'
+      : 'Tablet check could not finish. Run preview-check again.');
+  }
   if (result.browser.rendered) {
     lines.push(
       '',

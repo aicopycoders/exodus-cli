@@ -200,10 +200,6 @@ export async function resumeFunnel(path, brand, requestKey, state) {
         state.ordinal = i + 1;
         const attempt = saved.retries[i];
         const found = await receipt(attempt ? hash(key, attempt) : key, saved.pages[i]);
-        if (!found && !saved.pages[i]) {
-            saved.keys.length = i;
-            break;
-        }
         if (found?.retry) {
             saved.keys.length = i;
             saved.retries[i] = (attempt ?? 0) + 1;

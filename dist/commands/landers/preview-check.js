@@ -35,8 +35,11 @@ export async function runPreviewCheckCommand(target, flags) {
     lines.push(`Overlap: ${overlap?.issues.length ? 'needs fixes' : overlap?.checked ? 'passed' : 'not checked'}`);
     for (const issue of overlap?.issues ?? [])
         lines.push(`  ! ${issue}`);
-    if (overlap && !overlap.checked)
-        lines.push('Tablet check could not finish. Run preview-check again.');
+    if (overlap && !overlap.checked) {
+        lines.push(result.browser.tabletTiles
+            ? 'Overlap check could not finish. Run preview-check again.'
+            : 'Tablet check could not finish. Run preview-check again.');
+    }
     if (result.browser.rendered) {
         lines.push('', `Browser: ${result.browser.browserSource ?? 'chromium'} (desktop ${result.browser.desktopHeightPx ?? 0}px${result.browser.tabletHeightPx !== undefined ? `, tablet ${result.browser.tabletHeightPx}px` : ''}, phone ${result.browser.mobileHeightPx ?? 0}px; fixed/sticky bars flattened for clean tile capture)`, `Desktop pieces (1280x1500): ${result.browser.desktopTiles.length}`, ...result.browser.desktopTiles.map(t => `  • [${t.yStart}-${t.yEnd}px] ${t.path}`), ...(result.browser.tabletTiles
             ? [

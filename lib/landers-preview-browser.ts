@@ -175,6 +175,7 @@ export async function captureViewportMetricsAndTiles(
   overflow: number | null;
   flattenedCount: number;
   overlaps: string[];
+  overlapChecked: boolean;
   tiles: RenderedTileInfo[];
   fullScreenshot?: string;
 }> {
@@ -194,7 +195,17 @@ export async function captureViewportMetricsAndTiles(
   }
 
   // Flatten fixed/sticky bars ONLY after measurements, strictly for clean tile screenshots.
-  const overlaps = await page.evaluate<string[]>(MEASURE_OVERLAP).catch(() => []);
+  let overlaps: string[] = [];
+  let overlapChecked = false;
+  try {
+    const measured = await page.evaluate<string[]>(MEASURE_OVERLAP);
+    if (Array.isArray(measured)) {
+      overlaps = measured;
+      overlapChecked = true;
+    }
+  } catch {
+    overlapChecked = false;
+  }
   const flattenedCount = await page.evaluate<number>(FLATTEN_STICKY_SCRIPT).catch(() => 0);
   const height = await page.evaluate<number>(MEASURE_HEIGHT_SCRIPT(opts.minHeight));
 
@@ -213,7 +224,7 @@ export async function captureViewportMetricsAndTiles(
       ...(opts.clipFullScreenshot ? { clip: { x: 0, y: 0, width: opts.width, height } } : {}),
     }).catch(() => { fullScreenshot = undefined; });
   }
-  return { height, broken, overflow, flattenedCount, overlaps, tiles, fullScreenshot };
+  return { height, broken, overflow, flattenedCount, overlaps, overlapChecked, tiles, fullScreenshot };
 }
 
 export async function renderPreviewWithPlaywright(
@@ -298,7 +309,7 @@ export async function renderPreviewWithPlaywright(
     return {
       rendered: true, browserSource, desktopHeightPx: d.height,
       overlap: {
-        checked: !!t,
+        checked: d.overlapChecked && Boolean(t?.overlapChecked) && m.overlapChecked,
         issues: [
           ...d.overlaps.map(issue => `Desktop (${DESKTOP_TILE_WIDTH}px): ${issue}`),
           ...(t ? t.overlaps.map(issue => `Tablet (${TABLET_TILE_WIDTH}px): ${issue}`) : []),

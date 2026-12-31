@@ -121,7 +121,7 @@ Pictures for a script:
   exodus image --swipe <ad> --swipe <ad>          Several ads swiped as one order, with no script. Or a folder of them
   exodus image result [<order id>]                Get an order made earlier
   exodus image styles find "<words>"              Also: image people, image models
-  exodus image natives [find "<words>"]          Native templates (the guilty selfie, a mirror check), for --type native --format
+  exodus image natives [find "<words>"]          Native templates ("Caught myself on camera", "Checking the mirror"), for --type native --format
   exodus image --type template --format swipe-story --script <file> [--count <stories>]
                                                   A story to swipe through: 5 pictures each, to post together as one carousel ad
 

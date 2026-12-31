@@ -34,7 +34,7 @@ If the command was cut, run the same command again: it picks up the same order a
 | "in 9:16 too" | `--aspect 1:1,9:16` (also `4:5`). `--count` is for each shape, 1 to 50 |
 | a look ("claymation") | `--style '<name>'`. Find names with `exodus image styles find "clay"` |
 | who is in them ("a skeleton", "a grandma") | `--person '<name>'`, a built-in one (`exodus image people find "skeleton"`), or a description: `--person 'a grandma in her 70s in a cardigan'`. Each picture is drawn on its own: for the same person in all of them, describe age, hair, face and clothes |
-| a kind of native ("guilty selfies", "a mirror check") | `--type native --format '<name>,<name>'`: native templates, below. One picture of each, or `--count` shared between them |
+| a kind of native ("caught myself on camera", "checking the mirror") | `--type native --format '<name>,<name>'`: native templates, below. One picture of each, or `--count` shared between them |
 | the phone it looks taken with ("like a new iPhone") | `--phone newer`, on native and copy-derived. Without it the photos look like an older phone's. A style is a camera of its own, so it's one or the other |
 | a saved buyer ("for Night-Shift Nina") | `--persona '<name>'`, on templates, copy-derived and native templates. Plain natives don't take a buyer: with no type named, use `--type copy-derived` |
 | the idea it argues ("push the copper angle") | `--mechanism '<a saved mechanism by name, or the idea in words>'`, on templates |
@@ -46,7 +46,7 @@ If the command was cut, run the same command again: it picks up the same order a
 | a second set of the same | a new `--name '<label>'` |
 
 - **Native** draws one strong idea from the script in each picture: odd on purpose, and rarely with the product in it. Say that the first time. **Copy-derived** draws what the copy says. Not sure which they mean: native.
-- **Native templates** are 72 scenes that keep working in top ads: a guilty selfie, one telling object, what was on the plate. Every ad gets scenes of its own, never the example the dashboard shows. "More of those" is the same command again: Exodus knows what this brand already has of a template and draws new ones. `exodus image natives` lists them by group, free, and `exodus image natives find "selfie"` looks for one. When they ask what kinds there are, offer a few groups, never all 72. With no kind named, leave `--format` out: Exodus thinks of its own ideas.
+- **Native templates** are 80 scenes that keep working in top ads: "Caught myself on camera", "The one thing that gives it away", "What they sat down to eat". Every ad gets scenes of its own, never the example the dashboard shows. "More of those" is the same command again: Exodus knows what this brand already has of a template and draws new ones. `exodus image natives` lists them by group, free, and `exodus image natives find "selfie"` looks for one. When they ask what kinds there are, offer a few groups, never all 80. With no kind named, leave `--format` out: Exodus thinks of its own ideas.
 - Pass on what the command says about a kind that keeps its own look: a style isn't on that one.
 - When a name isn't known the command says which are closest. Pick the one they clearly meant, or ask once.
 - `--json` gives one answer with each picture's file and id. The ids are also in `order.json` in the folder.

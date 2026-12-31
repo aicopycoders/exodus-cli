@@ -120,7 +120,7 @@ Other kinds of pictures:
 
 Examples:
   exodus image --script winning-ad.txt --count 10 --style "Classic thumbprint clay"
-  exodus image --script ad.txt --type native --format "The guilty selfie,Mirror check" --count 4 --phone newer
+  exodus image --script ad.txt --type native --format "Caught myself on camera,Checking the mirror" --count 4 --phone newer
   exodus image --type copy-derived --script ad.txt --persona "Night-Shift Nina" --aspect 1:1,9:16
   exodus image --type template --script ad.txt --count 6 --persona "Night-Shift Nina" --style "Classic thumbprint clay"
   exodus image --type meme --script ad.txt --count 4 --mechanism "Grounded sleep"

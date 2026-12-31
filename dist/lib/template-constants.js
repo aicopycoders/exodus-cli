@@ -224,7 +224,7 @@ export const AD_TYPE_NAMES = {
     "zipper-reveal": "Zipper Reveal",
     "curiosity-bait": "Curiosity Bait",
     "home-inside": "Their home, and inside the body",
-    "map": "Map with red marks",
+    "map": "Circled on the map",
     "this-much": "This much, or two of these",
     "too-much": "We made too much",
     "challenge": "The challenge",

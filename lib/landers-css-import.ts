@@ -61,6 +61,9 @@ const URL_FUNC = String.raw`${letter("u", "55|75")}${letter("r", "52|72")}${lett
 const LAYER_AT = String.raw`@${letter("l", "4c|6c")}${letter("a", "41|61")}${letter("y", "59|79")}${letter("e", "45|65")}${letter("r", "52|72")}${IDENT_END}`;
 const CHARSET_AT = String.raw`@${letter("c", "43|63")}${letter("h", "48|68")}${letter("a", "41|61")}${letter("r", "52|72")}${letter("s", "53|73")}${letter("e", "45|65")}${letter("t", "54|74")}${IDENT_END}`;
 const LEADING_AT = new RegExp(String.raw`^(?:\s|(?:${LAYER_AT}|${CHARSET_AT})\s+[^;{}]+;)*$`, "i");
+const MAY_HAVE_IMPORT = new RegExp(IMPORT_AT, "i");
+/** Fast pre-check that matches both plain `@import` and CSS-escaped spellings like `@\69mport`. */
+export const mayHaveCssImport = (css: string): boolean => css.includes("@") && MAY_HAVE_IMPORT.test(css);
 const CSS_TOKENS = [
   String.raw`"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n\f])*"?|'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n\f])*'?`,
   String.raw`(${IMPORT_AT}\s*)(?:(${URL_FUNC}\s*)(?:"([^"\r\n\f]*)"|'([^'\r\n\f]*)'|([^\s"'()]+))\s*\)|"([^"\r\n\f]*)"|'([^'\r\n\f]*)')?\s*([^;{}]*)(?:;|(?=[{}]|$))`,
@@ -69,6 +72,7 @@ const CSS_TOKENS = [
 
 /** Imports in comment-masked CSS. Ranges point into the original CSS, not a normalized copy. */
 export function* scanCssImports(css: string) {
+  if (!mayHaveCssImport(css)) return;
   const pattern = new RegExp(CSS_TOKENS, "gi");
   let cursor = 0, active = true;
   for (const match of css.matchAll(pattern)) {

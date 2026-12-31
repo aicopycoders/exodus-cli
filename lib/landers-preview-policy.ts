@@ -1,5 +1,5 @@
 import { defaultTreeAdapter as tree, parse, serialize, type DefaultTreeAdapterTypes } from 'parse5';
-import { maskCssComments, scanCssImports, wrapCssImportRules } from './landers-css-import.js';
+import { maskCssComments, mayHaveCssImport, scanCssImports, wrapCssImportRules } from './landers-css-import.js';
 
 type Element = DefaultTreeAdapterTypes.Element;
 type ParentNode = DefaultTreeAdapterTypes.ParentNode;
@@ -133,7 +133,7 @@ export function projectPreviewLocal(
     return out.join('');
   };
   function css(value: string, from: string, stack: readonly string[] = [from]): string {
-    if (!/@import\b/i.test(value)) return rewriteUrls(value, from).replace(/<(?=\/style\b)/gi, '\\3c ');
+    if (!mayHaveCssImport(value)) return rewriteUrls(value, from).replace(/<(?=\/style\b)/gi, '\\3c ');
     const result: string[] = [];
     let cursor = 0;
     for (const { start, end, active, reference, conditions } of scanCssImports(maskCssComments(value))) {

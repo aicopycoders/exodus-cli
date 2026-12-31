@@ -1,4 +1,5 @@
 export declare function maskCssComments(source: string): string;
+export declare const mayHaveCssImport: (css: string) => boolean;
 export declare function scanCssImports(css: string): Generator<{
     start: number;
     end: number;

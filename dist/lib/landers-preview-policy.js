@@ -1,5 +1,5 @@
 import { defaultTreeAdapter as tree, parse, serialize } from 'parse5';
-import { maskCssComments, scanCssImports, wrapCssImportRules } from './landers-css-import.js';
+import { maskCssComments, mayHaveCssImport, scanCssImports, wrapCssImportRules } from './landers-css-import.js';
 const DROP = { applet: true, base: true, embed: true, fencedframe: true, frame: true, frameset: true, noscript: true, object: true, portal: true, script: true, template: true, title: true, xmp: true };
 const BOUNDARY = { header: true, section: true, footer: true, aside: true, nav: true };
 const WRAPPER = { body: true, main: true, article: true };
@@ -138,7 +138,7 @@ export function projectPreviewLocal(html, entryPath, assets, styles = new Map())
         return out.join('');
     };
     function css(value, from, stack = [from]) {
-        if (!/@import\b/i.test(value))
+        if (!mayHaveCssImport(value))
             return rewriteUrls(value, from).replace(/<(?=\/style\b)/gi, '\\3c ');
         const result = [];
         let cursor = 0;

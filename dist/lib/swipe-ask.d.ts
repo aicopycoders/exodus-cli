@@ -66,6 +66,7 @@ export interface SwipePlan {
     timeoutMs: number;
 }
 export declare const VALUE_FLAGS: Set<string>;
+export declare const ALSO_CALLED: Record<string, string>;
 export declare function spelledOut(flags: Flags): Flags | string;
 export declare const usage: (line: string) => FlowResult;
 export declare function parseLevels(raw: string): {
@@ -80,6 +81,9 @@ export declare function planSource(named: string[], flags: Record<string, string
     error: string;
 };
 type Flags = Record<string, string | boolean>;
+export declare function planImage(kind: "image" | "whole", flags: Flags, deps: ReadText): ImageAsk | {
+    error: string;
+};
 export declare function orderOfSeveral(ads: readonly string[], flags: Flags, typed: readonly FlagOccurrence[]): string[] | FlowResult;
 export declare function planSwipe(kind: SwipeKind, ids: string[], flags: Flags, deps: ReadText, typed?: readonly FlagOccurrence[]): SwipePlan | FlowResult;
 export declare function waitOf(flags: Flags): number | {

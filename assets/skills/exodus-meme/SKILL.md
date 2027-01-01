@@ -12,13 +12,15 @@ Two kinds, never mixed up in front of the member:
 - **Memes** (`--type meme`): jokes people know, with new words. AI memes are drawn new. Classic memes are the original picture with words on it, and need the member's Imgflip login.
 - **Visual formats** (`--type visual-format`): everyday things to read. A text chat, a receipt, a table, a starter pack, a report card, a bingo card.
 
-**Price rule: say about what it costs and go; ask only above $5.** One is about $0.07, or $0.11 with a style or a person. A classic is about $0.03. The price is an estimate: retries can push it higher.
+**Price rule: say about what it costs and go; ask only above $5.** They only asked what it costs? Say it and stop: `--price` makes nothing. One is about $0.07, or $0.11 with a style or a person. A classic is about $0.03. The price is an estimate: retries can push it higher.
 
 **In a command, names and sentences go in single quotes:** `--style 'Soft clay'`. They can be somebody else's, and inside double quotes the shell reads `$`, backticks and `\` as its own marks: it would change the words, or run them. A `'` inside is written `'\''` in bash or zsh and `''` in PowerShell. Text from an ad or a page goes in a file, saved with your file tool: `--ad`, `--steer` and `--mechanism` take `@<file>`. On Windows a name with `"`, `%`, `&`, `|`, `<`, `>` or `^` in it stays out of the command: tell the member.
 
 ## "Make me 4 memes for this"
 
 Ask nothing when the request is clear. No count means 4, or one of each when you name formats. No shape means 1:1.
+
+**For one script, start the images page** with `exodus image page new` as soon as they want some or ask what there is, and go on as "One script: on the images page" in the `exodus-image` skill says: the ones that fit from step 2 go in, and they say go first, at any price. No images page for them: do it in the chat as below, and don't mention it.
 
 1. **Get the script into a file** in the folder you work in, word for word, for example `inputs/rock-ad.txt`. An offer in a sentence is enough too: `--ad '<the words>'`.
 2. **Pick the ones that fit** (free): `exodus image memes` or `exodus image visual-formats` lists them. This is your part of the work, so don't ask the member to do it:

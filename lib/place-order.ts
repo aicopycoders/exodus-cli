@@ -44,6 +44,8 @@ export interface PictureOrder {
   send?: (deps: SendDeps) => Promise<ApiResponse<unknown>>;
   /** What was said about it already: said once. */
   told?: readonly string[];
+  /** What is true when it can't have a folder, of an order that was sent before it got one. Without it nothing was made. */
+  unsaved?: string;
   /** Told once the dashboard has taken the order, before its pictures are waited for. */
   started?: (folder: OrderFolder) => void;
   /** Goes on with the same order when another command opened it while this one was still looking things up. None when nothing had to be. */
@@ -75,7 +77,7 @@ export const notThereNow = async (get: ImageOrderDeps["get"], path: string): Pro
 };
 
 /** How a member asks for a second set. Every kind takes --request; a picture changed, or made from others, has no --name. */
-const apart = (kind: OrderKind) => kind.name ? "add --request with a new id of your own" : "give it its own --name";
+const apart = (kind: OrderKind) => kind.second ?? (kind.name ? "add --request with a new id of your own" : "give it its own --name");
 
 function pickedUp(folder: OrderFolder, { request, kind, out }: PictureOrder, now: number, cwd: string): string {
   const { record } = folder, where = elsewhere(folder, cwd, out);
@@ -88,8 +90,8 @@ function pickedUp(folder: OrderFolder, { request, kind, out }: PictureOrder, now
 
 /** Sends the order, or picks up `before`, waits, and leaves its pictures in the folder. `on` is held to one brand. */
 export async function placeOrder(order: PictureOrder, before: OrderFolder | undefined, home: Home, json: boolean, on: ImageOrderDeps): Promise<Answer> {
-  const { kind, request, out, total, told = [] } = order;
-  if (!before && holdsAnother(on.cwd, out, home)) return failed(json, `${anotherBrands(out!)} Nothing was made.`);
+  const { kind, request, out, total, told = [], unsaved = "Nothing was made." } = order;
+  if (!before && holdsAnother(on.cwd, out, home)) return failed(json, `${anotherBrands(out!)} ${unsaved}`);
   let folder: OrderFolder, earlier = before;
   try {
     folder = openingAlone(on.cwd, () => (earlier ??= earlierOrder(order, home, on)) ?? openFolder(on.cwd, out, {
@@ -98,7 +100,7 @@ export async function placeOrder(order: PictureOrder, before: OrderFolder | unde
     }, on.now()));
     if (earlier) folder = earlier = takeUp(earlier);
   } catch {
-    return failed(json, `${noFolder(out ?? on.cwd)} Nothing was made.`);
+    return failed(json, `${noFolder(out ?? on.cwd)} ${unsaved}`);
   }
   if (!before && earlier && order.again) return order.again(earlier);
   const getWith = (id: string) => resultIn(folder, id, kind, on.cwd);
@@ -174,8 +176,8 @@ export async function collect(
   return follow(orderId, folder, timeoutMs, json, on, kind, [], view);
 }
 
-const anotherBrands = (out: string) => `${out} already holds another brand's pictures. Choose another folder with --out <folder>.`;
-const noFolder = (where: string) => `Can't make a folder for the pictures in ${where}. Choose another one with --out <folder>.`;
+export const anotherBrands = (out: string) => `${out} already holds another brand's pictures. Choose another folder with --out <folder>.`;
+export const noFolder = (where: string) => `Can't make a folder for the pictures in ${where}. Choose another one with --out <folder>.`;
 
 /** The server's word for a request id that already made a different order. */
 export const OTHER_ORDER = "other_order";
@@ -201,12 +203,15 @@ export function needsYes(cents: number, count: number, brandCap?: number | null)
   ];
   return over.join(" and ") || null;
 }
-export const nextStep = (over: string | null) =>
-  over ? `It needs a yes, because that is ${over}: if the price is fine, run it with --yes in place of --price.` : "Run it without --price to make them.";
+/** `command` makes them at this price, for a kind that has one. */
+export function nextStep(over: string | null, command?: string): string {
+  if (over) return `It needs a yes, because that is ${over}: if the price is fine, ${command ? `run: ${command}` : "run it with --yes in place of --price."}`;
+  return command ? `To make them, run: ${command}` : "Run it without --price to make them.";
+}
 
 /** What a preview answered. `asked` names the pictures, given how many and for which brand. `costs` says the price. */
 export function priceOnly(res: ApiResponse<unknown>, asked: (total: number, brand: string | null) => string, total: number | undefined, json: boolean, older?: string,
-  costs = (cents: number) => `about ${dollars(cents)}, ${RETRIES}`): Answer {
+  costs = (cents: number) => `about ${dollars(cents)}, ${RETRIES}`, command?: string): Answer {
   const data = isRecord(res.data) ? res.data : {};
   const maxCents = numberOr(data.maxCents);
   if (cutOrFault(res)) return failed(json, "The dashboard didn't answer. Nothing was made. Try again in a minute.");
@@ -214,9 +219,10 @@ export function priceOnly(res: ApiResponse<unknown>, asked: (total: number, bran
   const count = tallied(data) ?? total ?? 0;
   const notes = saidNotes(data);
   const brand = typeof data.brand === "string" ? data.brand : null;
-  const over = needsYes(maxCents, count, numberOr(data.brandCap));
+  // The dashboard's own word on that goes first, where it gives one.
+  const over = data.needsYes === false ? null : needsYes(maxCents, count, numberOr(data.brandCap)) ?? (data.needsYes ? "above the limit" : null);
   if (json) return { code: 0, lines: [JSON.stringify({ ok: true, preview: true, brand, asked: count, maxCents, needsYes: over !== null, ...(notes.length ? { notes } : {}) })] };
-  return { code: 0, lines: [`${asked(count, brand)}: ${costs(maxCents)}. Nothing was made. ${nextStep(over)}`, ...notes] };
+  return { code: 0, lines: [`${asked(count, brand)}: ${costs(maxCents)}. Nothing was made. ${nextStep(over, command)}`, ...notes] };
 }
 
 /** The lines that didn't start. `some`: others of that shape did. */

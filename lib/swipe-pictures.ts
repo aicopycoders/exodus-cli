@@ -86,7 +86,7 @@ function nameOf({ source, order }: SwipePlan): string {
   return ["swipe", ...(headline ?? brandName ?? body ?? transcript ?? "").trim().split(/\s+/).slice(0, 5)].join(" ").trim();
 }
 
-const totalOf = (levels: Levels) => levels.reduce((sum, { count }) => sum + count, 0);
+export const totalOf = (levels: Levels) => levels.reduce((sum, { count }) => sum + count, 0);
 
 /** The pictures of an order in words. `unsaid` stands in for the shape when neither the member nor the server named one. */
 function inWords({ levels, image }: SwipePlan, brand: Brand): (answer: unknown, unsaid: string) => string {

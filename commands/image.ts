@@ -22,6 +22,7 @@ import { imageMix } from "./image-mix.js";
 import { imageBlend, imageBlendHelp, imageMore, imageMoreHelp } from "./image-more.js";
 import { imageOptions, imageOptionsHelp, type OptionKind } from "./image-options.js";
 import { imageOrder, printImageOrder } from "./image-order.js";
+import { imagePageHelp, printImagePage } from "./image-page.js";
 import { imagePieces, imagePiecesHelp } from "./image-pieces.js";
 import { pictureResult } from "./image-result.js";
 import { imageSaveHelp, printImageSave } from "./image-save.js";
@@ -149,6 +150,7 @@ export function subcommandHelp() {
   if (action === "find") return findHelp;
   if (action === "save" || action === "saved") return imageSaveHelp;
   if (action === "from") return imageFromHelp;
+  if (action === "page") return imagePageHelp;
   if (isOption(action)) return imageOptionsHelp;
   if (action === "styles") return `${imageOptionsHelp}\n\n${imageStylesHelp(action)}`;
   return action === "types" ? imageStylesHelp(action) : pictureHelp();
@@ -281,6 +283,7 @@ export async function run(flags: Record<string, string | boolean>): Promise<void
   if (action === "find") return printImageFind(rest);
   if (action === "save" || action === "saved") return printImageSave(action, rest);
   if (action === "from") return printImageFrom(rest);
+  if (action === "page") return printImagePage(rest);
   if (isOption(action)) return imageOptions(action, rest);
   if (action === "styles" && rest.find((arg) => arg !== "--json") === "find") return imageOptions(action, rest);
   const kind = process.argv[3];

@@ -246,4 +246,20 @@ catch {
 } };
 export const elsewhere = ({ dir }, cwd, out) => out === undefined || real(path.resolve(cwd, out)) === real(dir) ? null : `This order was started in another folder, so its pictures are in ${dir}, not in ${out}.`;
 export const folderMark = (cwd, out) => out === undefined ? undefined : path.relative(findParentRoot(cwd), path.resolve(cwd, out)).split(path.sep).join("/") || ".";
+export function canOpen(cwd, out = "images") {
+    let at = path.resolve(cwd, out);
+    try {
+        checkFolders(at);
+        while (!fs.existsSync(at)) {
+            if (path.dirname(at) === at)
+                return false;
+            at = path.dirname(at);
+        }
+        fs.accessSync(at, fs.constants.W_OK);
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
 export const holdsAnother = (cwd, out, home) => out !== undefined && !ordersIn(path.resolve(cwd, out)).every(isOf(home));

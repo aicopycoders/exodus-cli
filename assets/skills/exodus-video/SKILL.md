@@ -11,6 +11,8 @@ Before setup, follow **Timeline routing** in the workspace `AGENTS.md`.
 
 **First check which agent you are.** If you are not Claude Code, say `Swiping works in Claude Code only.` and stop. Run nothing.
 
+**A Meta Ad Library link or id that nobody called a video can be a picture.** Run `exodus top-ads show "<link>"` before anything else (free). `Top image ad` means it's a picture: load the `swipe` skill and swipe its picture there. After any other answer go on here.
+
 In Claude Code follow [`references/swipe.md`](references/swipe.md), the workspace `AGENTS.md` writing and question rules, and **How to answer**, **How to ask questions** and **Security** below.
 
 The rest of this file is for a film from a format or a song, and for a job that is there already (`exodus video job`). All agents can do that. Exodus makes such a film in three steps: **Prep it** (script, shots, faces, places), review and edit the sheet (`/make/<jobId>`), and **Shoot it** (film takes and cut the video). All commands run via `npx @aicopycoders/exodus` (shortened to `exodus` below).

@@ -7,7 +7,7 @@ description: Swipe pasted ad copy, a transcript, or a static image ad (words, pi
 
 The dashboard's swipe does the swiping: `exodus swipe text` (the words), `exodus swipe image` (the picture, remade for the brand) and `exodus swipe whole` (both, as one whole ad). They run the very swipe the dashboard's Swipe pop-up runs, on the member's own keys, so the same ad at the same level comes out the same in both places. This skill picks the ad, asks its questions, runs the command once, and shows what comes back.
 
-**Hard rule: every choice and every price question goes through the question tool.** Open conversation and thinking talk stay in chat. For choices, use `AskUserQuestion` in Claude Code or your client's question tool. Ask 1 to 4 questions per call with 2 to 4 options each, recommendation first when there is one. Use "Other" for a free answer. Never write a numbered list of questions in chat. A price or cancel question goes alone, includes the price in the question text and never marks its yes as `(Recommended)`. Wait for an explicit yes. Only when there is no question tool, ask in chat, one short question at a time.
+**Hard rule: every choice and every price question goes through the question tool.** Open conversation and thinking talk stay in chat. For choices, use `AskUserQuestion` in Claude Code or your client's question tool. Ask 1 to 4 questions per call with 2 to 4 options each, recommendation first when there is one. Use "Other" for a free answer. Never write a numbered list of questions in chat. A price or cancel question goes alone, includes the price in the question text and never marks its yes as `(Recommended)`. Wait for an explicit yes. One exception: on the images page a missing pick and the go-ahead are asked in one line of chat, because they can click them there instead; a price above $5 still gets its question. Only when there is no question tool, ask in chat, one short question at a time.
 
 The member's own Genesis bots are a separate thing: "use my Genesis bot X" or a bot named by its slug goes to the `genesis-bots` skill, never here.
 
@@ -45,6 +45,39 @@ Either way, say in one line what you've got: brand, words or picture or both, le
 
 When the member wants just the picture remade ("swipe this image ad", "remake their picture for us"), do this in place of sections 2 to 6. Ask nothing that the request already answers. `exodus` below stands for `npx @aicopycoders/exodus`.
 
+**One ad: on the images page,** also when they only want its price or say "for Stories". Start it as soon as they want an ad's picture swiped, with all they said so far, even before there's an ad (free):
+
+```bash
+exodus image page swipe --top-ad <top ad id or link> --persona 'Night-Shift Nina'
+```
+
+An ad in their library goes in by its id, their picture with `--image <file>`, the rest as in the last table of this section. Send the link once and open it as **Browser pane** in `AGENTS.md` says. The page follows every command and shows every choice, so say only what changed and what is still missing, with the names the page uses: near-clone (L1), close (L2), reinterpreted (L3), loose (L4), inspired (L5). Each thing they say is one command:
+
+| They say | `exodus image page …` |
+|---|---|
+| "show me the top ads" | `open <id> pick` |
+| "what styles are there?", "go back to the styles" | `open <id> style` |
+| "who can I put in it?" | `open <id> who` |
+| "make it look like claymation" | `set <id> --style '<name>'` |
+| "undo that style", "actually nobody" | `set <id> --style '<the one before it>'`, or `none` to take a pick off: `--style none`, `--person none` |
+| "make it for new puppy owners" | `set <id> --persona '<name>'`. Not saved yet? First `exodus segment personas add --file 'buyer.json' --json` (skill `odf`) |
+| "three near-clones and one loose one" | `set <id> --levels "L1=3,L4=1"`: it replaces the old levels |
+| "without the pack", "their ad shows no product" | `set <id> --refs none --direction 'no product in the picture'`: it replaces the old direction, so keep what that said |
+| "put my product back" | `set <id> --refs product`, and those words out of the direction again (`--direction none` when it had no others) |
+| "I picked one", "what do we have?" | `show <id>` |
+| "go ahead", "make it" | the command that `make` printed with the price, as it is (above $5: ask first). No price yet: `make <id>`, say its price in one line, then run what it prints. The picks changed since, or it says so: say the new price and what is in it, and wait for another go. It says they are already being made: run what it prints, which gets them, and makes what couldn't start. Another set: once this one is in, `make <id>`, say its price and wait for their go |
+| "make the second one darker" | `show <id>`, `open <id> --picture 2`, `exodus image edit <picture id> --say 'darker' --price`. On their go the same without `--price` |
+| "keep going on yesterday's" | `list` |
+
+- **They click too:** run `show <id>` before you answer about the page.
+- **Their product photo** goes in by itself (`your product photo` after `Picked:`). Say so once, with the price. It says "no product photo in your brand"? Say once that their pack will be drawn without its label, and where the photo goes: Brand → Look and B-roll, or `exodus brand images add <file> --kind product`, then `set <id> --refs product`.
+- **Something missing?** One line of chat: "How close to their ad? I'd go near-clone. Say it or click it." Once is enough: don't ask again while they look around.
+- **Nothing missing?** Run `make <id>` (free, makes nothing) and stop at its price: "One near-clone, about $0.14. Say go, or press Make." Make them only when they say so or press it: until then they may still look at the styles and the people. A first message that already says "make it" is their go.
+- **`make` waits,** as in step 4 below. In the background they can go on talking. Then say what the pictures cost and what's next, with the page as the link, also after a change.
+- **It says there's no images page, or doesn't know `page`?** Do it in the chat, and don't mention the page.
+
+**In the chat: more than one ad, no images page, or a member who doesn't want one.**
+
 1. **How close?** Use the closeness they named ("near-clone" is L1, "only the idea" is L5). When they didn't say, it is the only question, with the question tool:
 
 ```text
@@ -56,7 +89,7 @@ Q (header "Closeness", multiSelect) | How close to their picture? Each pick make
 ```
 
 2. **Get the price** (free, makes nothing): the command of step 3 with `--price` at the end.
-3. **Say it in one line and go.** Image orders: say about what it costs and go; ask only above $5. For example "Making 2 pictures from this ad for <brand>, about $0.26." Then run it without `--price`:
+3. **Say it in one line and go.** Image orders: say about what it costs and go; ask only above $5. They only asked what it costs? Say it and stop: `--price` makes nothing. For example "Making 2 pictures from this ad for <brand>, about $0.26." Then run it without `--price`:
 
 ```bash
 # A Top ad, one picture at L1 and one at L3
@@ -88,7 +121,7 @@ npx @aicopycoders/exodus swipe image their-ads/one.png their-ads/two.png their-a
 - When a name isn't known, the command says so and makes nothing. Pick the one they clearly meant, or ask once. When a search finds several that fit ("clay" finds many), take the plainest one and name it in the line with the price.
 - **Several ads are one command and one order:** name every file, or their folder, or `--top-ad` once for each. One price, one folder, one numbering, all made at the same time. `--levels` is for each ad: 3 ads at `L1=2` are 6 pictures, so say both numbers. `exodus image result` gets the order again.
 - A picture that didn't come out leaves its number out of the files, and the command says why. A new try is a new order: say its price and go.
-- Above $5 ask once with the question tool, alone, with the count and the price, then add `--yes`. The price is an estimate: retries can push it higher. It bills the member's own Kie.ai and OpenRouter keys.
+- Above $5 ask once with the question tool, alone, with the count and the price, then add `--yes` (on a page: run the command that `make` printed). The price is an estimate: retries can push it higher. It bills the member's own Kie.ai and OpenRouter keys.
 
 ## 2. Ask the questions with the question tool, with a recommendation
 

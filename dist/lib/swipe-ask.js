@@ -12,7 +12,7 @@ export const VALUE_FLAGS = new Set([
     "person", "style", "out", "name", "request",
 ]);
 const SWITCHES = ["wait", "no-wait", "json", "brand-info", "no-brand-info", "price", "yes"];
-const ALSO_CALLED = {
+export const ALSO_CALLED = {
     actor: "person", character: "person", look: "style", buyer: "persona", avatar: "persona", audience: "persona", size: "aspect", ratio: "aspect",
     shape: "aspect", level: "levels", closeness: "levels", folder: "out", output: "out", cost: "price", quote: "price", "dry-run": "price", steer: "direction",
 };
@@ -157,7 +157,7 @@ function planText(flags, deps) {
         ...(flags["brand-info"] === false ? { includeBrandContext: false } : {}),
     };
 }
-function planImage(kind, flags, deps) {
+export function planImage(kind, flags, deps) {
     const direction = wordsOf(flags, kind === "image" && flags["direction"] !== undefined ? "direction" : "image-direction", deps);
     if (isError(direction))
         return direction;

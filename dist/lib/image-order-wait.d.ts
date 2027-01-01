@@ -89,10 +89,13 @@ export interface OrderKind {
     save?: (folder: OrderFolder, picture: OrderPicture, bytes: Uint8Array, deps: ImageOrderDeps) => Promise<OrderFolder>;
     work: string;
     older: string;
+    second?: string;
+    ownPage?: true;
 }
 export declare const ORDERS = "/api/v2/image/orders";
 export declare const orderPath: (orderId: string) => string;
 export declare const resultCommand: (orderId: string) => string;
+export declare function typed(dir: string, cwd: string): string;
 export declare const resultIn: ({ dir }: OrderFolder, orderId: string, kind: OrderKind, cwd: string) => string;
 export declare const IMAGE_ORDERS: OrderKind;
 export declare const dollars: (cents: number) => string;

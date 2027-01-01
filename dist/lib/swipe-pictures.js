@@ -68,7 +68,7 @@ function nameOf({ source, order }) {
     const { headline, brandName, body, transcript } = source.kind === "paste" ? source.fields : {};
     return ["swipe", ...(headline ?? brandName ?? body ?? transcript ?? "").trim().split(/\s+/).slice(0, 5)].join(" ").trim();
 }
-const totalOf = (levels) => levels.reduce((sum, { count }) => sum + count, 0);
+export const totalOf = (levels) => levels.reduce((sum, { count }) => sum + count, 0);
 function inWords({ levels, image }, brand) {
     const total = totalOf(levels);
     const each = [...levels].sort((a, b) => a.level.localeCompare(b.level)).map(({ level, count }) => `${count} at ${level}`).join(", ");

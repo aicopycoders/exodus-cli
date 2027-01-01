@@ -74,7 +74,7 @@ export const VALUE_FLAGS = new Set([
 ]);
 const SWITCHES = ["wait", "no-wait", "json", "brand-info", "no-brand-info", "price", "yes"];
 /** Other words people use for a picture option. */
-const ALSO_CALLED: Record<string, string> = {
+export const ALSO_CALLED: Record<string, string> = {
   actor: "person", character: "person", look: "style", buyer: "persona", avatar: "persona", audience: "persona", size: "aspect", ratio: "aspect",
   shape: "aspect", level: "levels", closeness: "levels", folder: "out", output: "out", cost: "price", quote: "price", "dry-run": "price", steer: "direction",
 };
@@ -224,7 +224,7 @@ function planText(flags: Flags, deps: ReadText): TextAsk | { error: string } {
   };
 }
 
-function planImage(kind: "image" | "whole", flags: Flags, deps: ReadText): ImageAsk | { error: string } {
+export function planImage(kind: "image" | "whole", flags: Flags, deps: ReadText): ImageAsk | { error: string } {
   // On Image the Direction box steers the picture; on Whole ad the copy has its own, so the picture's is --image-direction.
   const direction = wordsOf(flags, kind === "image" && flags["direction"] !== undefined ? "direction" : "image-direction", deps);
   if (isError(direction)) return direction;

@@ -19,7 +19,7 @@ export const notThereNow = async (get, path) => {
         return null;
     return res && !res.ok ? res : { ok: false, status: 0, data: {} };
 };
-const apart = (kind) => kind.name ? "add --request with a new id of your own" : "give it its own --name";
+const apart = (kind) => kind.second ?? (kind.name ? "add --request with a new id of your own" : "give it its own --name");
 function pickedUp(folder, { request, kind, out }, now, cwd) {
     const { record } = folder, where = elsewhere(folder, cwd, out);
     const minutes = Math.round((now - Date.parse(record.startedAt)) / 60_000);
@@ -29,9 +29,9 @@ function pickedUp(folder, { request, kind, out }, now, cwd) {
         `${record.notStarted?.length ? " Only what never started is started now." : ""}${where ? ` ${where}` : ""} For a second set, ${request ? "use another --request id" : apart(kind)}.`;
 }
 export async function placeOrder(order, before, home, json, on) {
-    const { kind, request, out, total, told = [] } = order;
+    const { kind, request, out, total, told = [], unsaved = "Nothing was made." } = order;
     if (!before && holdsAnother(on.cwd, out, home))
-        return failed(json, `${anotherBrands(out)} Nothing was made.`);
+        return failed(json, `${anotherBrands(out)} ${unsaved}`);
     let folder, earlier = before;
     try {
         folder = openingAlone(on.cwd, () => (earlier ??= earlierOrder(order, home, on)) ?? openFolder(on.cwd, out, {
@@ -42,7 +42,7 @@ export async function placeOrder(order, before, home, json, on) {
             folder = earlier = takeUp(earlier);
     }
     catch {
-        return failed(json, `${noFolder(out ?? on.cwd)} Nothing was made.`);
+        return failed(json, `${noFolder(out ?? on.cwd)} ${unsaved}`);
     }
     if (!before && earlier && order.again)
         return order.again(earlier);
@@ -120,8 +120,8 @@ export async function collect(view, saved, out, home, timeoutMs, json, on, kind)
         on.say(where);
     return follow(orderId, folder, timeoutMs, json, on, kind, [], view);
 }
-const anotherBrands = (out) => `${out} already holds another brand's pictures. Choose another folder with --out <folder>.`;
-const noFolder = (where) => `Can't make a folder for the pictures in ${where}. Choose another one with --out <folder>.`;
+export const anotherBrands = (out) => `${out} already holds another brand's pictures. Choose another folder with --out <folder>.`;
+export const noFolder = (where) => `Can't make a folder for the pictures in ${where}. Choose another one with --out <folder>.`;
 export const OTHER_ORDER = "other_order";
 export function otherOrder(requestId, { request, kind }, json, getWith = kind.result) {
     return failed(json, `The request id ${requestId} already belongs to a different order, so nothing was started. ` +
@@ -140,8 +140,12 @@ export function needsYes(cents, count, brandCap) {
     ];
     return over.join(" and ") || null;
 }
-export const nextStep = (over) => over ? `It needs a yes, because that is ${over}: if the price is fine, run it with --yes in place of --price.` : "Run it without --price to make them.";
-export function priceOnly(res, asked, total, json, older, costs = (cents) => `about ${dollars(cents)}, ${RETRIES}`) {
+export function nextStep(over, command) {
+    if (over)
+        return `It needs a yes, because that is ${over}: if the price is fine, ${command ? `run: ${command}` : "run it with --yes in place of --price."}`;
+    return command ? `To make them, run: ${command}` : "Run it without --price to make them.";
+}
+export function priceOnly(res, asked, total, json, older, costs = (cents) => `about ${dollars(cents)}, ${RETRIES}`, command) {
     const data = isRecord(res.data) ? res.data : {};
     const maxCents = numberOr(data.maxCents);
     if (cutOrFault(res))
@@ -151,10 +155,10 @@ export function priceOnly(res, asked, total, json, older, costs = (cents) => `ab
     const count = tallied(data) ?? total ?? 0;
     const notes = saidNotes(data);
     const brand = typeof data.brand === "string" ? data.brand : null;
-    const over = needsYes(maxCents, count, numberOr(data.brandCap));
+    const over = data.needsYes === false ? null : needsYes(maxCents, count, numberOr(data.brandCap)) ?? (data.needsYes ? "above the limit" : null);
     if (json)
         return { code: 0, lines: [JSON.stringify({ ok: true, preview: true, brand, asked: count, maxCents, needsYes: over !== null, ...(notes.length ? { notes } : {}) })] };
-    return { code: 0, lines: [`${asked(count, brand)}: ${costs(maxCents)}. Nothing was made. ${nextStep(over)}`, ...notes] };
+    return { code: 0, lines: [`${asked(count, brand)}: ${costs(maxCents)}. Nothing was made. ${nextStep(over, command)}`, ...notes] };
 }
 function whatFailed({ failed: lines, runs }) {
     const started = Array.isArray(runs) ? runs.filter(isRecord) : [];

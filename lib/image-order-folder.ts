@@ -366,6 +366,23 @@ export const elsewhere = ({ dir }: OrderFolder, cwd: string, out: string | undef
 export const folderMark = (cwd: string, out: string | undefined): string | undefined =>
   out === undefined ? undefined : path.relative(findParentRoot(cwd), path.resolve(cwd, out)).split(path.sep).join("/") || ".";
 
+/** Whether an order's folder can be made there, or is there and can be written in: looked at before the order is sent. */
+export function canOpen(cwd: string, out = "images"): boolean {
+  let at = path.resolve(cwd, out);
+  try {
+    checkFolders(at);
+    while (!fs.existsSync(at)) {
+      // A drive that isn't there has nothing above it.
+      if (path.dirname(at) === at) return false;
+      at = path.dirname(at);
+    }
+    fs.accessSync(at, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Whether the folder a member named holds an order of another brand, or of another dashboard. */
 export const holdsAnother = (cwd: string, out: string | undefined, home: Home): boolean =>
   out !== undefined && !ordersIn(path.resolve(cwd, out)).every(isOf(home));

@@ -8,7 +8,7 @@ import { picturesEach } from "./template-constants.js";
 export const ORDERS = "/api/v2/image/orders";
 export const orderPath = (orderId) => `${ORDERS}/${encodeURIComponent(orderId)}`;
 export const resultCommand = (orderId) => `exodus image result ${orderId}`;
-function typed(dir, cwd) {
+export function typed(dir, cwd) {
     const near = path.relative(cwd, dir), name = !near || near.startsWith("..") || path.isAbsolute(near) ? dir : near.startsWith("-") ? `.${path.sep}${near}` : near;
     if (/^[\p{L}\p{N}_./:-]+$/u.test(name))
         return name;
@@ -117,7 +117,7 @@ export async function follow(orderId, start, timeoutMs, json, deps, kind = IMAGE
     const next = resultIn(folder, orderId, kind, deps.cwd), unsure = unconfirmedIn(folder.record.parts);
     const error = [`${soFar}${why}${over || ` Get the pictures with: ${next}`}`, ...(unsure.length ? [...unsure, CHECK_AGAIN] : [])].join(" ");
     const looked = !timeoutMs && timedOut && view && !unsure.length;
-    const answer = { orderId, status: view?.status, asked: view?.asked, done: view?.done, ...partsJson(view), folder: folder.dir, pictures: saidPictures(folder, view) };
+    const answer = { orderId, status: view?.status, asked: view?.asked, done: view?.done, ...partsJson(view), folder: folder.dir, pictures: saidPictures(folder, view), ...(told.length ? { notes: [...new Set(told)] } : {}) };
     return { code: looked ? 0 : 1, lines: json ? [JSON.stringify(looked ? { ok: true, ...answer, next } : { ok: false, error, ...answer })]
             : [error, ...(view?.parts?.lines ?? []), ...(saved ? fileLines(folder, view) : [])] };
 }
@@ -158,7 +158,7 @@ function ending(view, saved, json, deps, kind, told) {
     const waiting = neverStarted(view, saved.record), unsure = unconfirmedIn(saved.record.parts);
     const folder = waiting.length ? saveRecord(saved, { notStarted: waiting })
         : left || unsure.length ? saved : saveRecord(saved, { finishedAt: new Date(deps.now()).toISOString() });
-    const dashboard = onDashboard(view, deps.dashboardUrl);
+    const dashboard = kind.ownPage ? [] : onDashboard(view, deps.dashboardUrl);
     const again = unsure.length ? [CHECK_AGAIN] : !waiting.length ? [] : folder.record.fingerprint ? ["Run the same command again to start only those."]
         : kind.byRequestId ? [`Start only those with the same command and --request ${view.orderId}`] : [];
     const notes = [...new Set([...view.notes, ...view.runs.flatMap(({ note }) => note ?? [])].map((note) => sentence(outsideLine(note, 600)))), ...again];
@@ -172,7 +172,7 @@ function ending(view, saved, json, deps, kind, told) {
         return { code, lines: [JSON.stringify({
                     ok: code === 0, ...(code ? { error: lost ?? [headline(view, ready, kind, summed), ...reasons].join(" ") } : reasons.length ? { missing: reasons } : {}),
                     orderId: view.orderId, name: view.name, status: view.status, asked: view.asked, done: ready, ...partsJson(view), folder: folder.dir, pictures: saidPictures(folder, view),
-                    notes, maxCents: folder.record.maxCents, picturesCostCents: view.costCents, dashboard,
+                    notes: [...new Set([...told, ...notes])], maxCents: folder.record.maxCents, picturesCostCents: view.costCents, dashboard,
                     runs: view.runs.map(({ runId, engine, format, aspect, status, asked, done, error }) => ({ runId, engine, format, aspect, status, asked, done, error })),
                 })] };
     }

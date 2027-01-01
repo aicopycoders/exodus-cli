@@ -79,4 +79,5 @@ export declare function everyOrder(cwd: string, out: string | undefined, home: H
 export declare const savedOrders: (cwd: string, out: string | undefined, home: Home, kind?: string) => OrderFolder[];
 export declare const elsewhere: ({ dir }: OrderFolder, cwd: string, out: string | undefined) => string | null;
 export declare const folderMark: (cwd: string, out: string | undefined) => string | undefined;
+export declare function canOpen(cwd: string, out?: string): boolean;
 export declare const holdsAnother: (cwd: string, out: string | undefined, home: Home) => boolean;

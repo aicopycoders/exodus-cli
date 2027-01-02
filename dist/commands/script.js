@@ -1,3 +1,5 @@
+import { sheetAnswer, sheetQuote } from "./script-sheet.js";
+import { tier } from "../lib/god-tier.js";
 import { apiGet, apiPost, getDashboardUrl } from "../lib/client.js";
 import { MemberFileError, readMemberText } from "../lib/member-file.js";
 import { outsideLine } from "../lib/outside-text.js";
@@ -16,16 +18,16 @@ const MOST_SCRIPTS = 12;
 const AWARENESS = ["unaware", "problem aware", "solution aware", "product aware", "most aware"];
 const FUNNEL = ["tof", "mof", "bof"];
 const AD_TEXTS = ["idea", "hook", "outline", "structure", "awareness", "buyer", "mechanism", "offer"];
-const AD_FLAGS = [...AD_TEXTS, "bot", "model", "count"];
+const AD_FLAGS = [...AD_TEXTS, "follow-ad", "god-tier", "bot", "model", "count"];
 const FLAGS = {
     check: ["product", "product-id"],
     save: ["file", "product-id", "brand", "replace"],
     hooks: ["for-ad", "more", "pick", "notes", "idea", "hook-words", "structure", "awareness", "funnel", "follow-ad", "own-rules", "bot", "model", "product", "facts-file", "quote"],
-    write: [...AD_FLAGS, "ads-file", "product", "facts-file", "quote"],
+    write: ["sheet", "change", ...AD_FLAGS, "ads-file", "product", "facts-file", "quote"],
     versions: ["of", "ad", "change", "bot", "model", "count", "product", "quote"],
     outline: ["hook", "idea", "notes", "model", "product", "facts-file", "quote"],
     ideas: IDEAS_FLAGS,
-    show: ["open", "brand"],
+    show: ["sheet", "open", "brand"],
 };
 class ScriptError extends Error {
     status;
@@ -71,6 +73,19 @@ function parse(action, args) {
         throw new ScriptError(`${COMMAND} ${action} does not take "${extra}". Put a text with spaces in quotes.`);
     if (isPress(action) && !given.wait && !given.values.has("quote"))
         throw new ScriptError("--no-wait requires --quote.");
+    if (given.values.has("sheet")) {
+        const allowed = action === "show" ? ["sheet"] : ["sheet", "change", "quote"];
+        for (const [name, values] of given.values) {
+            if (!allowed.includes(name) || values.length !== 1)
+                throw new ScriptError("Check --" + name + " with --sheet.");
+        }
+        if (action === "show" && !given.positional[0])
+            throw new ScriptError("Give a run ID with --sheet.");
+        if (given.values.has("change") && !/^@[^@]/.test(given.values.get("change")[0]))
+            throw new ScriptError("Give --change @file.");
+    }
+    else if (action === "write" && given.values.has("change"))
+        throw new ScriptError("Use --change with --sheet.");
     return given;
 }
 function textOf(given, name, value = given.values.get(name)?.at(-1)) {
@@ -105,7 +120,7 @@ function awarenessOf(value) {
 function adOf(value, name) {
     if (typeof value !== "object" || value === null || Array.isArray(value))
         throw new ScriptError(`${name} is not an ad: write it as {"idea": "...", "bots": ["Mario"]}.`);
-    const known = [...AD_TEXTS, "bots", "models", "count"];
+    const known = [...AD_TEXTS, "followAd", "bots", "models", "count"];
     const other = Object.keys(value).find((field) => !known.includes(field));
     if (other !== undefined)
         throw new ScriptError(`${name} has a field "${outsideLine(other, 40)}" that is not one of: ${known.join(", ")}.`);
@@ -121,6 +136,12 @@ function adOf(value, name) {
     if (ad.count !== undefined && !(Number.isInteger(ad.count) && ad.count >= 1))
         throw new ScriptError(`${name}: count must be a whole number of 1 or more.`);
     const checked = ad;
+    if (checked.followAd !== undefined) {
+        if (typeof checked.followAd !== "string" || !checked.followAd.trim() || checked.followAd.length > 20000)
+            throw new ScriptError("Give an ad to follow of 1 to 20,000 characters.");
+        if (checked.structure?.trim())
+            throw new ScriptError("Choose --follow-ad or --structure.");
+    }
     if (!checked.outline?.trim())
         delete checked.outline;
     if (!checked.idea?.trim() && !checked.hook?.trim())
@@ -135,7 +156,14 @@ function adsOf(given) {
     if (file === undefined) {
         const count = given.values.get("count")?.at(-1);
         const texts = Object.fromEntries(AD_TEXTS.flatMap((name) => (given.values.has(name) ? [[name, textOf(given, name)]] : [])));
-        ads = [adOf({ ...texts, bots: given.values.get("bot") ?? [], ...(given.values.has("model") ? { models: given.values.get("model") } : {}), ...(count === undefined ? {} : { count: Number(count) }) }, "This ad")];
+        const id = given.values.get("god-tier")?.at(-1);
+        if (id) {
+            const format = tier(id);
+            if (!format || !texts.idea?.trim())
+                throw new ScriptError("Give --god-tier 1 to 16 with --idea including the cast and buyer.");
+        }
+        const ad = adOf({ ...texts, followAd: textOf(given, "follow-ad"), bots: given.values.get("bot") ?? [], ...(given.values.has("model") ? { models: given.values.get("model") } : {}), ...(count === undefined ? {} : { count: Number(count) }) }, "This ad");
+        ads = [id ? { ...ad, godTier: Number(id) } : ad];
     }
     else {
         if (AD_FLAGS.some((name) => given.values.has(name)))
@@ -253,6 +281,7 @@ async function send(call) {
     throw new ScriptError(outsideLine(message) || `The server refused the request (${res.status}).`, res.status);
 }
 const options = (brand) => ({ redirect: "error", signal: AbortSignal.timeout(60_000), ...(brand ? { activeBrandOverride: brand } : {}) });
+const readSheet = (id, sheet) => send(() => apiGet(BASE + "/show?" + new URLSearchParams({ id, sheet }), options()));
 const read = (id, brand) => send(() => apiGet(`${BASE}/show${id ? `?id=${encodeURIComponent(id)}` : ""}`, options(brand)));
 const pageOf = (id) => `${getDashboardUrl()}/scripts${id ? "/" + encodeURIComponent(id) : ""}`;
 const pageLine = (id) => `Its page: ${pageOf(id)}`;
@@ -325,15 +354,26 @@ async function waitFor(id, brand) {
         timeoutMs: WAIT_MS, stepMs: POLL_MS,
         check: async () => {
             const view = await runInCliPollScope(() => read(id, brand));
-            return view && !isOpen(view) ? { done: true, value: view } : { done: false };
+            if (!view || ("runId" in view ? "working" in view : isOpen(view)))
+                return { done: false };
+            return { done: true, value: view };
         },
     });
     if (!wait.timedOut)
-        return ended(wait.value);
+        return "runId" in wait.value ? sheetAnswer(wait.value, false, readSheet) : ended(wait.value);
     return { code: 2, lines: [`Still working. It goes on without you. Go on with: ${command}`, pageLine(id)], facts };
 }
 async function press(action, args) {
     const given = parse(action, args);
+    const sheet = given.values.get("sheet")?.[0];
+    if (sheet) {
+        const quoteId = given.values.get("quote")?.[0];
+        const body = { sheet, change: textOf(given, "change"), quoteId };
+        const response = await send(() => apiPost(BASE + "/write", body, options()));
+        if (!response)
+            throw new ScriptError("No answer came back. Repeat the same command. One quote starts one run.");
+        return "quoteId" in response ? sheetQuote(response, args) : sheetAnswer(response, given.wait, readSheet);
+    }
     const body = requestOf(action, given);
     const command = [COMMAND, action, ...args.map(shellWord)].join(" ");
     const answer = await send(() => apiPost(`${BASE}/${action}`, body, options()));
@@ -361,9 +401,12 @@ async function show(args) {
     const open = given.values.get("open")?.at(-1);
     if (open !== undefined && (given.wait || !/^[1-9]\d?$/.test(open)))
         throw new ScriptError("--open takes the number of one script, and goes without --wait.");
-    if (given.wait && id)
-        return waitFor(id, brand);
-    const view = await read(id, brand);
+    const sheet = given.values.get("sheet")?.[0];
+    const view = sheet ? await readSheet(id, sheet) : await read(id, brand);
+    if (view && "runId" in view)
+        return sheetAnswer(view, given.wait, readSheet);
+    if (!view && given.wait && id)
+        return sheet ? sheetAnswer({ runId: id, page: `/swipe/${sheet}`, working: true }, true, readSheet) : waitFor(id, brand);
     if (!view?.run)
         throw new ScriptError("The run could not be read. Try again in a minute.");
     if (open !== undefined) {
@@ -374,7 +417,7 @@ async function show(args) {
         return { code: 0, lines: [`Script ${open} is in the Copy Editor.`, `To read or change it here: ${command}`], facts: { ...answer, command } };
     }
     if (!isOpen(view))
-        return { ...ended(view), code: 0 };
+        return given.wait ? ended(view) : { ...ended(view), code: 0 };
     if (given.wait)
         return waitFor(view.run.id, view.brand);
     const { command } = workingFacts(view.run.id, view.brand);

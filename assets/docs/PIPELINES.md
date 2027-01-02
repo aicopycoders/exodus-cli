@@ -249,9 +249,7 @@ Returns: a table, --json data, or an exported CSV/JSON file
 
 ## exodus-video
 
-Use the installed `exodus-video` skill and `exodus video --help` for commands supported by your release. If the flow is unavailable, stop.
-
-Swiping a video ad works in Claude Code only. Before the plan, before clip 1 and before the other clips, show the maximum price and wait for a yes through the question tool. For a film from a format or a song, or a job that is there already, any agent can help. For each paid prep, shoot, redo or recut, show the quoted maximum and wait for a separate yes through the question tool. One shot covers prep, filming and editing in a single quote.
+Load the installed `exodus-video` skill for every video request. It checks access before starting a film and keeps existing jobs on their original commands. When `exodus video setup-context --json` returns `videoSwipe: true`, follow `exodus video guide` in your Exodus folder. Otherwise, for a video swipe, follow the Claude Code swipe reference in `exodus-video`. Stop if the requested workflow is unavailable.
 
 ---
 

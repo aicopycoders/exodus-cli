@@ -7,7 +7,7 @@ import { adLinkDeps, adLinkOf, adLinkRef, shellWord } from "./video-job-ad.js";
 import { download } from "./video-job-download.js";
 import { editOf, one } from "./video-job-edit.js";
 import { jobLines, jobListLines } from "./video-job-lines.js";
-import { MEGA_SWIPE_START, swipeMoved } from "./video-job-moved.js";
+import { SWIPE_START, swipeMoved } from "./video-job-moved.js";
 import { money, quoteLines } from "./video-job-quote.js";
 import { startOf } from "./video-job-start.js";
 import { JOB_WAIT_MAX_MINUTES, waitForJob } from "./video-job-wait.js";
@@ -17,7 +17,7 @@ export const JOB_USAGE = `  exodus video job prep --name "<name>" --product <pro
     {"lines": [
       {"speaker": "SINGER", "text": "My dog sleeps all night now"}
     ]}
-    To swipe a video ad: ${MEGA_SWIPE_START}
+    ${SWIPE_START}
   exodus video job download <jobId> --out <path> [--editor] [--force] [--json]
     Save the finished film, or its editor ZIP with --editor. Only --force can replace a file.
   exodus video job get [<jobId>] [--wait [--timeout <minutes>]] [--json]

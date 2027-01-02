@@ -1,4 +1,5 @@
 import { runDiscovery } from "./discovery.js";
+import { swipeAdvice } from "./video-job-moved.js";
 import { outsideField, outsideLine } from "../lib/outside-text.js";
 import { IMAGES_USAGE, imageShowLines, imagesRefusal, isImageAnswer, listImagesFlow, savedFlow } from "./top-ads-images.js";
 import { clock, defaultTopLibraryDeps, failureOf, findTopAdsUrl, parseChoice, parseLimit, plural, positionals, printResult, safeText, table, truncate, usageError, } from "../lib/top-library.js";
@@ -45,9 +46,9 @@ Show:
   Prints one ad, a video or an image: its words, its transcript, its tags and
   its Meta Ad Library link. The id is the one in the list's "id" column.
 
-To make a video from a Top ad, in Claude Code:
+To make a video from a Top ad
   exodus top-ads show <id>
-  exodus video mega-swipe start --ad-link "<its Meta Ad Library link>" --product <productId>
+  ${swipeAdvice('--ad-link "<its Meta Ad Library link>"')}
 
 Notes:
   • Top ads is one chart for every member; it is updated once a week.
@@ -225,10 +226,10 @@ export function formatShow(data) {
         lines.push("", "Tags:", ...tags.map((tag) => `  ${tag}`));
     const link = safeText(ad.adLibraryUrl);
     if (/^https:\/\/www\.facebook\.com\/ads\/library\/\?id=\d+$/.test(link)) {
-        lines.push("", `To make a video from this ad, in Claude Code:  exodus video mega-swipe start --ad-link "${link}" --product <productId>`);
+        lines.push("", swipeAdvice(`--ad-link "${link}"`));
     }
     else if (safeText(ad.videoUrl))
-        lines.push("", "To make a video from this ad, download the video from its link above, then in Claude Code:  exodus video mega-swipe start --file '<path>' --product <productId>");
+        lines.push("", "Download the video from its link above. " + swipeAdvice("--file '<path>'"));
     return lines;
 }
 export function formatFilters(data) {

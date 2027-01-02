@@ -1,6 +1,6 @@
 import { requireLocalPath } from "../lib/read-bytes.js";
 import { one } from "./video-job-edit.js";
-import { MEGA_SWIPE_START } from "./video-job-moved.js";
+import { SWIPE_START } from "./video-job-moved.js";
 import { hasSwipeFlags, swipeOf } from "./video-job-swipe.js";
 import { notesFault, uploadRefFault } from "../lib/video-job-flags.js";
 export function jsonFile(p, name, readFile) {
@@ -40,7 +40,7 @@ export function startOf(p, readFile) {
     const ads = ["ad-link", "ad-library", "upload", "top-ad", "competitor-ad", "video-file"].filter((name) => p.flags.has(name));
     const format = one(p, "format");
     if (ads.length + (format ? 1 : 0) !== 1) {
-        return `video job prep needs --format <slug>. To swipe a video ad: ${MEGA_SWIPE_START}`;
+        return `video job prep needs --format <slug>. ${SWIPE_START}`;
     }
     const notes = one(p, "notes");
     const badNotes = notesFault(notes);

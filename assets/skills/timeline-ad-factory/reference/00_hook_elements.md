@@ -6,9 +6,9 @@ The base shape:
 "Here's what happens when [SEGMENT] with [PAIN POINT] [CONSUMPTION VERB] [SOLUTION] for [TIMELINE]."
 
 Same product, three very different hooks:
-- "Here's what happens when you take RYZE mushroom coffee for 30 days." (named)
-- "Here's what happens when weed smokers drink this delicious chocolaty latte every morning." (flavor)
-- "Here's what happens when weed smokers chug this weird brown beverage every morning." (blind, curiosity)
+- Named example — I tried the Harbor timer for two weeks.
+- Category example — Could a kitchen timer help me leave work on time?
+- Blind example — I gave this little dial fourteen days to change my evenings.
 
 ## Element 1: The segment (WHO, and how you describe them)
 
@@ -54,7 +54,7 @@ Give at least 3 named/general options and 6+ blind options. The blind descriptio
 
 ## Element 5: The timeline
 
-- **In the hook, start short:** 14 or 30 days. A short window feels believable and easy to commit to. (Longer works for slow categories, but default short.)
+- Start with a short, credible trial period, such as two weeks.
 - **In the body, let the results keep going.** Even if the hook says 14 or 30 days, carry the milestones out to Month 2 and Month 3, with results that COMPOUND (they keep getting better). See the AOV trick in `03_script_rules.md`.
 Give 3-4 timeline options for the hook (7 days, 14 days, 30 days, 60 days).
 

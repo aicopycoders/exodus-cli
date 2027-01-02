@@ -16,8 +16,11 @@ export { parsePositional };
 import { PRODUCTS_USAGE, runProductsCommand } from "./video-products.js";
 import { MEGA_SWIPE_USAGE, runMegaSwipeCommand } from "./video-mega-swipe.js";
 import { FIND_USAGE, runFindCommand } from "./video-find.js";
+import { isToolCommand, toolUsage, videoTools } from "./video-tools.js";
+import { freeUsage, freeVideo } from "./video-read.js";
+import { runGuideCommand } from "./video-guide.js";
 import { SETUP_CONTEXT_USAGE, defaultSetupContextDeps, runSetupContextCommand } from "./video-setup-context.js";
-import { retiredVideoCommand } from "./video-retired.js";
+import { retiredVideoCommand, retiredVideoLine } from "./video-retired.js";
 import { type AuditionReview } from "../lib/template-audition.js";
 import { defaultDeps } from "./video-job-deps.js";
 import {
@@ -239,22 +242,22 @@ export interface CustomerItem {
   /** COP-273 P4f: a ready clip that is one video call of one to three sung lines: where its lines start in the call's stretch (s). */
   songCall?: { sceneIndex: number; fromSec: number; seconds: number };
 }
-
 export const helpText = `
 exodus video — make a video ad with the new video engine
 
 Usage:
+${freeUsage}
+${toolUsage}
 ${SETUP_CONTEXT_USAGE}
 ${PRODUCTS_USAGE}
 ${FIND_USAGE}
+  exodus video guide [page] [--json]    Read the current video guide for free.
 ${STARTS_USAGE}
 ${JOB_USAGE}
 ${MEGA_SWIPE_USAGE}
 
-The old video commands were removed with the old video engine. For one release
-each one prints the exodus video job command that does its work now.
+Older video commands still point to their replacements.
 `.trim();
-
 
 /** A stored take as the pulled folder holds it: local files, never URLs. A
  *  take whose clip or words did not land has them null, so no cut picks it. */
@@ -608,24 +611,8 @@ export interface PullPlan {
 }
 
 
-const FALLBACK_EXT: Record<string, string> = {
-  image: "png",
-  video: "mp4",
-  audio: "mp3",
-};
-
-
-export function extensionFromUrl(url: string): string | undefined {
-  const withoutQuery = url.split(/[?#]/)[0];
-  const match = withoutQuery.match(/\.([a-z0-9]{1,5})$/i);
-  return match ? match[1].toLowerCase() : undefined;
-}
-
-
-function extFor(url: string, family: "image" | "video" | "audio"): string {
-  return extensionFromUrl(url) ?? FALLBACK_EXT[family];
-}
-
+import { extFor } from "./video-pull-extension.js";
+export { extensionFromUrl } from "./video-pull-extension.js";
 
 function outputsOfNodeKind(run: VideoRun, kind: string): ArtifactSubset[] {
   return run.nodes.filter((n) => n.kind === kind).flatMap((n) => n.outputs ?? []);
@@ -1390,6 +1377,7 @@ export function planCustomerPull(
  * since the video skill and its drift test read it.
  */
 export function subcommandHelp(words: readonly string[] = parsePositional()): string | null {
+  if (words[0] === "swipe") return retiredVideoLine("swipe");
   const block = helpText.slice(helpText.indexOf("\nUsage:\n") + "\nUsage:\n".length);
   const entries: string[][] = [];
   for (const line of block.slice(0, block.indexOf("\n\n")).split("\n")) {
@@ -1413,19 +1401,19 @@ export async function run(
   _occurrences: FlagOccurrence[],
 ): Promise<void> {
   const [sub] = parsePositional();
-
   if (!sub) {
     console.log(helpText);
     return;
   }
-
+  if (isToolCommand(sub, process.argv.slice(3))) return printResult(await videoTools(process.argv.slice(3), defaultDeps));
+  if (sub === "read" || sub === "ready") return printResult(await freeVideo[sub](process.argv.slice(4)));
+  if (sub === "guide") return runGuideCommand(process.argv.slice(3), defaultDeps);
   if (sub === "setup-context") return runSetupContextCommand(process.argv.slice(3), defaultSetupContextDeps);
   if (sub === "products") return runProductsCommand(process.argv.slice(3), defaultDeps);
   if (sub === "find") return runFindCommand(process.argv.slice(3), defaultDeps);
   if (sub === "starts") return printResult(await starts(process.argv.slice(4), defaultDeps));
   if (sub === "job") return runJobCommand(process.argv.slice(3), defaultDeps);
   if (sub === "mega-swipe") return runMegaSwipeCommand(process.argv.slice(3), defaultDeps);
-
   // COP-590: the old commands left with the old video engine. For one release each prints the new command and exits 1.
   if (sub === "template") return retiredVideoCommand(sub);
   if (sub === "shows") return retiredVideoCommand(sub);

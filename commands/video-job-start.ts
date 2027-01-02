@@ -4,7 +4,7 @@
  */
 import { requireLocalPath } from "../lib/read-bytes.js";
 import { one, type Parsed } from "./video-job-edit.js";
-import { MEGA_SWIPE_START } from "./video-job-moved.js";
+import { SWIPE_START } from "./video-job-moved.js";
 import { hasSwipeFlags, swipeOf } from "./video-job-swipe.js";
 import { notesFault, uploadRefFault } from "../lib/video-job-flags.js";
 
@@ -45,7 +45,7 @@ export function startOf(p: Parsed, readFile: (path: string) => string): Record<s
   const format = one(p, "format");
   // One start: a format beside their ad is a later item (the main session, Dec 6: U4).
   if (ads.length + (format ? 1 : 0) !== 1) {
-    return `video job prep needs --format <slug>. To swipe a video ad: ${MEGA_SWIPE_START}`;
+    return `video job prep needs --format <slug>. ${SWIPE_START}`;
   }
   const notes = one(p, "notes");
   const badNotes = notesFault(notes);

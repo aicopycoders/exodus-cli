@@ -159,7 +159,12 @@ export function writeDocsWithReport(
     return { written: [], claudeMdBackup: null, agentsMdBackup: null, leftAlone: [] }; // no bundled docs — nothing to write
   }
   if (!fs.existsSync(src)) return { written: [], claudeMdBackup: null, agentsMdBackup: null, leftAlone: [] };
+  // Gemini imports the same guide as Codex. Never replace a custom entry point or a link.
   const realRoot = fs.realpathSync(root);
+  const gemini = path.join(root, "GEMINI.md");
+  if (fs.existsSync(path.join(src, "AGENTS.md")) && !lstatOrNull(gemini)) {
+    fs.writeFileSync(gemini, "@AGENTS.md\n", { flag: "wx" });
+  }
   const names: string[] = [];
   const leftAlone: string[] = [];
   const backups: Record<string, string | null> = {};

@@ -95,10 +95,10 @@ The character sheet is why the character looks the same in every shot. Rules:
 Sheet prompt template (fill the braces):
 ```
 {STYLE} character model sheet of ONE original {CHARACTER TYPE} character, {ROLE}. {APPEARANCE + COSTUME LOCK}.
-A clean 3x2 grid of SIX full-body poses on a neutral warm-grey studio background: (1) {POSE} (2) {POSE} (3) {POSE}
+Arrange the six standing views on warm gray in two rows of three. First row {POSE}, {POSE}, {POSE}.
 (4) {POSE} (5) {POSE} (6) {POSE}. Big expression range, squash-and-stretch friendly, cinematic three-point lighting,
 {STYLE} production quality, charming not scary. EXACTLY ONE {CHARACTER TYPE} per pose.
-NO text, NO labels, NO numbers, NO watermarks, NO letters anywhere.
+Exclude all lettering, numerals and watermarks.
 ```
 
 ## The set
@@ -111,7 +111,7 @@ Group consecutive script lines into shots. Omni clips are 4/6/8/10 seconds, so a
 
 ```json
 {"id": 3, "label": "DAY 1",
- "lines": ["Day one, nothing.", "He still grabs the railing on the stairs."],
+  "lines": ["First morning.", "He reaches for the banister."],
  "panels": ["The skeleton swallows two red softgels with his coffee at the kitchen counter, unimpressed",
             "The skeleton grips the stair railing and hauls himself up one step at a time, wincing"],
  "beats": [["0-3s", "He swallows two softgels with his coffee and shrugs"],

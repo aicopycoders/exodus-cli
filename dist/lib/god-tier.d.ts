@@ -1,0 +1,7 @@
+export declare const godTier: readonly [readonly ["Story", "ugc-parked-truth"], readonly ["Timeline", "structure-timeline audio-voiceover"], readonly ["Skeleton", "explainer-inside-view look-bones"], readonly ["Product / Most Aware", "ugc-honest-take structure-deal"], readonly ["Micro-drama", "cinematic-tense-scene structure-skit"], readonly ["Pixar Song", "animated-musical audio-song"], readonly ["Claymation", "clay-tale style-clay"], readonly ["Long-form Static", "long-form-static audio-silent"], readonly ["Authority", "ugc-pro-explains actor-authority"], readonly ["Personification", "animated-body-part-speaks"], readonly ["Monster", "animated-problem-creature actor-monster"], readonly ["Facet", "ugc-work-vent facet"], readonly ["Pretty Girl", "ugc-mirror-moment actor-pretty-girl"], readonly ["Gay Spokesperson", "ugc-honest-take actor-gay-spokesperson"], readonly ["Animal / Baby", "animated-character-home actor-animal"], readonly ["Listicle", "ugc-honest-take structure-tips"]];
+export declare const formatMenu: string;
+export declare function tier(value: string): {
+    name: "Story" | "Timeline" | "Skeleton" | "Product / Most Aware" | "Micro-drama" | "Pixar Song" | "Claymation" | "Long-form Static" | "Authority" | "Personification" | "Monster" | "Facet" | "Pretty Girl" | "Gay Spokesperson" | "Animal / Baby" | "Listicle";
+    ids: string[];
+} | undefined;
+export declare function layers(defaults: string[], choices: string[]): string[];

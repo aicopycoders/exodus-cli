@@ -36,7 +36,7 @@ Omni per-clip cost (1080p, measured): 4s = 63 credits ($0.32), 6s = 84 ($0.42), 
 ## Seedance prompt (riders that each kill one failure)
 
 - R1 no text: video models love burning in fake subtitles.
-- R2 shot list: "The reference image is a SHOT LIST showing the N frames you must render in sequence as ONE continuous scene. Do NOT render the frame gaps."
+- For R2 use the reference panels as an ordered sequence. Render the scene full frame without the grid.
 - MOTION: no static held frames longer than 0.5s.
 - PHYSICS: squash-and-stretch, anticipation, follow-through.
 - BEATS: timed actions.

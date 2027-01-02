@@ -1,13 +1,12 @@
 export const MOST_FILM_BYTES = 100_000_000;
 export const FILM_HEAD_BYTES = 1_000_000;
-const SECONDS = { least: 1, most: 180 };
+const SECONDS = { least: 1, most: 180, swipe: 360 };
 const SIDE = { least: 240, most: 2160 };
 export const FILM_TOO_LARGE = "This film is over 100 MB. Make a smaller MP4.";
 const NOT_MP4 = "This file is not an MP4 film that we can read.";
 const INDEX_LAST = "The index of this MP4 is not at its start. Make it again with FFmpeg's -movflags +faststart.";
 const CUT_SHORT = "This MP4 is not whole. Make the film again.";
 const NOT_H264 = "The film needs one H.264 picture track, and no other one.";
-const BAD_LENGTH = `The film must be ${SECONDS.least} to ${SECONDS.most} seconds long.`;
 const BAD_SIDES = `Each side of the film must be ${SIDE.least} to ${SIDE.most} pixels.`;
 class Fault extends Error {
 }
@@ -54,7 +53,7 @@ function sidesOf(view, track) {
         stop(CUT_SHORT);
     return { width: view.getUint16(kind.at + 24), height: view.getUint16(kind.at + 26) };
 }
-function read(view, fileBytes) {
+function read(view, fileBytes, maxSeconds) {
     const first = boxAt(view, 0, fileBytes);
     if (first.type !== "ftyp")
         stop(NOT_MP4);
@@ -78,18 +77,18 @@ function read(view, fileBytes) {
         stop(NOT_H264);
     const { width, height } = sidesOf(view, pictures[0]);
     const seconds = secondsOf(view, one(view, index, "mvhd"));
-    const isLength = (length) => length >= SECONDS.least && length <= SECONDS.most;
+    const isLength = (length) => length >= SECONDS.least && length <= maxSeconds;
     if (![seconds, secondsOf(view, one(view, pictures[0], "mdia", "mdhd"))].every(isLength))
-        stop(BAD_LENGTH);
+        stop(`The film must be ${SECONDS.least} to ${maxSeconds} seconds long.`);
     if (![width, height].every((side) => side >= SIDE.least && side <= SIDE.most))
         stop(BAD_SIDES);
     return { seconds, width, height };
 }
-export function filmFacts(head, fileBytes) {
+export function filmFacts(head, fileBytes, workflow) {
     if (fileBytes > MOST_FILM_BYTES)
         return { fault: FILM_TOO_LARGE };
     try {
-        return read(new DataView(head.buffer, head.byteOffset, head.byteLength), fileBytes);
+        return read(new DataView(head.buffer, head.byteOffset, head.byteLength), fileBytes, workflow === "video-swipe" ? SECONDS.swipe : SECONDS.most);
     }
     catch (error) {
         if (error instanceof Fault)

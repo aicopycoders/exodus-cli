@@ -16,6 +16,7 @@ import { getVersion } from "../lib/version.js";
 import { parseArgs, type FlagOccurrence } from "../lib/args.js";
 import { helpRows } from "../lib/help-summary.js";
 import { setActiveCliCommand } from "../lib/telemetry.js";
+import { runVideoStep } from "../lib/video-steps.js";
 import { CLI_CRASH_REPORTS_SWITCHED_ON, CLI_CRASH_SENT_NOTICE, reportCliCrash } from "../lib/crash-report.js";
 import { takeNoTelemetryFlag } from "../lib/telemetry-opt-out.js";
 import { enableServerNotice } from "../lib/server-notice.js";
@@ -300,7 +301,7 @@ async function main() {
   // timer never keeps the process open by itself. Each is tried once.
   // Not for `exodus telemetry`: a run that turns reports off must not send the waiting ones first.
   if (!quietRead && command !== "telemetry") void sendPendingReports();
-  await commandModule.run(flags, occurrences);
+  await runVideoStep(process.argv.slice(2), occurrences, () => commandModule.run(flags, occurrences));
 }
 
 main().catch((err: unknown) => {

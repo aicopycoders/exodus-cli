@@ -17,6 +17,7 @@ export declare function apiKeySource(): string;
 export { normalizeBrandSlug, setCommandActiveBrand };
 export declare function reloadConfig(): void;
 export declare function resetConfigCacheForTest(): void;
+export declare function sendVideoHistory(report: object, activeBrandOverride: string): Promise<void>;
 export declare function apiGet<T>(path: string, opts?: {
     skipActiveBrand?: boolean;
     activeBrandOverride?: string;

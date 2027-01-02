@@ -40,6 +40,7 @@ export interface SetupBrandInfo {
 
 export interface SetupContextPayload {
   ok: true;
+  videoSwipe?: true;
   brand: SetupBrandInfo;
   brands: Array<Partial<Pick<BrandListItem, "id" | "slug" | "name">>>;
   products: ProductRow[];
@@ -244,6 +245,7 @@ export async function setupContextCommand(
 
   const payload: SetupContextPayload = {
     ok: true,
+    ...(productsRes.ok && isRecord(productsRes.data) && productsRes.data.videoSwipe === true && { videoSwipe: true as const }),
     brand,
     brands,
     products,
@@ -269,9 +271,9 @@ export async function runSetupContextCommand(
   if (result.usage) {
     if (json) console.log(JSON.stringify({ ok: false, error: result.lines[0] ?? "" }));
     else console.error(`Error: ${result.lines[0] ?? ""}`);
-    process.exit(1);
+    return void (process.exitCode = 1);
   }
   const write = result.code !== 0 && !json ? console.error : console.log;
   for (const line of result.lines) write(line);
-  if (result.code !== 0) process.exit(result.code);
+  if (result.code !== 0) process.exitCode = result.code;
 }

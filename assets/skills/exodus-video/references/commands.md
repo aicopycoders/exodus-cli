@@ -1,6 +1,6 @@
 # Exodus video command reference
 
-To swipe an ad, read [`swipe.md`](swipe.md) in this folder. This page is for films from a format or a song, for jobs that are there already, and for the free reads.
+To swipe an ad, return to the [video skill](../SKILL.md). This page is for films from a format or a song, for jobs that are there already, and for the free reads.
 
 A sung swipe keeps its recorded lyric. Leave `--script-file` out. Use `--first-take` or `--cut-without` only when `job get` offers it. Narrated, words-on-screen and sung swipes need every shot. Redoing a voice source also remakes shots that use its voice, including kept shots. A first-take preview still covers only the first shot.
 
@@ -42,7 +42,7 @@ Also check `state/brand-profile.md` inside the active brand folder when present 
 npx @aicopycoders/exodus video find [--brand "<name>"] [--limit <n>] [--json]
 
 # Browse or search Top ads and Top brands (free). top-ads show <id> prints the watchable Video link and the Meta Ad
-# Library link. A swipe starts with the Meta Ad Library link (swipe.md).
+# Library link.
 npx @aicopycoders/exodus top-ads list [--list top500|new|trending] [--sort top|newest|longest] [--brand "<name>"] [--filter "<value>"] [--limit <n>] [--json]
 npx @aicopycoders/exodus top-ads search "<words>" [--list top500|new|trending] [--limit <n>] [--json]
 npx @aicopycoders/exodus top-ads show <id> [--json]

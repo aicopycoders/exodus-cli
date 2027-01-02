@@ -123,10 +123,9 @@ const QUOTED_PATH = new RegExp(String.raw `(["'])${LOCAL_ROOT}[^\r\n]*?\1`, "gi"
 const LABEL_START = /(^|[\s"'(=,:[<{])/.source;
 const LOCAL_PATH = new RegExp(LABEL_START + LOCAL_ROOT + /[^\s"'<>)\]}]*/.source, "gi");
 const SCHEMELESS_LINK = new RegExp(LABEL_START + /\/\/[^\s"'<>)\]}]+/.source, "g");
-export function privateLabel(raw) {
-    return workflowText(memberText(raw))
-        .replace(QUOTED_PATH, "$1[path removed]$1")
-        .replace(SCHEMELESS_LINK, "$1[link]")
+export function privateLabel(raw, keepLinks = false) {
+    const text = workflowText(keepLinks ? raw : memberText(raw)).replace(QUOTED_PATH, "$1[path removed]$1");
+    return (keepLinks ? text : text.replace(SCHEMELESS_LINK, "$1[link]"))
         .replace(LOCAL_PATH, "$1[path removed]");
 }
 export function workflowField(key, value) {

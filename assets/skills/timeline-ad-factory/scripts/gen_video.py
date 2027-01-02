@@ -126,9 +126,9 @@ def run_seedance(s, res):
     if os.path.exists(out) and not only: return [out]
     sp, n = strip(s); d = max(5, min(15, math.ceil(s["t1"] - s["t0"])))
     beats = " ".join(f"[{b[0]}] {b[1]}." for b in s.get("beats", []))
-    prompt = ("ABSOLUTELY NO SUBTITLES, NO CAPTIONS, NO OVERLAY TEXT, NO BURNED-IN TYPOGRAPHY OF ANY KIND. The output frame contains ONLY the rendered scene. "
-              "This is a SILENT video for separate audio overlay in post-production. "
-              f"The reference image is a SHOT LIST showing the {n} frames you must render in sequence as ONE continuous scene. Do NOT render the frame gaps "
+    prompt = ("Render only the scene. Leave the entire frame free of lettering, overlays, captions and subtitles. "
+              "Keep the clip silent. Audio is added at the edit. "
+              f"Follow the {n} panels in reference order as one shot. Omit borders "
               "or any storyboard layout in your output. Animate ONLY the scene content, transitioning smoothly between the frames in order, full-frame single composition. "
               "Aggressive motion throughout, NO static held frames longer than 0.5s, every second has visible character action OR camera movement OR transformation in progress. "
               "PHYSICS: squash-and-stretch on every action, anticipation and follow-through, smooth arcs, weight-believable comic impacts. NO stop-motion, NO freeze frames. "

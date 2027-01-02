@@ -308,7 +308,7 @@ export interface PullPlan {
     texts: PullTextFile[];
     manifest: VideoManifest;
 }
-export declare function extensionFromUrl(url: string): string | undefined;
+export { extensionFromUrl } from "./video-pull-extension.js";
 export declare function planPull(run: VideoRun, items: NodeItem[], opts: {
     pulledAt: string;
     dashboardUrl: string;

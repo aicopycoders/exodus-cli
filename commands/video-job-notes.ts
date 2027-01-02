@@ -103,23 +103,23 @@ export const CLI_NOTE_WORDS: Readonly<Record<string, CliNoteWords>> = {
   },
   "audience-as-written": {
     title: "The script may not speak to the right person.",
-    text: "We could not decide who their ad is for, so the script is written for your audience words as you typed them.",
+    text: "Check the version on the sheet.",
   },
   "script-too-short": {
     title: "The script may be too short.",
-    text: "It has fewer words than their ad, also after two more tries, so the film may be shorter than theirs.",
+    text: "It has fewer words than the original ad.",
   },
   "script-line-noted": {
     title: "This line may need a change.",
-    text: "It may say a deal, launch, or claim your product sheet does not back, use wording your brand avoids, keep a name or detail from their ad, name the wrong container, repeat a line, mention a website you have not listed, or have a wording or grammar slip. Read it and change it if it is wrong.",
+    text: "Check the marked line on the sheet.",
   },
   "script-format-off": {
     title: "The script may not keep to its format.",
-    text: "After two more tries it still differs from its format: in its length, in how many people speak, an ask before its last line, or a script that never says your product's name (your brand's, when your product's name is more than 4 words).",
+    text: "Check the script length and speaker count.",
   },
   "script-level-off": {
     title: "The script may not keep to what you asked for.",
-    text: "After two more tries it still misses something you asked for: your product's name, how your product works, its length, how many of their words it keeps, an added ask, or how many people speak. Read the script on the sheet before you film.",
+    text: "Check the version on the sheet.",
   },
   "script-checks-unfinished": {
     title: "The script's claims were not all read.",
@@ -198,7 +198,7 @@ export function jobNoteLine(
   if (!words) return `Note: ${note.code} (${note.item}).`;
   const line = `Note on ${note.item}: ${words.title} ${noteText(note, words.text, job)}`;
   if (canRetryWrite && note.item === "write" && note.reason === "too-many-speakers") {
-    return `${line} This format films one speaker per take. You can try writing the script again on this job.`;
+    return `${line} This format films one speaker per take.`;
   }
   return note.reason && Object.hasOwn(NOTE_REASON_WORDS, note.reason) ? `${line} ${NOTE_REASON_WORDS[note.reason]}` : line;
 }

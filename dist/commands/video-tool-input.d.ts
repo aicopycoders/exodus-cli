@@ -1,0 +1,74 @@
+import { modelNames, resolutions } from "./video-swipe-files.js";
+import { type Connection, type Rates } from "./video-sheet.js";
+export declare const tools: string[];
+export type Order = {
+    allowMix?: true;
+    line?: number;
+    tool: string;
+    name: string;
+    direction: string;
+    refs: string[];
+    lines?: string;
+    seconds?: number;
+    look?: string;
+    scene?: true;
+    subject?: string;
+    silent?: true;
+    instrumental?: true;
+    design?: true;
+};
+export declare function readOrder(args: string[], ctx: Connection, only: boolean): {
+    out: string | undefined;
+    quoteOnly: boolean;
+    again: boolean;
+    narrator: boolean;
+    quote: string | undefined;
+    product: string | undefined;
+    at: number | undefined;
+    request: string | undefined;
+    saved: string | undefined;
+    guide: {
+        version: string;
+        run: string;
+    };
+    tool: string;
+    name: string;
+    sheet: string | undefined;
+    order: Order | undefined;
+} | {
+    out: string | undefined;
+    quoteOnly: boolean;
+    again: boolean;
+    narrator: boolean;
+    quote: string | undefined;
+    product: string | undefined;
+    at: number | undefined;
+    request: string | undefined;
+    saved: string | undefined;
+    guide?: undefined;
+    tool: string;
+    name: string;
+    sheet: string | undefined;
+    order: Order | undefined;
+};
+export type Selection = ReturnType<typeof readOrder>;
+export declare function ceiling(order: Order, rates?: Rates): number;
+type Model = {
+    model: keyof typeof modelNames;
+    resolution: typeof resolutions[number];
+    min: number;
+    max: number;
+    estimateCents: number | null;
+    pictures: number;
+    voices: number;
+    perSecondCents: number | null;
+};
+export declare function catalog(ctx: Connection): Promise<{
+    toolRates: Rates;
+    models: Model[];
+}>;
+export declare function showModels(ctx: Connection): Promise<import("./video-job-deps.ts").FlowResult>;
+export declare function about(cents?: number | null): string;
+export declare function orderEstimate(order?: Order, prices?: Rates): number | null;
+export declare function videoEstimate(args: string[], ctx: Connection): Promise<import("./video-job-deps.ts").FlowResult>;
+export {};

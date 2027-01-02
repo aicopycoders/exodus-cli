@@ -3,6 +3,7 @@ import { auth401Hint } from "./backend-hint.js";
 import { getChannel } from "./channel.js";
 import { formatApiError } from "./format.js";
 import { missingRouteLine } from "./route-support.js";
+import { videoRun } from "./telemetry.js";
 export { safeText, safeTextOr, table, truncate } from "./meta-ads.js";
 export const defaultTopLibraryDeps = {
     get: (path) => apiGet(path, { skipActiveBrand: true }),
@@ -78,6 +79,8 @@ export function printResult(result) {
         console.log(line);
     for (const warning of result.warnings ?? [])
         console.error(warning);
+    if (result.code !== 0 && videoRun.getStore())
+        return void (process.exitCode = result.code);
     if (result.code !== 0)
         process.exit(result.code);
 }

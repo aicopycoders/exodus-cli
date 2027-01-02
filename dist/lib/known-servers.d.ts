@@ -10,6 +10,7 @@ export declare function envSetting(names: readonly string[], env?: Record<string
     value: string;
     source: string;
 };
+export declare const EXODUS_HOSTS: ReadonlySet<string>;
 export declare const GENESIS_HOSTS: ReadonlySet<string>;
 export declare function dashboardOfBackend(apiUrl: string): string | null;
 export declare function serverRefusal(address: string, from: {

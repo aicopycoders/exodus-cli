@@ -18,6 +18,7 @@ import { SITE_HELP, runSite } from "./brand/site.js";
 import { INFO_HELP, runInfo } from "./brand/info.js";
 import { PRODUCTS_HELP, runProducts } from "./brand/products.js";
 import { runImagesAdd, runImagesList } from "./brand/images.js";
+import { pullUsage, runPull } from "./brand/pull.js";
 import { MECHANISMS_HELP, runMechanisms } from "./brand/mechanisms.js";
 import { failBrand, printBrandListJson } from "../lib/brand-list-json.js";
 const AUTO_END_MARKER = "<!-- exodus:auto-section-end — manual brand notes below survive `brand use` refreshes -->";
@@ -29,6 +30,7 @@ export const helpText = `
 exodus brand — list, switch, and inspect brands available to your CLI
 
 Subcommands:
+${pullUsage}
   exodus brand list             Show all brands your key has access to
   exodus brand create "<name>"  Create a new brand you own and switch into it
   exodus brand use <slug>       Set the active brand for this CLI
@@ -592,6 +594,8 @@ async function runImages(args, flags) {
     process.exit(1);
 }
 export function subcommandHelp() {
+    if (process.argv[3] === "pull")
+        return pullUsage;
     if (process.argv[3] === "preview")
         return PREVIEW_HELP;
     if (process.argv[3] === "niche")
@@ -609,6 +613,7 @@ export async function run(flags) {
     const [sub, arg] = positionals;
     switch (sub) {
         case "preview": return runPreview("preview", process.argv.slice(3));
+        case "pull": return runPull();
         case "niche": return runDiscovery();
         case "site": return runSite(process.argv.slice(3));
         case "elements":

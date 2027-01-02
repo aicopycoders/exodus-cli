@@ -1,3 +1,4 @@
+export declare const isTeamBuild: boolean;
 export type Channel = "beta" | "latest";
 export declare function channelOf(version: string): Channel;
 export declare function getChannel(): Channel;

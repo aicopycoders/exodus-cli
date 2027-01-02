@@ -6,4 +6,4 @@ export declare const AD_TOO_LONG = "This ad is 100 seconds or longer. Use a shor
 export declare function storedAdFault({ size, contentType }: {
     size: number;
     contentType?: string;
-}): string | null;
+}, limit?: number): string | null;

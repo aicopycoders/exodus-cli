@@ -58,12 +58,13 @@ to archive and `restore <id>` to undo. See `exodus brand products --help` for op
 
 ### Video jobs
 
+For video swipes, the CLI reports the command name, whether it worked, how long it took and the installed video and editing skill versions so the team can trace a problem.
 For accounts with video and engine access, run `npx -y @aicopycoders/exodus@beta video --help`.
 Use `video products` to find the product id and `video starts` to see available formats.
 The old `video start`, `video pull` and `video song` commands now print directions and exit.
 
-To swipe a video ad, run `video mega-swipe start --ad-link "<url>" --product <productId>` in
-Claude Code. It makes the film one step at a time. `video job prep --format <slug>` makes a film
+To swipe a video ad, run `exodus video setup-context --json` in your Exodus folder. When `videoSwipe` is true, run `exodus video guide`. Otherwise follow the Mega Swipe reference in `exodus-video` with Claude Code.
+`video job prep --format <slug>` makes a film
 from a format. Run it without `--quote` first. For each paid job action, show the quoted maximum
 and wait for a fresh yes before running the printed command with `--quote`.
 

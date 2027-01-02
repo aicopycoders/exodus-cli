@@ -10,7 +10,7 @@ import { detectLayout, listBrandDirs, resolveActiveBrand, brandStateDir } from "
 import { auth401Hint, isPlaceholderApiUrl } from "../lib/backend-hint.js";
 import { compareVersions, readPackageVersion } from "../lib/release.js";
 import { checkFfmpeg } from "../lib/ffmpeg.js";
-import { channelOf, pkgRef, stampChannel } from "../lib/channel.js";
+import { channelOf, isTeamBuild, pkgRef, stampChannel } from "../lib/channel.js";
 import { checkEnvPermissions, checkStateFile, hasConfiguredApiUrl, isInsideExodusRepo, noAnswer, printDoctorJson, printDoctorResult, runDoctorNetworkChecks, SETUP_FIX, } from "../lib/doctor-checks.js";
 export const helpText = `
 exodus doctor — Preflight checks for your local Claude Code setup
@@ -341,6 +341,13 @@ export async function checkVersionCurrency(pkgRootOverride, fetchImpl = fetch) {
         }
     }
     const local = readPackageVersion(pkgRoot);
+    if (isTeamBuild) {
+        return {
+            ok: true,
+            label: "Exodus version",
+            detail: `${local} — team build. Ask the person who sent it for a newer file.`,
+        };
+    }
     const channel = channelOf(local);
     try {
         const ctrl = new AbortController();

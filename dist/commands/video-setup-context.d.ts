@@ -25,6 +25,7 @@ export interface SetupBrandInfo {
 }
 export interface SetupContextPayload {
     ok: true;
+    videoSwipe?: true;
     brand: SetupBrandInfo;
     brands: Array<Partial<Pick<BrandListItem, "id" | "slug" | "name">>>;
     products: ProductRow[];

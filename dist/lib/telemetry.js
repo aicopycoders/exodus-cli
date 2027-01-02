@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { EXODUS_HOSTS } from "./known-servers.js";
 import { getTelemetryOptOutReason } from "./telemetry-opt-out.js";
 import { getVersion } from "./version.js";
 export const CLI_TELEMETRY_OFF_HEADER = "X-Exodus-Cli-Telemetry";
@@ -10,7 +11,7 @@ const SAFE_AGENT_RE = /^[a-z][a-z-]{1,23}$/;
 let cachedVersion = null;
 let hasBuiltFirstRequest = false;
 let cachedOptOut;
-function telemetryOptOut() {
+export function telemetryOptOut() {
     if (cachedOptOut === undefined) {
         try {
             cachedOptOut = getTelemetryOptOutReason();
@@ -78,4 +79,14 @@ export function getCliTelemetryHeaders(poll) {
         headers["X-Exodus-Cli-Poll"] = "1";
     }
     return headers;
+}
+export const videoRun = new AsyncLocalStorage();
+export function fetchForCommand(url, init) {
+    const run = videoRun.getStore();
+    if (!run || !url.startsWith("https://") || !EXODUS_HOSTS.has(new URL(url).host))
+        return fetch(url, init);
+    init.headers["X-Exodus-Invocation"] = run.invocation;
+    if (run.flow)
+        init.headers["X-Exodus-Flow"] = run.flow;
+    return fetch(url, init);
 }

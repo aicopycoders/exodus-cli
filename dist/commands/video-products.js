@@ -46,11 +46,11 @@ export async function runProductsCommand(args, deps) {
             console.log(JSON.stringify({ ok: false, error: result.lines[0] ?? "" }));
         else
             console.error(`Error: ${result.lines[0] ?? ""}`);
-        process.exit(1);
+        return void (process.exitCode = 1);
     }
     const write = result.code !== 0 && !json ? console.error : console.log;
     for (const line of result.lines)
         write(line);
     if (result.code !== 0)
-        process.exit(result.code);
+        process.exitCode = result.code;
 }

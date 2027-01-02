@@ -11,7 +11,7 @@ import { detectLayout, listBrandDirs, resolveActiveBrand, brandStateDir } from "
 import { auth401Hint, isPlaceholderApiUrl } from "../lib/backend-hint.js";
 import { compareVersions, readPackageVersion } from "../lib/release.js";
 import { checkFfmpeg } from "../lib/ffmpeg.js";
-import { channelOf, pkgRef, stampChannel, type Channel } from "../lib/channel.js";
+import { channelOf, isTeamBuild, pkgRef, stampChannel, type Channel } from "../lib/channel.js";
 import {
   checkEnvPermissions,
   checkStateFile,
@@ -460,6 +460,13 @@ export async function checkVersionCurrency(
   }
 
   const local = readPackageVersion(pkgRoot);
+  if (isTeamBuild) {
+    return {
+      ok: true,
+      label: "Exodus version",
+      detail: `${local} — team build. Ask the person who sent it for a newer file.`,
+    };
+  }
   const channel = channelOf(local);
 
   try {

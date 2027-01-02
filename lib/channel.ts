@@ -1,4 +1,10 @@
+import { createRequire } from "node:module";
 import { getVersion } from "./version.js";
+
+// Source lives in lib/, compiled commands in dist/lib/.
+const require = createRequire(import.meta.url);
+const pkg = require(import.meta.url.endsWith("/dist/lib/channel.js") ? "../../package.json" : "../package.json");
+export const isTeamBuild = pkg.name === "@aicopycoders/exodus-team";
 
 /**
  * The npm dist-tag channel this CLI build ships on. Prerelease builds
@@ -21,6 +27,7 @@ export function getChannel(): Channel {
 
 /** Tagged package ref for the npx commands the CLI prints or scaffolds. */
 export function pkgRef(channel: Channel = getChannel()): string {
+  if (isTeamBuild) return "--no exodus";
   return `@aicopycoders/exodus@${channel}`;
 }
 
@@ -33,7 +40,7 @@ export function pkgRef(channel: Channel = getChannel()): string {
  * already resolves to prod, keeping stable output byte-identical.
  */
 export function stampChannel(content: string, channel: Channel = getChannel()): string {
-  if (channel !== "beta") return content;
+  if (!isTeamBuild && channel !== "beta") return content;
   return content.replace(
     /npx @aicopycoders\/exodus(@[A-Za-z0-9.-]+)?/g,
     `npx ${pkgRef(channel)}`,

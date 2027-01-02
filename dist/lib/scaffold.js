@@ -111,6 +111,10 @@ export function writeDocsWithReport(root, srcOverride, channel = getChannel(), n
     if (!fs.existsSync(src))
         return { written: [], claudeMdBackup: null, agentsMdBackup: null, leftAlone: [] };
     const realRoot = fs.realpathSync(root);
+    const gemini = path.join(root, "GEMINI.md");
+    if (fs.existsSync(path.join(src, "AGENTS.md")) && !lstatOrNull(gemini)) {
+        fs.writeFileSync(gemini, "@AGENTS.md\n", { flag: "wx" });
+    }
     const names = [];
     const leftAlone = [];
     const backups = {};

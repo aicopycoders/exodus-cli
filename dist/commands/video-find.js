@@ -1,10 +1,10 @@
 import { safeText, truncate } from "../lib/meta-ads.js";
-import { MEGA_SWIPE_START } from "./video-job-moved.js";
+import { SWIPE_START } from "./video-job-moved.js";
 import { jobApiError } from "./video-job.js";
 export const SWIPE_LIBRARY_PATH = "/api/v2/swipe-library?limit=200";
 export const FIND_DEFAULT_LIMIT = 20;
 export const FIND_MAX_LIMIT = 200;
-const SWIPE_ONE = `To swipe one, open it on the dashboard: Find → Competitors. With the ad's own link: ${MEGA_SWIPE_START}`;
+const SWIPE_ONE = `To swipe one, open Find → Competitors on the dashboard. ${SWIPE_START}`;
 export const FIND_USAGE = `  exodus video find [--brand "<name>"] [--limit <n>] [--json]
     Your brand's mined competitor video ads (free). ${SWIPE_ONE}`;
 const usageError = (line) => ({ code: 1, lines: [line], usage: true });
@@ -160,11 +160,11 @@ export async function runFindCommand(args, deps) {
             console.log(JSON.stringify({ ok: false, error: result.lines[0] ?? "" }));
         else
             console.error(`Error: ${result.lines[0] ?? ""}`);
-        process.exit(1);
+        return void (process.exitCode = 1);
     }
     const write = result.code !== 0 && !json ? console.error : console.log;
     for (const line of result.lines)
         write(line);
     if (result.code !== 0)
-        process.exit(result.code);
+        process.exitCode = result.code;
 }

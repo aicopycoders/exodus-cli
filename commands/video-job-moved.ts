@@ -1,14 +1,16 @@
 /**
- * Video swipes moved to `exodus video mega-swipe`: `exodus video job prep` starts films from a format only. The flags of
+ * `exodus video job prep` starts films from a format only. The flags of
  * the old swipe stay, and each one says where the swipe is now, before anything is sent. The server refuses them too
  * (`convex/lib/videoJobs/swipeMoved.ts`), for the CLIs from before the move.
  */
 import type { Parsed } from "./video-job-edit.js";
 
-export const MEGA_SWIPE_START = 'exodus video mega-swipe start --ad-link "<url>" --product <productId>';
+export function swipeAdvice(source: string) {
+  return `In Claude Code, use exodus video guide when Video Swipe is on, otherwise exodus video mega-swipe start ${source} --product <productId>.`;
+}
 
-/** The server's sentence without its advice to update: this CLI has the command (held equal by video-job-moved.test.ts). */
-export const SWIPE_MOVED_LINE = `This way to swipe a video is closed. The new way runs in Claude Code: ${MEGA_SWIPE_START} (for a video file: --file <video>).`;
+export const SWIPE_START = swipeAdvice('(--ad-link "<url>" | --file <video>)');
+export const SWIPE_MOVED_LINE = SWIPE_START;
 
 const has = (p: Parsed, names: readonly string[]) => names.some((name) => p.flags.has(name));
 

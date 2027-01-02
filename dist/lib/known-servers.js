@@ -45,7 +45,7 @@ export function envSetting(names, env = process.env) {
 const backendHosts = (deployment) => [`${deployment}.convex.site`, `${deployment}.convex.cloud`];
 const LIVE_BACKEND_HOSTS = backendHosts(LIVE_BACKEND);
 const DEV_BACKEND_HOSTS = backendHosts(DEV_BACKEND);
-const EXODUS_HOSTS = new Set([
+export const EXODUS_HOSTS = new Set([
     ...LIVE_BACKEND_HOSTS,
     ...DEV_BACKEND_HOSTS,
     new URL(LIVE_DASHBOARD).host,

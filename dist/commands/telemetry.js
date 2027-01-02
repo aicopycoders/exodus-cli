@@ -9,6 +9,7 @@ Usage:
   exodus telemetry on       Turn CLI telemetry back on for this workspace folder
 
 CLI telemetry is the command name sent with each request (usage analytics) and crash reports.
+For video swipes, the CLI reports the command name, whether it worked, how long it took and the installed video and editing skill versions so the team can trace a problem.
 ${CLI_CRASH_REPORTS_SWITCHED_ON
     ? `Crash reports are on by default once signed in with a CLI key, and send only
 scrubbed error metadata and package stack frames through the Exodus back end.`

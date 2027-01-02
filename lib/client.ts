@@ -10,7 +10,7 @@ import {
   setCommandActiveBrand,
   setCommandResolvedBrand,
 } from "./command-brand.js";
-import { getCliTelemetryHeaders } from "./telemetry.js";
+import { fetchForCommand as fetch, getCliTelemetryHeaders } from "./telemetry.js";
 import { recordApiAnswer, recordApiNoAnswer } from "./api-outcome.js";
 import {
   MISSING_API_KEY_MESSAGE,
@@ -231,6 +231,12 @@ function buildHeaders(
   return headers;
 }
 
+export async function sendVideoHistory(report: object, activeBrandOverride: string) {
+  const { apiUrl, apiKey, cfgErr } = apiRequestConfig();
+  if (cfgErr || !dashboardOfBackend(apiUrl)) return;
+  await fetch(apiUrl + "/api/v2/video/history", { method: "POST", signal: AbortSignal.timeout(2000),
+    headers: buildHeaders(apiKey, undefined, { activeBrandOverride }), body: JSON.stringify(report) });
+}
 export async function apiGet<T>(
   path: string,
   opts?: {

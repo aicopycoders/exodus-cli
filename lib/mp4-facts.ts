@@ -6,7 +6,7 @@
 export const MOST_FILM_BYTES = 100_000_000;
 /** How much of the film is read. The index of 3 minutes is some hundred thousand bytes. */
 export const FILM_HEAD_BYTES = 1_000_000;
-const SECONDS = { least: 1, most: 180 };
+const SECONDS = { least: 1, most: 180, swipe: 360 };
 const SIDE = { least: 240, most: 2160 };
 
 export interface FilmFacts { seconds: number; width: number; height: number }
@@ -17,7 +17,6 @@ const NOT_MP4 = "This file is not an MP4 film that we can read.";
 const INDEX_LAST = "The index of this MP4 is not at its start. Make it again with FFmpeg's -movflags +faststart.";
 const CUT_SHORT = "This MP4 is not whole. Make the film again.";
 const NOT_H264 = "The film needs one H.264 picture track, and no other one.";
-const BAD_LENGTH = `The film must be ${SECONDS.least} to ${SECONDS.most} seconds long.`;
 const BAD_SIDES = `Each side of the film must be ${SIDE.least} to ${SIDE.most} pixels.`;
 
 class Fault extends Error {}
@@ -67,7 +66,7 @@ function sidesOf(view: DataView, track: Box): { width: number; height: number } 
   return { width: view.getUint16(kind.at + 24), height: view.getUint16(kind.at + 26) };
 }
 
-function read(view: DataView, fileBytes: number): FilmFacts {
+function read(view: DataView, fileBytes: number, maxSeconds: number): FilmFacts {
   const first = boxAt(view, 0, fileBytes);
   if (first.type !== "ftyp") stop(NOT_MP4);
   let index: Box | undefined;
@@ -87,17 +86,19 @@ function read(view: DataView, fileBytes: number): FilmFacts {
   if (pictures.length !== 1) stop(NOT_H264);
   const { width, height } = sidesOf(view, pictures[0]);
   const seconds = secondsOf(view, one(view, index, "mvhd"));
-  const isLength = (length: number) => length >= SECONDS.least && length <= SECONDS.most;
-  if (![seconds, secondsOf(view, one(view, pictures[0], "mdia", "mdhd"))].every(isLength)) stop(BAD_LENGTH);
+  const isLength = (length: number) => length >= SECONDS.least && length <= maxSeconds;
+  if (![seconds, secondsOf(view, one(view, pictures[0], "mdia", "mdhd"))].every(isLength))
+    stop(`The film must be ${SECONDS.least} to ${maxSeconds} seconds long.`);
   if (![width, height].every((side) => side >= SIDE.least && side <= SIDE.most)) stop(BAD_SIDES);
   return { seconds, width, height };
 }
 
 /** `head`: the first bytes of the film. `fileBytes`: the size of the whole file, as the store or the disk knows it. */
-export function filmFacts(head: Uint8Array, fileBytes: number): FilmRead {
+export function filmFacts(head: Uint8Array, fileBytes: number, workflow?: "video-swipe"): FilmRead {
   if (fileBytes > MOST_FILM_BYTES) return { fault: FILM_TOO_LARGE };
   try {
-    return read(new DataView(head.buffer, head.byteOffset, head.byteLength), fileBytes);
+    return read(new DataView(head.buffer, head.byteOffset, head.byteLength), fileBytes,
+      workflow === "video-swipe" ? SECONDS.swipe : SECONDS.most);
   } catch (error) {
     if (error instanceof Fault) return { fault: error.message };
     throw error;

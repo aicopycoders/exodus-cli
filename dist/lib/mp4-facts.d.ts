@@ -9,4 +9,4 @@ export type FilmRead = FilmFacts | {
     fault: string;
 };
 export declare const FILM_TOO_LARGE = "This film is over 100 MB. Make a smaller MP4.";
-export declare function filmFacts(head: Uint8Array, fileBytes: number): FilmRead;
+export declare function filmFacts(head: Uint8Array, fileBytes: number, workflow?: "video-swipe"): FilmRead;

@@ -7,6 +7,7 @@ import { auth401Hint } from "./backend-hint.js";
 import { getChannel, type Channel } from "./channel.js";
 import { formatApiError } from "./format.js";
 import { missingRouteLine } from "./route-support.js";
+import { videoRun } from "./telemetry.js";
 import type { FlowResult } from "./meta-ads.js";
 
 export type { FlowResult } from "./meta-ads.js";
@@ -92,6 +93,7 @@ export function parseChoice<C extends string>(flag: string, raw: string | boolea
 export function printResult(result: FlowResult): void {
   for (const line of result.lines) console.log(line);
   for (const warning of result.warnings ?? []) console.error(warning);
+  if (result.code !== 0 && videoRun.getStore()) return void (process.exitCode = result.code);
   if (result.code !== 0) process.exit(result.code);
 }
 

@@ -40,13 +40,18 @@ const HELP = {
   outline: `exodus script outline --hook <text> [--idea <text>] [--notes <text>] [--model <id>]
   Get editable beats for one ad. Only your OpenRouter or Anthropic key is needed.
   Edit the beats and pass them to script write with --outline @beats.txt.`,
-  write: `exodus script write [options]
+  write: `exodus script write --sheet <id> [--change @file] [--quote <id>] [--no-wait] [--json]
+  Get a price first. Accept it to write and save a script, lyrics or screen words. A requested change is a new purchase.
+
+  exodus script write [options]
   Writes whole scripts, at most 12 in one run. One ad from flags, or a list of ads from a file.
   From an idea, start with exodus script hooks and pick a first line before paying for scripts.
   Go straight to write if you have a first line or want to skip hooks. Each run has its own price.
     --idea <text>            What the ad is about. An ad needs an idea, a hook, or both
     --hook <text>            The first line, word for word
     --outline <text|@file>   Optional beats, one per line. You can write your own
+    --god-tier <1-16>        Apply the format to --idea. Include the cast in the idea.
+    --follow-ad <text>       Follow another ad’s beats only. Use @file instead of --structure.
     --structure <name>       For example 'Timeline > Positive (1st Person)'
     --awareness <level>      unaware, problem-aware, solution-aware, product-aware, most-aware
     --buyer <name>           One of the brand's buyers
@@ -67,7 +72,8 @@ const HELP = {
 ${versionChoices.map(c => "    " + c.id + " · " + c.name + (c.fixed ? " (fixed)" : "  " + c.options.map(o => o.id).join(", "))).join("\n")}
   Example: --change length=half --change actor --change angle=@file --change simplify`,
   ideas: IDEAS_HELP,
-  show: `exodus script show [runId] [--wait] [--brand <slug>] [--open <script number>]
+  show: `exodus script show <runId> --sheet <id> [--wait] [--json]
+  exodus script show [runId] [--wait] [--brand <slug>] [--open <script number>]
   Shows every hook, outline, script or idea of a run, and what it cost. Without an id: your newest run on this brand.
     --wait                   Wait until the run is done
     --brand <slug>           Use this brand for this call only
@@ -105,7 +111,7 @@ type ChatState = "waiting" | "sending" | "answered" | "finished" | "asked" | "re
 export interface AdChoices {
   change?: string; of?: string;
   outline?: string;
-  idea?: string; hook?: string; structure?: string; awareness?: string; buyer?: string; mechanism?: string; offer?: string;
+  idea?: string; hook?: string; followAd?: string; godTier?: number; structure?: string; awareness?: string; buyer?: string; mechanism?: string; offer?: string;
   bots: string[]; models?: string[]; count?: number;
 }
 export interface QuoteAnswer {

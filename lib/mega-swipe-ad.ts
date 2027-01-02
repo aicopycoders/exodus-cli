@@ -13,7 +13,7 @@ export const AD_TOO_LONG = "This ad is 100 seconds or longer. Use a shorter ad."
 const NOT_MP4 = ["video/webm", "video/x-matroska"];
 
 /** Why step 1 would stop at this stored video, as far as the store knows it. */
-export function storedAdFault({ size, contentType }: { size: number; contentType?: string }): string | null {
-  if (size > MOST_AD_BYTES) return AD_TOO_LARGE;
+export function storedAdFault({ size, contentType }: { size: number; contentType?: string }, limit = MOST_AD_BYTES): string | null {
+  if (size > limit) return limit === MOST_AD_BYTES ? AD_TOO_LARGE : "Choose a file up to 100 MB.";
   return contentType && NOT_MP4.includes(contentType) ? AD_NOT_MP4 : null;
 }

@@ -7,7 +7,7 @@ export declare function copyDraftText(raw: string): string;
 export declare function publicImageLink(url: string): string | undefined;
 export declare function hasPrivateText(value: unknown): boolean;
 export declare function workflowText(text: string): string;
-export declare function privateLabel(raw: string): string;
+export declare function privateLabel(raw: string, keepLinks?: boolean): string;
 export declare function workflowField(key: string, value: unknown): unknown;
 export declare function discoveryText(field: string, value: string): string;
 export declare function boardText(value: string): string;

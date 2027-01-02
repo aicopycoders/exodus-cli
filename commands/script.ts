@@ -6,6 +6,8 @@
  * - A paid command is sent once. When its answer is lost, the same command finds the run it started.
  * - Exit codes: 0 done or started with --no-wait, 1 refused or stopped, 2 still working.
  */
+import { sheetAnswer, sheetQuote, type SheetResponse, type SheetRun } from "./script-sheet.js";
+import { tier } from "../lib/god-tier.js";
 import { apiGet, apiPost, getDashboardUrl, type ApiResponse } from "../lib/client.js";
 import { MemberFileError, readMemberText } from "../lib/member-file.js";
 import { outsideLine } from "../lib/outside-text.js";
@@ -28,16 +30,16 @@ const MOST_SCRIPTS = 12;
 const AWARENESS = ["unaware", "problem aware", "solution aware", "product aware", "most aware"];
 const FUNNEL = ["tof", "mof", "bof"];
 const AD_TEXTS = ["idea", "hook", "outline", "structure", "awareness", "buyer", "mechanism", "offer"] as const;
-const AD_FLAGS = [...AD_TEXTS, "bot", "model", "count"];
+const AD_FLAGS = [...AD_TEXTS, "follow-ad", "god-tier", "bot", "model", "count"];
 const FLAGS: Record<Action, string[]> = {
   check: ["product", "product-id"],
   save: ["file", "product-id", "brand", "replace"],
   hooks: ["for-ad", "more", "pick", "notes", "idea", "hook-words", "structure", "awareness", "funnel", "follow-ad", "own-rules", "bot", "model", "product", "facts-file", "quote"],
-  write: [...AD_FLAGS, "ads-file", "product", "facts-file", "quote"],
+  write: ["sheet", "change", ...AD_FLAGS, "ads-file", "product", "facts-file", "quote"],
   versions: ["of", "ad", "change", "bot", "model", "count", "product", "quote"],
   outline: ["hook", "idea", "notes", "model", "product", "facts-file", "quote"],
   ideas: IDEAS_FLAGS,
-  show: ["open", "brand"],
+  show: ["sheet", "open", "brand"],
 };
 
 /** What the member is told in place of a result. `command` is the way on when the run may still be going. */
@@ -75,6 +77,14 @@ function parse(action: Action, args: string[]): Given {
   const extra = given.positional[action === "show" || action === "save" ? 1 : 0];
   if (extra !== undefined) throw new ScriptError(`${COMMAND} ${action} does not take "${extra}". Put a text with spaces in quotes.`);
   if (isPress(action) && !given.wait && !given.values.has("quote")) throw new ScriptError("--no-wait requires --quote.");
+  if (given.values.has("sheet")) {
+    const allowed = action === "show" ? ["sheet"] : ["sheet", "change", "quote"];
+    for (const [name, values] of given.values) {
+      if (!allowed.includes(name) || values.length !== 1) throw new ScriptError("Check --" + name + " with --sheet.");
+    }
+    if (action === "show" && !given.positional[0]) throw new ScriptError("Give a run ID with --sheet.");
+    if (given.values.has("change") && !/^@[^@]/.test(given.values.get("change")![0])) throw new ScriptError("Give --change @file.");
+  } else if (action === "write" && given.values.has("change")) throw new ScriptError("Use --change with --sheet.");
   return given;
 }
 
@@ -110,7 +120,7 @@ function awarenessOf(value: string | undefined): string | undefined {
 /** One ad as the member gave it. The server checks its names; this says in plain words what the server could only refuse. */
 function adOf(value: unknown, name: string): AdChoices {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ScriptError(`${name} is not an ad: write it as {"idea": "...", "bots": ["Mario"]}.`);
-  const known: string[] = [...AD_TEXTS, "bots", "models", "count"];
+  const known: string[] = [...AD_TEXTS, "followAd", "bots", "models", "count"];
   const other = Object.keys(value).find((field) => !known.includes(field));
   if (other !== undefined) throw new ScriptError(`${name} has a field "${outsideLine(other, 40)}" that is not one of: ${known.join(", ")}.`);
   const ad = value as Record<string, unknown>;
@@ -121,6 +131,11 @@ function adOf(value: unknown, name: string): AdChoices {
   }
   if (ad.count !== undefined && !(Number.isInteger(ad.count) && (ad.count as number) >= 1)) throw new ScriptError(`${name}: count must be a whole number of 1 or more.`);
   const checked = ad as unknown as AdChoices;
+  if (checked.followAd !== undefined) {
+    if (typeof checked.followAd !== "string" || !checked.followAd.trim() || checked.followAd.length > 20000)
+      throw new ScriptError("Give an ad to follow of 1 to 20,000 characters.");
+    if (checked.structure?.trim()) throw new ScriptError("Choose --follow-ad or --structure.");
+  }
   if (!checked.outline?.trim()) delete checked.outline;
   if (!checked.idea?.trim() && !checked.hook?.trim()) throw new ScriptError(`${name} needs an idea or a hook.`);
   if (!checked.bots?.length) throw new ScriptError(`${name} names no bot.`);
@@ -133,7 +148,13 @@ function adsOf(given: Given): AdChoices[] {
   if (file === undefined) {
     const count = given.values.get("count")?.at(-1);
     const texts = Object.fromEntries(AD_TEXTS.flatMap((name) => (given.values.has(name) ? [[name, textOf(given, name)]] : [])));
-    ads = [adOf({ ...texts, bots: given.values.get("bot") ?? [], ...(given.values.has("model") ? { models: given.values.get("model") } : {}), ...(count === undefined ? {} : { count: Number(count) }) }, "This ad")];
+    const id = given.values.get("god-tier")?.at(-1);
+    if (id) {
+      const format = tier(id);
+      if (!format || !texts.idea?.trim()) throw new ScriptError("Give --god-tier 1 to 16 with --idea including the cast and buyer.");
+    }
+    const ad = adOf({ ...texts, followAd: textOf(given, "follow-ad"), bots: given.values.get("bot") ?? [], ...(given.values.has("model") ? { models: given.values.get("model") } : {}), ...(count === undefined ? {} : { count: Number(count) }) }, "This ad");
+    ads = [id ? { ...ad, godTier: Number(id) } : ad];
   } else {
     if (AD_FLAGS.some((name) => given.values.has(name))) throw new ScriptError("Use --ads-file or the flags of one ad, not both.");
     let list: unknown;
@@ -225,6 +246,8 @@ async function send<T>(call: () => Promise<ApiResponse<T>>): Promise<T | null> {
   throw new ScriptError(outsideLine(message) || `The server refused the request (${res.status}).`, res.status);
 }
 const options = (brand?: string) => ({ redirect: "error" as const, signal: AbortSignal.timeout(60_000), ...(brand ? { activeBrandOverride: brand } : {}) });
+const readSheet = (id: string, sheet: string) => send(() =>
+  apiGet<SheetRun>(BASE + "/show?" + new URLSearchParams({ id, sheet }), options()));
 const read = (id?: string, brand?: string) => send(() => apiGet<RunView>(`${BASE}/show${id ? `?id=${encodeURIComponent(id)}` : ""}`, options(brand)));
 
 /** The page of a run on the dashboard: its hooks and scripts to star and to edit. */
@@ -287,19 +310,28 @@ async function waitFor(id: string, brand?: string): Promise<Result> {
   const { command, page } = facts;
   console.error(`If this command times out, go on with: ${command}`);
   console.error(`See it on its page while it works: ${page}`);
-  const wait = await pollCheckFirst<RunView>({
+  const wait = await pollCheckFirst<RunView | SheetRun>({
     timeoutMs: WAIT_MS, stepMs: POLL_MS,
     check: async () => {
-      const view = await runInCliPollScope(() => read(id, brand));
-      return view && !isOpen(view) ? { done: true, value: view } : { done: false };
+      const view: RunView | SheetRun | null = await runInCliPollScope(() => read(id, brand));
+      if (!view || ("runId" in view ? "working" in view : isOpen(view))) return { done: false };
+      return { done: true, value: view };
     },
   });
-  if (!wait.timedOut) return ended(wait.value);
+  if (!wait.timedOut) return "runId" in wait.value ? sheetAnswer(wait.value, false, readSheet) : ended(wait.value);
   return { code: 2, lines: [`Still working. It goes on without you. Go on with: ${command}`, pageLine(id)], facts };
 }
 
 async function press(action: Press, args: string[]): Promise<Result> {
   const given = parse(action, args);
+  const sheet = given.values.get("sheet")?.[0];
+  if (sheet) {
+    const quoteId = given.values.get("quote")?.[0];
+    const body = { sheet, change: textOf(given, "change"), quoteId };
+    const response = await send(() => apiPost<SheetResponse>(BASE + "/write", body, options()));
+    if (!response) throw new ScriptError("No answer came back. Repeat the same command. One quote starts one run.");
+    return "quoteId" in response ? sheetQuote(response, args) : sheetAnswer(response, given.wait, readSheet);
+  }
   const body = requestOf(action, given);
   const command = [COMMAND, action, ...args.map(shellWord)].join(" ");
   const answer = await send(() => apiPost<QuoteAnswer | StartAnswer>(`${BASE}/${action}`, body, options()));
@@ -324,8 +356,11 @@ async function show(args: string[]): Promise<Result> {
   const brand = given.values.get("brand")?.at(-1)?.trim();
   const open = given.values.get("open")?.at(-1);
   if (open !== undefined && (given.wait || !/^[1-9]\d?$/.test(open))) throw new ScriptError("--open takes the number of one script, and goes without --wait.");
-  if (given.wait && id) return waitFor(id, brand);
-  const view = await read(id, brand);
+  const sheet = given.values.get("sheet")?.[0];
+  const view: RunView | SheetRun | null = sheet ? await readSheet(id, sheet) : await read(id, brand);
+  if (view && "runId" in view) return sheetAnswer(view, given.wait, readSheet);
+  // No answer came, so the run may still be going: a wait goes on asking.
+  if (!view && given.wait && id) return sheet ? sheetAnswer({ runId: id, page: `/swipe/${sheet}`, working: true }, true, readSheet) : waitFor(id, brand);
   if (!view?.run) throw new ScriptError("The run could not be read. Try again in a minute.");
   if (open !== undefined) {
     const answer = await send(() => apiPost<OpenAnswer>(`${BASE}/open`, { id: view.run.id, script: Number(open) }, options(view.brand)));
@@ -333,7 +368,7 @@ async function show(args: string[]): Promise<Result> {
     const command = `exodus copy open ${shellWord(answer.copyId)}`;
     return { code: 0, lines: [`Script ${open} is in the Copy Editor.`, `To read or change it here: ${command}`], facts: { ...answer, command } };
   }
-  if (!isOpen(view)) return { ...ended(view), code: 0 };
+  if (!isOpen(view)) return given.wait ? ended(view) : { ...ended(view), code: 0 };
   if (given.wait) return waitFor(view.run.id, view.brand);
   const { command } = workingFacts(view.run.id, view.brand);
   return { code: 0, lines: [...runLines(view), pageLine(view.run.id), `To wait for the rest: ${command}`], facts: { ...view, working: true, command, page: pageOf(view.run.id) } };

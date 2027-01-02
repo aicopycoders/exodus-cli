@@ -1,5 +1,6 @@
 // Shared helpers: find FFmpeg, run it, read sound levels. Node only, no packages.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,13 +10,37 @@ export const FONTS = path.join(HERE, "..", "fonts");
 export const NEED = ["ass", "overlay", "scale", "crop", "tile", "ebur128", "scdet", "blackdetect", "freezedetect"];
 
 const exe = process.platform === "win32" ? ".exe" : "";
-/** `exodus video mega-swipe pull` writes the FFmpeg that it found into edit.json. The scripts run in that folder. */
+// Limit the demuxers as well as protocols. A playlist can be disguised as an MP4.
+export const localOnly = ["-protocol_whitelist", "file", "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,mp3,wav,aac,flac"];
+export function swipeFilename(name, extension) {
+  return typeof name === "string" && /^[a-z0-9][a-z0-9 _.-]*$/i.test(name) && extension.test(name) &&
+    !/^(?:con|nul|prn|aux|com\d|lpt\d|source|their-ad)\s*\./i.test(name);
+}
+/** The edit record with the film's fingerprint and its timed captions. Without room for them, the record stays as it was. */
+export function swipeRecord(data, film, cues) {
+  try {
+    const edit = { ...JSON.parse(data), sha256: createHash("sha256").update(readFileSync(film)).digest("hex") };
+    // Exodus refuses a record with a key in it, and captions must never cost the edit.
+    if (cues?.some(c => /\bBearer\s|\b(?:sk[-_]|vad_|ghp_|api[_-]?key\s*[:=])/i.test(c.text))) cues = undefined;
+    for (const record of [{ ...edit, cues }, edit]) {
+      const text = JSON.stringify(record);
+      if (text.length <= 40000) return text;
+    }
+  } catch { /* The original record still works without history. */ }
+  return data;
+}
+/** The scripts use the FFmpeg path saved in edit.json. */
 function pulled() {
   try { return path.dirname(readJson("edit.json").ffmpeg); } catch { return undefined; }
 }
 /** The one of edit.json, else the first FFmpeg that has every filter. The plain Homebrew one has no `ass`, so ffmpeg-full is looked at too. */
-export function findFfmpeg() {
-  const dirs = [pulled(), process.env.FFMPEG_DIR, "", "/opt/homebrew/opt/ffmpeg-full/bin", "/usr/local/opt/ffmpeg-full/bin"].filter(d => d !== undefined);
+export function findFfmpeg({ installedOnly = false } = {}) {
+  // Individual Video Swipe downloads have no trusted edit.json. Never pick an executable from that job folder.
+  const search = installedOnly
+    ? [process.env.FFMPEG_DIR, ...(process.env.PATH ?? "").split(path.delimiter)].filter(Boolean)
+        .map(d => d.replace(/^"(.*)"$/, "$1")).filter(d => path.isAbsolute(d) && path.resolve(d) !== process.cwd())
+    : [pulled(), process.env.FFMPEG_DIR, ""];
+  const dirs = [...search, "/opt/homebrew/opt/ffmpeg-full/bin", "/usr/local/opt/ffmpeg-full/bin"].filter(d => d !== undefined);
   const seen = [];
   for (const dir of dirs) {
     const bin = dir ? path.join(dir, "ffmpeg" + exe) : "ffmpeg";
@@ -36,15 +61,16 @@ export function findFfmpeg() {
   return seen;
 }
 let tool;
-export function ff() {
-  if (tool) return tool;
-  const seen = findFfmpeg();
-  tool = seen.find(t => !t.missing.length);
-  if (!tool) {
+export function ff(options) {
+  if (tool && (!options?.installedOnly || tool.installedOnly)) return tool;
+  const seen = findFfmpeg(options);
+  const found = seen.find(t => !t.missing.length);
+  if (!found) {
     console.error(seen.length ? `This FFmpeg cannot do the edit. It misses: ${seen[0].missing.join(", ")}.` : "FFmpeg is not on this computer.");
     console.error("See “First: the computer” in SKILL.md. Ask the member before you install anything.");
     process.exit(2);
   }
+  tool = { ...found, installedOnly: !!options?.installedOnly, input: options?.installedOnly ? localOnly : [] };
   return tool;
 }
 /** Runs FFmpeg. Gives back what it printed; stops with the last lines when it fails. */
@@ -54,8 +80,8 @@ export function run(args, { cwd, raw = false } = {}) {
   return raw ? got.stdout : got.stderr;
 }
 export function probe(file) {
-  const got = spawnSync(ff().probe, ["-v", "error", "-show_entries", "stream=codec_type,width,height,avg_frame_rate,duration:format=duration", "-of", "json", file], { encoding: "utf8" });
-  if (got.status !== 0) throw new Error(`Cannot read ${file}: ${got.stderr}`);
+  const got = spawnSync(ff().probe, ["-v", "error", ...ff().input, "-show_entries", "stream=codec_type,width,height,avg_frame_rate,duration:format=duration", "-of", "json", file], { encoding: "utf8" });
+  if (got.status !== 0) throw new Error(ff().installedOnly ? "Cannot inspect this local media." : `Cannot read ${file}: ${got.stderr}`);
   const j = JSON.parse(got.stdout);
   const v = j.streams.find(s => s.codec_type === "video"), a = j.streams.find(s => s.codec_type === "audio");
   const [n, d] = (v?.avg_frame_rate ?? "0/1").split("/").map(Number);
@@ -65,7 +91,7 @@ export function probe(file) {
  *  s, f or t counts too: without it "constraints" ends as "constraint". */
 export function levels(file) {
   const band = filter => {
-    const pcm = run(["-v", "error", "-i", file, "-vn", "-ac", "1", "-ar", "16000", "-af", filter, "-f", "s16le", "pipe:1"], { raw: true });
+    const pcm = run(["-v", "error", ...ff().input, "-i", file, "-vn", "-ac", "1", "-ar", "16000", "-af", filter, "-f", "s16le", "pipe:1"], { raw: true });
     const x = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length >> 1), out = [];
     for (let i = 0; i + 160 <= x.length; i += 160) {
       let sum = 0;
@@ -79,7 +105,7 @@ export function levels(file) {
 }
 /** Stretches with a voice in them: within `under` dB of the loud parts, gaps under `gap` s joined. */
 export function voiced(db, { under = 22, gap = 0.16, least = 0.06 } = {}) {
-  const loud = [...db].sort((a, b) => b - a)[Math.floor(db.length * 0.1)] ?? -60, floor = loud - under, spans = [];
+  const loud = [...db].sort((a, b) => b - a)[Math.floor(db.length * 0.1)] ?? -60, floor = Math.max(-60, loud - under), spans = [];
   db.forEach((v, i) => {
     if (v < floor) return;
     const t = i / 100, last = spans.at(-1);
@@ -88,7 +114,7 @@ export function voiced(db, { under = 22, gap = 0.16, least = 0.06 } = {}) {
   return spans.filter(([a, b]) => b - a >= least).map(s => s.map(v => +v.toFixed(2)));
 }
 export function loudness(file) {
-  const t = run(["-nostats", "-i", file, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"]);
+  const t = run(["-nostats", ...ff().input, "-i", file, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"]);
   const end = t.slice(t.lastIndexOf("Summary:"));
   // Silence is "-inf" there, or no number at all.
   const read = found => (found && found[1] !== "-inf" ? Number(found[1]) : -Infinity);
@@ -96,7 +122,7 @@ export function loudness(file) {
 }
 /** Hard cuts, black stretches and still stretches of a film. */
 export function picture(file) {
-  const t = run(["-nostats", "-i", file, "-an", "-vf", "scale=270:-2,scdet=threshold=8,blackdetect=d=0.03:pix_th=0.08,freezedetect=n=0.0015:d=0.4", "-f", "null", "-"]);
+  const t = run(["-nostats", ...ff().input, "-i", file, "-an", "-vf", "scale=270:-2,scdet=threshold=8,blackdetect=d=0.03:pix_th=0.08,freezedetect=n=0.0015:d=0.4", "-f", "null", "-"]);
   const cuts = [];
   for (const m of t.matchAll(/scd\.score:\s*([\d.]+), lavfi\.scd\.time:\s*([\d.]+)/g)) {
     const at = Number(m[2]);
@@ -152,7 +178,7 @@ export function sheet(file, out, { every = 0.25, times = null, cols = 8, rows = 
     const events = part.map((t, i) => `Dialogue: 0,${assTime(i)},${assTime(i + 1)},T,,0,0,0,,${t.toFixed(2)}`);
     writeFileSync(path.join(work, "times.ass"), `[Script Info]\nPlayResX: ${wide}\nPlayResY: ${high}\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, BackColour, OutlineColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\nStyle: T,Montserrat ExtraBold,20,&H0000FFFF,&H00000000,&H00000000,0,3,3,0,7,4,4,4\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${events.join("\n")}\n`);
     const pick = part.map(t => `eq(n\\,${Math.round(t * fps)})`).join("+");
-    run(["-v", "error", "-i", path.resolve(file), "-an", "-vf", `select='${pick}',scale=${wide}:${high},setpts=N/TB,ass=times.ass:fontsdir=fonts,tile=${cols}x${Math.ceil(part.length / cols)}:padding=4`, "-fps_mode", "passthrough", "-frames:v", "1", "-q:v", "3", name], { cwd: work });
+    run(["-v", "error", ...ff().input, "-i", path.resolve(file), "-an", "-vf", `select='${pick}',scale=${wide}:${high},setpts=N/TB,ass=times.ass:fontsdir=fonts,tile=${cols}x${Math.ceil(part.length / cols)}:padding=4`, "-fps_mode", "passthrough", "-frames:v", "1", "-q:v", "3", name], { cwd: work });
     files.push(name);
   }
   return files;
@@ -160,7 +186,7 @@ export function sheet(file, out, { every = 0.25, times = null, cols = 8, rows = 
 export const readJson = f => JSON.parse(readFileSync(f, "utf8"));
 /** A word without its signs and capitals, so that "Soggy?" is "soggy". */
 export const same = w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-/** The folder of `exodus video mega-swipe pull`: clips by id, with their words (null: only the sound level is known). */
+/** The edit folder: clips by id, with their words (null: only the sound level is known). */
 export function readEdit(file) {
   const j = readJson(file), dir = path.dirname(path.resolve(file));
   return { ...j, dir, clips: Object.fromEntries(j.clips.map(c => [c.id, { ...c, file: path.resolve(dir, c.file), words: c.words?.map(w => ({ w: w.word, s: w.startSec, e: w.endSec })) ?? null }])) };

@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { assTime, ff, localOnly, run, swipeFilename, swipeRecord, textWidth, workFolder } from "./ff.mjs";
+import { pictures, planTransitions } from "./swipe-picture.mjs";
 
 class Refusal extends Error {}
 function need(test, message) {
@@ -40,7 +41,7 @@ function outputPath(out) {
 
 function probe(file, options = localOnly) {
   const result = spawnSync(ff().probe, ["-v", "error", ...options, "-show_entries",
-    "stream=codec_type,codec_name,width,height,avg_frame_rate,duration,nb_frames,start_time:format=duration", "-of", "json", file],
+    "stream=codec_type,codec_name,width,height,avg_frame_rate,time_base,duration,nb_frames,start_time:format=duration", "-of", "json", file],
     { encoding: "utf8", windowsHide: true, timeout: 30000 });
   need(result.status === 0, "A file could not be read as local media. Check the pull.");
   const { streams, format } = JSON.parse(result.stdout);
@@ -100,7 +101,7 @@ function timeline(plan, media) {
   let fps = plan.fps, elapsed = 0;
   const pieces = plan.pieces.map((p, i) => {
     const label = `piece ${i + 1}`;
-    fields(p, "id file ref in out cues mute cover", label);
+    fields(p, "id file ref in out cues mute cover transition", label);
     need(id(p.id) && !ids.has(p.id), "Give each piece a unique short ID.");
     ids.add(p.id);
     const input = media.source(p);
@@ -266,35 +267,10 @@ function checkMix(cut, work) {
 }
 
 function render(cut, args, work) {
-  const { width, height, fps, pieces, mode, track } = cut;
-  const graph = [], pictures = [], sounds = [], meters = [];
-  function take(p, target, w = width, h = height) {
-    const trim = p.input.still ? "trim=end_frame=1" : `trim=start=${p.in}:end=${round(p.out ?? p.in + p.for)}`;
-    const timing = p.input.still ? "" : `fps=${fps},`;
-    const key = p.matte ? `format=rgba,colorkey=${p.matte === "green" ? "0x00ff00" : "0x0000ff"}:0.22:0.10,` : "";
-    const fit = p.corner ? "format=yuva420p" : `pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,format=yuv420p`;
-    graph.push(`[${p.input.index}:v:0]${trim},setpts=PTS-STARTPTS,${timing}${key}` +
-      `scale=${w}:${h}:force_original_aspect_ratio=decrease:force_divisible_by=2,` +
-      `${fit},setsar=1,tpad=stop_mode=clone:stop=${p.input.still ? p.frames : 2},settb=AVTB,` +
-      `trim=end_frame=${p.frames},setpts=N/(${fps}*TB)${target}`);
-  }
+  const { fps, pieces, mode, track } = cut;
+  const graph = [], sounds = [], meters = [];
+  const order = pictures(graph, cut);
   for (const [i, p] of pieces.entries()) {
-    const label = `[p${i}]`, c = p.cover;
-    pictures.push(label);
-    const split = c?.layout === "split", stack = c?.layout === "stack";
-    const w = split ? 2 * Math.floor(width / 4) : width, h = stack ? 2 * Math.floor(height / 4) : height;
-    need(w && h, "The canvas is too small to split.");
-    take(p, c ? `[base${i}]` : label, w, h);
-    if (split || stack) {
-      take(c, `[b${i}]`, split ? width - w : w, stack ? height - h : h);
-      graph.push(`[base${i}][b${i}]${split ? "hstack" : "vstack"}=inputs=2${label}`);
-    } else if (c) {
-      const box = size => c.corner ? 2 * Math.max(1, Math.round(size * 0.14)) : size;
-      take(c, `[b${i}]`, box(width), box(height));
-      const position = c.corner ? `x=${c.layout === "bottom-left" ? "W*0.05" : "W*0.95-w"}:y=H*0.95-h:` : "";
-      graph.push(`[b${i}]setpts=PTS+${c.at}/(${fps}*TB)[over${i}]`,
-        `[base${i}][over${i}]overlay=${position}eof_action=pass:enable='between(n,${c.at},${c.at + c.frames - 1})'${label}`);
-    }
     if (mode !== "native") continue;
     const source = p.mute ? "anullsrc=r=48000:cl=stereo" :
       `[${p.input.index}:a:0]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo`;
@@ -302,9 +278,11 @@ function render(cut, args, work) {
     graph.push(`${source},atrim=start_sample=${start}:end_sample=${start + p.length},asetpts=N/SR/TB[a${i}]`);
     sounds.push(`[a${i}]`);
   }
+  // Give the encoder one duration per output frame across mixed sources.
+  const cadence = pieces.some(p => p.join) ? `,fps=${fps}:eof_action=pass,trim=end_frame=${cut.frames}` : "";
   // Sample the middle of each ASS centisecond, then restore the actual frame rate.
-  graph.push(`${pictures.join("")}concat=n=${pieces.length}:v=1:a=0,settb=1/1000,setpts=N*10+5,` +
-    `ass=text.ass:fontsdir=fonts,settb=AVTB,setpts=N/(${fps}*TB)[v]`);
+  graph.push(`${order.join("")}concat=n=${order.length}:v=1:a=0,settb=1/1000,setpts=N*10+5,` +
+    `ass=text.ass:fontsdir=fonts,settb=AVTB,setpts=N/(${fps}*TB)${cadence}[v]`);
   if (sounds.length) graph.push(`${sounds.join("")}concat=n=${sounds.length}:v=0:a=1[a]`);
   // Count decoded samples from the original recording. Reset the selected range to picture time zero.
   if (track?.trim) graph.push(`[${track.index}:a:0]aresample=48000,atrim=start_sample=${samples(track.trim.in)}:` +
@@ -336,7 +314,10 @@ function render(cut, args, work) {
   }
   fs.writeFileSync(path.join(work, "graph.txt"), graph.join(";\n"));
   const audio = mode === "silent" ? ["-an"] : ["-map", stream, "-c:a", "aac", "-b:a", "192k", "-ar", "48000"];
-  run(["-v", "error", "-xerror", ...args, "-/filter_complex", "graph.txt", "-map", "[v]", ...audio,
+  // Many short trims can otherwise each queue a full set of decoder threads' HD frames.
+  const inputs = cadence ? ["-filter_complex_threads", "4",
+    ...args.flatMap(arg => arg === "-i" ? ["-threads:v", "2", arg] : arg)] : args;
+  run(["-v", "error", "-xerror", ...inputs, "-/filter_complex", "graph.txt", "-map", "[v]", ...audio,
     "-map_metadata", "-1", "-map_chapters", "-1", "-r", String(fps), "-c:v", "libx264", "-pix_fmt", "yuv420p",
     "-crf", "18", "-movflags", "+faststart", "film.mp4", ...meters], { cwd: work });
   if (meters.length) checkMix(cut, work);
@@ -357,6 +338,7 @@ function main() {
   ff({ installedOnly: true });
   const media = inputs(), cut = timeline(plan, media), ass = lettering(plan, cut);
   const { pieces, mode, fps, seconds, width, height } = cut;
+  planTransitions(cut, need);
   // Save the edit, including every dependency, without the member's local paths.
   const data = JSON.stringify({
     refs: [...media.refs.keys()], seconds: round(seconds), width, height, fps, audio: mode, master: plan.audio.ref,
@@ -370,6 +352,7 @@ function main() {
     captions: !!plan.captions, overlays: plan.overlays,
     pieces: pieces.map(p => ({
       id: p.id, ref: p.ref, in: p.in, out: p.out, mute: p.mute, start: round(p.first / fps), end: round((p.first + p.frames) / fps),
+      transition: p.join && { kind: p.join.kind, seconds: round((p.join.a + p.join.b) / fps) },
       cover: p.cover && { ref: p.cover.ref, layout: p.cover.layout, matte: p.cover.matte,
         in: p.cover.in, at: round(p.cover.at / fps), for: round(p.cover.frames / fps) },
     })),

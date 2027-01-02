@@ -49,6 +49,14 @@ For native dialogue, keep the exact approved words in a UTF-8 text file. List ea
 - Include captions only when called for. Use short phrases. Keep them centered at one height for the whole film, one that is free in every shot. Set cue `y` only for a line that would sit on a face, a label or a price. Place approved overlay text with `x` and `y` as shares of the frame and optional `size` in pixels. Keep text clear of faces, labels and app controls. Omit overlays and turn off captions for a clean copy.
 - Keep the finished film between 1 and 360 seconds. The canvas defaults to the smallest width and height among video pieces, or among pictures for an all-still film. The editor scales the canvas into the upload range and fits each view with padding. To override it set even `width` and `height` from 240 to 2160 pixels and a numeric `fps`. Inspect and disclose any padding or resizing.
 
+### Transitions
+
+Use a plain cut by default. Copy what the reference ad does at that point. A change of place, time or chapter can carry a transition. Never put one inside a take or in the middle of a spoken word. Use few and stick mostly to one or two kinds.
+
+On the piece you cut **into**, set `"transition": "zoom"` or `"transition": ["zoom", 0.4]` for a length of 0.1 to 1 second. Use `flash` or `zoom` for energy, `dissolve` for time passing or a calm ad, and `whip-left`, `whip-right` or `slide-up` only when the motion fits. Leave spare picture on both sides for dissolves, whips and slides, including on covers.
+
+Before finishing, inspect frames around each transition with `node "S/look.mjs" --swipe "out/film-1.mp4" --at 2.7,2.8,2.9 --out review-edge`. Use the actual cut times and a fresh folder.
+
 ### Pictures and paired views
 
 Pull an approved picture as PNG or JPEG with its own `ref`. For a still piece use `"in": 0` and set `out` to the hold duration in seconds. In a native cut mark the still piece `"mute": true`. To keep hearing the speaker over a still, use the picture as a cover instead. A still opening defaults to 30 fps. Set the canvas explicitly when the still and footage have different shapes.

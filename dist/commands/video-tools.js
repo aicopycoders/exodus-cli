@@ -3,9 +3,12 @@ import { money } from "./video-job-quote.js";
 import { accept, answer, connection, offer, sheetCommand, songNotice, stable } from "./video-sheet.js";
 import { guideFlags, parseInput } from "./video-swipe-args.js";
 import { assetPath, guideFields, identifier, SwipeError } from "./video-swipe-files.js";
-import { about, catalog, ceiling, orderEstimate, readOrder, showModels, tools, videoEstimate } from "./video-tool-input.js";
+import { pickIds, pickLabel } from "./video-swipe.js";
+import { showPicks, about, catalog, ceiling, orderEstimate, readOrder, showModels, tools, videoEstimate } from "./video-tool-input.js";
 export { toolUsage } from "./video-tool-help.js";
 export function isToolCommand(sub, args) {
+    if (sub === "picks")
+        return args.some(arg => ["styles", "actors", "authorities"].includes(arg));
     if (sub === "song")
         return args.some(a => /^--(style-file|instrumental|lyrics-file|seconds)(=|$)/.test(a)) || args.includes("pick");
     if (sub === "quote")
@@ -86,8 +89,8 @@ async function result(ctx, selection, sheet, id, maxCents, estimateCents = order
     const remainingCents = sheet.budget.remainingCents;
     const page = sheet.page;
     maxCents = reserved(sheet, id) ?? maxCents;
-    const facts = { tool, name, id, maxCents, ...(!problem && { estimateCents }), remainingCents, page };
-    const lines = [`${tool} ${name} · ${id} · ${ready ? "ready" : pending ? "ordered" : "check status"}`,
+    const facts = { ...pickIds(selection.order), tool, name, id, maxCents, ...(!problem && { estimateCents }), remainingCents, page };
+    const lines = [`${tool} ${name}${pickLabel(facts)} · ${id} · ${ready ? "ready" : pending ? "ordered" : "check status"}`,
         `${problem ? "" : about(estimateCents) + " · "}${money(remainingCents)} remaining · ${page}`];
     if (!ready) {
         const error = problem ?? (pending && !out ? undefined : "The file is not ready. Check the order before continuing.");
@@ -134,7 +137,7 @@ async function orderCommand(args, ctx, only) {
         const maxCents = order && estimateCents == null && source.toolRates?.perSecondCents == null && order.tool === "clip"
             ? null : order ? ceiling(order, source.toolRates) : 0;
         const notice = tool === "song" && !order?.instrumental && "songPrice" in source && source.songPrice ? songNotice : undefined;
-        return answer(ctx.json, { tool, name, maxCents, estimateCents, notice }, [`${tool} ${name} · ${about(estimateCents)}`, ...(notice ? [notice] : [])]);
+        return answer(ctx.json, { ...pickIds(order), tool, name, maxCents, estimateCents, notice }, [`${tool} ${name}${pickLabel(order ?? {})} · ${about(estimateCents)}`, ...(notice ? [notice] : [])]);
     }
     const account = await ctx.account();
     const productId = selection.sheet ? undefined : selection.product ?? await ctx.product();
@@ -173,7 +176,7 @@ async function orderCommand(args, ctx, only) {
     if (selection.sheet && (!budget.approved || budget.remainingCents < maxCents)) {
         const next = `exodus video sheet limit ${(total / 100).toFixed(2)} --sheet ${swipeId}`;
         const reason = budget.approved ? "This order exceeds the remaining limit." : "This sheet has no approved limit.";
-        return answer(ctx.json, { tool, name, maxCents, estimateCents, totalCents: total, remainingCents: budget.remainingCents, next, page }, [next, page], `${reason} Order · ${about(estimateCents)}. New limit ${money(total)}. If the member's yes covers this limit, run the next command. Otherwise ask first.`);
+        return answer(ctx.json, { ...pickIds(order), tool, name, maxCents, estimateCents, totalCents: total, remainingCents: budget.remainingCents, next, page }, [next, page], `${reason} Order · ${about(estimateCents)}. New limit ${money(total)}. If the member's yes covers this limit, run the next command. Otherwise ask first.`);
     }
     sheet = await references(ctx, sheet, selection);
     if (!selection.sheet && !(retry && budget.remainingCents >= maxCents)) {
@@ -196,7 +199,7 @@ async function orderCommand(args, ctx, only) {
                 pinned.push("--product", productId);
             const next = ["exodus", "video", ...pinned, "--quote", quoteId, ...(ctx.json ? ["--json"] : [])].map(shellWord).join(" ");
             const notice = tool === "song" && !order.instrumental && (sheet.songPrice || proposed.songPrice) ? songNotice : undefined;
-            return answer(ctx.json, { tool, name, maxCents, estimateCents, totalCents: total, page, quoteId, next, notice }, [`${tool} ${name} · ${about(estimateCents)} · ${page}`,
+            return answer(ctx.json, { ...pickIds(order), tool, name, maxCents, estimateCents, totalCents: total, page, quoteId, next, notice }, [`${tool} ${name}${pickLabel(order ?? {})} · ${about(estimateCents)} · ${page}`,
                 ...(needsIncrease ? [`New limit ${money(total)}. The approved limit is ${money(budget.maxCents)}.`] : []),
                 ...(notice ? [notice] : []), "Only after the member says yes, run", next]);
         }
@@ -214,6 +217,8 @@ export async function videoTools(argv, deps) {
     const [sub, ...args] = argv.filter(a => a !== "--json");
     try {
         const ctx = connection(deps, json);
+        if (sub === "picks")
+            return await showPicks(ctx, args);
         if (sub === "estimate")
             return await videoEstimate(args, ctx);
         if (sub === "sheet")

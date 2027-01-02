@@ -426,6 +426,15 @@ export declare function start(p: Input, deps: SwipeDeps, requestId: string, form
     op: string;
     requestId: string;
 }>;
+type Picks = {
+    styleId?: string;
+    typeId?: string;
+};
+export declare function pickIds(order?: Picks): {
+    typeId?: string | undefined;
+    styleId?: string | undefined;
+};
+export declare function pickLabel(order: Picks): string;
 export interface Result extends DirectedFields {
     job: ReviewFields & {
         id: string;
@@ -444,6 +453,8 @@ export interface Result extends DirectedFields {
         previewApproved: boolean;
         voiceRoles?: true;
         artifacts: {
+            styleId?: string;
+            typeId?: string;
             copy?: SheetCopy;
             id: string;
             kind: string;
@@ -475,6 +486,8 @@ export interface Result extends DirectedFields {
         reason: string;
     }[];
     pending: {
+        styleId?: string;
+        typeId?: string;
         id: string;
         kind: string;
         name: string;

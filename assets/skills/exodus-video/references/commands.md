@@ -15,6 +15,7 @@ npx @aicopycoders/exodus video setup-context [--json]
 
 # Individual free reads when only one piece is needed:
 npx @aicopycoders/exodus video products [--json]
+npx @aicopycoders/exodus video picks <styles|actors|authorities> ["words"] [--json]
 npx @aicopycoders/exodus segment personas [--json]
 npx @aicopycoders/exodus segment show [--json]
 npx @aicopycoders/exodus primer show

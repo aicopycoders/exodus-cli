@@ -1,6 +1,6 @@
 export function orderItem(o) {
     switch (o.tool) {
-        case "picture": return { what: o.subject ? o.subject + "s" : "props", count: 1, refs: o.refs.length, drawn: !!o.look };
+        case "picture": return { what: o.subject ? o.subject + "s" : "props", count: 1, refs: o.refs.length, drawn: !!(o.look || o.styleId) };
         case "clip": return { what: "clip seconds", count: o.seconds ?? 0 };
         case "song": return { what: o.instrumental ? "music tracks" : "songs", count: 1 };
         case "voice": return o.design ? { what: "designed voices", count: 1, designLetters: o.lines?.length } : { what: "characters", count: o.lines?.length || 1 };

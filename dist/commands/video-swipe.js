@@ -167,6 +167,13 @@ async function bodyFor(op, p, deps) {
     };
     return { ...base, order };
 }
+export function pickIds(order) {
+    return { ...(order?.styleId && { styleId: identifier(order.styleId, "style") }),
+        ...(order?.typeId && { typeId: identifier(order.typeId, "actor type") }) };
+}
+export function pickLabel(order) {
+    return [order.styleId, order.typeId].filter(Boolean).map(id => " · " + id).join("");
+}
 export function publicView(result) {
     const { job, quoteId, expiresAt } = result;
     const { id, revision, formats, mode, render, scriptApproved, previewApproved } = job;
@@ -198,7 +205,7 @@ export function publicView(result) {
             ...(job.voiceRoles === true && { voiceRoles: true }),
             ...reviewFields(job),
             artifacts: job.artifacts.map(a => ({
-                id: clean(a.id), kind: clean(a.kind), name: clean(a.name), version: a.version, refs: a.refs.map(clean),
+                ...pickIds(a), id: clean(a.id), kind: clean(a.kind), name: clean(a.name), version: a.version, refs: a.refs.map(clean),
                 ...(a.state && ["current", "earlier", "made with the earlier version"].includes(a.state) && { state: a.state }),
                 ...(a.instrumental === true && { instrumental: true }),
                 ...(a.kind === "script" && a.copy && { copy: sheetCopy(a.copy) }),
@@ -215,7 +222,7 @@ export function publicView(result) {
             filmRates: { perClipCents: result.filmRates.perClipCents, perSecondCents: result.filmRates.perSecondCents },
         }),
         ...(result.problems?.length ? { problems: result.problems.map(p => ({ id: memberText(p.id), reason: memberText(p.reason) })) } : {}),
-        pending: result.pending.map(a => ({ id: clean(a.id), kind: clean(a.kind), name: clean(a.name) })),
+        pending: result.pending.map(a => ({ ...pickIds(a), id: clean(a.id), kind: clean(a.kind), name: clean(a.name) })),
         page: result.page,
         ...(quoteId && (!approved || result.additionalCents) && { quoteId: clean(quoteId), expiresAt }),
         ...(result.additionalCents && { additionalCents: result.additionalCents }),
@@ -257,9 +264,9 @@ function show({ job, budget, pending, page, quoteId, problems, generation, voice
     for (const p of problems ?? [])
         lines.push(p.id + " · " + p.reason);
     for (const order of pending)
-        lines.push(`Pending ${order.kind} ${order.name} · ${order.id}`);
+        lines.push(`Pending ${order.kind} ${order.name} · ${order.id}` + pickLabel(order));
     for (const a of [...job.artifacts, ...(job.ideas ?? [])]) {
-        lines.push(`${a.kind} ${a.name} v${a.version} · ${a.id}` + ("state" in a && a.state ? " · " + a.state : ""));
+        lines.push(`${a.kind} ${a.name} v${a.version} · ${a.id}` + ("styleId" in a || "typeId" in a ? pickLabel(a) : "") + ("state" in a && a.state ? " · " + a.state : ""));
         if ("copy" in a && a.copy)
             lines.push(...copyLines(a.copy));
         else if (a.text)

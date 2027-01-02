@@ -10,6 +10,7 @@ type Input = {
     tool: string;
     subject?: string;
     look?: string;
+    styleId?: string;
     refs: string[];
     lines?: string;
     design?: boolean;

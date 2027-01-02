@@ -10,6 +10,8 @@ export type Order = {
     refs: string[];
     lines?: string;
     seconds?: number;
+    styleId?: string;
+    typeId?: string;
     look?: string;
     scene?: true;
     subject?: string;
@@ -67,6 +69,7 @@ export declare function catalog(ctx: Connection): Promise<{
     toolRates: Rates;
     models: Model[];
 }>;
+export declare function showPicks(ctx: Connection, [kind, words, ...extra]: string[]): Promise<import("./video-job-deps.ts").FlowResult>;
 export declare function showModels(ctx: Connection): Promise<import("./video-job-deps.ts").FlowResult>;
 export declare function about(cents?: number | null): string;
 export declare function orderEstimate(order?: Order, prices?: Rates): number | null;

@@ -150,18 +150,26 @@ async function bodyFor(op: Exclude<Verb, "pull">, p: Input, deps: SwipeDeps) {
   return { ...base, order };
 }
 // The CLI ships independently of the server. Keep an explicit list of the fields it can show.
+type Picks = { styleId?: string; typeId?: string };
+export function pickIds(order?: Picks) {
+  return { ...(order?.styleId && { styleId: identifier(order.styleId, "style") }),
+    ...(order?.typeId && { typeId: identifier(order.typeId, "actor type") }) };
+}
+export function pickLabel(order: Picks) {
+  return [order.styleId, order.typeId].filter(Boolean).map(id => " · " + id).join("");
+}
 export interface Result extends DirectedFields {
   job: ReviewFields & {
     id: string; product: string; mode: string; formats: string[]; reference?: string; revision: number;
     render?: { model: keyof typeof modelNames; resolution: typeof resolutions[number]; tools?: true };
     script?: string; scriptApproved: boolean; previewApproved: boolean; voiceRoles?: true;
-    artifacts: { copy?: SheetCopy; id: string; kind: string; name: string; version: number; refs: string[]; instrumental?: true; text?: string; url?: string; state?: string }[];
+    artifacts: { styleId?: string; typeId?: string; copy?: SheetCopy; id: string; kind: string; name: string; version: number; refs: string[]; instrumental?: true; text?: string; url?: string; state?: string }[];
   };
   budget: { maxCents: number; approved: boolean; spentCents: number; estimatedVoiceCents?: number; heldCents: number; remainingCents: number };
   filmRates?: {perClipCents:number;perSecondCents:number};
   generation?: "on" | "off"; voiceDesign?: "on" | "off";
   problems?: {id:string;reason:string}[];
-  pending: { id: string; kind: string; name: string }[];
+  pending: { styleId?: string; typeId?: string; id: string; kind: string; name: string }[];
   page: string; quoteId?: string; expiresAt?: number; estimateCents?: number; additionalCents?: number;
 }
 
@@ -193,7 +201,7 @@ export function publicView(result: Result): Result {
       ...(job.voiceRoles === true && { voiceRoles: true as const }),
       ...reviewFields(job),
       artifacts: job.artifacts.map(a => ({
-        id: clean(a.id), kind: clean(a.kind), name: clean(a.name), version: a.version, refs: a.refs.map(clean),
+        ...pickIds(a), id: clean(a.id), kind: clean(a.kind), name: clean(a.name), version: a.version, refs: a.refs.map(clean),
         ...(a.state && ["current", "earlier", "made with the earlier version"].includes(a.state) && { state: a.state }),
         ...(a.instrumental === true && { instrumental: true as const }),
         ...(a.kind === "script" && a.copy && { copy: sheetCopy(a.copy) }),
@@ -210,7 +218,7 @@ export function publicView(result: Result): Result {
       filmRates:{perClipCents:result.filmRates.perClipCents,perSecondCents:result.filmRates.perSecondCents},
     }),
     ...(result.problems?.length?{problems:result.problems.map(p=>({id:memberText(p.id),reason:memberText(p.reason)}))}:{}),
-    pending: result.pending.map(a => ({ id: clean(a.id), kind: clean(a.kind), name: clean(a.name) })),
+    pending: result.pending.map(a => ({ ...pickIds(a), id: clean(a.id), kind: clean(a.kind), name: clean(a.name) })),
     page: result.page,
     ...(quoteId && (!approved || result.additionalCents) && { quoteId: clean(quoteId), expiresAt }),
     ...(result.additionalCents && { additionalCents: result.additionalCents }),
@@ -240,9 +248,9 @@ function show({ job, budget, pending, page, quoteId, problems, generation, voice
       `exodus video sheet limit --sheet ${job.id} --quote ${quoteId}`);
   }
   for(const p of problems??[]) lines.push(p.id+" · "+p.reason);
-  for (const order of pending) lines.push(`Pending ${order.kind} ${order.name} · ${order.id}`);
+  for (const order of pending) lines.push(`Pending ${order.kind} ${order.name} · ${order.id}` + pickLabel(order));
   for (const a of [...job.artifacts, ...(job.ideas ?? [])]) {
-    lines.push(`${a.kind} ${a.name} v${a.version} · ${a.id}` + ("state" in a && a.state ? " · " + a.state : ""));
+    lines.push(`${a.kind} ${a.name} v${a.version} · ${a.id}` + ("styleId" in a || "typeId" in a ? pickLabel(a) : "") + ("state" in a && a.state ? " · " + a.state : ""));
     if ("copy" in a && a.copy) lines.push(...copyLines(a.copy));
     else if (a.text) lines.push(...outsideBlock(a.text));
     if (a.url) lines.push(`exodus video sheet pull ${a.id} --sheet ${job.id} --out <new-file>`);

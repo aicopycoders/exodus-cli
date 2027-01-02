@@ -1,12 +1,12 @@
 // Shared by the server and CLI. Only the server supplies prices.
 export type Prices = Record<string, number | null>;
 export type Item = { what: string; count: number; refs?: number; drawn?: boolean; designLetters?: number };
-type Input = { tool: string; subject?: string; look?: string; refs: string[]; lines?: string;
+type Input = { tool: string; subject?: string; look?: string; styleId?: string; refs: string[]; lines?: string;
   design?: boolean; instrumental?: boolean; seconds?: number };
 
 export function orderItem(o: Input): Item {
   switch (o.tool) {
-    case "picture": return { what: o.subject ? o.subject + "s" : "props", count: 1, refs: o.refs.length, drawn: !!o.look };
+    case "picture": return { what: o.subject ? o.subject + "s" : "props", count: 1, refs: o.refs.length, drawn: !!(o.look || o.styleId) };
     case "clip": return { what: "clip seconds", count: o.seconds ?? 0 };
     case "song": return { what: o.instrumental ? "music tracks" : "songs", count: 1 };
     case "voice": return o.design ? { what: "designed voices", count: 1, designLetters: o.lines?.length } : { what: "characters", count: o.lines?.length || 1 };

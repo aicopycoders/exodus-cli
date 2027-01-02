@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // node cut.mjs <plan.json> [--draft]     makes the film that the plan describes. The plan is explained in SKILL.md.
+import { KINDS, both, joinPictures } from "./transitions.mjs";
 import path from "node:path";
 import { lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { assTime, levels, loudness, picture, probe, readEdit, readJson, run, same, textWidth, voiced, workFolder } from "./ff.mjs";
@@ -70,8 +71,6 @@ for (const p of pieces) {
 
 // A transition into a piece lies around the cut: `a` frames before it, `b` after. The cut, the voice and the words stay where
 // they are. Kinds that show both shots at once run each clip on past its own edge, so the clip needs spare picture there.
-const KINDS = { "whip-left": 0.25, "whip-right": 0.25, "slide-up": 0.3, zoom: 0.33, flash: 0.21, dissolve: 0.25 };
-const both = kind => !["zoom", "flash"].includes(kind);
 const spare = (p, side) => Math.min(...[{ clip: p.clip, from: p.in, out: p.out }, ...(p.over ?? []).map(o => ({ clip: o.clip ?? p.clip, from: o.in, out: o.out, still: !!o.out }))].map(({ clip, from, out: to, still }) => {
   const cuts = (cutsOf[clip] ??= picture(clipFile(clip)).cuts), last = from + (firstOf(p) - p.in) + p.frames / FPS * p.speed;
   if (side === "before") return from - Math.max(0, ...cuts.filter(c => c <= from + 0.02));
@@ -289,33 +288,8 @@ pieces.forEach((p, i) => {
   });
   video.push(`[b${i}_${p.over.length}]trim=end_frame=${frames}${move},setsar=1,format=yuv420p[p${i}]`);
 });
-// Each piece is taken apart into head, body and tail; a transition is made of the old tail and the new head.
-const order = [], cutOut = (i, name, from, to) => `[${name}${i}_]trim=start_frame=${from}:end_frame=${to},setpts=N/${FPS}/TB`;
-const each = (n, value, filter) => Array.from({ length: n }, (_, k) => [k, Math.round(value(k))]).filter(([, v]) => v > 0).map(([k, v]) => `,${filter(v)}:enable='eq(n,${k})'`).join("");
-pieces.forEach((p, i) => {
-  const { pre, frames } = parts[i], into = p.join, away = pieces[i + 1]?.join, names = [into && "h", "m", away && "t"].filter(Boolean);
-  video.push(`[p${i}]${names.length > 1 ? `split=${names.length}` : "null"}${names.map(n => `[${n}${i}_]`).join("")}`);
-  if (into) {
-    const { kind, a, b } = into, n = a + b, old = parts[i - 1], tail = cutOut(i - 1, "t", old.pre + pieces[i - 1].frames - a, old.frames), head = cutOut(i, "h", 0, pre + b);
-    const soft = k => { const v = (k + 1) / (n + 1); return v * v * (3 - 2 * v); }, S = `((n+1)/${n + 1})*((n+1)/${n + 1})*(3-2*(n+1)/${n + 1})`, speed = k => soft(k + 0.5) - soft(k - 0.5);
-    const closer = z => `,zoompan=z='1+0.6*pow(${z},2)':x='(iw-iw/zoom)*0.5':y='(ih-ih/zoom)*0.45':d=1:s=${W}x${H}:fps=${FPS}`;
-    if (kind === "zoom") video.push(`${tail}${closer(`(on+1)/${a}`)}${each(a, k => 14 * ((k + 1) / a) ** 2, v => `gblur=sigma=${v}`)},setsar=1,format=yuv420p[x${i}a]`, `${head}${closer(`(${b}-on)/${b}`)}${each(b, k => 14 * ((b - k) / b) ** 2, v => `gblur=sigma=${v}`)},setsar=1,format=yuv420p[x${i}b]`);
-    else if (kind === "flash") {
-      const light = v => `lutyuv=y='val+(235-val)*${v}/100':u='val+(128-val)*${v}/100':v='val+(128-val)*${v}/100'`;
-      video.push(`${tail}${each(a, k => 60 * (k + 1) / a, light)},format=yuv420p[x${i}a]`, `${head}${each(b, k => 88 * ((b - k) / b) ** 1.5, light)},format=yuv420p[x${i}b]`);
-    }
-    else {
-      video.push(`${tail},format=yuv444p[x${i}o]`, `${head},format=yuv444p[x${i}n]`);
-      if (kind === "dissolve") video.push(`[x${i}o][x${i}n]blend=all_expr='A+(B-A)*(N+1)/${n + 1}',setsar=1,format=yuv420p[x${i}a]`);
-      // Both shots side by side, the frame runs across, blurred along its way as far as it moves in half a picture.
-      else if (kind === "slide-up") video.push(`[x${i}o][x${i}n]vstack${each(n, k => H * speed(k) * 0.12, v => `gblur=sigma=0.1:sigmaV=${v}`)},crop=${W}:${H}:0:'${H}*${S}',setsar=1,format=yuv420p[x${i}a]`);
-      else video.push(`${kind === "whip-left" ? `[x${i}o][x${i}n]` : `[x${i}n][x${i}o]`}hstack${each(n, k => W * speed(k) * 0.3, v => `gblur=sigma=${v}:sigmaV=0.1`)},crop=${W}:${H}:'${W}*${kind === "whip-left" ? S : `(1-${S})`}':0,setsar=1,format=yuv420p[x${i}a]`);
-    }
-    order.push(`[x${i}a]`, ...(both(kind) ? [] : [`[x${i}b]`]));
-  }
-  video.push(`${cutOut(i, "m", pre + (into?.b ?? 0), pre + p.frames - (away?.a ?? 0))}[y${i}]`);
-  order.push(`[y${i}]`);
-});
+// Keep the original dissolve curve here. FFmpeg blend counts N from one.
+const order = joinPictures(video, pieces, parts, W, H, FPS, "(N+1)");
 const sound = vnum(wav);
 video.push(`${order.join("")}concat=n=${order.length}:v=1:a=0,setpts=N/${FPS}/TB,ass=text.ass:fontsdir=fonts${draft ? ",scale=540:960" : ""},format=yuv420p[v]`,
   `[${sound}:a]volume=${lift.toFixed(2)}dB,alimiter=limit=0.79:level=false:attack=3:release=60[a]`);

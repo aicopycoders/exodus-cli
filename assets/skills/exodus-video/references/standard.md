@@ -169,4 +169,4 @@ Q: Cancel job | Delete this job and all of its work, versions, pictures, and any
 
 ## Retired commands
 
-The old video engine's commands are gone. Do not run them; use `exodus video job` instead. The old commands: `template`, `shows`, `start`, `swipe`, `broll`, `voices`, `status`, `checks`, `review`, `song`, `storyboard`, `wait`, `picks`, `map`, `move`, `pick`, `director`, `quote`, `approve`, `flag`, `retry-frame`, `retry-clip`, `keep-going`, `stop-here`, `drop-shot`, `drop-card`, `drop-item`, `keep`, `revoice`, `pull`, `upload`.
+The old video engine's commands are gone. Do not run them; use `exodus video job` instead. The old commands: `template`, `shows`, `start`, `swipe`, `broll`, `voices`, `status`, `checks`, `review`, `song`, `storyboard`, `wait`, `picks` with a run ID, `map`, `move`, `pick`, `director`, `quote`, `approve`, `flag`, `retry-frame`, `retry-clip`, `keep-going`, `stop-here`, `drop-shot`, `drop-card`, `drop-item`, `keep`, `revoice`, `pull`, `upload`.

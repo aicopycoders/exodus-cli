@@ -66,10 +66,12 @@ function review(name, { file, seconds, fps, loud = [], cuts, still }) {
   if (stat?.isFile() && stat.nlink === 1) {
     try { edit = readJson(record); } catch { /* Use the visible cuts instead. */ }
   }
+  const transitions = new Set();
   const joins = Array.isArray(edit?.pieces) ? edit.pieces.flatMap((piece, i, pieces) => {
     const prev = pieces[i - 1];
     if (!prev || !Number.isFinite(piece?.start)) return [];
     if (prev.ref && prev.ref === piece.ref && Number.isFinite(prev.out) && prev.out === piece.in) return [];
+    if (piece.transition) transitions.add(piece.start);
     return [piece.start];
   }) : cuts;
   if (joins.length) {
@@ -95,6 +97,7 @@ function review(name, { file, seconds, fps, loud = [], cuts, still }) {
     if (end === null && seconds - start >= 3) hint("The picture stands still at the end", start, seconds);
   }
   for (const t of joins) {
+    if (transitions.has(t)) continue;
     if (!cuts.some(c => Math.abs(c - t) <= 0.1 + 1e-6)) hint("Two pieces meet in the same view", t);
   }
   checkHalves(file, hint);

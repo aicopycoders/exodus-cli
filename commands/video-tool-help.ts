@@ -6,7 +6,7 @@ const common = `    Use --say only for your agent's own short description. Alway
     --quote-only estimates the price. Use --quote <id> only after a yes. Retry unchanged, or use --again for a new take.
     Optional --at <revision>, --request <id>, --wait --out <new-file> and --json.
 ${guide}`;
-const look = "    For a stylized picture, --look-file gives one sentence of up to 300 characters about its materials.";
+const look = "    Use --style <id> from video picks styles or give --look-file with one sentence of up to 300 characters about its materials.";
 function entry(command: string, usage: string, example: string, more = "") {
   return `  exodus video ${command}${usage && " " + usage}
     Example: exodus video ${command}${example && " " + example}${more && "\n" + more}`;
@@ -14,7 +14,9 @@ function entry(command: string, usage: string, example: string, more = "") {
 const edit = "--sheet film --at 2 --request note-1";
 const write = "--sheet <id> --at <revision> --request <id>";
 export const toolUsage = [
-  entry("estimate", "[--plan <file> | --clip-seconds <n>] [--sheet <id>] [--model <id>] [--resolution <size>] [--json]",
+  entry("picks", '<styles|actors|authorities> ["words"] [--json]', 'styles "clay"',
+    "    Free. Omit words for first picks. Use --style for pictures and clips, --type for actors. Authority goes in the script and direction."),
+  entry("estimate", "[--style <id>] [--plan <file> | --clip-seconds <n>] [--sheet <id>] [--model <id>] [--resolution <size>] [--json]",
     "--actors 2 --locations 3 --drawn --props 4 --voices 1 --songs 1 --music 1 --scripts 1 --sheet film --clip-seconds 72",
     `    Free. Use a video ready plan for clip lengths. Use --sheet for its model, size and narrator script. Defaults to HappyWan 720p.
     --voices counts designs. --characters counts one built-in reading. --prop-refs and --cast-refs count reference pictures.
@@ -35,7 +37,7 @@ export const toolUsage = [
   entry("sheet pull", "<id> --sheet <id> --out <new-file>", "product --sheet film --out pack.png"),
   entry("sheet finish", "--file <film.mp4> [--ref <id> ...] [--allow-mix] " + write, "--file final.mp4 " + edit),
   ...["actor", "location", "prop"].map((tool, i) => entry(tool,
-    "<name> ((--say <text> | --file <text>) [--ref <id> ...] [--look-file <text>] | --saved <id>" + (i === 2 ? " | --product-photo" : "") + ")",
+    "<name> (" + (i ? "(--say <text> | --file <text>)" : "[--type <id>] [--say <text> | --file <text>]") + " [--ref <id> ...] [--style <id> | --look-file <text>] | --saved <id>" + (i === 2 ? " | --product-photo" : "") + ")",
     ['host --say "Friendly florist" --product soap', 'room --say "Sunny kitchen" --sheet film',
       "pack --file pack.txt --ref product --sheet film"][i], look + "\n" + common)),
   entry("voice", "<name> (--say <words> | --file <text>) (--description <text> | --design-file <text> | --voice <name-or-id>)",
@@ -44,11 +46,11 @@ export const toolUsage = [
   entry("song", "<name> (--lyrics-file <text> | --instrumental) --style-file <text> --seconds <10-360>",
     "theme --lyrics-file lyrics.txt --style-file style.txt --seconds 30 --sheet film", common),
   entry("song pick", "<take-id> --sheet <id>", "theme-2 --sheet film", guide),
-  entry("clip", "<name> --scene-file <text> --seconds <n> --ref <id> [--ref <id> ...] (--lines-file <text> | --silent) [--look-file <text>]",
+  entry("clip", "<name> --scene-file <text> --seconds <n> --ref <id> [--ref <id> ...] (--lines-file <text> | --silent) [--style <id> | --look-file <text>]",
     "intro --scene-file scene.txt --seconds 5 --ref product --silent --sheet film",
     "    Give each picture and voice ID. Use [[1]], [[2]] in the finished scene for successive lines.\n" +
     "    For repeated words give --line <first script line>. Use --allow-mix on clip or finish only for a deliberate mix of versions.\n" + look + "\n" + common),
   entry("models", "[--json]", "--json"),
   entry("quote", "<actor|location|prop|voice|song|clip> <name> <order flags>", 'actor host --say "Friendly florist"',
-    "    Use the same inputs as the order. Always put ad and brand text in files. No order is placed."),
+    "    Use the same inputs as the order, including --style and actor --type when chosen. Always put ad and brand text in files. No order is placed."),
 ].join("\n");

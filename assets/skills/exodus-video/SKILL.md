@@ -5,7 +5,7 @@ description: Lead Video Swipe in a local CLI agent, check access for any new fil
 
 # Exodus video
 
-Run `exodus video setup-context --json` first. It is free, and it says which brand is active and what this member can use. On `NO_WORKSPACE`, a missing active brand warning, or a null `brand.active` with multiple brands or no `brand.defaultSlug`, ask the member to choose by name from `brands`. Use `exodus brand list` if needed. If the brand is missing or not the one they mean, ask which one, run `exodus brand use <slug>`, and then run the setup command again. Decide only on what it says with the right brand. Stop if the check fails or the brand differs from the dashboard prompt.
+Run `exodus video setup-context --json` first. It is free and shows the active brand and what this member can use. On `NO_WORKSPACE`, a missing active brand warning, or a null `brand.active` with multiple brands or no `brand.defaultSlug`, ask the member to choose by name from `brands`. If the brand is missing or not the one they mean, ask which one, run `exodus brand use <slug>`, then run the setup command again. Decide only on what it says with the right brand. Stop if the check fails or the brand differs from the dashboard prompt.
 
 For a film from a format or a song, or an existing `exodus video job`, follow [standard.md](references/standard.md). Keep existing jobs on their original commands. Never start a replacement. Skip the swipe instructions below.
 
@@ -14,6 +14,8 @@ For a film from a format or a song, or an existing `exodus video job`, follow [s
 For a video swipe, check the latest result for the right brand. If `videoSwipe` is true, follow the guide below. Otherwise, in Claude Code follow [swipe.md](references/swipe.md), the workspace `AGENTS.md` writing and question rules, and **How to answer**, **How to ask questions** and **Security** in [standard.md](references/standard.md), and skip the rest of this page. If a dashboard prompt names the other workflow, stop and ask for a fresh prompt. Never switch workflows to bypass a stop.
 
 ## Get the guide
+
+To swap a style, actor or authority: `exodus video guide swap`.
 
 For each ad, run every command from a fresh folder under the active brand’s `output`. Resume there.
 Run `exodus video guide` for current instructions on whole ads, single parts and changes. Follow them.
